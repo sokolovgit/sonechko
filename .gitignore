@@ -25,3 +25,8 @@ __pycache__/
 
 # Personal content: never commit
 private/
+
+# Per-machine Xcode and editor files
+Local.xcconfig
+buildServer.json
+.bundle/
