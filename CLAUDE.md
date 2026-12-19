@@ -4,7 +4,7 @@ A cozy merge-2 game for iPhone (native Swift), made as a personal gift for one p
 
 ## Status
 
-Phase 1: **game design**. There is no Xcode project or app code yet. Next step: brainstorm the setting and write the design docs in `docs/design/`.
+Phase 1: **game design**. There is no Xcode project or app code yet. The vision and setting are approved. Next step: design the core loop. Progress is tracked in `docs/design/README.md`.
 
 ## Hard rules
 
@@ -44,7 +44,7 @@ Swift code intelligence comes from the `swift-lsp` plugin.
 - Swift 6. SwiftUI for screens. SpriteKit or SwiftUI for the merge board, decided in tech design.
 - iPhone, portrait, one-handed play. Minimum iOS version decided later (depends on the player's phone).
 - Saves stored on the device only (SwiftData or Codable files). Local notifications are allowed.
-- In-game text language: decided during design.
+- In-game text language: English.
 - Distribution: TestFlight for one or two testers. The free Personal Team is enough during development.
 
 ## Tooling roadmap

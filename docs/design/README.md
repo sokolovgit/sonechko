@@ -4,8 +4,8 @@ Sonechko's game design, written during brainstorming. One topic per file. Update
 
 | Doc | What it decides | Status |
 |---|---|---|
-| `vision.md` | Who it's for, the feeling in one sentence, 3 design pillars, what's out of scope | not started |
-| `setting-and-story.md` | Where it happens, what gets fixed up, the story arc | not started |
+| `vision.md` | Who it's for, the feeling in one sentence, 3 design pillars, what's out of scope | approved |
+| `setting-and-story.md` | Where it happens, what gets fixed up, the story arc | approved |
 | `characters.md` | Who gives orders, their personalities, dialogue tone | not started |
 | `core-loop.md` | Board, merging, generators, energy, orders | not started |
 | `item-chains.md` | Every chain with its tier table, and the generators | not started |
