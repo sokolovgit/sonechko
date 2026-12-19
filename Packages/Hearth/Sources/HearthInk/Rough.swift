@@ -18,11 +18,11 @@ struct Wobble {
     }
 }
 
-enum Rough {
-    struct Line { var points: [CGPoint]; var closed: Bool }
+public enum Rough {
+    public struct Line { public var points: [CGPoint]; public var closed: Bool }
 
     /// Curves become evenly spaced points.
-    static func flatten(_ path: CGPath, step: CGFloat) -> [Line] {
+    public static func flatten(_ path: CGPath, step: CGFloat) -> [Line] {
         var lines: [Line] = []
         var current: [CGPoint] = []
         var start = CGPoint.zero

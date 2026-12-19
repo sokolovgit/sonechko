@@ -74,9 +74,9 @@ public final class Pen {
     // MARK: Ink and paint
 
     /// The main brush: a flat fill, a soft shadow on the lower right, and an inked outline.
-    public func shape(_ p: CGPath, _ color: Tone, shade: CGFloat = 0.16, line: CGFloat = 1, inside: (() -> Void)? = nil) {
+    public func shape(_ p: CGPath, _ color: Tone, shade: CGFloat = 0.16, line: CGFloat = 1, inside: () -> Void = {}) {
         paint(p, color)
-        if let inside { clipped(p, inside) }
+        clipped(p, inside)
         if shade > 0 { shadow(p, color, shade) }
         if line > 0 { outline(p, line) }
     }

@@ -1,6 +1,8 @@
+import CoreGraphics
 import Foundation
 import HearthCore
 import HearthLab
+import SonechkoArt
 import SonechkoContent
 
 setvbuf(stdout, nil, _IOLBF, 0)
@@ -10,6 +12,22 @@ switch arguments.first {
 case "check": exit(check())
 case "sim": simulate(games: arguments.dropFirst().first.flatMap { Int($0) } ?? 12)
 case "chains": listChains()
+case "art":
+    // studio art OUT.png WHAT...   where WHAT is a chain id, or cat
+    var list: [(String, CGSize, (CGContext) -> Void)] = []
+    for what in arguments.dropFirst(2) {
+        if let chain = World.book.chains[ChainID(what)] { list += chain.items.map { sheetEntry(.item($0.rawValue)) } }
+        if what == "people" {
+            let robin = PersonLook(skin: 1, hair: 1, hairColor: 2, outfit: 1, color: 1), sam = PersonLook(skin: 3, hair: 0, hairColor: 0, outfit: 0, color: 2)
+            for (i, act) in PersonAct.allCases.enumerated() { for f in [1, 3] { list.append(sheetEntry(.person(i.isMultiple(of: 2) ? robin : sam, act, f))) } }
+            list += [PersonLook(build: .elder, skin: 1, hair: 3, hairColor: 5, outfit: 3, color: 4, glasses: true), PersonLook(build: .child, skin: 2, hair: 5, hairColor: 3, outfit: 2, color: 5)].map { sheetEntry(.person($0, .idle, 2)) }
+        }
+        if what == "baby" { for act in [PersonAct.idle, .walk, .cheer, .sleep] { for f in [1, 3] { list.append(sheetEntry(.person(PersonLook(build: .baby, skin: 2, hairColor: 2, color: 2), act, f))) } } }
+        if what == "looks" { for i in 0..<10 { list.append(sheetEntry(.portrait(PersonLook(skin: i % 6, hair: i, hairColor: (i * 2 + 1) % 9, outfit: i % 6, color: i % 8, glasses: i % 4 == 3), Mood.allCases[i % 8], blink: false))) } }
+        if what == "board" { list += [.cover(0), .cover(1), .cover(2), .cover(3), .tissue, .mat(ready: true), .mat(ready: false), .bubble, .ladybug(open: 0, 0), .ladybug(open: 10, 2)].map(sheetEntry) }
+        if what == "cat" { for act in CatAct.allCases { list += stride(from: 0, to: act.frames, by: max(1, act.frames / 4)).prefix(4).map { sheetEntry(.cat(CatLook(), act, $0)) } } }
+    }
+    writeSheet(list, cell: 190, columns: 8, to: arguments[1])
 case "trace":
     var player = Player(book: World.book, seed: 17)
     player.trace = true
