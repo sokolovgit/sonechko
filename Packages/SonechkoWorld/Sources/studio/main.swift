@@ -1,0 +1,75 @@
+import Foundation
+import HearthCore
+import HearthLab
+import SonechkoContent
+
+setvbuf(stdout, nil, _IOLBF, 0)
+let arguments = Array(CommandLine.arguments.dropFirst())
+
+switch arguments.first {
+case "check": exit(check())
+case "sim": simulate(games: arguments.dropFirst().first.flatMap { Int($0) } ?? 12)
+case "chains": listChains()
+case "trace":
+    var player = Player(book: World.book, seed: 17)
+    player.trace = true
+    _ = player.playThrough()
+default:
+    print("""
+    studio: tools for making Sonechko
+      check           find mistakes in the content
+      sim [games]     a bot plays the whole game; prints pacing
+      chains          every chain with costs
+    """)
+}
+
+func check() -> Int32 {
+    let result = ContentCheck(World.book)
+    result.notes.forEach { print("  \($0)") }
+    result.problems.forEach { print("✘ \($0)") }
+    print(result.problems.isEmpty ? "✔ content is fine" : "\(result.problems.count) problems")
+    return result.problems.isEmpty ? 0 : 1
+}
+
+func listChains() {
+    for id in World.book.chainOrder {
+        let chain = World.book.chains[id]!
+        print("\(id): " + chain.items.map { "\(World.book[$0].name) (\(Int(World.book[$0].cost.rounded())))" }.joined(separator: " → "))
+    }
+}
+
+func simulate(games: Int) {
+    let book = World.book
+    nonisolated(unsafe) var slots = [Player.Report](repeating: .init(), count: games)
+    let lock = NSLock()
+    nonisolated(unsafe) var stuck: String?
+    DispatchQueue.concurrentPerform(iterations: games) { i in
+        var player = Player(book: book, seed: UInt64(i) &* 7919 &+ 17)
+        let report = player.playThrough()
+        lock.withLock {
+            slots[i] = report
+            if !report.finished, stuck == nil { stuck = "game \(i) never finished:\n" + player.snapshot }
+        }
+    }
+    let reports = slots
+    if let stuck { print(stuck) }
+    func median<T: Comparable>(_ a: [T]) -> T? { a.isEmpty ? nil : a.sorted()[a.count / 2] }
+    print("\(games) games, \(reports.filter(\.finished).count) finished")
+    for c in World.book.chapters.indices {
+        let days = reports.compactMap { $0.chapterDays.indices.contains(c) ? $0.chapterDays[c] : nil }
+        let hours = reports.compactMap { $0.chapterMinutes.indices.contains(c) ? $0.chapterMinutes[c] / 60 : nil }
+        let levels = reports.compactMap { $0.chapterLevels.indices.contains(c) ? $0.chapterLevels[c] : nil }
+        guard let d = median(days), let h = median(hours), let l = median(levels) else { print("  chapter \(c + 1): not reached"); continue }
+        print(String(format: "  chapter %d done on day %2d (%d–%d), after %4.1f h of play, level %d", c + 1, d, days.min()!, days.max()!, h, l))
+    }
+    let free = reports.flatMap(\.freeCells)
+    let histogram = [0...2, 3...6, 7...12, 13...20, 21...63].map { r in "\(r.lowerBound)-\(r.upperBound): \(free.filter(r.contains).count * 100 / max(1, free.count))%" }
+    print("  free cells while playing: median \(median(free) ?? 0) | " + histogram.joined(separator: "  "))
+    let sessions = reports.flatMap(\.sessionLengths)
+    print(String(format: "  sessions: median %.1f min, longest %.0f | ends: ", median(sessions) ?? 0, sessions.max() ?? 0) + Dictionary(reports.flatMap { $0.endings.map { ($0.key, $0.value) } }, uniquingKeysWith: +).sorted { $0.value > $1.value }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))
+    print("  best run \(median(reports.map(\.bestRun)) ?? 0), lucky minutes \(median(reports.map(\.luckyMinutes)) ?? 0), sold \(median(reports.map(\.sold)) ?? 0), longest wait for a project \(Int((median(reports.map(\.longestProjectGap)) ?? 0) / 60)) min of play")
+    let r = reports[0]
+    print("  first day: " + r.firstSession.prefix(14).joined(separator: " · "))
+    print("  day by day (game 1): " + r.days.enumerated().filter { $0.offset % 3 == 0 }.map { "d\($0.offset + 1) ch\($0.element.chapter + 1) L\($0.element.level) p\($0.element.projects) w\($0.element.wishes) ¢\($0.element.coins) ◆\($0.element.gems)" }.joined(separator: " | "))
+    print("  best producers at the end (game 1): " + r.producerTiers.sorted { $0.key < $1.key }.map { "\($0.key).\($0.value)" }.joined(separator: " "))
+}
