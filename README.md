@@ -16,6 +16,12 @@ A cozy merge game for iPhone: a personal gift project, built AI-first with [Clau
 
 Run `claude` in this folder. When you trust the folder, Claude Code offers to install the project plugins.
 
+Commits follow [Conventional Commits](https://www.conventionalcommits.org). After cloning, turn on the hook that checks them:
+
+```sh
+git config core.hooksPath .githooks
+```
+
 ## License
 
 The game itself is all rights reserved. The bundled third-party skills keep their own MIT licenses (see `LICENSE.txt` in each skill folder).

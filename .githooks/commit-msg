@@ -1,0 +1,23 @@
+#!/bin/sh
+# Rejects commit messages that don't follow https://www.conventionalcommits.org
+
+types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+
+header=$(grep -v '^#' "$1" | grep -m 1 '[^[:space:]]')
+
+# Messages git generates itself
+case $header in
+  'Merge '*|'Revert "'*|'fixup! '*|'squash! '*|'amend! '*) exit 0 ;;
+esac
+
+if ! printf '%s\n' "$header" | grep -Eq "^($types)(\([a-z0-9._/-]+\))?!?: [^[:space:]]"; then
+  cat >&2 <<EOF
+Commit message doesn't follow Conventional Commits:
+  $header
+
+Expected: <type>[(scope)][!]: <description>
+Types:    $(printf '%s' "$types" | sed 's/|/, /g')
+Example:  docs(design): add item chain overview
+EOF
+  exit 1
+fi

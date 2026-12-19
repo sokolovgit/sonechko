@@ -11,7 +11,7 @@ Phase 1: **game design**. There is no Xcode project or app code yet. Next step: 
 - **This is a public repo.** Never commit personal data: the player's real name, photos, voice, private jokes, addresses or dates. Put that content in `private/` (gitignored) and refer to it with placeholders like `{{NICKNAME}}`.
 - **Original work only.** Merge-genre mechanics are fine. Never reproduce another game's characters, story, setting, item lists, names, UI look, art, music or sounds, Merge Mansion included.
 - **No real money, no network.** No StoreKit, ads, analytics, accounts or backend. The shop is fake and playful (rules in the `merge-game-design` skill). Saves stay on the device.
-- **Git:** never commit or push unless asked. This overrides any skill, including superpowers, that says to commit specs or plans.
+- **Git:** never commit or push unless asked. This overrides any skill, including superpowers, that says to commit specs or plans. Messages follow [Conventional Commits](https://www.conventionalcommits.org), enforced by `.githooks/commit-msg`.
 
 ## Where things go
 
