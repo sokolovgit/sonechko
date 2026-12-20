@@ -177,7 +177,8 @@ final class Company {
     var report: [String] { members.map { "\($0.who) \(Int($0.node.position.x)) \(Int($0.node.position.y)) in \(bank.position) \($0.node.quads)" } }
 
     private func frame(_ m: Member) -> CGRect {
-        let h: CGFloat = m.who == .cat ? 62 : 126 * 0.8 * CGFloat(m.person?.size ?? 1)
+        // A baby sits, so it's no taller than the cat.
+        let h: CGFloat = m.who == .cat || m.person is BabyLife ? 64 : 126 * 0.8 * CGFloat(m.person?.size ?? 1)
         return CGRect(x: m.node.position.x - 34 * scale, y: m.node.position.y - 4, width: 68 * scale, height: h * scale)
     }
 

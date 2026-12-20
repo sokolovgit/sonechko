@@ -43,10 +43,10 @@ struct CompanionPicker: View {
         let on = chosen.contains(who)
         return Button { store.fire(on ? .drop : .pickUp); choose(who) } label: {
             VStack(spacing: 2) {
-                Still(.somebody(store.family.model(who, .out), on ? .happy : .calm, heading: 0, .whole, act: on ? .wave : .idle), who == .cat ? 78 : 112).frame(height: 112, alignment: .bottom)
+                Still(.somebody(store.family.model(who, .out), on ? .happy : .calm, heading: 0, .whole, act: on ? .wave : .idle), who == .cat ? 76 : 106).frame(height: 106, alignment: .bottom)
                 Text(store.family.name(who)).font(.ui(16, 800)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.6)
             }
-            .padding(.horizontal, 6).padding(.vertical, 8).frame(maxWidth: 122)
+            .frame(width: 96).padding(.horizontal, 6).padding(.vertical, 8)
             .paper(on ? Color(0xFFE5A6 as Tone) : .linen, radius: 18, weight: on ? 2.4 : 1.4, lift: on ? 0 : 3)
             .overlay(alignment: .topTrailing) { if on { Art(.ornament(.tick), 26).offset(x: 5, y: -7).transition(.scale) } }
         }

@@ -52,9 +52,9 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - Cards from town. Somebody there has something to say about every new piece of furniture, and sends a little present along.
 - The lane home: a road of levels that shows what's coming.
 - **The old wall.** Behind the school the children found a wall that's on no map. The caretaker's card comes with the third piece of the kitchen and waits in the postbox. From then on a signpost by the path shows the way, as often as she likes.
-- Two of the family come along in their own clothes. They stand beside the pit, follow her hand with their eyes, ask for things and cheer.
+- Two of the family come along, dressed for going out. They stand beside the pit, follow her hand with their eyes, ask for things and cheer.
 - The pit is a small board without sunshine or a clock. Every merge loosens the earth beside it, light bits of old pots show where something lies, and the afternoon waits whenever she goes home.
-- Twelve finds from a very old kitchen. She rubs the earth off with her thumb, and what's broken gets a line in gold, white or any of her 32 colours. They all move into the house.
+- Twelve finds from a very old kitchen. She rubs the earth off with her thumb, and what's broken gets a line in gold, white or any of her 32 colours. They all move into the house, and the line can be painted again there.
 - A page "Behind the school" in the album: a place for each find, and a postcard from every afternoon with everybody as they looked that day.
 - **Eight pieces of music instead of three,** each in four arrangements. The house, the board, the evening and the night have their own, and four chapters bring one each.
 - Quiet between the pieces, with a clock, a bird, rain, a kettle, a floorboard or the cat now and then.
