@@ -6,6 +6,7 @@ public enum Upgrade {
     public enum Failure: Error { case notASave, tooNew(Int) }
 
     /// What has to change in a save of each version to make it the next one.
+    /// Version 3 has been on a phone since 20 December 2026, so anything that isn't just a new field needs a step from now on.
     static let steps: [Int: @Sendable (inout JSON) -> Void] = [
         // Version 2 only added fields.
         1: { _ in },
