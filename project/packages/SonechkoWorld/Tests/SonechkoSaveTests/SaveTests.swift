@@ -42,7 +42,10 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
         #expect(save.state.shelf.map(\.item) == ["can.4"] && Set(save.state.baskets.keys) == ["toy", "wool", "green", "berry", "can"])
         #expect(save.state.doorstep.map(\.item) == ["bench.1", "hutch.1", "pot.1"])
         #expect(save.state.wishes.count == 4)
-        #expect(save.house.finishes["curtains"] == Furnishing.byProject["curtains"]!.offers[2] && save.house.finishes.count == 10)
+        var curtains = Furnishing.byProject["curtains"]!.offers[2]
+        curtains.shape = 0
+        #expect(save.house.finishes["curtains"] == curtains && save.house.finishes.count == 10, "every piece keeps the look it had")
+        #expect(save.house.finishes.values.allSatisfy { $0.shape == 0 })
         #expect(engine.freeSpots.count >= book.balance.roomKept)
         // Rows of later rooms are closed, and what lay there was carried down.
         let later = book.balance.columns * (book.balance.rows - book.balance.rowsByChapter[1])

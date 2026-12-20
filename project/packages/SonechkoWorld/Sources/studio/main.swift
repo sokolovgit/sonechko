@@ -96,6 +96,7 @@ case "music":
     }
 case "diary": readDiary(Array(arguments.dropFirst()))
 case "replay": replay(arguments[1], at: arguments[2], to: arguments[3])
+case "figure": figure(Array(arguments.dropFirst()))
 case "play":
     // studio play CHAPTER PART OUT.json [SEED]   a game as the bot would have it at the start of that part, both counted from 1
     let chapter = (arguments.dropFirst(1).first.flatMap { Int($0) } ?? 1) - 1, part = (arguments.dropFirst(2).first.flatMap { Int($0) } ?? 1) - 1
@@ -129,6 +130,7 @@ default:
       wall [games]    a bot spends afternoons at the old wall, careful and careless; prints who finishes and how long it takes
       chains          every chain with costs
       art OUT WHAT    contact sheet: chain ids, cat, people, baby, looks, icons, board, room0 to room4
+      figure ...      the living figures: sheets, turns, films and measurements. Alone it lists them
       home OUT ROOM   a furnished room, or all, or stage0 to stage4
       music FOLDER    render the music
       icon OUT        the app icon
@@ -144,6 +146,8 @@ default:
 func check() -> Int32 {
     let result = ContentCheck(World.book)
     result.notes.forEach { print("  \($0)") }
+    let paid = Furnishing.all.map { ($0, max(0, $0.shapes - House.freeShapes)) }
+    print("  \(paid.reduce(0) { $0 + $1.1 }) shapes to buy for \(paid.reduce(0) { $0 + $1.1 * House.price($1.0) }) coins: " + (0..<5).map { r in "room \(r): \(paid.filter { $0.0.room == r }.reduce(0) { $0 + $1.1 * House.price($1.0) })" }.joined(separator: ", "))
     result.problems.forEach { print("✘ \($0)") }
     print(result.problems.isEmpty ? "✔ content is fine" : "\(result.problems.count) problems")
     return result.problems.isEmpty ? 0 : 1

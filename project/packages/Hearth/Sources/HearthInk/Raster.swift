@@ -3,8 +3,8 @@ import Foundation
 
 public enum Raster {
     /// Draws into a bitmap of `size` points at `scale`, then adds paper grain.
-    /// `unit` maps canvas units to points: 1 means the canvas is as big as the image.
-    public static func image(_ size: CGSize, scale: CGFloat, unit: CGFloat = 1, grain: Double = 1, _ draw: (CGContext) -> Void) -> CGImage? {
+    /// `unit` maps canvas units to points: 1 means the canvas is as big as the image. `grainScale` is for images that aren't made at screen scale.
+    public static func image(_ size: CGSize, scale: CGFloat, unit: CGFloat = 1, grain: Double = 1, grainScale: CGFloat? = nil, _ draw: (CGContext) -> Void) -> CGImage? {
         let w = Int((size.width * scale).rounded()), h = Int((size.height * scale).rounded())
         guard w > 0, h > 0, let c = CGContext(
             data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -14,7 +14,7 @@ public enum Raster {
         c.scaleBy(x: scale * unit, y: -scale * unit)
         c.setShouldAntialias(true)
         draw(c)
-        if grain > 0, let data = c.data { speckle(data.assumingMemoryBound(to: UInt8.self), w, h, CGFloat(scale), grain) }
+        if grain > 0, let data = c.data { speckle(data.assumingMemoryBound(to: UInt8.self), w, h, grainScale ?? scale, grain) }
         return c.makeImage()
     }
 
