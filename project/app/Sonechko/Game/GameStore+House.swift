@@ -39,6 +39,8 @@ extension GameStore {
     func restyle(_ id: ProjectID, _ finish: Finish, quietly: Bool = false) {
         change("restyle", id.rawValue) {
             $0.finishes[id] = finish
+            // A shape that came with a new piece is hers, whatever it costs otherwise.
+            if finish.shape >= House.freeShapes { $0.shapes[id, default: []].insert(finish.shape) }
             if id == "wallpaper" { $0.walls[2] = Wall(finish) }
         }
         guard !quietly else { return }

@@ -49,7 +49,12 @@ struct OldBoard {
             })
         }
         var house = House()
-        for (id, style) in styles { if let piece = Furnishing.byProject[id] { house.finishes[ProjectID(id)] = piece.offers[style % 3] } }
+        for (id, style) in styles {
+            guard var finish = Furnishing.byProject[id]?.offers[style % 3] else { continue }
+            // Back then three pieces had shapes of their own, and everything else had one.
+            finish.shape = style % (["pendant": 2, "nightlight": 3, "swing": 3][id] ?? 1)
+            house.finishes[ProjectID(id)] = finish
+        }
         house.walls = decor("wall.", Self.walls)
         house.floors = decor("floor.", Self.floors)
         if let paper = house.finishes["wallpaper"], house.walls[2] == nil { house.walls[2] = Wall(paper) }
