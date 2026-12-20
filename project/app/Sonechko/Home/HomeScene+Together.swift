@@ -13,7 +13,7 @@ extension HomeScene {
     private func figure(_ who: PersonID) -> FigureResident? { people[who] as? FigureResident }
     private var folk: [FigureResident] { store.residents.compactMap { self.figure($0) }.filter { !$0.isCat } }
     private var grownUps: [FigureResident] { [PersonID.a, .b, .gran].compactMap(figure) }
-    private var canPlay: Bool { store.moment == nil && store.brush == nil && store.sheet == nil && !store.isShowtime && store.screen == .home && pending == nil && builtStage >= 0 }
+    private var canPlay: Bool { store.moment == nil && !store.isOutside && store.brush == nil && store.sheet == nil && !store.isShowtime && store.screen == .home && pending == nil && builtStage >= 0 }
 
     // MARK: Coming home
 
