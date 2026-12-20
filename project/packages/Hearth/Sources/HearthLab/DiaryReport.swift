@@ -20,6 +20,8 @@ public struct DiaryReport {
             var minutes: [Int: Minute] = [:], actions: [String: Int] = [:], late: [String: Int] = [:]
             var lastMerge = start, longestDry = (0.0, start), stutters: [Double] = []
             let energyBefore = session.opening.state.stats.energySpent
+            // The phone only sends merges and drops that it allows. Once these rules refuse one, the replay is on another board.
+            var drift: (time: Date, engine: Engine)?
 
             let end = session.replay(book) { engine, entry, happened in
                 let name: String
@@ -36,6 +38,13 @@ public struct DiaryReport {
                     notes.append("  session \(i + 1), \(clock(entry.time)): \(text)\(picture.map { "  [\($0)]" } ?? "")")
                 }
                 if name != "tick", name.prefix(7) != "stutter", session.end.timeIntervalSince(entry.time) < 120 { late[name, default: 0] += 1 }
+                guard drift == nil else { return }
+                if case let .move(action) = entry.what, happened.contains(where: { if case .refused = $0 { true } else { false } }) {
+                    switch action {
+                    case .merge, .use: return drift = (entry.time, engine)
+                    default: break
+                    }
+                }
                 for h in happened {
                     switch h {
                     case .merged:
@@ -54,10 +63,13 @@ public struct DiaryReport {
             let length = session.length / 60, moves = actions.values.reduce(0, +)
             func most(_ counts: [String: Int], _ n: Int = 9) -> String { counts.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.prefix(n).map { "\($0.key) \($0.value)" }.joined(separator: ", ") }
             lines.append("SESSION \(i + 1)  \(start.formatted(date: .abbreviated, time: .shortened))  version \(session.opening.game)  \(String(format: "%.1f", length)) min  \(session.saidGoodbye ? "left on purpose" : i == sessions.count - 1 ? "still open, or it crashed" : "⚠️ ENDED WITHOUT A GOODBYE")")
+            if let drift { lines.append("  The replay drifted at \(clock(drift.time)): the phone allowed a move that these rules refuse. Nothing after it is counted, only the moves themselves.") }
+            // Whatever the replay says counts only up to the drift.
+            let replayed = drift?.engine ?? end, followed = (drift?.time ?? session.end).timeIntervalSince(start)
             if length > 0.2 {
-                lines.append(String(format: "  %.0f moves a minute, %.1f sunshine a minute. ", Double(moves) / length, Double(end.state.stats.energySpent - energyBefore) / length) + most(actions))
+                lines.append(String(format: "  %.0f moves a minute, %.1f sunshine a minute. ", Double(moves) / length, followed > 0 ? Double(replayed.state.stats.energySpent - energyBefore) / (followed / 60) : 0) + most(actions))
                 lines.append("  Last two minutes: " + (late.isEmpty ? "nothing" : most(late)))
-                let dry = end.state.stats.merges == session.opening.state.stats.merges ? (session.length, start) : longestDry
+                let dry = replayed.state.stats.merges == session.opening.state.stats.merges ? (followed, start) : longestDry
                 lines.append(String(format: "  Longest time without a merge: %.0f s, from ", dry.0) + clock(dry.1))
                 lines.append("  minute        " + Self.row(minutes) { "\($0)" } value: { _ in nil })
                 lines.append("  free cells    " + Self.row(minutes) { _ in "" } value: { $0.free })
@@ -84,7 +96,9 @@ public struct DiaryReport {
         for cell in engine.state.cells where cell.shows {
             guard let piece = cell.piece, !piece.isBubble else { continue }
             let item = engine.book[piece.item]
-            if cell.cover == .open, !item.isProducer { m.loose += 1; families.insert(item.chain) }
+            guard cell.cover == .open, !item.isProducer else { continue }
+            m.loose += 1
+            if item.isGood { families.insert(item.chain) }
         }
         m.families = families.count
         return m
