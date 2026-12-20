@@ -27,12 +27,15 @@ struct GoodbyeView: View {
                         .transition(isCalm ? .opacity : .asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
                 }
                 if hasParcel {
-                    HStack(spacing: 12) {
-                        RewardStrip(reward: day.present, size: 28)
-                        InkButton(title: "Home", icon: .house, kind: .warm, size: 20, cue: .gift) { day.goHome() }
+                    let present = RewardStrip(reward: day.present, size: 28), home = InkButton(title: "Home", icon: .house, kind: .warm, size: 20, cue: .gift) { day.goHome() }
+                    // Everything from the tins doesn't fit beside the button.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) { present; home }
+                        VStack(spacing: 10) { present; home }
                     }
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .paper(.paper, radius: 22, weight: 1.8, lift: 3)
+                    .padding(.horizontal, 12)
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
             }

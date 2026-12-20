@@ -254,6 +254,7 @@ private struct Thumb: View {
         Capsule().fill(Color(0xF0C6A4 as Tone)).frame(width: 15, height: 22).overlay(Capsule().strokeBorder(Color.ink, lineWidth: 1.5))
             .overlay(alignment: .top) { Capsule().fill(Color.paper).frame(width: 8, height: 8).overlay(Capsule().strokeBorder(Color.ink, lineWidth: 1)).padding(.top, 3) }
             .rotationEffect(.degrees(right ? 14 : -14)).offset(x: right ? 7 : -7)
+            .frame(width: 36)
             .onAppear { if !isCalm { withAnimation(.easeInOut(duration: 0.42).repeatForever(autoreverses: true)) { right = true } } }
             .accessibilityHidden(true)
     }

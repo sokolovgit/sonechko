@@ -6,15 +6,16 @@ import SwiftUI
 /// A portrait of a family member. Small ones are pictures that blink now and then, and big ones are alive.
 struct Face: View {
     @Environment(GameStore.self) private var store
-    let who: PersonID, mood: Mood, size: CGFloat
-    init(_ who: PersonID, _ mood: Mood, _ size: CGFloat) {
+    let who: PersonID, mood: Mood, size: CGFloat, occasion: Occasion
+    init(_ who: PersonID, _ mood: Mood, _ size: CGFloat, in occasion: Occasion = .home) {
         self.who = who
         self.mood = mood
         self.size = size
+        self.occasion = occasion
     }
 
     var body: some View {
-        let model = store.family.model(who)
+        let model = store.family.model(who, occasion)
         Group {
             if size >= 120 {
                 LiveFigure(model: model, crop: .bust, mood: mood, isPlayful: false)

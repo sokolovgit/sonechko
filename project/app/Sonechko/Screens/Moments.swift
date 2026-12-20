@@ -74,6 +74,8 @@ struct TitleView: View {
 struct TalkView: View {
     @Environment(GameStore.self) private var store
     let lines: [Line]
+    /// What everybody is wearing while they talk.
+    var occasion = Occasion.home
     let onDone: () -> Void
     @State private var index = 0
     @State private var letters = 0
@@ -86,7 +88,7 @@ struct TalkView: View {
                 if let who = line.who {
                     HStack(alignment: .bottom, spacing: 0) {
                         if isRight(who) { Spacer() }
-                        Face(who, Mood(rawValue: line.mood) ?? .calm, 150)
+                        Face(who, Mood(rawValue: line.mood) ?? .calm, 150, in: occasion)
                             .id("\(who)\(line.mood)")
                             .transition(.scale(scale: 0.86, anchor: .bottom).combined(with: .opacity))
                         if !isRight(who) { Spacer() }

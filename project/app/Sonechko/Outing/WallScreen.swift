@@ -14,6 +14,7 @@ struct WallScreen: View {
     @State private var hole = CGRect.zero
 
     private var isPosing: Bool { day.step == .goodbye }
+    private var isTalking: Bool { if case .talk = day.step { true } else { false } }
     /// The phones with a button below the screen. Everybody is a little smaller there, so there's still room for what they say.
     static func isSmall(_ height: CGFloat) -> Bool { height < 740 }
 
@@ -56,11 +57,11 @@ struct WallScreen: View {
                 WallInfo(day: day)
             }
             .padding(.bottom, isSmall ? 6 : -8)
-            .opacity(isPosing ? 0 : 1)
+            .opacity(isPosing || isTalking ? 0 : 1)
             Stage(day.pit, hotArea: day.step == .dig ? CGRect(x: 0, y: hole.minY - 108, width: 2000, height: hole.height + 108) : .zero).ignoresSafeArea().accessibilityHidden(true)
             if day.step == .dig, hole.width > 0 { Bubbles(day: day, ground: hole.minY).ignoresSafeArea().transition(.opacity) }
             switch day.step {
-            case .talk: TalkView(lines: day.talk) { day.finishTalk() }.id(day.talk.first?.text).transition(.opacity)
+            case .talk: TalkView(lines: day.talk, occasion: .out) { day.finishTalk() }.id(day.talk.first?.text).transition(.opacity)
             case let .find(id): FindView(day: day, id: id).id(id).ignoresSafeArea().transition(.opacity)
             case .goodbye: GoodbyeView(day: day, ground: hole.minY).transition(.opacity)
             default: EmptyView()
@@ -233,10 +234,12 @@ private struct FindsRow: View {
 
 /// A plank with the finds of this afternoon.
 private struct FindsShelf: View {
+    @Environment(GameStore.self) private var store
     let day: Afternoon
     var body: some View {
         let outing = day.outing, order = outing.visit.pits.flatMap(\.finds).map(\.id), hidden = outing.state.buried.map(\.id).sorted { order.firstIndex(of: $0)! < order.firstIndex(of: $1)! }
-        let size: CGFloat = outing.state.bag.count + hidden.count > 5 ? 33 : 40
+        // Seven of them still have to fit beside the buttons on a narrow phone.
+        let size: CGFloat = outing.state.bag.count + hidden.count <= 5 ? 40 : store.screenSize.width < 400 ? 30 : 33
         HStack(spacing: 2) {
             ForEach(outing.state.bag) { find in
                 Art(find.isClean ? find.sprite : .wall(.keepsake(find.id.rawValue, .dirty)), size).transition(.scale).accessibilityElement().accessibilityLabel(day.find(find.id).name)
