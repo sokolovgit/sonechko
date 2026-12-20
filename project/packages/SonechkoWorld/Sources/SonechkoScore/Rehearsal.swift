@@ -10,6 +10,8 @@ package struct Rehearsal {
     package private(set) var played: [String] = []
     package private(set) var sounds: [String] = []
     package private(set) var rests: [Double] = []
+    /// For every tune that began at the board, how much of it was up where merges play.
+    package private(set) var high: [Double] = []
     package private(set) var music = 0.0, seconds = 0.0
 
     package init(seed: UInt64, pace: Programme.Pace = .nowAndThen) {
@@ -27,7 +29,8 @@ package struct Rehearsal {
             case let .play(name, _):
                 if quiet > 0 { rests.append(quiet) }
                 quiet = 0
-                let length = min(Self.lengths[name]!, minutes * 60 - t)
+                let length = min(Self.lengths[name]!, minutes * 60 - t), recording = Music.recordings.first { $0.name == name }!
+                if scene.isAtBoard, !recording.tunes.isEmpty { high.append(recording.high) }
                 played.append(name)
                 music += length
                 t += length

@@ -10,8 +10,9 @@ public struct Recording: Equatable, Sendable {
     package let tunes: [String]
     /// Slower than the first form, or without a tune.
     let isSlow: Bool
-    /// Its tune stays below the notes that merges play.
-    package let staysLow: Bool
+    /// How much of its tune is up where merges play.
+    package let high: Double
+    var staysLow: Bool { high <= 0.2 }
 
     fileprivate init(_ theme: Theme, _ number: Int) {
         let form = theme.forms[number - 1]
@@ -21,7 +22,7 @@ public struct Recording: Equatable, Sendable {
         tunes = form.parts.compactMap(\.tune)
         isSlow = form.tempo < theme.forms[0].tempo
         let pitches = form.parts.flatMap { part in part.tune.map { Notation.tune(theme.tunes[$0]!).notes.map { $0.pitch + (part.lead?.octave ?? 0) * 12 } } ?? [] }
-        staysLow = pitches.filter { $0 >= Duet.ladder[0] }.count * 5 <= pitches.count
+        high = Double(pitches.filter { $0 >= Duet.ladder[0] }.count) / Double(max(1, pitches.count))
     }
 }
 

@@ -100,7 +100,7 @@ extension ScoreCheck {
 
     /// What she'd hear in one long session, and in the whole story, if she played at all kinds of hours.
     private mutating func rehearse() {
-        var often = 0, repeats = 0, share = (1.0, 0.0), long = 0
+        var often = 0, repeats = 0, share = (1.0, 0.0), long = 0, high: [Double] = []
         for seed in 1...6 as ClosedRange<UInt64> {
             for chapter in 0..<5 {
                 for hour in [9, 19, 23] {
@@ -111,14 +111,20 @@ extension ScoreCheck {
                     share = (min(share.0, her.share), max(share.1, her.share))
                 }
             }
-            for hours in [[10, 20, 15, 21, 12, 19], [9, 12, 16], [19, 20, 21], [22, 23]] { long = max(long, Rehearsal.tenHours(seed: seed, hours: hours).tunes.values.max() ?? 0) }
+            for hours in [[10, 20, 15, 21, 12, 19], [9, 12, 16], [19, 20, 21], [22, 23]] {
+                let her = Rehearsal.tenHours(seed: seed, hours: hours)
+                long = max(long, her.tunes.values.max() ?? 0)
+                high += her.high
+            }
         }
+        let above = high.reduce(0, +) / Double(high.count)
         notes.append("45 minutes: the same tune at most \(often) times, the same recording twice \(repeats) times, music \(Self.percent(share.0)) to \(Self.percent(share.1)) of the time")
-        notes.append("ten hours: the same tune at most \(long) times")
+        notes.append("ten hours: the same tune at most \(long) times, at the board \(Self.percent(above)) of it up where merges play")
         expect(often <= 3, "45 minutes: the same tune \(often) times")
         expect(repeats == 0, "45 minutes: a recording comes back")
         expect(share.0 >= 0.45 && share.1 <= 0.65, "45 minutes: music \(Self.percent(share.0)) to \(Self.percent(share.1)) of the time")
         expect(long <= 12, "ten hours: the same tune \(long) times")
+        expect(above <= 0.2, "at the board \(Self.percent(above)) of the tunes are up where merges play")
     }
 
     /// Merges over every recording and the quiet after it, as fast as she plays.

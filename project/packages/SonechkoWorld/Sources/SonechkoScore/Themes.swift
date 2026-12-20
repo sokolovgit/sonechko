@@ -194,7 +194,7 @@ public extension Theme {
         ]
     )
 
-    /// Lanterns in the trees and the whole street at one table. A hop up to the branch, and it swings there.
+    /// Lanterns in the trees and the whole street at one table. Two skips on one note, a hop up to the branch, and it swings there.
     internal static let garden = Theme(
         name: "garden", place: .chapter(4), metre: .sixEight, centre: 6,
         chords: [
@@ -205,10 +205,10 @@ public extension Theme {
             "hook": "G | G",
         ],
         tunes: [
-            "A": "G4:2 B4 E5:2 D5 | B4:5 - | A4:2 C5 F#5:2 E5 | D5:5 - | G5:3 E5:2 C5 | D5:2 B4 G4:3 | E5:2 D5 C5 B4 C5 | A4:5 - | G4:2 B4 E5:2 D5 | G5:3 D5:2 E5 | C5:5 - | A4:2 C5 E5:3 | D5:3 B4:2 G4 | A4:2 C5 B4 A4 F#4 | G4:5 - | -:6",
-            "A2": "E4:2 G4 C5:2 B4 | G4:5 - | F#4:2 A4 D5:2 C5 | B4:5 - | B4:2 D5 G5:2 F#5 | E5:3 C5:3 | A4 B4 C5 E5:2 C5 | D5:5 - | E5:3 D5:2 B4 | D5:5 - | C5 B4 A4 G4:3 | A4:5 - | G4 A4 B4 C5:2 E5 | D5:2 B4 A4:3 | G4:5 - | -:6",
-            "B": "E5:5 D5 | B4:5 - | G4 A4 B4 D5:3 | C5:5 - | E5:5 G5 | F#5:3 D5:3 | C5:3 A4:2 G4 | A4:5 - | G5:5 E5 | D5:3 B4:3 | A4:2 B4 C5:2 E5 | D5:5 - | C5 D5 C5 E5:2 C5 | A4:2 C5 F#4:3 | G4:5 - | -:6",
-            "hook": "G4:2 B4 E5:2 D5 | G5:6",
+            "A": "G4 G4 B4 E5:2 D5 | B4:5 - | A4 A4 C5 F#5:2 E5 | D5:5 - | G5:3 E5:2 C5 | D5:2 B4 G4:3 | E5:2 D5 C5 B4 C5 | A4:5 - | G4 G4 B4 E5:2 D5 | G5:3 D5:2 E5 | C5:5 - | A4:2 C5 E5:3 | D5:3 B4:2 G4 | A4:2 C5 B4 A4 F#4 | G4:5 - | -:6",
+            "A2": "E4 E4 G4 C5:2 B4 | G4:5 - | F#4 F#4 A4 D5:2 C5 | B4:5 - | B4 B4 D5 G5:2 F#5 | E5:3 C5:3 | A4:2 C5 E5:2 C5 | D5:5 - | E5:3 D5:2 B4 | D5:5 - | C5 B4 A4 G4:3 | A4:5 - | G4:2 B4 C5:2 E5 | D5:2 B4 A4:3 | G4:5 - | -:6",
+            "B": "E5:5 D5 | B4:5 - | G4 A4 B4 D5:3 | C5:5 - | E5:5 G5 | F#5:3 D5:3 | C5:3 A4:2 G4 | A4:5 - | G5:5 E5 | D5:3 B4:3 | A4:2 B4 C5:2 E5 | D5:5 - | E5:3 C5:2 B4 | A4:2 C5 F#4:3 | G4:5 - | -:6",
+            "hook": "G4 G4 B4 E5:2 D5 | G5:6",
         ],
         figures: [
             "lilt": Figure(.bandura, ["0 2 3 1 3 2", "0 2 3 1 . 2", "0 . 2 1 . 3", "0 2 . 1 . 2"], gain: 0.4, pan: -0.1),
