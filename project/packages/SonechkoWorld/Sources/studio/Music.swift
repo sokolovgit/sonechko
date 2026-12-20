@@ -8,8 +8,16 @@ import SonechkoScore
 /// Renders recordings side by side and writes each as .m4a with its lead sheet next to it.
 func renderMusic(to path: String, only names: [String]) {
     let folder = URL(fileURLWithPath: path), start = Date()
-    if names.isEmpty { try? FileManager.default.removeItem(at: folder) }
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    if names.isEmpty {
+        // Recordings that don't exist any more would still end up in the app. Ours have a sheet next to them, all but the first three.
+        for file in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where file.pathExtension == "m4a" {
+            let sheet = file.deletingPathExtension().appendingPathExtension("json")
+            guard ["home.m4a", "board.m4a", "evening.m4a"].contains(file.lastPathComponent) || FileManager.default.fileExists(atPath: sheet.path) else { continue }
+            try? FileManager.default.removeItem(at: file)
+            try? FileManager.default.removeItem(at: sheet)
+        }
+    }
     let jobs = Theme.all.flatMap { theme in theme.forms.indices.map { (theme, $0 + 1) } }.filter { theme, form in names.isEmpty || names.contains { "\(theme.name)-\(form)".hasPrefix($0) } }
     let lock = NSLock()
     nonisolated(unsafe) var next = 0
