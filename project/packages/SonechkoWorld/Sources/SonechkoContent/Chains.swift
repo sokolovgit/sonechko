@@ -181,7 +181,7 @@ enum Chains {
                  names: [("Little oven", "Burns the left side."), ("Brick oven", "Burns neither side."), ("Baker's oven", "Up before everyone."), ("Big baker's oven", "The street knows."), ("Village oven", "People bring bowls.")],
                  makes: "bake"),
         producer("can", "Watering can",
-                 parts: [("Raindrop", "Free of charge."), ("Puddle", "Jump."), ("Tin bucket", "Sings when it rains.")],
+                 parts: [("Rain cloud", "Free of charge."), ("Puddle", "Jump."), ("Tin bucket", "Sings when it rains.")],
                  names: [("Watering can", "Aims for the roots, hits the socks."), ("Painted can", "Has daisies on it."), ("Potting bench", "Earth everywhere."), ("Cold frame", "A very small greenhouse."), ("Greenhouse", "Weather included.")],
                  makes: "green", and: "bloom"),
         producer("trunk", "Old trunk",
