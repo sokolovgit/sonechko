@@ -236,8 +236,11 @@ struct FinaleView: View {
     @Environment(GameStore.self) private var store
     let chapter: Int
     @State private var showsPicture = false
+    /// Covers the moment when the light changes.
+    @State private var curtain = 1.0
     var body: some View {
         ZStack {
+            Color.linen.opacity(curtain).ignoresSafeArea()
             if showsPicture {
                 Color.black.opacity(0.4).ignoresSafeArea()
                 VStack(spacing: 18) {
@@ -262,7 +265,11 @@ struct FinaleView: View {
         .onAppear {
             store.remoteControl = { _ in showsPicture = true }
             store.home.focus(on: chapter)
-            store.home.gather(in: chapter)
+            store.after(0.05) {
+                store.home.relight(chapter == 2 ? .night : .evening)
+                store.home.gather(in: chapter)
+                withAnimation(.easeOut(duration: 0.9)) { curtain = 0 }
+            }
         }
     }
 }

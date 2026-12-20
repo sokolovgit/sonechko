@@ -50,7 +50,7 @@ case "speed":
     time("person frames", (0..<10).map { (.person(PersonLook(), .walk, $0), 111) })
     time("furniture", Furnishing.all.map { (.furniture($0.project, style: 0, 0), $0.size.width) })
     time("rooms", (0..<4).map { (.room($0, wall: 0, floor: 0, .winter, .day), 400) })
-    time("outside", [(.outdoors(.winter, .day), 700), (.house(stage: 4, .winter), 490)])
+    time("outside", [(.outdoors(.winter, .day, garden: true), 700), (.house(stage: 4, .winter), 490)])
 case "icon":
     // studio icon OUT.png
     let sprite = Sprite.ornament(.appIcon)

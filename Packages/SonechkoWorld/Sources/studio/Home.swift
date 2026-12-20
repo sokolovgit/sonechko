@@ -44,7 +44,7 @@ func writeHome(_ what: String, done: Int, style: Int, to path: String) {
     if what == "all" {
         let f = CGRect(x: -300, y: -820, width: 1400, height: 1760)
         image = Raster.image(f.size, scale: 0.9) { c in
-            place(c, .outdoors(.winter, .day), 0, 30)
+            place(c, .outdoors(.winter, .day, garden: true), 0, 30)
             c.translateBy(x: -f.minX, y: -f.minY)
             place(c, .house(stage: 4, .winter), Place.houseFrame.minX, Place.houseFrame.minY)
             for r in 0..<5 { let o = Place.origin(r); c.saveGState(); c.translateBy(x: o.x, y: o.y); furnished(c, r); c.restoreGState() }
@@ -53,7 +53,7 @@ func writeHome(_ what: String, done: Int, style: Int, to path: String) {
     } else if what.hasPrefix("stage") {
         let stage = Int(what.dropFirst(5)) ?? 0, f = CGRect(x: -300, y: -820, width: 1400, height: 1760)
         image = Raster.image(f.size, scale: 0.6) { c in
-            place(c, .outdoors(Season.allCases[stage % 4], Daylight.allCases[stage % 3]), 0, 30)
+            place(c, .outdoors(Season.allCases[stage % 4], Daylight.allCases[stage % 3], garden: stage == 4), 0, 30)
             c.translateBy(x: -f.minX, y: -f.minY)
             place(c, .house(stage: stage, Season.allCases[stage % 4]), Place.houseFrame.minX, Place.houseFrame.minY)
             for r in 0...min(stage, 3) { let o = Place.origin(r); c.saveGState(); c.translateBy(x: o.x, y: o.y); furnished(c, r); c.restoreGState() }

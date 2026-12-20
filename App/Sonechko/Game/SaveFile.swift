@@ -6,7 +6,6 @@ struct Settings: Codable, Equatable {
     var effects = 0.8
     var music = 0.5
     var haptics = 1.0
-    var reducedMotion = false
 }
 
 /// What the story has already shown.

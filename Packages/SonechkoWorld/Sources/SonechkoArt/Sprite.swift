@@ -13,7 +13,7 @@ public enum Sprite: Hashable, Sendable {
     case room(Int, wall: Int, floor: Int, Season, Daylight)
     case shabby(Int, stage: Int)
     case garden(Season, Daylight, stage: Int)
-    case house(stage: Int, Season), beams(stage: Int), outdoors(Season, Daylight)
+    case house(stage: Int, Season), beams(stage: Int), outdoors(Season, Daylight, garden: Bool)
     case icon(Icon), ornament(Ornament)
     case cover(Int), tissue, mat(ready: Bool), bubble
     /// Wings open from 0 to 10, frame 0 ..< 8.
@@ -60,7 +60,7 @@ public enum Sprite: Hashable, Sendable {
         case let .garden(season, light, stage): pen.garden(season: season, light: light, stage: stage)
         case let .house(stage, season): pen.weight = 2.4; pen.house(stage: stage, season: season)
         case let .beams(stage): pen.weight = 2.2; pen.beams(stage: stage)
-        case let .outdoors(season, light): pen.weight = 2.6; pen.outdoors(season: season, light: light)
+        case let .outdoors(season, light, garden): pen.weight = 2.6; pen.outdoors(season: season, light: light, garden: garden)
         case let .icon(i): pen.icon(i)
         case let .ornament(o): pen.ornament(o)
         case .tissue: pen.tissue()

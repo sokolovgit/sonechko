@@ -83,6 +83,22 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
 
     nonisolated func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool { true }
 
+    /// The story can ask for its own time of day. Otherwise it follows the clock, except that the very first look is in daylight.
+    private var storyLight: Daylight?
+    private var rightLight: Daylight { storyLight ?? (store.state.placed.isEmpty && stage == 0 ? .day : Self.currentLight(store.now)) }
+
+    /// Repaints the house if the time of day has changed.
+    func relight(_ story: Daylight? = nil) {
+        storyLight = story
+        guard builtStage >= 0, rightLight != light else { return }
+        light = rightLight
+        buildOutside()
+        for room in 0...min(builtStage, 4) { buildRoom(room) }
+        for node in furniture.values { node.removeFromParent() }
+        furniture = [:]
+        refreshProjects()
+    }
+
     private static func currentLight(_ date: Date) -> Daylight {
         switch Calendar.current.component(.hour, from: date) {
         case 7..<17: .day
@@ -110,7 +126,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         preview = nil
         pending = nil
         // The very first look is always in daylight.
-        light = store.state.placed.isEmpty && stage == 0 ? .day : Self.currentLight(store.now)
+        light = rightLight
         builtStage = stage
         buildOutside()
         for room in 0...min(stage, 4) { buildRoom(room) }
@@ -122,7 +138,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     private func buildOutside() {
         outside.forEach { $0.removeFromParent() }
         outside = []
-        let back = SKSpriteNode(texture: SKTexture(cgImage: store.art.cgImage(.outdoors(season, light), 600, keep: false)!), size: CGSize(width: 2100, height: 2550))
+        let back = SKSpriteNode(texture: SKTexture(cgImage: store.art.cgImage(.outdoors(season, light, garden: stage == 4), 600, keep: false)!), size: CGSize(width: 2100, height: 2550))
         back.position = CGPoint(x: 400, y: 60)
         back.zPosition = -100
         let frame = Place.houseFrame
@@ -555,7 +571,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     func chapterChanged() {
         guard builtStage >= 0, stage > builtStage else { return }
         builtStage = stage
-        light = Self.currentLight(store.now)
+        light = rightLight
         moveEye(to: overviewCentre, scale: overviewScale, duration: 1)
         store.after(0.9) { [self] in
             buildOutside()
@@ -654,6 +670,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     }
 
     private func shakeEye(_ amount: CGFloat) {
+        guard !UIAccessibility.isReduceMotionEnabled else { return }
         let steps = (0..<5).map { i -> SKAction in let k = amount * CGFloat(5 - i) / 5; return .moveBy(x: .random(in: -k...k), y: .random(in: -k...k), duration: 0.03) }
         world.run(.sequence(steps + [.move(to: .zero, duration: 0.03)]), withKey: "shake")
     }

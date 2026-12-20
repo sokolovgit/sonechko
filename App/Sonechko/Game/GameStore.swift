@@ -144,6 +144,7 @@ final class GameStore: BoardHost {
             haptics.start()
             sound.start()
             send(.tick)
+            if moment == nil || moment == .title { home.relight() }
             if screen == .board { send(.resumeLucky) }
         } else {
             send(.pauseLucky)
@@ -311,6 +312,7 @@ final class GameStore: BoardHost {
             progress.pictures[i] = now
             moments.insert(.note(i), at: 0)
         case .note:
+            home.relight()
             if engine.chapterDone, book.chapters.indices.contains(state.chapter + 1) {
                 send(.startNextChapter)
                 isShowtime = true

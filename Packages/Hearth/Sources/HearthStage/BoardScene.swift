@@ -760,6 +760,7 @@ extension BoardScene {
     }
 
     func shake(_ amount: CGFloat) {
+        guard !UIAccessibility.isReduceMotionEnabled else { return }
         board.removeAction(forKey: "shake")
         board.position = .zero
         let steps = (0..<5).map { i -> SKAction in
