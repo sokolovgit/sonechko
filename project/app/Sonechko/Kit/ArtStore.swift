@@ -54,6 +54,7 @@ final class ArtStore: BoardArt {
     func texture(_ picture: BoardPicture, _ points: CGFloat) -> SKTexture {
         switch picture {
         case let .item(id, boil): texture(Sprite.item(id.rawValue), points, boil: boil)
+        case let .resting(id): texture(Sprite.resting(id.rawValue), points)
         case let .cover(v): texture(Sprite.cover(v), points)
         case .tissue: texture(Sprite.tissue, points)
         case let .mat(id, ready): texture(Sprite.mat(id.rawValue, ready: ready), points)
