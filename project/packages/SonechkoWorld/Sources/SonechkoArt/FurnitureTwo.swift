@@ -3,7 +3,7 @@ import HearthInk
 
 extension Furnishing {
     /// How many shapes each piece comes in. Pieces that aren't listed have one.
-    static let drawingsTwo: [String: Int] = ["herbs": 4, "pendant": 4, "sink": 3, "cooker": 3, "dresser": 3, "larder": 3, "catbed": 4, "teacorner": 3, "ktable": 4]
+    static let drawingsTwo: [String: Int] = ["herbs": 4, "pendant": 4, "sink": 4, "cooker": 3, "dresser": 4, "larder": 3, "catbed": 4, "teacorner": 3, "ktable": 4]
 }
 
 extension Pen {
@@ -119,7 +119,19 @@ extension Pen {
             tube([(53, 38), (53, 17), (59, 8), (69, 9), (71, 20)], 5, Hue.brass, line: 0.9); for x in [42, 64] as [CGFloat] { tube([(x, 37), (x, 31)], 3.4, Hue.brass, line: 0.7); shape(box(x - 6, 27, 12, 5, 2), Hue.white, shade: 0, line: 0.8) }
             shape(oval(13, 37, 9, 3), Hue.cream, shade: 0, line: 0.7); shape(box(7, 30, 12, 6.5, 3), d.paint.light, shade: 0.1, line: 0.8)
             prop(0) { for i in 0..<3 { shape(oval(102 + CGFloat(i) * 3, 33 - CGFloat(i) * 5, 14, 4.4), [Hue.cream, d.paint, Hue.cream][i], shade: 0, line: 0.7) } }
-        case ("sink", 2): // a washstand with a tiled back, open below
+        case ("sink", 2): // a bathtub, because the plates work hard too
+            tube([(66, 50), (66, 4), (60, -5), (50, -4), (46, 2)], 4, Hue.brass, line: 0.8); shape(blob([(38, 8), (41, 2), (51, 2), (54, 8)], tension: 0.5), Hue.brass, shade: 0.1, line: 0.8)
+            for (a, b) in [(41, 18), (46, 24), (51, 19), (43, 28), (50, 31)] as [(CGFloat, CGFloat)] { line([(a, b - 6), (a, b)], 0.8, Hue.sky.shade) }
+            shape(oval(66, 22, 4.4, 4.4), Hue.white, shade: 0.06, line: 0.8); line([(63.6, 22), (68.4, 22)], 0.5); line([(66, 19.6), (66, 24.4)], 0.5)
+            sides { m in tube([(m(30), 96), (m(20), 104), (m(23), 114)], 7, Hue.brass.shade); shape(oval(m(22), 117, 7, 4.4), Hue.brass, shade: 0.12, line: 0.8) }
+            for (x, t) in [(56, Hue.cream), (66, d.paint.light)] as [(CGFloat, Tone)] { shape(oval(x, 39, 11, 11), t, shade: 0.06, line: 0.8); outline(oval(x, 39, 7, 7), 0.5) }
+            shape(blob([(20, 42), (15, 32), (22, 33), (26, 29), (25, 22), (32, 18), (38, 22), (37, 29), (41, 35), (39, 42)], tension: 0.6), Hue.sunshine, shade: 0.12, line: 0.9); shape(blob([(37, 22.6), (44.5, 25), (37, 28)], tension: 0.4), Hue.apricot, shade: 0, line: 0.7); dot(33.4, 23.4, 1.3)
+            for (x, y, r) in [(16, 42, 7), (27, 43, 8), (39, 43, 7), (50, 44, 8), (61, 43, 7), (72, 44, 8), (82, 44, 6)] as [(CGFloat, CGFloat, CGFloat)] { shape(oval(x, y, r, r * 0.8), Hue.white, shade: 0.1, line: 0.7) }
+            shape(blob([(5, 34), (30, 47), (w / 2, 49), (w - 6, 48), (w - 9, 68), (w - 19, 88), (w - 38, 99), (w / 2, 101), (38, 99), (19, 88), (9, 64)], tension: 0.45), d.paint)
+            line([(w - 20, 48), (w - 19, 58), (w - 24, 66)], 0.9, Hue.brass.shade); shape(oval(w - 24, 69, 4, 3.4), Hue.iron, shade: 0.12, line: 0.8)
+            tube([(2, 31), (10, 38), (28, 46), (50, 47.5), (w - 5, 47.5)], 6, Hue.white, line: 0.9); wood(box(82, 38, w - 83, 6.5, 2), Hue.bark, grain: 1)
+            prop(0) { for i in 0..<3 { shape(oval(102 + CGFloat(i) * 3, 33 - CGFloat(i) * 5, 14, 4.4), [Hue.cream, d.paint, Hue.cream][i], shade: 0, line: 0.7) } }
+        case ("sink", 3): // a washstand with a tiled back, open below
             let back = blob([(4, 44), (4, 14), (14, 5), (40, 4), (w / 2, -7), (w - 40, 4), (w - 14, 5), (w - 4, 14), (w - 4, 44)], tension: 0.45)
             wood(back, d.paint, grain: 0)
             let tiles = blob([(11, 44), (11, 18), (18, 11), (42, 10), (w / 2, 0), (w - 42, 10), (w - 18, 11), (w - 11, 18), (w - 11, 44)], tension: 0.45)
@@ -203,7 +215,27 @@ extension Pen {
                 shape(box(x, 126, 33, 33, 3), d.paint.light, shade: 0.08, line: 0.8); outline(blob([(x + 6, 154), (x + 6, 139), (x + 16.5, 131), (x + 27, 139), (x + 27, 154)], tension: 0.4), 0.6, d.paint.deep); dot(x == 7 ? 36 : 48, 144, 2, Hue.brass)
             }
             wood(box(-1, 95, w + 2, 8, 3), wd, grain: 0)
-        case ("dresser", 2): // an open plate rack with carved sides, on a painted chest
+        case ("dresser", 2): // a hook for every cup, and a drawer for everything else
+            for x in [8, w - 18] as [CGFloat] { wood(box(x, h - 12, 10, 11, 2), wd.shade, grain: 0) }
+            wood(box(4, 10, w - 8, 88, 3), d.paint, grain: 0); for x in [24, 42, 60] as [CGFloat] { line([(x, 15), (x, 94)], 0.5, d.paint.deep) }; wood(box(0, 5, w, 8, 3), wd, grain: 0)
+            for (r, y) in ([19, 46] as [CGFloat]).enumerated() {
+                wood(box(8, y, w - 16, 4.5, 1.5), wd, grain: 0)
+                for k in 0..<4 {
+                    let x = 16 + CGFloat(k) * 17.6
+                    line([(x, y + 3), (x + 1.6, y + 7)], 1, Hue.brass.shade)
+                    rotated(-14, x, y + 6) {
+                        outline(oval(x + 1.4, y + 9, 3.2, 3.2), 1.3, Hue.cream.shade); outline(oval(x + 1.4, y + 9, 4.3, 4.3), 0.4)
+                        shape(blob([(x - 6, y + 11), (x + 5, y + 12), (x + 7, y + 17), (x + 5, y + 22), (x - 6, y + 23)], tension: 0.35), Hue.cream, shade: 0.1, line: 0.8) { paint(box(x - 1, y + 9, 2.8, 16, 0), [Hue.rose, Hue.sky, Hue.honey][(r + k) % 3]) }
+                        shape(oval(x - 6, y + 17, 2.4, 6), Hue.oat, shade: 0, line: 0.7)
+                    }
+                }
+            }
+            prop(2) { moved(12, 74.5, scale: 0.24) { clayItem(6) } }; prop(3) { moved(44, 73.5, scale: 0.24) { clayItem(5) } }
+            wood(box(2, 100, w - 4, 67, 3), wd.shade, grain: 0); wood(box(-1, 95, w + 2, 8, 3), wd, grain: 0)
+            func drawer(_ x: CGFloat, _ y: CGFloat, _ a: CGFloat, _ b: CGFloat, _ t: Tone) { shape(box(x, y, a, b, 2), t, shade: 0.1, line: 0.8); shape(oval(x + a / 2, y + b / 2, 2.2, 2.2), Hue.brass, shade: 0, line: 0.6) }
+            for r in 0..<4 { for c in 0..<3 { drawer(6 + CGFloat(c) * 24.4, 106 + CGFloat(r) * 14.8, 23, 13, [d.paint, wd.light, d.paint.light, Hue.cream][(r * 3 + c * 2) % 4]) } }
+            cloth(blob([(60, 125), (62, 118), (70, 116), (76, 119), (77, 125)], tension: 0.6), .honey, scale: 0.5, shade: 0, line: 0.7); drawer(53.2, 122.5, 26, 15, d.paint)
+        case ("dresser", 3): // an open plate rack with carved sides, on a painted chest
             for y in [38, 67] as [CGFloat] { wood(box(5, y, w - 10, 4.5, 1.5), wd, grain: 0) }
             for (i, x) in ([20, 42, 64] as [CGFloat]).enumerated() { shape(oval(x, 27, 11.5, 11.5), Hue.white, shade: 0.06); outline(oval(x, 27, 9, 9), 1.9, d.paint); flower(x, 27, 5, [Hue.rose, d.paint, Hue.honey][i], petals: 5); cup(x - 1, 66.5, 0.3, Hue.cream, [Hue.honey, Hue.rose, Hue.sky][i]) }
             sides { m in wood(blob([(m(3), 8), (m(10), 8), (m(12), 20), (m(7), 29), (m(12), 40), (m(8), 54), (m(13), 68), (m(9), 80), (m(14), 98), (m(1), 98), (m(1), 60), (m(0), 30)], tension: 0.5), wd.light, grain: 0); for y in [18, 47, 72] as [CGFloat] { dot(m(5.5), y, 1.4, wd.deep) } }

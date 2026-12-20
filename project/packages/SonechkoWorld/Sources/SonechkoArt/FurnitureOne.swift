@@ -352,7 +352,7 @@ extension Pen {
         case ("bed+", _):
             cloth(blob([(74, 74), (w - 24, 70), (w - 12, 82), (w - 10, h - 22), (w - 40, h - 16), (78, h - 18), (66, h - 34)], tension: 0.4), fab, scale: 1.3)
             shape(blob([(74, 74), (94, 72), (92, h - 18), (72, h - 24), (64, h - 38)], tension: 0.4), d.trim, shade: 0.06)
-        case ("armchair", 1): // a wooden frame with loose cushions
+        case ("armchair", 1): // a wooden frame with loose cushions, and a stool for feet or a cat
             for x in [17, w - 25] as [CGFloat] { wood(box(x, 10, 8, h - 20, 2), wd.shade, grain: 0) }; for x in [33, 47, 61, 75] as [CGFloat] { wood(box(x, 10, 7, 70, 2), wd, grain: 0) }
             wood(blob([(11, 15), (16, 5), (w / 2, -4), (w - 16, 5), (w - 11, 15), (w / 2, 10)], tension: 0.5), wd, grain: 0)
             cloth(box(26, 22, w - 52, 52, 13), fab, scale: 1.3); for x in [38, w - 38] as [CGFloat] { for s in [-1, 1] as [CGFloat] { shape(blob([(x, 20), (x + s * 9, 15), (x + s * 9, 25)], tension: 0.6), d.trim, shade: 0, line: 0.7) }; dot(x, 20, 2, d.trim.deep) }
@@ -360,6 +360,7 @@ extension Pen {
             cloth(box(15, h - 60, w - 30, 25, 10), fab, scale: 1.3); line([(22, h - 48), (w / 2, h - 46), (w - 22, h - 48)], 0.6, fab.base.deep)
             sides { m in wood(blob([(m(4), h - 64), (m(14), h - 64), (m(12), h - 2), (m(6), h - 2)], tension: 0.1), wd, grain: 0); wood(blob([(m(-2), h - 66), (m(2), h - 73), (m(20), h - 77), (m(28), h - 72), (m(26), h - 66), (m(8), h - 62)], tension: 0.5), wd.light, grain: 0) }
             shape(blob([(w - 23, h - 76), (w - 7, h - 76), (w + 1, h - 70), (w + 1, h - 40), (w - 20, h - 38)], tension: 0.3), d.trim, shade: 0.12); for y in [60, 68, 76] as [CGFloat] { line([(w - 21, y), (w, y)], 1.3, fab.base) }; for k in 0..<5 { line([(w - 18 + CGFloat(k) * 4.4, h - 39), (w - 18.5 + CGFloat(k) * 4.6, h - 33)], 0.9, d.trim.deep) }
+            for x in [33, w - 40] as [CGFloat] { wood(box(x, h - 14, 7, 13, 2), wd, grain: 0) }; cloth(box(28, h - 27, w - 56, 16, 7), fab, scale: 1.3); line([(34, h - 16), (w / 2, h - 15), (w - 34, h - 16)], 0.6, fab.base.deep)
         case ("armchair", 2): // a basket to curl up in
             func egg(_ k: CGFloat) -> CGPath { blob([(0, -57), (28, -50), (48, -28), (56, 2), (50, 32), (31, 52), (0, 57), (-31, 52), (-50, 32), (-56, 2), (-48, -28), (-28, -50)].map { (w / 2 + $0.0 * k, 53 + $0.1 * k) }) }
             wood(blob([(w / 2 - 13, h - 24), (w / 2 + 13, h - 24), (w / 2 + 34, h - 8), (w / 2 + 30, h - 2), (w / 2 - 30, h - 2), (w / 2 - 34, h - 8)], tension: 0.35), wd.shade, grain: 0)
