@@ -1,5 +1,6 @@
 import Foundation
 import HearthCore
+import HearthDiary
 
 /// Plays like a sensible person: short sessions, a few a day, going for projects first.
 public struct Player {
@@ -37,6 +38,9 @@ public struct Player {
     private var taps = 0
     public private(set) var counts: [String: Int] = [:]
     public var trace = false
+    /// Every move with its time, if `keepsDiary` is on.
+    public private(set) var diary: [Entry] = []
+    public var keepsDiary = false
 
     public init(book: Rulebook, seed: UInt64, habits: Habits = Habits()) {
         self.habits = habits
@@ -52,6 +56,7 @@ public struct Player {
         now.addTimeInterval(seconds)
         played += seconds
         if trace { counts[String(describing: action).prefix { $0 != "(" }.description, default: 0] += 1 }
+        if keepsDiary { diary.append(Entry(now, .move(action))) }
         let log = engine.perform(action, at: now)
         for h in log {
             switch h {

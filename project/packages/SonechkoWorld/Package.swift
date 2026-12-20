@@ -19,9 +19,12 @@ let package = Package(
         .executableTarget(name: "studio", dependencies: [
             "SonechkoContent", "SonechkoArt", "SonechkoScore", "SonechkoSave",
             .product(name: "HearthCore", package: "Hearth"), .product(name: "HearthInk", package: "Hearth"),
-            .product(name: "HearthLab", package: "Hearth"), .product(name: "HearthSound", package: "Hearth"),
+            .product(name: "HearthDiary", package: "Hearth"), .product(name: "HearthLab", package: "Hearth"), .product(name: "HearthSound", package: "Hearth"),
         ]),
-        .testTarget(name: "SonechkoContentTests", dependencies: ["SonechkoArt", "SonechkoContent", .product(name: "HearthCore", package: "Hearth"), .product(name: "HearthLab", package: "Hearth")]),
+        .testTarget(name: "SonechkoContentTests", dependencies: [
+            "SonechkoArt", "SonechkoContent",
+            .product(name: "HearthCore", package: "Hearth"), .product(name: "HearthDiary", package: "Hearth"), .product(name: "HearthLab", package: "Hearth"),
+        ]),
         .testTarget(name: "SonechkoSaveTests", dependencies: ["SonechkoSave", .product(name: "HearthCore", package: "Hearth")], resources: [.copy("Saves")]),
     ]
 )

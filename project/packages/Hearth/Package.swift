@@ -8,6 +8,7 @@ let package = Package(
         .library(name: "HearthCore", targets: ["HearthCore"]),
         .library(name: "HearthInk", targets: ["HearthInk"]),
         .library(name: "HearthSound", targets: ["HearthSound"]),
+        .library(name: "HearthDiary", targets: ["HearthDiary"]),
         .library(name: "HearthLab", targets: ["HearthLab"]),
         .library(name: "HearthStage", targets: ["HearthStage"]),
     ],
@@ -15,8 +16,10 @@ let package = Package(
         .target(name: "HearthCore"),
         .target(name: "HearthInk"),
         .target(name: "HearthSound"),
-        .target(name: "HearthLab", dependencies: ["HearthCore"]),
+        .target(name: "HearthDiary", dependencies: ["HearthCore"]),
+        .target(name: "HearthLab", dependencies: ["HearthCore", "HearthDiary"]),
         .target(name: "HearthStage", dependencies: ["HearthCore", "HearthInk"], swiftSettings: [.defaultIsolation(MainActor.self)]),
         .testTarget(name: "HearthCoreTests", dependencies: ["HearthCore"]),
+        .testTarget(name: "HearthDiaryTests", dependencies: ["HearthCore", "HearthDiary"]),
     ]
 )

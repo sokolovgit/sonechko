@@ -152,6 +152,7 @@ struct Sheet<Content: View>: View {
                     if let icon { Art(icon, 34) }
                     Text(title).font(.ui(23, 800)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.6)
                     Spacer()
+                    if store.remark == nil { RemarkButton() }
                     IconButton(icon: .cross, label: "Close", size: 44, fill: .linen, cue: .close, action: close)
                 }
                 .padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 8)

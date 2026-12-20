@@ -6,8 +6,9 @@ public struct GameSettings: Codable, Equatable, Sendable {
     public var effects = 0.8
     public var music = 0.5
     public var haptics = 1.0
-    /// Whether the play diary is kept.
+    /// Whether the play diary is kept, and whether the button for writing notes into it shows. Both start switched off from 1.0.0.
     public var diary = true
+    public var pencil = true
     public init() {}
 }
 

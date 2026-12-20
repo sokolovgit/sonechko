@@ -81,6 +81,8 @@ case "music":
         let rms = sqrt(mix.left.reduce(0) { $0 + $1 * $1 } / Float(mix.left.count))
         print("\(name): \(mix.left.count / 44100) s, average level \(String(format: "%.3f", rms))")
     }
+case "diary": readDiary(Array(arguments.dropFirst()))
+case "replay": replay(arguments[1], at: arguments[2], to: arguments[3])
 case "trace":
     var player = Player(book: World.book, seed: 17)
     player.trace = true
@@ -98,6 +100,8 @@ default:
       sounds          length and loudness of every sound effect
       speed           how long drawing takes
       trace           one bot game, move by move
+      diary FILES     what happened in recorded sessions; takes files or folders
+      replay FILE MINUTES:SECONDS OUT   the board as it was at that moment
     """)
 }
 

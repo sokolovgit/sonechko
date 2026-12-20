@@ -31,6 +31,7 @@ struct ShopSheet: View {
                 .scrollIndicators(.hidden)
             }
             .onAppear { store.remoteControl = { tab = Int($0.last ?? "") ?? 0 } }
+            .onChange(of: tab) { store.diary.event("open", ["market", "hugs", "decor"][tab]) }
         }
     }
 }
@@ -266,6 +267,16 @@ struct SettingsSheet: View {
                 slider(.note, "Music", $store.settings.music)
                 slider(.speaker, "Sounds", $store.settings.effects)
                 slider(.buzz, "Vibration", $store.settings.haptics)
+                VStack(alignment: .leading, spacing: 8) {
+                    toggle("Play diary", $store.settings.diary)
+                    Text("Remembers which moves were made and when, so the game can get better. Never names. It stays on this phone unless you share it.").font(.ui(12.5, 500)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
+                    toggle("Note button", $store.settings.pencil)
+                    ShareLink(item: DiaryArchive(), preview: SharePreview("Sonechko diary")) {
+                        Text("Share the diary").font(.ui(14, 700)).foregroundStyle(Color.ink).padding(.horizontal, 12).frame(minHeight: 40).paper(.paper, radius: 12, weight: 1.4, lift: 2)
+                    }
+                    .buttonStyle(Squish())
+                }
+                .padding(14).paper(.linen, radius: 18, weight: 1.4, lift: 0)
                 InkButton(title: "Change the family", icon: .people, kind: .warm, size: 17) { store.sheet = .family }
                 if asking {
                     VStack(spacing: 10) {
@@ -283,6 +294,10 @@ struct SettingsSheet: View {
             }
             .padding(.horizontal, 22).padding(.bottom, 26)
         }
+    }
+
+    private func toggle(_ title: String, _ value: Binding<Bool>) -> some View {
+        Toggle(isOn: value) { Text(title).font(.ui(17, 700)).foregroundStyle(Color.ink) }.tint(Color(Hue.leaf))
     }
 
     private func slider(_ icon: Icon, _ title: String, _ value: Binding<Double>) -> some View {

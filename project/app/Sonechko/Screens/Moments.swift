@@ -74,7 +74,10 @@ struct TalkView: View {
                     .font(line.who == nil ? .note(25) : .ui(20, 600)).foregroundStyle(Color.ink)
                     .frame(maxWidth: .infinity, minHeight: 54, alignment: .topLeading)
                     HStack {
-                        Button("Skip") { onDone() }.font(.ui(14, 600)).foregroundStyle(Color.soft).frame(minWidth: 44, minHeight: 30, alignment: .leading)
+                        Button("Skip") {
+                            store.diary.event("skip", "\(lines.count - index) lines")
+                            onDone()
+                        }.font(.ui(14, 600)).foregroundStyle(Color.soft).frame(minWidth: 44, minHeight: 30, alignment: .leading)
                         Spacer()
                         Art(.next, 18).modifier(Bob(on: true))
                     }

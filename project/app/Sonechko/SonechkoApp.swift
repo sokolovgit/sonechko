@@ -37,6 +37,7 @@ struct RootView: View {
             }
             SheetLayer()
             MomentLayer()
+            if let remark = store.remark { RemarkSheet(remark: remark) }
             ToastLayer()
             Stage(store.fx, hotArea: .zero).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
         }

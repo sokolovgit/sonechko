@@ -4,6 +4,11 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 
 ## [Unreleased]
 
+### Added
+
+- A play diary that remembers every move, so the next versions can rest on how the game is really played. It stays on the phone, and Settings has a switch and a share button.
+- A pencil button for writing a note at the moment something is annoying, confusing or lovely. It keeps a picture of the screen.
+
 ### Changed
 
 - Updates keep the game she already has. If a save ever can't be opened, it's put aside instead of being replaced.

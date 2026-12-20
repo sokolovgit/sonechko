@@ -104,6 +104,11 @@ enum Remote {
             default: store.enqueue(.title)
             }
         case "tab": store.remoteControl?(words)
+        case "remark": // remark TEXT...: writes a note the way a finger would
+            store.openRemark()
+            try? await Task.sleep(for: .seconds(1))
+            store.remoteControl?(words)
+        case "keep": store.closeRemark(words.dropFirst().joined(separator: " "))
         case "save": store.save()
         default: break
         }

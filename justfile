@@ -70,6 +70,14 @@ run how="": build
 do *commands:
     @project/scripts/remote.sh "{{sim}}" "$@"
 
+# Copy the play diary from the connected iPhone into private/diaries and print what it says. `just diary sim` takes it from the simulator
+diary from="phone": studio
+    project/scripts/diary.sh {{from}} "{{sim}}"
+
+# Draw the board at a moment of a recorded session: just replay private/diaries/session-….jsonl 12:30 /tmp/board.png
+replay file moment out: studio
+    {{studio}} replay {{file}} {{moment}} {{out}}
+
 # Photograph every screen into a folder
 shots folder="/tmp/sonechko-shots":
     project/scripts/shots.sh "{{sim}}" {{folder}}

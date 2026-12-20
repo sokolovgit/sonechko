@@ -9,13 +9,14 @@ struct Hud: View {
     @Environment(GameStore.self) private var store
 
     var body: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 6) {
             LevelBadge()
             Pill(.energy, store.shown(.energy), id: .energy, detail: energyDetail, plus: true) { store.sheet = .energy }
             Pill(.coins, store.shown(.coins), id: .coins) { store.sheet = .shop }
             Pill(.gems, store.shown(.gems), id: .gems) { store.sheet = .shop }
             Spacer(minLength: 0)
-            IconButton(icon: .gear, label: "Settings", size: 38) { store.sheet = .settings }
+            RemarkButton(size: 36)
+            IconButton(icon: .gear, label: "Settings", size: 36) { store.sheet = .settings }
         }
         .padding(.horizontal, 10)
     }

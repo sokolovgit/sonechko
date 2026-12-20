@@ -1,4 +1,5 @@
 import HearthCore
+import HearthDiary
 import HearthStage
 import Observation
 import SonechkoArt
@@ -10,7 +11,12 @@ import SwiftUI
 enum Screen: String { case home, board }
 
 /// Something she opened herself.
-enum Sheets: Equatable { case legend(ItemID), wish(Int), album, shop, energy, settings, family, daily, project(ProjectID) }
+enum Sheets: Equatable {
+    case legend(ItemID), wish(Int), album, shop, energy, settings, family, daily, project(ProjectID)
+
+    /// Without what's inside, for the play diary.
+    var name: String { String("\(self)".prefix { $0 != "(" }) }
+}
 
 /// Something the story shows, one at a time.
 enum Moment: Equatable {
@@ -39,14 +45,20 @@ final class GameStore: BoardHost {
     var settings: GameSettings { didSet { applySettings() } }
     var progress: StoryProgress { didSet { if progress != oldValue { scheduleSave() } } }
 
-    var screen: Screen = .home
+    var screen: Screen = .home { didSet { if screen != oldValue { diary.event("screen", screen.rawValue) } } }
     var selected: Spot?
-    var sheet: Sheets?
+    var sheet: Sheets? {
+        didSet {
+            guard sheet != oldValue else { return }
+            if let sheet { diary.event("open", sheet.name) } else if let oldValue { diary.event("close", oldValue.name) }
+        }
+    }
+    private(set) var remark: Remark?
     private(set) var moments: [Moment] = []
     private(set) var toasts: [Toast] = []
     /// Rewards still flying through the air, so counters tick up when they land.
     private(set) var inFlight: [Currency: Int] = [:]
-    var storageOpen = false
+    var storageOpen = false { didSet { if storageOpen != oldValue { diary.event(storageOpen ? "open" : "close", "cupboard") } } }
     /// The house is putting on a show, so controls stay out of the way.
     private(set) var isShowtime = false
     var isActive = true
@@ -55,6 +67,7 @@ final class GameStore: BoardHost {
     @ObservationIgnored let art = ArtStore.shared
     @ObservationIgnored let haptics = Haptics()
     @ObservationIgnored let sound = SoundBox()
+    @ObservationIgnored let diary = Diary()
     @ObservationIgnored private(set) lazy var board: BoardScene = {
         let scene = BoardScene(art: art)
         scene.host = self
@@ -106,6 +119,9 @@ final class GameStore: BoardHost {
             sound.start()
             startMusic()
         }
+        diary.place = { [weak self] in self.map { $0.moment != nil ? "moment" : $0.sheet?.name ?? $0.screen.rawValue } ?? "" }
+        diary.isOn = settings.diary
+        diary.begin(state, at: now)
         heart = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
@@ -119,6 +135,10 @@ final class GameStore: BoardHost {
         sound.effectVolume = settings.effects
         sound.musicVolume = settings.music
         haptics.strength = settings.haptics
+        if diary.isOn != settings.diary, heart != nil {
+            diary.isOn = settings.diary
+            diary.begin(state, at: now)
+        }
         scheduleSave()
     }
 
@@ -132,11 +152,13 @@ final class GameStore: BoardHost {
     private func beat() {
         guard isActive else { return }
         var copy = engine
-        let happened = copy.perform(.tick, at: now)
+        let now = now, happened = copy.perform(.tick, at: now)
         if !happened.isEmpty || copy.state.energy != engine.state.energy {
             engine = copy
+            diary.move(.tick, at: now)
             react(happened)
         }
+        diary.flush()
         if let until = engine.state.luckyUntil {
             let left = Int(until.timeIntervalSince(now).rounded(.up))
             if left != lastLuckyTick, left <= 10, left > 0 { fire(.luckyTick(secondsLeft: left)) }
@@ -148,6 +170,7 @@ final class GameStore: BoardHost {
         guard active != isActive else { return }
         isActive = active
         if active {
+            diary.begin(state, at: now, anew: false)
             haptics.start()
             sound.start()
             send(.tick)
@@ -157,6 +180,7 @@ final class GameStore: BoardHost {
             send(.pauseLucky)
             haptics.stop()
             sound.stop()
+            diary.pause(at: now)
             save()
         }
     }
@@ -164,7 +188,8 @@ final class GameStore: BoardHost {
     // MARK: Actions
 
     func send(_ action: HearthCore.Action) {
-        let happened = engine.perform(action, at: now)
+        let now = now, happened = engine.perform(action, at: now)
+        diary.move(action, at: now)
         react(happened)
         scheduleSave()
     }
@@ -226,6 +251,29 @@ final class GameStore: BoardHost {
         case .storageFull: toast(nil, "The cupboard is full")
         default: break
         }
+    }
+
+    // MARK: Remarks
+
+    /// Takes the picture first, then stops the clock of a lucky minute while she writes.
+    func openRemark() {
+        let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        let picture = window.map { window in
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            return UIGraphicsImageRenderer(size: window.bounds.size, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: false) }
+        }
+        send(.pauseLucky)
+        remark = Remark(picture: picture)
+    }
+
+    func closeRemark(_ text: String?) {
+        if let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+            diary.remark(text, picture: remark?.picture, at: now)
+            toast(nil, "Noted. Thank you!")
+        }
+        remark = nil
+        if screen == .board { send(.resumeLucky) }
     }
 
     // MARK: Flying rewards
@@ -331,6 +379,7 @@ final class GameStore: BoardHost {
     func finishMoment() {
         guard !moments.isEmpty else { return }
         let done = moments.removeFirst()
+        diary.event("seen", String("\(done)".prefix { $0 != "(" }))
         switch done {
         case .title:
             if let trouble { toast(nil, trouble) }
@@ -442,6 +491,7 @@ final class GameStore: BoardHost {
         screen = .home
         board.rebuild()
         home.rebuild()
+        diary.begin(state, at: now)
     }
 
     /// Puts items straight on the board, for scenarios.
@@ -455,6 +505,7 @@ final class GameStore: BoardHost {
         }
         engine = Engine(book: book, state: state)
         board.rebuild()
+        diary.begin(state, at: now)
     }
 
     /// Replaces the whole game, for scenarios and tests.
@@ -469,5 +520,6 @@ final class GameStore: BoardHost {
         toasts = []
         board.rebuild()
         home.rebuild()
+        diary.begin(state, at: now)
     }
 }
