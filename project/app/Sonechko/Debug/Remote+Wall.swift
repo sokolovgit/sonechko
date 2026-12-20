@@ -25,6 +25,27 @@ extension Remote {
         case "out": day.setOut(with: words.count > 2 ? [PersonID(word(1)), PersonID(word(2))] : [.a, .b])
         case "next": day.finishTalk()
         case "auto": await autoplay(store, Int(word(1)) ?? 10)
+        case "play": // everything up to the goodbye
+            for _ in 0..<900 {
+                func press(_ words: String..., then seconds: Double) async {
+                    store.remoteControl?(words)
+                    try? await Task.sleep(for: .seconds(seconds))
+                }
+                switch store.wall.step {
+                case .dig: await autoplay(store, 1)
+                case .talk:
+                    store.wall.finishTalk()
+                    try? await Task.sleep(for: .seconds(0.8))
+                case let .find(id):
+                    await press("rub", "all", then: 0.8)
+                    if OldWall.book.finds[id]?.isBroken == true {
+                        await press("mend", then: 0.6)
+                        await press("seam", "\(Int.random(in: 0..<32))", then: 1.2)
+                    }
+                    await press("done", then: 1.2)
+                case .goodbye, .choose: return
+                }
+            }
         case "tap", "press":
             pit.press(at: pit.point(spot(1)))
             try? await Task.sleep(for: .seconds(0.05))
@@ -53,6 +74,8 @@ extension Remote {
                 for spot in state.cells.indices where find.cells.contains(spot) || spot / 7 > last / 7 { state.cells[spot].earth = find.cells.contains(spot) && spot == last ? 1 : 0 }
                 for (i, side) in [last + 7, last + 8].enumerated() { state.cells[side].piece = Piece(id: 900 + i, item: "sherd.1") }
             }
+        case "put": // put 30 sherd.1 31 sherd.1
+            change(store) { state in for i in stride(from: 1, to: words.count - 1, by: 2) { state.cells[spot(i)].piece = Piece(id: 800 + i, item: ItemID(words[i + 1])) } }
         case "end": // the last pit of this visit is done, and everything in it has been cleaned
             change(store) { state in
                 let visit = OldWall.book.visits[min(state.postcards.count, 2)]
@@ -89,15 +112,26 @@ extension Remote {
         }
     }
 
-    /// Plays like somebody who knows what they're doing: give what's ready, merge what leads somewhere, and take more where something is missing.
+    /// Plays like the careful bot of `studio wall`: gives what's ready, carries a merge to where it loosens the most earth, and takes more where something is missing.
     private static func autoplay(_ store: GameStore, _ steps: Int) async {
         for _ in 0..<steps {
             let day = store.wall, outing = day.outing
             guard day.step == .dig else { return }
             if let request = outing.requests.first(where: day.isReady) {
                 day.touch(request)
+            } else if !outing.state.tray.isEmpty, outing.freeSpots.count > 2 {
+                day.send(.takeFromTray(0))
             } else if let pair = outing.pairs.first {
-                day.send(.merge(from: pair.from, to: pair.to))
+                let level = outing.item(at: pair.from)!.tier + 1
+                func gain(_ spot: Spot) -> Double { outing.earth(reachedFrom: spot, level: level).reduce(0) { $0 + (outing.hasCrumbs($1) ? 1.6 : 1) } }
+                let (from, to) = gain(pair.from) > gain(pair.to) ? (pair.to, pair.from) : (pair.from, pair.to)
+                if let best = outing.freeSpots.max(by: { gain($0) < gain($1) }), gain(best) > gain(to) + 0.7 {
+                    day.send(.move(from: to, to: best))
+                    try? await Task.sleep(for: .seconds(0.16))
+                    day.send(.merge(from: from, to: best))
+                } else {
+                    day.send(.merge(from: from, to: to))
+                }
             } else if !outing.freeSpots.isEmpty {
                 let missing = outing.requests.flatMap { zip($0.needs, outing.readiness($0.needs)).filter { !$0.1 }.map { outing.book[$0.0].chain } }
                 if let source = (missing.randomElement() ?? ["tool", "sherd"].randomElement()).flatMap(outing.source) { day.send(.tap(source)) }

@@ -14,6 +14,8 @@ struct WallScreen: View {
     @State private var hole = CGRect.zero
 
     private var isPosing: Bool { day.step == .goodbye }
+    /// On a small phone everybody is a little smaller, so there's still room for what they say.
+    static func isSmall(_ height: CGFloat) -> Bool { height < 740 }
 
     var body: some View {
         ZStack {
@@ -34,12 +36,13 @@ struct WallScreen: View {
                 Spacer()
             }
         }
+        .onAppear { store.after(0.6) { day.moveOn() } }
     }
 
     private var afternoon: some View {
         ZStack {
             VStack(spacing: 5) {
-                Color.clear.frame(minHeight: 190, maxHeight: .infinity)
+                Color.clear.frame(minHeight: Self.isSmall(store.screenSize.height) ? 226 : 190, maxHeight: .infinity)
                 Color.clear
                     .aspectRatio(DigScene.ratio(day.outing.book.rules, .wall), contentMode: .fit)
                     .padding(.horizontal, -6)
@@ -123,7 +126,7 @@ private struct Bubbles: View {
             ForEach(0..<2, id: \.self) { side in
                 if let request = day.request(day.bubbles[side]) {
                     AskBubble(day: day, request: request, side: side, screen: g.size.width)
-                        .frame(width: g.size.width, height: max(0, ground - 98), alignment: .bottom)
+                        .frame(width: g.size.width, height: max(0, ground - (WallScreen.isSmall(g.size.height) ? 80 : 98)), alignment: .bottom)
                         .id(request.id)
                         .transition(.asymmetric(insertion: .scale(scale: 0.3, anchor: UnitPoint(x: Afternoon.place(request.asker), y: 1)).combined(with: .opacity), removal: .scale(scale: 0.6).combined(with: .opacity)))
                 }
@@ -145,13 +148,13 @@ private struct AskBubble: View {
     }
 
     var body: some View {
-        let have = day.outing.readiness(request.needs), ready = day.isReady(request), talks = day.spoken.contains(request.id), who = day.who(asks: request), line = day.line(request), middle = middle(talking: talks), width = screen / 2 - 14
+        let isSmall = WallScreen.isSmall(store.screenSize.height), have = day.outing.readiness(request.needs), ready = day.isReady(request), talks = day.spoken.contains(request.id), who = day.who(asks: request), line = day.line(request), middle = middle(talking: talks), width = screen / 2 - 14
         GeometryReader { g in
             Button { day.touch(request) } label: {
                 VStack(spacing: 5) {
-                    if talks { Text(line).font(.ui(13.5, 600)).foregroundStyle(Color.ink).multilineTextAlignment(.center).lineLimit(6).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true) }
+                    if talks { Text(line).font(.ui(isSmall ? 12 : 13.5, 600)).foregroundStyle(Color.ink).multilineTextAlignment(.center).lineLimit(6).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true) }
                     HStack(spacing: 5) {
-                        ForEach(Array(zip(request.needs, have).enumerated()), id: \.offset) { _, need in NeedTile(item: need.0, have: need.1 ? .here : .missing, size: 42) }
+                        ForEach(Array(zip(request.needs, have).enumerated()), id: \.offset) { _, need in NeedTile(item: need.0, have: need.1 ? .here : .missing, size: isSmall ? 36 : 42) }
                         if ready { Text("Give").font(.ui(16, 800)).foregroundStyle(Color.ink).padding(.horizontal, 10).frame(height: 34).paper(Color(0xA9C77F as Tone), radius: 12, weight: 1.5, lift: 2).transition(.scale) }
                     }
                 }
@@ -161,7 +164,7 @@ private struct AskBubble: View {
                 .modifier(Bob(on: ready))
             }
             .buttonStyle(Squish(depth: 0.96))
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { day.anchors[.asker(request.asker)] = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { day.balloons[request.id] = $0 }
             .frame(width: width + 10)
             .frame(maxHeight: .infinity, alignment: .bottom)
             .position(x: middle, y: g.size.height / 2)
@@ -312,7 +315,7 @@ private struct WallInfo: View {
         }
         .buttonStyle(Squish())
         .transition(.scale)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { day.anchors[.tray] = $0 }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { day.tray = $0 }
         .accessibilityLabel("On the side: \(day.outing.book[piece.item].name)")
         .accessibilityHint("Puts it on the board")
     }

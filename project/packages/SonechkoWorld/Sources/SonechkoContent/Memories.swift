@@ -3,7 +3,7 @@ import HearthCore
 /// Something she did that people at home talk about afterwards.
 public struct Memory: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable, CaseIterable {
-        case given, eaten, worn, nextDoor, painted, floor, restyled, moved, cooked, drawn
+        case given, eaten, worn, nextDoor, painted, floor, restyled, moved, cooked, drawn, dug
 
         /// The rarer it is, the sooner it's worth mentioning.
         var rarity: Int {
@@ -11,7 +11,7 @@ public struct Memory: Codable, Equatable, Sendable {
             case .given, .nextDoor: 0
             case .eaten, .worn, .restyled: 1
             case .moved, .cooked: 2
-            case .painted, .floor, .drawn: 3
+            case .painted, .floor, .drawn, .dug: 3
             }
         }
     }
@@ -62,6 +62,7 @@ public enum Remembering {
             case .moved: ["(Sits where the {it} used to be.)"]
             case .cooked: ["(Was under the table all evening.)"]
             case .drawn: ["(Sits in front of the new picture. Head to one side.)", "(Is sure the picture shows a cat.)"]
+            case .dug: ["(Shakes a paw. Earth falls out.)", "(Has brought some of the old wall home. It's on your pillow.)"]
             }
         case .child where isBaby:
             return switch m.kind {
@@ -71,6 +72,7 @@ public enum Remembering {
             case .moved: ["(Looks for the {it} in the old place. Laughs.)"]
             case .cooked: ["Mm! Mm!"]
             case .drawn: ["(Waves at the new picture.)"]
+            case .dug: ["(Rubs the table with one thumb. Waits for something to appear.)"]
             default: []
             }
         case .child:
@@ -85,6 +87,7 @@ public enum Remembering {
             case .moved: ["You can hide behind the {it} now. I checked."]
             case .cooked: ["Can we have {it} again tomorrow? And then again?"]
             case .drawn: ["I can draw that too. Only bigger. And with a dragon.", "Can my picture hang next to yours?"]
+            case .dug: ["It WAS a castle. Just a small one, with a kitchen.", "I dug in our garden too. I found a worm and half a biscuit."]
             }
         case .gran:
             return switch m.kind {
@@ -98,6 +101,7 @@ public enum Remembering {
             case .moved: ["I walked straight into the {it} this morning. My fault. It's better there."]
             case .cooked: ["I had two helpings of {it}. They were small. They were not small."]
             case .drawn: ["I've seen a museum or two. They could use a picture like that.", "I said good night to your picture. It seemed polite."]
+            case .dug: ["My knees are still behind the school. The rest of me had a lovely time.", "They cooked for everybody in there, without one single plug. I take my hat off."]
             }
         default:
             let first = who == .a
@@ -134,6 +138,8 @@ public enum Remembering {
                 return first ? ["{it}. Again soon, please?", "Nobody left anything of the {it}. Not even {cat}."] : ["I woke up thinking about {it}.", "I tried to make {it} myself. We don't talk about it."]
             case .drawn:
                 return first ? ["I straightened your picture. It was straight. I wanted to touch it.", "That picture is the first thing I look at in the morning."] : ["Did you draw that? I'd like to live in it.", "I told {cat} what's in the picture. {cat} disagrees."]
+            case .dug:
+                return first ? ["There's earth in the washing machine. I'm not sorry.", "I keep thinking about that old kitchen. I hope they had good soup."] : ["I found a bit of the old wall in my shoe. It lives on the shelf now.", "We should go digging again. The wall won't do it by itself."]
             }
         }
     }

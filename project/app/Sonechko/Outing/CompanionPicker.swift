@@ -13,15 +13,12 @@ struct CompanionPicker: View {
     @State private var chosen: [PersonID] = []
 
     var body: some View {
-        let family = store.residents, columns = min(family.count, 3)
+        let family = store.residents, rows = stride(from: 0, to: family.count, by: 3).map { Array(family[$0..<min($0 + 3, family.count)]) }
         VStack {
             Spacer()
             VStack(spacing: 14) {
                 Text("Who's coming along?").font(.ui(23, 800)).foregroundStyle(Color.ink)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 10) {
-                    ForEach(family, id: \.self) { who in card(who) }
-                }
-                .padding(.horizontal, columns < 3 ? 50 : 0)
+                VStack(spacing: 10) { ForEach(rows, id: \.self) { row in HStack(spacing: 10) { ForEach(row, id: \.self) { card($0) } } } }
                 HStack(spacing: 10) {
                     InkButton(title: "Another day", kind: .quiet, size: 17, cue: .close) { store.go(.home) }
                     InkButton(title: "Let's go", icon: .next, size: 20, cue: .open) { day.setOut(with: chosen) }
@@ -54,7 +51,7 @@ struct CompanionPicker: View {
                 .padding(.bottom, 2)
                 Text(store.family.name(who)).font(.ui(16, 800)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.6)
             }
-            .padding(.horizontal, 6).padding(.vertical, 8).frame(maxWidth: .infinity)
+            .padding(.horizontal, 6).padding(.vertical, 8).frame(maxWidth: 122)
             .paper(on ? Color(0xFFE5A6 as Tone) : .linen, radius: 18, weight: on ? 2.4 : 1.4, lift: on ? 0 : 3)
             .overlay(alignment: .topTrailing) { if on { Art(.ornament(.tick), 26).offset(x: 5, y: -7).transition(.scale) } }
         }

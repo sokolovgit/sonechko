@@ -37,9 +37,11 @@ final class Afternoon: DigHost {
         return scene
     }()
     @ObservationIgnored private(set) lazy var company = Company(on: pit.bank)
-    @ObservationIgnored var anchors: [DigAnchor: CGRect] = [:]
-    /// The plank with the finds, on screen.
+    /// Where things are on the screen: the bubbles, the tray and the plank with the finds.
+    @ObservationIgnored var balloons: [RequestID: CGRect] = [:]
+    @ObservationIgnored var tray = CGRect.zero
     @ObservationIgnored var shelf = CGRect.zero
+    @ObservationIgnored private var lastWords: [RequestID: Date] = [:]
     @ObservationIgnored private var lastMerge = Date.distantPast
     @ObservationIgnored private var run = 0
     /// They come walking when the afternoon begins. Later they're simply there.
@@ -166,8 +168,8 @@ final class Afternoon: DigHost {
         }
     }
 
-    /// Finds come out one at a time, and when everything is done they talk.
-    private func moveOn() {
+    /// Finds come out one at a time, and when everything is done they talk. Also called when she comes back, in case she left in between.
+    func moveOn() {
         guard step == .dig, !isBusy, ahead != .dig else { return }
         isBusy = true
         switch ahead {
@@ -226,14 +228,20 @@ final class Afternoon: DigHost {
             new[side] = request.id
             speak(request.id)
         }
+        company.asking = Set(open.map(who))
         guard new != bubbles else { return }
         withAnimation(.spring(duration: 0.45, bounce: 0.3)) { bubbles = new }
     }
 
     func speak(_ id: RequestID) {
         guard let request = request(id) else { return }
+        let now = Date()
+        lastWords[id] = now
         withAnimation(.snappy(duration: 0.25)) { _ = spoken.insert(id) }
-        store.after(4 + Double(line(request).count) * 0.06) { withAnimation(.snappy(duration: 0.25)) { _ = self.spoken.remove(id) } }
+        store.after(4 + Double(line(request).count) * 0.06) {
+            guard self.lastWords[id] == now else { return }
+            withAnimation(.snappy(duration: 0.25)) { _ = self.spoken.remove(id) }
+        }
     }
 
     func isReady(_ request: Request) -> Bool { outing.spots(for: request.needs) != nil }
@@ -268,7 +276,7 @@ final class Afternoon: DigHost {
     func dropped(_ spot: Spot, at point: CGPoint) -> Bool {
         guard let item = outing.item(at: spot)?.id else { return false }
         let p = CGPoint(x: point.x, y: pit.size.height - point.y), who = company.who(at: point, in: pit)
-        let request = outing.requests.first { $0.needs.contains(item) && (who == self.who(asks: $0) || anchors[.asker($0.asker)]?.insetBy(dx: -8, dy: -8).contains(p) == true) }
+        let request = outing.requests.first { $0.needs.contains(item) && (who == self.who(asks: $0) || balloons[$0.id]?.insetBy(dx: -8, dy: -8).contains(p) == true) }
         guard let request else { return false }
         if isReady(request) { send(.give(request.id)); return true }
         speak(request.id)
@@ -284,9 +292,8 @@ final class Afternoon: DigHost {
     }
 
     func anchor(_ place: DigAnchor) -> CGPoint {
-        if case let .asker(asker) = place, let head = company.head(of: outing.guest(Request("", asker)) ?? .caretaker, in: pit) { return head }
-        let rect = anchors[place] ?? CGRect(x: pit.size.width - 50, y: pit.size.height - 70, width: 1, height: 1)
-        return CGPoint(x: rect.midX, y: pit.size.height - rect.midY)
+        if case let .asker(asker) = place { return company.head(of: outing.guest(Request("", asker)) ?? .caretaker, in: pit) ?? CGPoint(x: pit.size.width * Self.place(asker), y: pit.size.height * 0.65) }
+        return tray.width > 0 ? CGPoint(x: tray.midX, y: pit.size.height - tray.midY) : CGPoint(x: pit.size.width - 46, y: 74)
     }
 
     /// Draws what lies below before anybody can see it.

@@ -46,9 +46,11 @@ extension GameStore {
         outings.wallPictures.append(Snapshot(family: family, chapter: state.chapter))
         for find in finds { moveIn(find.id, for: nil, paint: find.seam?.paint) }
         send(.receive(present, from: "wall"))
+        remember(.dug)
         home.signpostChanged()
         go(.home)
         save()
+        if !finds.isEmpty { after(1.2) { self.toast(finds.last?.id, self.house.things.contains { $0.place == nil } ? "It's all at home now. What had no room is with the brush." : "It's all at home now. Look at the shelves and the window sills.") } }
     }
 
     /// Another colour for a line that has long been dry. The thing on the shelf changes with it.

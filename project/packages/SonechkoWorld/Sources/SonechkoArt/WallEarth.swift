@@ -26,8 +26,8 @@ enum Soil {
 
     /// What lies on top of this earth, from 0 to 11.
     static func turf(_ variant: Int) -> Int { Int(chance(variant, 60) * 11.99) }
-    /// Number 6 is somebody who lives there.
-    static func hasWorm(_ layers: Int, _ variant: Int) -> Bool { turf(variant) == 6 && (2...4).contains(layers) }
+    /// One drawing has somebody living there. More than one or two of them in a pit, and nobody's surprised any more.
+    static func hasWorm(_ layers: Int, _ variant: Int) -> Bool { variant == 16 && (2...4).contains(layers) }
 }
 
 extension Pen {

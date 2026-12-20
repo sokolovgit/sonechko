@@ -18,15 +18,16 @@ final class Company {
         /// Seconds until they've had enough of what they're doing, and until they get an idea of their own.
         var busy: TimeInterval = 0, whim = Double.random(in: 5...12)
 
-        init(_ who: PersonID, _ family: Family) {
+        init(_ who: PersonID, _ family: Family, scale: CGFloat) {
             self.who = who
             let look = family[who].look, isBaby = who != .cat && look.build == .baby
             person = who == .cat || isBaby ? nil : PersonLife(look, seed: Int(who.rawValue.unicodeScalars.first!.value))
             cat = who == .cat ? CatLife(family.cat.look, seed: 5) : nil
             baby = isBaby ? BabySprite(look) : nil
             let puppet: Puppet? = person ?? cat
-            node = puppet.map { FigureNode($0, unit: who == .cat ? 0.62 : who == .caretaker ? 0.7 : 0.8) } ?? baby!
-            let w: CGFloat = who == .cat ? 66 : isBaby ? 58 : 62
+            node = puppet.map { FigureNode($0, unit: (who == .cat ? 0.62 : who == .caretaker ? 0.7 : 0.8) * scale) } ?? baby!
+            baby?.setScale(scale)
+            let w: CGFloat = (who == .cat ? 66 : isBaby ? 58 : 62) * scale
             shadow = SKSpriteNode(texture: ArtStore.shared.texture(.ornament(.shadow), w), size: CGSize(width: w, height: w * 0.36))
         }
 
@@ -51,8 +52,14 @@ final class Company {
 
     private let bank: SKNode
     private var members: [Member] = []
-    private var width: CGFloat = 0
+    private var width: CGFloat = 0, scale: CGFloat = 1
     private var target: CGPoint?, attention: TimeInterval = 0
+    /// Whoever wants something waits in their own place.
+    var asking: Set<PersonID> = [] {
+        didSet {
+            for m in members where asking.contains(m.who) && !oldValue.contains(m.who) { if let cat = m.cat, abs(m.node.position.x - m.home.x) > 8 { cat.go(to: m.floor(m.home), run: true, heading: m.home.x < width / 2 ? 24 : -24) } }
+        }
+    }
 
     init(on bank: SKNode) { self.bank = bank }
 
@@ -63,7 +70,8 @@ final class Company {
         guard let scene = bank.scene, members.isEmpty || scene.size.width != width else { return }
         width = scene.size.width
         bank.removeAllChildren()
-        members = ([.caretaker] + guests).map { Member($0, family) }
+        scale = WallScreen.isSmall(scene.size.height) ? 0.8 : 1
+        members = ([.caretaker] + guests).map { Member($0, family, scale: scale) }
         for m in members {
             let asker: Request.Asker = m.who == .caretaker ? .host : .guest(guests.firstIndex(of: m.who) ?? 0), x = width * Afternoon.place(asker), isHost = asker == .host
             m.home = CGPoint(x: x, y: isHost ? 24 : 9)
@@ -112,7 +120,7 @@ final class Company {
         m.whim = .random(in: 7...16)
         if let cat = m.cat {
             let acts: [CatAct] = [.wash, .stretch, .loaf, .bat], act = acts.randomElement()!
-            if Bool.random(), width > 0 {
+            if Bool.random(), !asking.contains(.cat) {
                 // It owns the whole edge.
                 cat.go(to: m.floor(CGPoint(x: .random(in: width * 0.12...width * 0.88), y: m.home.y)), heading: .random(in: -25...25))
                 m.busy = 0
@@ -186,7 +194,7 @@ final class Company {
 
     private func frame(_ m: Member) -> CGRect {
         let h: CGFloat = m.who == .cat ? 62 : m.baby != nil ? 66 : m.person.map { 126 * 0.8 * CGFloat($0.size) } ?? 100
-        return CGRect(x: m.node.position.x - 34, y: m.node.position.y - 4, width: 68, height: h)
+        return CGRect(x: m.node.position.x - 34 * scale, y: m.node.position.y - 4, width: 68 * scale, height: h * scale)
     }
 
     func who(at p: CGPoint, in scene: SKScene) -> PersonID? {

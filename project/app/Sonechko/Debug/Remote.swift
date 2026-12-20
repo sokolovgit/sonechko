@@ -23,6 +23,9 @@ enum Remote {
         let sent = (try? FileManager.default.attributesOfItem(atPath: input.path))?[.modificationDate] as? Date
         if let sent, Date.now.timeIntervalSince(sent) > 10 { try? FileManager.default.removeItem(at: input) }
         Task {
+            // A test can't write files for the app, so it brings its commands along: -remote "skip;scene 1 3"
+            let words = ProcessInfo.processInfo.arguments
+            if let i = words.firstIndex(of: "-remote"), words.indices.contains(i + 1) { for line in words[i + 1].split(separator: ";") { await run(line.split(separator: " ").map(String.init), store) } }
             while true {
                 if let text = try? String(contentsOf: input, encoding: .utf8) {
                     try? FileManager.default.removeItem(at: input)

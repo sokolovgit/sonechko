@@ -79,6 +79,8 @@ public final class DigScene: SKScene, PieceTable {
     /// Earth that would come loose if she let go now.
     private var trembling: Set<Spot> = []
     private var drag: Drag?
+    /// Somebody waits for a find that's on its way.
+    private var onArrival: (() -> Void)?
     private var lastFrame: TimeInterval = 0, clock: TimeInterval = 0, idleSince: TimeInterval = 0, nextHop: TimeInterval = 0
     private var hinted = -1
 
@@ -140,6 +142,7 @@ public final class DigScene: SKScene, PieceTable {
     public func rebuild() {
         guard let host, area != .zero, size.width > 10 else { return }
         drag = nil
+        defer { arrived() }
         for node in [board, ground] { node.removeAllActions(); node.removeAllChildren() }
         board.position = .zero
         (shown, earth, faces, finds, trembling, liveSparks) = ([:], [:], [:], [:], [], 0)
@@ -327,6 +330,7 @@ public final class DigScene: SKScene, PieceTable {
     /// Takes a find out of the pit and carries it there, `goal` in view points. `then` comes the moment it has arrived.
     public func lift(_ id: ItemID, to goal: CGRect, after delay: TimeInterval, then: @escaping () -> Void) {
         guard let node = finds.removeValue(forKey: id) else { return then() }
+        onArrival = then
         let start = node.position, width = node.size.width, end = CGPoint(x: goal.midX, y: size.height - goal.midY), up = cell * 0.4
         node.run(.sequence([
             .wait(forDuration: delay),
@@ -343,9 +347,15 @@ public final class DigScene: SKScene, PieceTable {
             .group([.moveBy(x: 0, y: up, duration: 0.24).eased(.easeOut), .scale(to: 1.16, duration: 0.24).eased(.easeOut), .rotate(toAngle: 0, duration: 0.3, shortestUnitArc: true).eased()]),
             .wait(forDuration: 0.3),
             .group([.move(to: end, duration: 0.42).eased(), .scale(to: goal.width / width, duration: 0.42).eased()]),
-            .run(then),
+            .run { [weak self] in self?.arrived() },
             .wait(forDuration: 0.1), .fadeOut(withDuration: 0.12), .removeFromParent(),
         ]))
+    }
+
+    private func arrived() {
+        let then = onArrival
+        onArrival = nil
+        then?()
     }
 
     // MARK: Playing what happened
