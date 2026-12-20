@@ -51,6 +51,8 @@ public enum World {
         case let n where n.isMultiple(of: 9): r.boosters = [.scissors]
         default: break
         }
+        // When the story has run out of parts, the road goes on bringing something to sew.
+        if level >= 36, level.isMultiple(of: 3) { r.items.append("pattern.1") }
         return r
     }
 

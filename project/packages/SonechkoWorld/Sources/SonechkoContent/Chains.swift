@@ -242,10 +242,10 @@ enum Chains {
             .init("Paper pattern", "Thin as a whisper. Somebody's next favourite.", .parcel(LootTable(sure: Array(repeating: .thing("cut.1"), count: 8)), count: 8, ring: 10)),
         ]),
         Chain("cut", "Cut pieces", [
-            .init("Cut piece", "Mind the pins."),
-            .init("Pinned seam", "Inside out is correct."),
-            .init("Half a garment", "One sleeve ahead."),
-            .init("New garment", "Who is it for?"),
+            .init("Cut piece", "Mind the pins.", .keepsake),
+            .init("Pinned seam", "Inside out is correct.", .keepsake),
+            .init("Half a garment", "One sleeve ahead.", .keepsake),
+            .init("New garment", "Who is it for?", .keepsake),
         ]),
     ]
 

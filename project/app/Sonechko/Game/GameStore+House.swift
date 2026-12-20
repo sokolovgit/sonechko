@@ -151,6 +151,39 @@ extension GameStore {
         }
     }
 
+    // MARK: Sewing
+
+    /// Everybody who stands on two feet.
+    var wearers: [PersonID] { residents.filter { $0 != .cat && family[$0].look.build != .baby } }
+
+    /// The new garment leaves the board and goes on at once. What's left of the cloth goes to the quilt.
+    func sew(_ clothes: Clothes, for who: PersonID) {
+        guard let spot = engine.spots(holding: Sewing.garment).first(where: engine.isLoose), let made = Garment.all[clothes.garment] else { return }
+        send(.takeHome(spot))
+        family.dress(who, in: clothes)
+        house.scraps.append(Scrap(clothes.cloth, garment: clothes.garment, person: who, since: now))
+        if house.quilt == nil {
+            house.quilt = house.freeWall(in: Array(0...min(3, state.chapter)), built: state.placed, size: Quilt.size(1))
+        }
+        home.picturesChanged()
+        remember(.worn, made.name, for: who)
+        diary.event("sew", clothes.garment)
+        let n = house.scraps.count
+        toast(nil, n == Scrap.quilt ? "The quilt is finished. Every patch is from something you made." : n < Scrap.quilt ? "A scrap for the quilt. \(n) of \(Scrap.quilt)." : "One more patch for the quilt.", picture: .quilt(house.scraps.map(\.cloth)))
+    }
+
+    func moveQuilt(to hook: Hook) {
+        change("quilt", "\(hook.room)") { $0.quilt = hook }
+        home.picturesChanged()
+    }
+
+    /// Something knitted that somebody asked for. Matching jumpers are for everybody.
+    func knit(_ item: ItemID, for who: PersonID?) {
+        guard let garment = Sewing.knitted(from: item) else { return }
+        let lucky = garment == Sewing.forAll ? wearers : [who.flatMap { wearers.contains($0) ? $0 : nil } ?? wearers.first { !family[$0].wardrobe.made.contains(garment) } ?? .a]
+        for person in lucky where !family[person].wardrobe.made.contains(garment) { family.dress(person, in: Clothes(garment, Sewing.wool)) }
+    }
+
     // MARK: Her drawings
 
     /// The pad comes out: a clean sheet, or a drawing that hangs already.
@@ -166,9 +199,9 @@ extension GameStore {
         guard let drawing else { return }
         if let old = redrawn { return changePicture(old) { $0.drawing = drawing } }
         guard house.pictures.count < Picture.most else { return toast(nil, "There's no wall left. Take one down first.") }
-        let room = min(home.focus, state.chapter), spot = house.freeWall(in: room, built: state.placed)
-        let picture = Picture(id: (house.pictures.map(\.id).max() ?? 0) + 1, drawing: drawing, room: room, x: spot.x, y: spot.y)
-        change("draw", "\(room)") { $0.pictures.append(picture) }
+        let hook = house.freeWall(in: [min(home.focus, 3, state.chapter)], built: state.placed)
+        let picture = Picture(id: (house.pictures.map(\.id).max() ?? 0) + 1, drawing: drawing, room: hook.room, x: hook.x, y: hook.y)
+        change("draw", "\(hook.room)") { $0.pictures.append(picture) }
         remember(.drawn)
         fire(.hammer)
         home.picturesChanged(hung: true)

@@ -13,7 +13,7 @@ enum Screen: String { case home, board }
 
 /// Something she opened herself.
 enum Sheets: Equatable {
-    case legend(ItemID), wish(Int), album, shop, energy, settings, family, post, road, project(ProjectID), person(PersonID)
+    case legend(ItemID), wish(Int), album, shop, energy, settings, family, post, road, project(ProjectID), person(PersonID), sewing
 
     /// Without what's inside, for the play diary.
     var name: String { String("\(self)".prefix { $0 != "(" }) }
@@ -277,7 +277,12 @@ final class GameStore: BoardHost {
             case let .learned(trick): enqueue(.lesson(trick))
             case let .recast(resting, back): if !state.placed.isEmpty { enqueue(.recast(resting, back)) }
             case let .served(dish, isNew, _): supper(dish, isNew)
-            case let .wentHome(_, piece): toast(piece.item, moveIn(piece.item, for: nil) ? "It's home now." : "There's one at home already. This one goes next door.")
+            case let .merged(piece, _, _, _, _) where piece.item == Sewing.garment:
+                after(1) { if self.sheet == nil, self.moment == nil { self.sheet = .sewing } }
+            case let .wentHome(_, piece) where piece.item == Sewing.garment: break
+            case let .wentHome(_, piece):
+                if AtHome.fate(piece.item) == .worn { knit(piece.item, for: nil) }
+                toast(piece.item, moveIn(piece.item, for: nil) ? "It's home now." : "There's one at home already. This one goes next door.")
             case let .chapterFinished(i): enqueue(.finale(i))
             // The fanfare comes first, then the new chapter's own theme.
             case .chapterStarted:
@@ -308,7 +313,9 @@ final class GameStore: BoardHost {
         if moveIn(item, for: person) { return remember(.given, name, for: person) }
         switch AtHome.fate(item) {
         case .eaten: remember(.eaten, name, for: person)
-        case .worn: remember(.worn, name, for: person)
+        case .worn:
+            remember(.worn, name, for: person)
+            knit(item, for: person)
         case .nextDoor: remember(.nextDoor, name, for: person)
         case .used: break
         case .top, .floor, .hang: if Bool.random() { remember(.nextDoor, name, for: person) }
@@ -408,8 +415,8 @@ final class GameStore: BoardHost {
         fx.fly(art.texture(booster.picture, 34), from: CGPoint(x: point.x, y: board.size.height - point.y), to: CGPoint(x: belt.midX, y: belt.midY), delay: 0) { [weak self] in self?.fire(.gift) }
     }
 
-    func toast(_ item: ItemID?, _ text: String) {
-        let t = Toast(item: item, text: text)
+    func toast(_ item: ItemID?, _ text: String, picture: Sprite? = nil) {
+        let t = Toast(item: item, picture: picture, text: text)
         withAnimation(.spring(duration: 0.4, bounce: 0.35)) { toasts = Array((toasts + [t]).suffix(2)) }
         if item != nil { after(0.3) { self.fire(.discover) } }
         after(max(2.2, Double(text.count) * 0.07)) { withAnimation(.easeIn(duration: 0.25)) { self.toasts.removeAll { $0.id == t.id } } }

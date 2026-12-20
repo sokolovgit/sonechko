@@ -30,10 +30,28 @@ extension HomeScene {
             guard isNew, hung else { continue }
             node.run(.sequence([.rotate(toAngle: 0.12, duration: 0), .rotate(toAngle: -0.08, duration: 0.16).eased(), .rotate(toAngle: 0.04, duration: 0.14).eased(), .rotate(toAngle: 0, duration: 0.12).eased()]))
         }
-        for (id, node) in pictures where !here.contains(where: { $0.id == id }) {
+        hangQuilt()
+        for (id, node) in pictures where id != Self.quilt && !here.contains(where: { $0.id == id }) {
             node.removeFromParent()
             pictures[id] = nil
         }
+    }
+
+    /// The quilt of scraps hangs among the pictures, under a number no picture has.
+    static let quilt = 0
+
+    private func hangQuilt() {
+        guard let hook = store.house.quilt, hook.room <= builtStage else { return _ = pictures.removeValue(forKey: Self.quilt)?.removeFromParent() }
+        let node = pictures[Self.quilt] ?? SKSpriteNode(), patches = Sprite.quilt(store.house.scraps.map(\.cloth)), w = CGFloat(Quilt.width)
+        if pictures[Self.quilt] == nil {
+            world.addChild(node)
+            pictures[Self.quilt] = node
+        }
+        guard grip?.node !== node else { return }
+        node.texture = store.art.texture(patches, w)
+        node.size = CGSize(width: w, height: w * patches.canvas.height / patches.canvas.width)
+        node.position = point(hook.room, hook.x, hook.y)
+        node.zPosition = 2.58
     }
 
     /// The picture under a finger, unless furniture stands before it.
@@ -146,8 +164,8 @@ extension HomeScene {
         }
         // A picture can go to any wall of the house.
         if grip.picture != nil, let room = room(at: q) ?? room(at: p), room < 4 {
-            let here = local(q, room), half = CGFloat(Picture.width) / 2
-            q = point(room, min(400 - half - 6, max(half + 6, here.x)), min(270, max(half + 8, here.y)))
+            let here = local(q, room), half = grip.node.size.width / 2, tall = grip.node.size.height / 2
+            q = point(room, min(400 - half - 6, max(half + 6, here.x)), min(298 - tall, max(tall + 8, here.y)))
         }
         grip.node.position = q
         for (n, d) in grip.riders { n.position = CGPoint(x: q.x + d.dx, y: q.y + d.dy) }
@@ -180,7 +198,7 @@ extension HomeScene {
             held.node.setScale(1)
             if let room = room(at: held.node.position), room < 4 {
                 let here = local(held.node.position, room)
-                store.changePicture(id) { ($0.room, $0.x, $0.y) = (room, here.x, here.y) }
+                if id == Self.quilt { store.moveQuilt(to: Hook(room: room, x: here.x, y: here.y)) } else { store.changePicture(id) { ($0.room, $0.x, $0.y) = (room, here.x, here.y) } }
             }
             picturesChanged()
             store.fire(.hammer)
@@ -288,7 +306,7 @@ extension HomeScene {
             let at = store.house.spot(f), k = max(0.85, (f.size.width + 70) / store.screenSize.width)
             moveEye(to: CGPoint(x: point(f.room, at.x, 0).x, y: point(f.room, 0, at.y - f.size.height / 2).y - height * 0.2 * k), scale: k, duration: 0.5)
         case let .wall(room), let .floor(room): look(into: room)
-        case let .picture(id): if let p = store.house.pictures.first(where: { $0.id == id }) { look(into: p.room) }
+        case let .picture(id): if let room = id == Self.quilt ? store.house.quilt?.room : store.house.pictures.first(where: { $0.id == id })?.room { look(into: room) }
         case .basket: look(into: focus)
         }
     }

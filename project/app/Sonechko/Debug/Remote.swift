@@ -102,6 +102,7 @@ enum Remote {
             case "settings": .settings
             case "family": .family
             case "person": .person(PersonID(word(2)))
+            case "sewing": .sewing
             case "post": .post
             case "road": .road
             case "project": .project(ProjectID(word(2)))

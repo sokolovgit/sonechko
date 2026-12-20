@@ -146,7 +146,7 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
         var house = House()
         // The kitchen has cupboards everywhere, and room for two.
         for id in 1...(room == 1 ? 2 : 3) {
-            let spot = house.freeWall(in: room, built: World.book.chapters.flatMap(\.projects).map(\.id)), w = Picture.width
+            let spot = house.freeWall(in: [room], built: World.book.chapters.flatMap(\.projects).map(\.id)), w = Picture.width
             let frame = CGRect(x: spot.x - w / 2, y: spot.y - w / 2, width: w, height: w)
             for gap in Place.gaps(room) + house.pictures.map({ CGRect(x: $0.x - w / 2, y: $0.y - w / 2, width: w, height: w) }) {
                 let over = frame.intersection(gap)

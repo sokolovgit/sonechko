@@ -293,7 +293,7 @@ public struct Engine: Sendable {
         let item = book[id]
         return switch item.role {
         case .producer, .parcel: nil
-        case .part: nil
+        case .part, .keepsake: nil
         case .plain, .bundle: max(1, Int((item.cost * 0.22).rounded()))
         }
     }

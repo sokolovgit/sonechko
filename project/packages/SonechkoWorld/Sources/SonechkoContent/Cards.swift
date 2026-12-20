@@ -69,3 +69,12 @@ extension Story {
         "feast": Card(from: "The baker", text: "I'm bringing the bread. Everybody's bringing everybody."),
     ]
 }
+
+extension Story {
+    /// What somebody says in something new.
+    public static let sewn = [
+        "It fits. How does it fit?", "I'm wearing it to the shops. And to bed.", "Somebody made this. For me.", "Look what it does when I turn.",
+        "I'll never spill anything again. Probably.", "Is there a mirror? Is there a bigger mirror?", "I used to be somebody without this. Strange times.",
+        "Don't hug me yet. All right, hug me.",
+    ]
+}

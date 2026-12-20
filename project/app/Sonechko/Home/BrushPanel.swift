@@ -56,7 +56,7 @@ struct BrushPanel: View {
         case let .piece(id): Story.pieceNames[id] ?? "This piece"
         case .wall: "The wall"
         case .floor: "The floor"
-        case .picture: "Your picture"
+        case let .picture(id): id == HomeScene.quilt ? "The quilt" : "Your picture"
         case .basket: "The basket"
         }
     }
@@ -85,9 +85,37 @@ struct BrushPanel: View {
 
     // MARK: Her drawings
 
+    /// What every patch of the quilt is from.
+    private var patches: some View {
+        let scraps = store.house.scraps
+        return VStack(spacing: 8) {
+            Text(scraps.count < Scrap.quilt ? "\(scraps.count) of \(Scrap.quilt) patches. Every paper pattern leaves one." : "Every patch is from something you made.")
+                .font(.ui(14, 600)).foregroundStyle(Color.soft)
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
+                    ForEach(scraps.indices, id: \.self) { i in
+                        HStack(spacing: 8) {
+                            Art(.swatch(scraps[i].cloth), 40)
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(Garment.all[scraps[i].garment]?.name ?? "").font(.ui(14, 700)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.7)
+                                Text(store.family.name(scraps[i].person)).font(.ui(12, 500)).foregroundStyle(Color.soft).lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(6).paper(.linen, radius: 14, weight: 1.2, lift: 1)
+                    }
+                }
+                .padding(.horizontal, 16).padding(.bottom, 10)
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+
     /// The frame changes right on the wall, everything else on the pad.
     @ViewBuilder private func picture(_ id: Int) -> some View {
-        if let now = store.house.pictures.first(where: { $0.id == id }) {
+        if id == HomeScene.quilt {
+            patches
+        } else if let now = store.house.pictures.first(where: { $0.id == id }) {
             VStack(spacing: 12) {
                 HStack(spacing: 10) {
                     InkButton(title: "Draw on it", icon: .pencil, size: 16) { store.draw(on: id) }

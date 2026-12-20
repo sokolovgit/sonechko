@@ -33,12 +33,12 @@ public struct ContentCheck {
             case let .parcel(loot, count, _):
                 check(loot, "\(item.id)")
                 if loot.entries.isEmpty, loot.sure.count != count { problem("\(item.id) promises \(count) things and holds \(loot.sure.count)") }
-            case .plain, .part: break
+            case .plain, .part, .keepsake: break
             }
             if item.name.count > 22 { problem("\(item.id) has a long name: \(item.name)") }
         }
         for chapter in book.chapters {
-            check(chapter.parts.flatMap(\.arrives) + chapter.reward.items, "chapter \(chapter.id)")
+            check(chapter.parts.flatMap { $0.arrives + $0.brings } + chapter.reward.items, "chapter \(chapter.id)")
             for p in chapter.projects { check(p.needs + p.reward.items, "project \(p.id)") }
         }
         for (i, r) in book.balance.levelRewards.enumerated() { check(r.items, "level \(i + 2)") }

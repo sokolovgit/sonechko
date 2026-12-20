@@ -32,7 +32,8 @@ enum Crop {
     func box(_ model: Model) -> CGRect {
         switch (self, model) {
         case (.bust, .cat): CGRect(x: -55, y: -8, width: 110, height: 110)
-        case (.bust, .person): CGRect(x: -48, y: 34, width: 96, height: 96)
+        // High enough for a bun.
+        case (.bust, .person): CGRect(x: -54, y: 32, width: 108, height: 108)
         case (.whole, .cat): CGRect(x: -66, y: -14, width: 132, height: 130)
         case (.whole, .person): CGRect(x: -58, y: -14, width: 116, height: 164)
         }

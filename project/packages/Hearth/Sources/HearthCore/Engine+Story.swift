@@ -360,6 +360,7 @@ extension Engine {
         for id in part?.arrives ?? [] { welcome(id) }
         recast()
         bringBoxes()
+        deliver((part?.brings ?? []).map { make($0) })
         refreshMarket()
     }
 
