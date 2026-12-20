@@ -94,6 +94,7 @@ public final class Haptics {
         case .hammer: return [tap(0, 0.8, 0.35)]
         case .land: return [tap(0, 1, 0.1), hum(0.01, 0.22, 0.7, 0.05), tap(0.2, 0.35, 0.2)]
         case .restyle: return [tap(0, 0.45, 0.8)]
+        case .brush: return [tap(0, 0.16, 0.2)]
         case .finished: return [tap(0, 0.6, 0.4), tap(0.13, 0.75, 0.5), tap(0.26, 0.9, 0.6), hum(0.3, 0.5, 0.6, 0.3), tap(0.42, 1, 0.7)]
         case .chapter:
             return (0..<9).map { tap(Double($0) * 0.12, 0.4 + Double($0) * 0.07, 0.3 + Double($0) * 0.05) } + [hum(1.05, 0.9, 0.7, 0.2), tap(1.08, 1, 0.6), tap(1.5, 0.7, 0.6)]

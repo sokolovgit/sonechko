@@ -2,6 +2,7 @@
 import Foundation
 import HearthCore
 import HearthStage
+import SonechkoArt
 import SonechkoContent
 import SonechkoSave
 import SpriteKit
@@ -108,6 +109,17 @@ enum Remote {
         case "load": // load PATH: a save file from `studio play`
             if let data = try? Data(contentsOf: URL(filePath: word(1))), let save = try? SaveFile(data: data) { store.load(save) }
         case "style", "build", "open": store.remoteControl?(words)
+        case "brush": // brush bed, brush wall 0, brush floor 1, brush basket, brush off
+            switch word(1) {
+            case "off": store.closeBrush()
+            case "wall": store.openBrush(.wall(Int(word(2)) ?? 0))
+            case "floor": store.openBrush(.floor(Int(word(2)) ?? 0))
+            case "basket": store.openBrush(.basket)
+            default: store.openBrush(.piece(ProjectID(word(1))))
+            }
+        case "movein": for id in words.dropFirst() { store.moveIn(ItemID(id), for: .a) }
+        case "wetwall": store.wetWall = WetWall(room: Int(word(1)) ?? 0, wall: Wall(Cloth.readyMade[Int(word(2)) ?? 5]))
+        case "stroke": store.home.debugStroke(Double(word(1)) ?? 0.5)
         case "moment":
             let i = Int(word(2)) ?? 0
             switch word(1) {
@@ -152,7 +164,7 @@ enum Remote {
         var engine = Engine(book: book, seed: 7, now: store.now)
         var state = engine.state, house = House()
         for (i, ch) in book.chapters.enumerated() {
-            for (k, p) in ch.projects.enumerated() where i < c || (i == c && k < done) { state.placed.append(p.id); house.styles[p.id] = (k + i) % 3 }
+            for (k, p) in ch.projects.enumerated() where i < c || (i == c && k < done) { state.placed.append(p.id); if let f = Furnishing.byProject[p.id.rawValue] { house.finishes[p.id] = f.offers[(k + i) % 3] } }
         }
         state.chapter = c
         state.chaptersFinished = c

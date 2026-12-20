@@ -15,7 +15,9 @@ struct HomeScreen: View {
     var body: some View {
         ZStack {
             Stage(store.home, fps: 60).ignoresSafeArea()
-            if isQuiet {
+            if isQuiet, store.brush != nil {
+                BrushPanel().transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if isQuiet {
                 VStack(spacing: 10) {
                     Hud()
                     HStack(alignment: .top) {
@@ -101,7 +103,7 @@ private struct HomeBar: View {
             .buttonStyle(Squish())
             .modifier(Bob(on: store.state.stats.merges == 0))
             .anchor(.board, store)
-            side(.shop, "Shop", badge: 0) { store.sheet = .shop }
+            side(.paint, "Decorate", badge: store.house.things.count { $0.place == nil }) { store.openBrush(store.house.things.contains { $0.place == nil } ? .basket : .wall(store.home.focus)) }
         }
         .padding(.horizontal, 12).padding(.bottom, 4)
     }
@@ -131,12 +133,7 @@ struct ProjectSheet: View {
     var body: some View {
         if let project = store.book.projects[id], let story = Story.projects[id] {
             Sheet(title: project.title, tall: false, onClose: onClose) {
-                if let style = store.style(of: id) {
-                    StylePicker(id: id, selected: style) { store.restyle(id, $0) }
-                        .padding(.horizontal, 16).padding(.bottom, 22)
-                } else {
-                    wish(project, story)
-                }
+                wish(project, story)
             }
         }
     }
@@ -216,10 +213,10 @@ struct WishSheet: View {
     }
 }
 
-/// Three looks with pictures of the real thing.
-struct StylePicker: View {
+/// The three looks a new piece comes in, with pictures of the real thing.
+struct OfferPicker: View {
     @Environment(GameStore.self) private var store
-    let id: ProjectID, selected: Int
+    let piece: Furnishing, selected: Int
     let onPick: (Int) -> Void
     var body: some View {
         HStack(spacing: 10) {
@@ -228,27 +225,31 @@ struct StylePicker: View {
                     store.fire(.restyle)
                     onPick(i)
                 } label: {
-                    VStack(spacing: 6) {
-                        thumbnail(i).frame(height: 96)
-                        Text(Kit.all[i].name).font(.ui(13, 700)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                    .padding(8).frame(maxWidth: .infinity)
-                    .paper(i == selected ? Color(0xFFE5A6 as Tone) : .paper, radius: 18, weight: i == selected ? 2.4 : 1.5, lift: i == selected ? 0 : 3)
-                    .overlay(alignment: .topTrailing) { if i == selected { Art(.ornament(.tick), 24).offset(x: 5, y: -7).transition(.scale) } }
+                    PieceThumb(piece: piece, finish: piece.offers[i], height: 100)
+                        .padding(8).frame(maxWidth: .infinity)
+                        .paper(i == selected ? Color(0xFFE5A6 as Tone) : .paper, radius: 18, weight: i == selected ? 2.4 : 1.5, lift: i == selected ? 0 : 3)
+                        .overlay(alignment: .topTrailing) { if i == selected { Art(.ornament(.tick), 24).offset(x: 5, y: -7).transition(.scale) } }
                 }
                 .buttonStyle(Squish())
-                .accessibilityLabel(Kit.all[i].name)
+                .accessibilityLabel("Look \(i + 1)")
             }
         }
         .animation(.spring(duration: 0.25, bounce: 0.4), value: selected)
     }
+}
 
-    @ViewBuilder private func thumbnail(_ i: Int) -> some View {
-        if id == "wallpaper" {
-            Art(.furniture("wallpaper", style: i, 0), 100).clipShape(RoundedRectangle(cornerRadius: 10))
-        } else {
-            let size = Furnishing.byProject[id.rawValue]?.canvas ?? CGSize(width: 100, height: 100), k = min(96 / size.width, 94 / size.height)
-            Art(.furniture(id.rawValue, style: i, 0), size.width * k)
+/// A piece of furniture as small as it needs to be.
+struct PieceThumb: View {
+    let piece: Furnishing, finish: Finish, height: CGFloat
+    var body: some View {
+        Group {
+            if piece.project == "wallpaper" {
+                Art(.furniture("wallpaper", finish, 0), height * 1.2).clipShape(RoundedRectangle(cornerRadius: 10))
+            } else {
+                let size = piece.canvas, k = min(height / size.width, height / size.height)
+                Art(.furniture(piece.project, finish, 0), size.width * k)
+            }
         }
+        .frame(height: height)
     }
 }

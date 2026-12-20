@@ -1,5 +1,6 @@
 import Foundation
 import HearthCore
+import SonechkoArt
 import SonechkoContent
 @testable import SonechkoSave
 import Testing
@@ -40,7 +41,7 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
         #expect(save.state.shelf.map(\.item) == ["can.4"] && Set(save.state.baskets.keys) == ["toy", "wool", "green", "berry", "can"])
         #expect(save.state.doorstep.map(\.item) == ["bench.1", "hutch.1", "pot.1"])
         #expect(save.state.wishes.count == 4)
-        #expect(save.house.styles["curtains"] == 2 && save.house.styles.count == 10)
+        #expect(save.house.finishes["curtains"] == Furnishing.byProject["curtains"]!.offers[2] && save.house.finishes.count == 10)
         #expect(engine.freeSpots.count >= book.balance.roomKept)
     }
 
@@ -62,6 +63,30 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
     @Test func savingAndOpeningChangesNothing() throws {
         let save = try SaveFile(data: old(1))
         #expect(try SaveFile(data: save.data()) == save)
+    }
+}
+
+@Suite struct Houses {
+    @Test func patternsComeFromTheBoardAndFromTheCat() {
+        var state = SaveFile.fresh().state
+        #expect(House.patterns(state) == Set(Cloth.Pattern.free))
+        state.seen.insert("toy.5")
+        state.placed.append("catbed")
+        #expect(House.patterns(state) == Set(Cloth.Pattern.free + [.blocks, .paws]))
+        #expect(House.pattern(from: "toy.5") == .blocks && House.pattern(from: "toy.4") == nil)
+        let families = World.book.goods.filter { World.book.chains[$0]!.top >= House.patternLevel }
+        #expect(Set(House.patternOf.keys) == Set(families))
+        #expect(Set(House.patternOf.values).union(Cloth.Pattern.free).union([.paws]) == Set(Cloth.Pattern.allCases))
+    }
+
+    @Test func aHouseSurvivesSaving() throws {
+        var save = SaveFile.fresh()
+        save.house.finishes["bed"] = Finish(shape: 2, wood: 9, paint: 4, cloth: Cloth(.keys, 3, 7, size: 2))
+        save.house.walls["one"] = Wall(Cloth(.stars, 1, 2), mural: .night, panel: 5)
+        save.house.floors["one"] = Floor(.tiles, 3, 8)
+        save.house.shifts["bed"] = Shift(x: 12, y: -4, flipped: true)
+        save.house.things = [Thing("clay.6", place: "shelf.0", person: .a, since: Date(timeIntervalSince1970: 1_800_000_000))]
+        #expect(try SaveFile(data: save.data()).house == save.house)
     }
 }
 

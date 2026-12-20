@@ -6,6 +6,15 @@ public struct Card: Sendable {
 }
 
 extension Story {
+    /// What a piece is called once it stands there.
+    public static let pieceNames: [ProjectID: String] = [
+        "curtains": "Curtains", "shelf": "Shelf", "table": "Little table", "jar": "Bedside table", "bed": "Bed", "rug": "Rug", "pictures": "Picture wall", "stove": "Stove", "armchair": "Armchair",
+        "sink": "Sink", "cooker": "Cooker", "catbed": "Cat bed", "herbs": "Herbs", "dresser": "Dresser", "pendant": "Lamp", "ktable": "Kitchen table", "teacorner": "Tea corner", "larder": "Larder",
+        "wallpaper": "Wallpaper", "cot": "Cot", "mobile": "Mobile", "rocker": "Rocking chair", "changing": "Changing table", "playmat": "Playmat", "toyshelf": "Toy shelf", "nightlight": "Moon lamp", "horse": "Rocking horse",
+        "attbed": "Attic bed", "windowseat": "Window seat", "bookcase": "Bookcase", "hearth": "Fireplace", "desk": "Writing desk", "gramophone": "Gramophone", "clock": "Tall clock", "wingchair": "Wing chair", "telescope": "Telescope",
+        "gate": "Gate", "beds": "Flower beds", "gbench": "Garden bench", "birdbath": "Birdbath", "swing": "Swing", "veg": "Vegetable patch", "lanterns": "Lanterns", "longtable": "Long table", "feast": "The feast",
+    ]
+
     public static func card(_ project: ProjectID) -> Card { cards[project] ?? Card(from: "The postman", text: "Nothing to carry today. I came by anyway.") }
 
     static let cards: [ProjectID: Card] = [

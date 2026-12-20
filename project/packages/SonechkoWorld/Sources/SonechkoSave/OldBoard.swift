@@ -1,5 +1,6 @@
 import Foundation
 import HearthCore
+import SonechkoArt
 import SonechkoContent
 
 /// Version 3 took everything off the board that isn't a thing, gave each family one producer that grows with pieces, and moved looks into the house.
@@ -28,12 +29,27 @@ struct OldBoard {
         nextID = state["nextID"] as? Int ?? 1
     }
 
+    /// The old wallpapers and floors by number, in the closest cloth and wood.
+    private static let walls: [Wall] = [
+        Wall(Cloth(.plain, 1)), Wall(Cloth(.leaves, 0, 15)), Wall(Cloth(.stripes, 0, 11)), Wall(Cloth(.dots, 11, 0)), Wall(Cloth(.plain, 1), mural: .meadow), Wall(Cloth(.plain, 5), mural: .night), Wall(Cloth(.gingham, 0, 11)),
+    ]
+    private static let floors = [Floor(.boards, 2), Floor(.boards, 4), Floor(.tiles, Timber.painted(0), 22), Floor(.herringbone, 2), Floor(.boards, Timber.painted(7)), Floor(.bricks, Timber.painted(19), 3)]
+
     private func house() -> Upgrade.JSON {
-        let shown = state["shownDecor"] as? [String: String] ?? [:]
-        func styles(_ kind: String) -> [String: Int] {
-            Dictionary(uniqueKeysWithValues: shown.compactMap { slot, id in slot.hasPrefix(kind) ? Int(id.split(separator: ".").last ?? "").map { (String(slot.dropFirst(kind.count)), $0) } : nil })
+        let shown = state["shownDecor"] as? [String: String] ?? [:], styles = state["placed"] as? [String: Int] ?? [:]
+        func decor<T>(_ kind: String, _ list: [T]) -> [ChapterID: T] {
+            Dictionary(uniqueKeysWithValues: shown.compactMap { slot, id in
+                guard slot.hasPrefix(kind), let i = Int(id.split(separator: ".").last ?? ""), list.indices.contains(i) else { return nil }
+                return (ChapterID(String(slot.dropFirst(kind.count))), list[i])
+            })
         }
-        return ["styles": state["placed"] as? [String: Int] ?? [:], "walls": styles("wall."), "floors": styles("floor.")]
+        var house = House()
+        for (id, style) in styles { if let piece = Furnishing.byProject[id] { house.finishes[ProjectID(id)] = piece.offers[style % 3] } }
+        house.walls = decor("wall.", Self.walls)
+        house.floors = decor("floor.", Self.floors)
+        if let paper = house.finishes["wallpaper"], house.walls["three"] == nil { house.walls["three"] = Wall(paper) }
+        let json = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(house))
+        return json as? Upgrade.JSON ?? [:]
     }
 
     private mutating func clear() {

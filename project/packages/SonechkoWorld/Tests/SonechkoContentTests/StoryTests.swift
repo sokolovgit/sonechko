@@ -1,3 +1,4 @@
+import CoreGraphics
 import HearthCore
 import SonechkoArt
 import SonechkoContent
@@ -52,5 +53,43 @@ private let allLines = Story.chapters.flatMap { $0.opening + $0.welcome + $0.fin
 
 @Test func everySpriteDraws() {
     for id in World.book.items.keys { #expect(Sprite.item(id.rawValue).image(width: 40, scale: 1) != nil) }
-    for f in Furnishing.all { for style in 0..<3 { #expect(Sprite.furniture(f.project, style: style, 0).image(width: 60, scale: 1) != nil) } }
+    for f in Furnishing.all {
+        for shape in 0..<f.shapes {
+            for (i, offer) in f.offers.enumerated() {
+                var look = offer
+                look.shape = shape
+                #expect(Sprite.furniture(f.project, look, 0, bare: i * 7).image(width: 60, scale: 1) != nil)
+            }
+        }
+    }
+    for pattern in Cloth.Pattern.allCases { #expect(Sprite.swatch(Cloth(pattern, 3, 20)).image(width: 60, scale: 1) != nil) }
+}
+
+@Test func everybodyInTownHasSomethingToSayAboutEveryPiece() {
+    for p in projects {
+        #expect(Story.card(p.id).from != Story.card("nothing").from || Story.card(p.id).text != Story.card("nothing").text, "\(p.id) has no card")
+        #expect(Story.pieceNames[p.id] != nil, "\(p.id) has no name")
+    }
+    let texts = projects.map { Story.card($0.id).text }
+    #expect(Set(texts).count == texts.count, "two cards say the same")
+}
+
+// MARK: Things at home
+
+@Test func everyThingHasAFateAtHome() {
+    for family in World.book.goods where !World.book.guests.contains(family) {
+        let chain = World.book.chains[family]!
+        #expect(AtHome.levels(of: family) == chain.top, "\(family) has \(chain.top) levels")
+    }
+    let stays = World.book.goods.flatMap { World.book.chains[$0]!.items }.filter { AtHome.fate($0).movesIn }
+    for kind in [(Fate.top, Perch.Kind.top), (.floor, .floor), (.hang, .hang)] { #expect(stays.contains { AtHome.fate($0) == kind.0 } && Perch.all.contains { $0.kind == kind.1 }) }
+}
+
+@Test func everyPlaceIsInsideItsRoomAndHasItsOwnProp() {
+    #expect(Perch.byID.count == Perch.all.count)
+    for p in Perch.all {
+        #expect(CGRect(origin: .zero, size: Place.size(p.room)).contains(CGPoint(x: p.x, y: p.y)), "\(p.id)")
+        if let project = p.project { #expect(Furnishing.byProject[project]?.room == p.room, "\(p.id)") }
+    }
+    for (project, perches) in Dictionary(grouping: Perch.all.filter { $0.prop != nil }, by: \.project) { #expect(Set(perches.map(\.prop)).count == perches.count, "\(project ?? "?")") }
 }

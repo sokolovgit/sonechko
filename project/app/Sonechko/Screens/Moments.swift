@@ -124,18 +124,18 @@ struct PlaceView: View {
     let id: ProjectID
     fileprivate enum Step { case choose, build, talk }
     @State fileprivate var step = Step.choose
-    @State fileprivate var style = 0
+    @State fileprivate var choice = 0
 
     var body: some View {
         ZStack(alignment: .bottom) {
             if step == .choose {
                 VStack(spacing: 14) {
                     Text("How should it look?").font(.ui(21, 800)).foregroundStyle(Color.ink)
-                    StylePicker(id: id, selected: style) { i in
-                        style = i
-                        store.home.tryStyle(id, i)
+                    OfferPicker(piece: piece, selected: choice) { i in
+                        choice = i
+                        store.home.tryOn(id, piece.offers[i])
                     }
-                    Text("You can change it any time, for free.").font(.ui(13, 500)).foregroundStyle(Color.soft)
+                    Text("Tap it later to change its shape, wood and colours.").font(.ui(13, 500)).foregroundStyle(Color.soft)
                     InkButton(title: "Build it", icon: .paint, size: 20, action: build)
                 }
                 .padding(18)
@@ -153,17 +153,19 @@ struct PlaceView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .onAppear {
             store.remoteControl = { words in
-                if words.first == "style", let i = Int(words.last ?? "") { style = i; store.home.tryStyle(id, i) } else { build() }
+                if words.first == "style", let i = Int(words.last ?? "") { choice = i; store.home.tryOn(id, piece.offers[i]) } else { build() }
             }
             store.home.beginPlacing(id)
-            store.after(0.5) { if step == .choose { store.home.tryStyle(id, style) } }
+            store.after(0.5) { if step == .choose { store.home.tryOn(id, piece.offers[choice]) } }
         }
     }
 }
 
 private extension PlaceView {
+    var piece: Furnishing { Furnishing.byProject[id.rawValue]! }
+
     func build() {
-        store.restyle(id, style)
+        store.restyle(id, piece.offers[choice], quietly: true)
         withAnimation(.easeIn(duration: 0.2)) { step = .build }
         Task {
             await store.home.build(id, by: store.book.projects[id]?.person ?? .a)
@@ -312,11 +314,11 @@ struct RoomPicture: View {
                 Color(0xA9D3E0 as Tone)
                 Art(.garden(season, .day, stage: 9), width)
             } else {
-                Art(.room(room, wall: room == 2 ? 100 + (store.style(of: "wallpaper") ?? 0) : 0, floor: 0, season, .day), width)
+                Art(.room(room, store.wall(room), store.floor(room), season, .day), width)
             }
             ForEach(order, id: \.project) { f in
-                Art(.furniture(f.project, style: store.style(of: ProjectID(f.project)) ?? 0, 0), f.canvas.width * k)
-                    .offset(x: (f.x - f.canvas.width / 2) * k, y: (f.y - f.canvas.height + f.bleed) * k)
+                Art(.furniture(f.project, store.house.finish(f), 0), f.canvas.width * k)
+                    .offset(x: (store.house.spot(f).x - f.canvas.width / 2) * k, y: (store.house.spot(f).y - f.canvas.height + f.bleed) * k)
             }
             ForEach(Array(cast.enumerated()), id: \.offset) { i, who in
                 let w: CGFloat = who == .cat ? 66 : 112, x = size.width * (0.5 + (CGFloat(i) - CGFloat(cast.count - 1) / 2) * (room == 4 ? 0.1 : 0.19)), y = size.height - (room == 4 ? 150 : 12)

@@ -10,7 +10,7 @@ public enum Cue: Hashable, Sendable {
     // Rewards
     case coin, energy, xp, gift, wish, supper, levelUp, discover
     // Home
-    case hammer, land, restyle, finished, chapter, heart, hop, purr, page, step
+    case hammer, land, restyle, brush, finished, chapter, heart, hop, purr, page, step
     // Screens
     case tap, open, close
 
@@ -51,6 +51,7 @@ public enum Cue: Hashable, Sendable {
         case .hammer: "hammer"
         case .land: "land"
         case .restyle: "restyle"
+        case .brush: "brush"
         case .finished: "finished"
         case .chapter: "chapter"
         case .heart: "heart"

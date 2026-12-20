@@ -8,9 +8,11 @@ public enum Sprite: Hashable, Sendable {
     case cat(CatLook, CatAct, Int)
     case person(PersonLook, PersonAct, Int)
     case portrait(PersonLook, Mood, blink: Bool)
-    /// A finished project in one of its styles. Some have three frames of movement.
-    case furniture(String, style: Int, Int)
-    case room(Int, wall: Int, floor: Int, Season, Daylight)
+    /// A finished project. Some have three frames of movement.
+    case furniture(String, Finish, Int, bare: Int = 0)
+    /// A square of cloth.
+    case swatch(Cloth)
+    case room(Int, Wall, Floor, Season, Daylight)
     case shabby(Int, stage: Int)
     case garden(Season, Daylight, stage: Int)
     case house(stage: Int, Season), beams(stage: Int), outdoors(Season, Daylight, garden: Bool)
@@ -22,11 +24,11 @@ public enum Sprite: Hashable, Sendable {
 
     public var canvas: CGSize {
         switch self {
-        case .item, .cover, .tissue, .mat, .bubble, .ladybug, .icon: CGSize(width: 100, height: 100)
+        case .item, .cover, .tissue, .mat, .bubble, .ladybug, .icon, .swatch: CGSize(width: 100, height: 100)
         case let .ornament(o): o.canvas
         case let .extra(e): e.canvas
         case .cat: CGSize(width: 120, height: 110)
-        case let .furniture(id, _, _): Furnishing.byProject[id.replacingOccurrences(of: "+", with: "")]?.canvas ?? CGSize(width: 100, height: 100)
+        case let .furniture(id, _, _, _): Furnishing.byProject[id.replacingOccurrences(of: "+", with: "")]?.canvas ?? CGSize(width: 100, height: 100)
         case .person: CGSize(width: 150, height: 190)
         case .room, .shabby: Place.roomSize
         case .garden: Place.gardenSize
@@ -41,10 +43,10 @@ public enum Sprite: Hashable, Sendable {
         case let .item(id): id.utf8.reduce(5381) { ($0 << 5) &+ $0 &+ UInt64($1) }
         // One line for every frame. A fresh one each time makes the whole figure flicker.
         case .cat, .person: 2
-        case .portrait, .tissue, .mat, .bubble, .icon, .ornament, .extra: 7
+        case .portrait, .tissue, .mat, .bubble, .icon, .ornament, .extra, .swatch: 7
         case .room, .shabby, .garden, .house, .beams, .outdoors: 5
         case let .cover(v): UInt64(v + 40)
-        case let .furniture(id, _, _): id.utf8.filter { $0 != 43 }.reduce(99) { $0 &* 33 &+ UInt64($1) }
+        case let .furniture(id, _, _, _): id.utf8.filter { $0 != 43 }.reduce(99) { $0 &* 33 &+ UInt64($1) }
         case let .ladybug(_, frame): UInt64(frame % 3 + 1)
         }
     }
@@ -57,8 +59,9 @@ public enum Sprite: Hashable, Sendable {
         case let .person(look, act, frame): pen.person(look, act, CGFloat(frame) / CGFloat(act.frames))
         case let .portrait(look, mood, blink): pen.portrait(look, mood, blink: blink)
         case let .cover(v): pen.cover(v)
-        case let .furniture(id, style, frame): pen.weight = 1.7; let b = Furnishing.byProject[id.replacingOccurrences(of: "+", with: "")]?.bleed ?? 0; pen.moved(b, b) { pen.furniture(id, style, frame: frame) }
-        case let .room(i, wall, floor, season, light): pen.room(i, wall: wall, floor: floor, season: season, light: light)
+        case let .furniture(id, finish, frame, bare): pen.weight = 1.7; let b = Furnishing.byProject[id.replacingOccurrences(of: "+", with: "")]?.bleed ?? 0; pen.moved(b, b) { pen.furniture(id, finish, frame: frame, bare: bare) }
+        case let .swatch(cloth): pen.cloth(pen.box(6, 6, 88, 88, 14), cloth.fabric, scale: 1.9, shade: 0.06, line: 1.5)
+        case let .room(i, wall, floor, season, light): pen.room(i, wall, floor, season: season, light: light)
         case let .shabby(i, stage): pen.shabby(i, stage: stage)
         case let .garden(season, light, stage): pen.garden(season: season, light: light, stage: stage)
         case let .house(stage, season): pen.weight = 2.4; pen.house(stage: stage, season: season)

@@ -1,0 +1,148 @@
+import HearthCore
+import HearthStage
+import SonechkoArt
+import SonechkoContent
+import SonechkoSave
+import SwiftUI
+
+/// What the brush is working on.
+enum BrushTarget: Equatable {
+    case piece(ProjectID), wall(Int), floor(Int)
+    /// Things that have no place in the house yet.
+    case basket
+}
+
+/// A wall that's being painted with a finger.
+struct WetWall: Equatable {
+    let room: Int, wall: Wall
+}
+
+extension GameStore {
+    private func chapter(_ room: Int) -> ChapterID { book.chapters[room].id }
+
+    /// How a piece of furniture looks, or nil if it isn't there yet.
+    func finish(of id: ProjectID) -> Finish? { engine.isPlaced(id) ? Furnishing.byProject[id.rawValue].map(house.finish) : nil }
+    func wall(_ room: Int) -> Wall { house.wall(chapter(room), room: room) }
+    func floor(_ room: Int) -> Floor { house.floor(chapter(room)) }
+
+    // MARK: Changing things
+
+    /// Every change at home can be taken back while the brush is out.
+    private func change(_ what: String, _ detail: String, _ edit: (inout House) -> Void) {
+        var new = house
+        edit(&new)
+        guard new != house else { return }
+        if brush != nil { houseHistory.append(house) }
+        house = new
+        diary.event(what, detail)
+    }
+
+    func restyle(_ id: ProjectID, _ finish: Finish, quietly: Bool = false) {
+        change("restyle", id.rawValue) {
+            $0.finishes[id] = finish
+            if id == "wallpaper" { $0.walls["three"] = Wall(finish) }
+        }
+        guard !quietly else { return }
+        fire(.restyle)
+        home.restyled(id)
+    }
+
+    func paint(_ room: Int, _ wall: Wall) {
+        change("wall", chapter(room).rawValue) { $0.walls[chapter(room)] = wall }
+        wetWall = nil
+        home.roomChanged(room)
+    }
+
+    func lay(_ room: Int, _ floor: Floor) {
+        change("floor", chapter(room).rawValue) { $0.floors[chapter(room)] = floor }
+        fire(.restyle)
+        home.roomChanged(room)
+    }
+
+    func slide(_ id: ProjectID, _ shift: Shift) {
+        change("slide", id.rawValue) { $0.shifts[id] = shift == Shift() ? nil : shift }
+        home.restyled(id)
+    }
+
+    func undoDecorating() {
+        guard let before = houseHistory.popLast() else { return }
+        house = before
+        wetWall = nil
+        fire(.undo)
+        home.redecorate()
+    }
+
+    func openBrush(_ target: BrushTarget) {
+        if brush == nil { houseHistory = [] }
+        wetWall = nil
+        withAnimation(.spring(duration: 0.35, bounce: 0.2)) { brush = target }
+        diary.event("open", "brush")
+        home.lookAt(target)
+    }
+
+    func closeBrush() {
+        if let wet = wetWall { paint(wet.room, wet.wall) }
+        withAnimation(.easeInOut(duration: 0.25)) { brush = nil }
+        houseHistory = []
+        fire(.close)
+        home.focus(on: home.focus)
+    }
+
+    // MARK: Shapes for coins
+
+    func shapePrice(_ piece: Furnishing) -> Int { 150 + piece.room * 75 }
+
+    func buyShape(_ shape: Int, of piece: Furnishing) {
+        let price = shapePrice(piece), id = ProjectID(piece.project)
+        guard state.coins >= price else { return fire(.refuse) }
+        send(.pay(price, "shape"))
+        house.shapes[id, default: []].insert(shape)
+        fire(.gift)
+    }
+
+    // MARK: Things move in
+
+    /// The first of its kind stays for good. Answers whether it did.
+    @discardableResult
+    func moveIn(_ item: ItemID, for person: PersonID?) -> Bool {
+        guard AtHome.fate(item).movesIn, !house.things.contains(where: { $0.item == item }) else { return false }
+        house.things.append(Thing(item, place: nil, person: person, since: now))
+        let rooms = [home.focus, min(4, state.chapter)] + Array(0...min(4, state.chapter)).reversed()
+        if let perch = rooms.lazy.compactMap({ self.freePerch(for: item, in: $0) }).first { house.things[house.things.count - 1].place = perch.id }
+        home.thingsChanged()
+        return true
+    }
+
+    func place(_ item: ItemID, at perch: Perch?) {
+        change("thing", item.rawValue) { house in
+            guard let i = house.things.firstIndex(where: { $0.item == item }) else { return }
+            house.things[i].place = perch?.id
+        }
+        home.thingsChanged()
+    }
+
+    /// Whether the piece this place belongs to is already in the house.
+    func isThere(_ perch: Perch) -> Bool {
+        perch.room <= min(4, state.chapter) && perch.project.map { engine.isPlaced(ProjectID($0)) && !progress.unrevealed.contains(ProjectID($0)) } ?? true
+    }
+
+    func fits(_ item: ItemID, _ perch: Perch) -> Bool {
+        switch (AtHome.fate(item), perch.kind) {
+        case (.top, .top), (.floor, .floor), (.hang, .hang): true
+        default: false
+        }
+    }
+
+    func freePerches(for item: ItemID) -> [Perch] {
+        let taken = Set(house.things.filter { $0.item != item }.compactMap(\.place))
+        return Perch.all.filter { fits(item, $0) && isThere($0) && !taken.contains($0.id) }
+    }
+
+    /// The best free place in a room: first where no prop has to step aside, then the one that suits its size.
+    func freePerch(for item: ItemID, in room: Int) -> Perch? {
+        let w = AtHome.width(item)
+        return freePerches(for: item).filter { $0.room == room }.min { a, b in
+            (a.prop == nil ? 0 : 1, abs(a.width - w)) < (b.prop == nil ? 0 : 1, abs(b.width - w))
+        }
+    }
+}

@@ -67,8 +67,13 @@ private struct PostCard: View {
         .accessibilityLabel("A card. \(card.text) From: \(card.from)")
     }
 
+    private var stampPicture: some View {
+        let piece = Furnishing.byProject[project.rawValue]!, size = piece.canvas, k = min(52 / size.width, 56 / size.height)
+        return Art(.furniture(project.rawValue, store.house.finish(piece), 0), size.width * k)
+    }
+
     private var stamp: some View {
-        Art(.furniture(project.rawValue, style: store.style(of: project) ?? 0, 0), 50)
+        stampPicture
             .frame(width: 58, height: 62).clipped()
             .background(Color(0xDDE8C6 as Tone))
             .padding(5).background(Color.paper)

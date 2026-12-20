@@ -10,22 +10,29 @@ import SwiftUI
 final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     unowned let store: GameStore
     let world = SKNode()
-    private let eye = SKCameraNode()
-    private var furniture: [String: SKSpriteNode] = [:]
+    let eye = SKCameraNode()
+    var furniture: [String: SKSpriteNode] = [:]
+    var things: [ItemID: SKSpriteNode] = [:]
+    /// What she's holding right now.
+    var grip: Grip?
+    var hints: [SKNode] = []
+    /// Moved in while she was at the board.
+    var unseen: Set<ItemID> = []
+    var wet: Paintwork?
     private var ghosts: [String: SKSpriteNode] = [:]
     private var markers: [String: SKNode] = [:]
-    private var shells: [Int: SKNode] = [:]
+    var shells: [Int: SKNode] = [:]
     private var veils: [Int: SKSpriteNode] = [:]
-    private var people: [PersonID: Resident] = [:]
+    var people: [PersonID: Resident] = [:]
     private var outside: [SKNode] = []
     private var postbox: SKSpriteNode?
     private var weather: SKNode?
-    private var builtStage = -1
+    private(set) var builtStage = -1
     private(set) var light = Daylight.day
     /// The piece being chosen or built right now. It isn't shown as finished yet.
-    private var pending: String?
+    private(set) var pending: String?
     private var preview: SKSpriteNode?
-    private var glide = CGVector.zero
+    var glide = CGVector.zero
     private(set) var focus = 0
 
     init(store: GameStore) {
@@ -60,11 +67,12 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     /// Standing things further down the screen are drawn in front.
     func depth(_ room: Int, _ y: CGFloat) -> CGFloat { 10 + y * 0.1 }
 
-    private func depth(of f: Furnishing) -> CGFloat {
-        switch f.layer {
-        case .wall: 2 + f.y * 0.001
+    func depth(of f: Furnishing) -> CGFloat {
+        let y = store.house.spot(f).y
+        return switch f.layer {
+        case .wall: 2 + y * 0.001
         case .floor: 4
-        case .standing: depth(f.room, f.y)
+        case .standing: depth(f.room, y)
         case .hanging: 60
         }
     }
@@ -73,10 +81,13 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
 
     override func didMove(to view: SKView) {
         if builtStage < 0 { rebuild() }
+        welcomeThings()
         guard view.gestureRecognizers?.contains(where: { $0.name == "home" }) != true else { return }
+        let hold = UILongPressGestureRecognizer(target: self, action: #selector(heldDown))
+        hold.minimumPressDuration = 0.24
         let pan = UIPanGestureRecognizer(target: self, action: #selector(panned)), pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched))
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
-        for g in [pan, pinch, tap] {
+        for g in [pan, pinch, tap, hold] {
             g.name = "home"
             g.delegate = self
             view.addGestureRecognizer(g)
@@ -109,7 +120,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         }
     }
 
-    private func sprite(_ s: Sprite, _ width: CGFloat? = nil, z: CGFloat) -> SKSpriteNode {
+    func sprite(_ s: Sprite, _ width: CGFloat? = nil, z: CGFloat) -> SKSpriteNode {
         let w = width ?? s.canvas.width, h = w * s.canvas.height / s.canvas.width
         let node = SKSpriteNode(texture: store.art.texture(s, w), size: CGSize(width: w, height: h))
         node.zPosition = z
@@ -120,6 +131,10 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         world.removeAllChildren()
         people = [:]
         furniture = [:]
+        things = [:]
+        grip = nil
+        hints = []
+        wet = nil
         ghosts = [:]
         markers = [:]
         shells = [:]
@@ -211,17 +226,15 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
 
     private func doneCount(_ room: Int) -> Int { store.book.chapters[room].projects.filter { store.engine.isPlaced($0.id) && $0.id.rawValue != pending }.count }
 
-    private func buildRoom(_ room: Int) {
+    func buildRoom(_ room: Int) {
         shells[room]?.removeFromParent()
         let group = SKNode(), size = Place.size(room), o = Place.origin(room), done = doneCount(room)
         group.position = CGPoint(x: o.x + size.width / 2, y: -(o.y + size.height / 2))
         if room == 4 {
             group.addChild(sprite(.garden(season, light, stage: done), z: -15))
         } else {
-            let chapter = store.book.chapters[room].id
-            var wall = store.house.walls[chapter] ?? 0
-            if room == 2, wall == 0, pending != "wallpaper", let style = store.style(of: "wallpaper") { wall = 100 + style }
-            group.addChild(sprite(.room(room, wall: wall, floor: store.house.floors[chapter] ?? 0, season, light), z: 0))
+            let bare = room == 2 && (pending == "wallpaper" || !store.engine.isPlaced("wallpaper"))
+            group.addChild(sprite(.room(room, bare ? .first(in: room) : store.wall(room), store.floor(room), season, light), z: 0))
             if done < 6 { group.addChild(sprite(.shabby(room, stage: done), z: 1)) }
         }
         let veil = SKSpriteNode(color: .clear, size: size)
@@ -251,23 +264,31 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
 
     private static let moving: Set<String> = ["stove", "cooker", "hearth", "mobile", "swing"]
 
-    private func texture(_ id: String, _ style: Int, frame: Int = 0) -> SKTexture { store.art.texture(.furniture(id, style: style, frame), Furnishing.byProject[id]!.canvas.width) }
+    private func texture(_ f: Furnishing, _ finish: Finish? = nil, frame: Int = 0) -> SKTexture {
+        store.art.texture(.furniture(f.project, finish ?? store.house.finish(f), frame, bare: finish == nil ? bare(f) : 0), f.canvas.width)
+    }
 
-    private func addFurniture(_ f: Furnishing, style: Int) {
+    /// Props of this piece that have stepped aside for her own things.
+    private func bare(_ f: Furnishing) -> Int {
+        store.house.things.compactMap { $0.place.flatMap { Perch.byID[$0] } }.filter { $0.project == f.project }.compactMap(\.prop).reduce(0) { $0 | 1 << $1 }
+    }
+
+    func addFurniture(_ f: Furnishing) {
         furniture[f.project]?.removeFromParent()
         guard f.project != "wallpaper" else { return }
-        let node = SKSpriteNode(texture: texture(f.project, style), size: f.canvas)
+        let node = SKSpriteNode(texture: texture(f), size: f.canvas), spot = store.house.spot(f)
         let hangs = f.layer == .hanging, edge = f.bleed / f.canvas.height
         node.anchorPoint = CGPoint(x: 0.5, y: hangs ? 1 - edge : edge)
-        node.position = point(f.room, f.x, hangs ? f.y - f.size.height : f.y)
+        node.position = point(f.room, spot.x, hangs ? spot.y - f.size.height : spot.y)
         node.zPosition = depth(of: f)
+        node.xScale = store.house.shifts[ProjectID(f.project)]?.flipped == true ? -1 : 1
         node.name = "furniture"
         if f.room == 4, light != .day {
             node.color = light == .night ? UIColor(red: 0.27, green: 0.32, blue: 0.54, alpha: 1) : UIColor(red: 0.9, green: 0.6, blue: 0.42, alpha: 1)
             node.colorBlendFactor = f.project == "lanterns" ? 0 : light == .night ? 0.36 : 0.14
         }
         if Self.moving.contains(f.project) {
-            node.run(.repeatForever(.animate(with: (0..<3).map { texture(f.project, style, frame: $0) }, timePerFrame: f.project == "swing" || f.project == "mobile" ? 0.6 : 0.16)))
+            node.run(.repeatForever(.animate(with: (0..<3).map { texture(f, frame: $0) }, timePerFrame: f.project == "swing" || f.project == "mobile" ? 0.6 : 0.16)))
         }
         world.addChild(node)
         furniture[f.project] = node
@@ -305,12 +326,9 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     func refreshProjects() {
         let open = Set(store.engine.openProjects.map(\.id.rawValue))
         for f in Furnishing.all where f.room <= builtStage {
-            let id = ProjectID(f.project)
-            if let style = store.style(of: id), f.project != pending {
-                if furniture[f.project] == nil { addFurniture(f, style: style) }
-            }
+            if store.engine.isPlaced(ProjectID(f.project)), f.project != pending, furniture[f.project] == nil { addFurniture(f) }
             if open.contains(f.project), ghosts[f.project] == nil, f.project != "wallpaper" {
-                let ghost = SKSpriteNode(texture: texture(f.project, 0), size: f.canvas)
+                let ghost = SKSpriteNode(texture: texture(f, f.offers[0]), size: f.canvas)
                 ghost.anchorPoint = CGPoint(x: 0.5, y: f.bleed / f.canvas.height)
                 ghost.position = point(f.room, f.x, f.y)
                 ghost.zPosition = depth(of: f) - 0.05
@@ -323,6 +341,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
             }
             if !open.contains(f.project) { ghosts.removeValue(forKey: f.project)?.removeFromParent() }
         }
+        refreshThings()
         refreshMarkers()
     }
 
@@ -387,9 +406,9 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
             for (i, seat) in f.seats.enumerated() {
                 let key = "\(f.project).\(i)"
                 guard !taken.contains(key), !taken.contains("\(f.project).\(1 - i)") || i > 1 || f.seats.count < 2 else { continue }
-                var g = Resident.Goal(room: f.room, x: seat.x, y: seat.y, project: f.project, depth: depth(of: f) + (seat.inFront ? 0.3 : -0.3), key: key)
-                if f.layer == .wall || f.layer == .floor { g.depth = depth(f.room, seat.y) }
-                if seat.y > f.y { g.depth = depth(f.room, seat.y) }
+                let spot = self.seat(seat, f)
+                var g = Resident.Goal(room: f.room, x: spot.x, y: spot.y, project: f.project, depth: depth(of: f) + (seat.inFront ? 0.3 : -0.3), key: key)
+                if f.layer == .wall || f.layer == .floor || seat.y > f.y { g.depth = depth(f.room, spot.y) }
                 if isCat {
                     guard let act = seat.catAct else { continue }
                     g.catAct = act
@@ -415,6 +434,12 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
             if roll < 0 { return g }
         }
         return choices[0].0
+    }
+
+    /// Where a seat is now that its piece may have been moved or turned around.
+    func seat(_ seat: Furnishing.Seat, _ f: Furnishing) -> CGPoint {
+        let spot = store.house.spot(f), flipped = store.house.shifts[ProjectID(f.project)]?.flipped == true
+        return CGPoint(x: spot.x + (flipped ? f.x - seat.x : seat.x - f.x), y: spot.y + seat.y - f.y)
     }
 
     private func speak(_ who: Resident) {
@@ -456,23 +481,23 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         look(at: f, zoom: 0.8)
     }
 
-    private func look(at f: Furnishing, zoom: CGFloat) {
-        let wide = f.size.width > 250, p = f.project == "wallpaper" ? point(2, 200, 190) : point(f.room, f.x, f.y - f.size.height / 2)
+    func look(at f: Furnishing, zoom: CGFloat) {
+        let spot = store.house.spot(f), wide = f.size.width > 250, p = f.project == "wallpaper" ? point(2, 200, 190) : point(f.room, spot.x, spot.y - f.size.height / 2)
         let k = wide ? max(zoom, (f.size.width + 60) / screen.width) : zoom
         // The panel covers the lower part of the screen, so aim a little above the middle.
         moveEye(to: CGPoint(x: p.x, y: p.y - screen.height * 0.13 * k), scale: k, duration: 0.7)
     }
 
-    func tryStyle(_ id: ProjectID, _ style: Int) {
+    func tryOn(_ id: ProjectID, _ finish: Finish) {
         guard let f = Furnishing.byProject[id.rawValue] else { return }
         preview?.removeFromParent()
         let node: SKSpriteNode
         if f.project == "wallpaper" {
-            node = sprite(.room(2, wall: 100 + style, floor: store.house.floors["three"] ?? 0, season, light), z: 1.5)
+            node = sprite(.room(2, Wall(finish), store.floor(2), season, light), z: 1.5)
             node.position = point(2, 200, 210)
             node.alpha = 0.9
         } else {
-            node = SKSpriteNode(texture: texture(f.project, style), size: f.canvas)
+            node = SKSpriteNode(texture: texture(f, finish), size: f.canvas)
             node.anchorPoint = CGPoint(x: 0.5, y: f.bleed / f.canvas.height)
             node.position = point(f.room, f.x, f.y)
             node.zPosition = depth(of: f)
@@ -507,7 +532,8 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         if f.project == "wallpaper" {
             buildRoom(2)
         } else {
-            addFurniture(f, style: store.style(of: id) ?? 0)
+            addFurniture(f)
+            refreshThings()
             drop(f)
             try? await Task.sleep(for: .seconds(0.15))
         }
@@ -524,7 +550,8 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         // Whoever can, tries it out straight away.
         for r in crew { r.relax() }
         if let seat = f.seats.first(where: { $0.act != nil }), let user = people[who] ?? crew.first, who != .cat, store.family[user.who].look.build != .baby, let act = seat.act {
-            user.hurry(to: .init(room: f.room, x: seat.x, y: seat.y, act: act, project: f.project, depth: depth(of: f) + 0.3, key: "\(f.project).0"), act)
+            let spot = self.seat(seat, f)
+            user.hurry(to: .init(room: f.room, x: spot.x, y: spot.y, act: act, project: f.project, depth: depth(of: f) + 0.3, key: "\(f.project).0"), act)
             user.isBusy = false
             user.relaxLater()
         }
@@ -564,7 +591,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         }
     }
 
-    private func sparkle(_ f: Furnishing) {
+    func sparkle(_ f: Furnishing) {
         let c = f.project == "wallpaper" ? point(2, 200, 150) : point(f.room, f.x, f.y - f.size.height / 2)
         let tones: [UIColor] = [UIColor(red: 1, green: 0.86, blue: 0.45, alpha: 1), .white, UIColor(red: 0.95, green: 0.68, blue: 0.6, alpha: 1)]
         for k in 0..<26 {
@@ -631,14 +658,23 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         }
     }
 
-    func decorChanged(_ chapter: ChapterID) {
-        if let room = store.book.chapters.firstIndex(where: { $0.id == chapter }), room <= builtStage { buildRoom(room) }
+    func roomChanged(_ room: Int) {
+        if room <= builtStage { buildRoom(room) }
     }
 
     func restyled(_ id: ProjectID) {
         guard id.rawValue != pending, let f = Furnishing.byProject[id.rawValue] else { return }
-        if f.project == "wallpaper" { buildRoom(2) } else { addFurniture(f, style: store.style(of: id) ?? 0) }
-        furniture[f.project]?.run(.squash)
+        if f.project == "wallpaper" { buildRoom(2) } else { addFurniture(f) }
+        furniture[f.project]?.run(.sequence([.scaleY(to: 0.94, duration: 0.06).eased(.easeOut), .scaleY(to: 1.04, duration: 0.08).eased(), .scaleY(to: 1, duration: 0.08).eased()]))
+        refreshThings()
+    }
+
+    /// After an undo: everything may have changed.
+    func redecorate() {
+        for room in 0...min(builtStage, 4) { buildRoom(room) }
+        for node in furniture.values { node.removeFromParent() }
+        furniture = [:]
+        refreshProjects()
     }
 
     func play(_ happened: [Happening]) {
@@ -681,7 +717,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         moveEye(to: CGPoint(x: o.x + s.width / 2, y: -(o.y + s.height / 2) + 6), scale: k, duration: animated ? 0.7 : 0)
     }
 
-    private func moveEye(to p: CGPoint, scale: CGFloat, duration: TimeInterval) {
+    func moveEye(to p: CGPoint, scale: CGFloat, duration: TimeInterval) {
         glide = .zero
         eye.removeAction(forKey: "move")
         guard duration > 0 else {
@@ -692,22 +728,23 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         eye.run(.group([.move(to: p, duration: duration).eased(), .scale(to: scale, duration: duration).eased()]), withKey: "move")
     }
 
-    private func shakeEye(_ amount: CGFloat) {
+    func shakeEye(_ amount: CGFloat) {
         guard !UIAccessibility.isReduceMotionEnabled else { return }
         let steps = (0..<5).map { i -> SKAction in let k = amount * CGFloat(5 - i) / 5; return .moveBy(x: .random(in: -k...k), y: .random(in: -k...k), duration: 0.03) }
         world.run(.sequence(steps + [.move(to: .zero, duration: 0.03)]), withKey: "shake")
     }
 
-    private func clampEye() {
+    func clampEye() {
         let wide = stage >= 1 ? 800.0 : 400, top: CGFloat = stage >= 2 ? 640 : 200, bottom: CGFloat = stage >= 4 ? -820 : -400
         eye.position.x = min(wide + 40, max(-40, eye.position.x))
         eye.position.y = min(top, max(bottom, eye.position.y))
     }
 
-    private var canExplore: Bool { store.moment == nil && store.sheet == nil && !store.isShowtime }
+    var canExplore: Bool { store.moment == nil && store.sheet == nil && !store.isShowtime }
 
     @objc private func panned(_ g: UIPanGestureRecognizer) {
         guard canExplore, let view else { return }
+        guard !handles(g, in: view) else { return }
         let move = g.translation(in: view), k = eye.xScale
         g.setTranslation(.zero, in: view)
         eye.removeAction(forKey: "move")
@@ -722,7 +759,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     }
 
     @objc private func pinched(_ g: UIPinchGestureRecognizer) {
-        guard canExplore, let view else { return }
+        guard canExplore, grip == nil, let view else { return }
         eye.removeAction(forKey: "move")
         let before = convertPoint(fromView: g.location(in: view))
         eye.setScale(min(2.4, max(0.62, eye.xScale / g.scale)))
@@ -736,6 +773,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     @objc private func tapped(_ g: UITapGestureRecognizer) {
         guard canExplore, let view else { return }
         let p = convertPoint(fromView: g.location(in: view))
+        if store.brush != nil { return aimBrush(at: p) }
         for (id, pin) in markers where pin.calculateAccumulatedFrame().insetBy(dx: -8, dy: -8).contains(p) {
             pin.run(.squash)
             store.fire(.tap)
@@ -750,12 +788,16 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         let near = people.values.filter { $0.node.frame.insetBy(dx: $0.who == .cat ? 2 : 24, dy: 4).contains(p) }.max { $0.node.zPosition < $1.node.zPosition }
         if let near { return pet(near, at: g.location(in: nil)) }
         // A finished piece: change its look.
-        let hits = Furnishing.all.filter { f in furniture[f.project].map { $0.frame.contains(p) } ?? false }.max { depth(of: $0) < depth(of: $1) }
-        if let f = hits {
+        if let f = piece(at: p) {
             furniture[f.project]?.run(.squash)
-            store.fire(.tap)
-            store.sheet = .project(ProjectID(f.project))
+            store.fire(.open)
+            store.openBrush(.piece(ProjectID(f.project)))
         }
+    }
+
+    /// The finished piece under a finger, the front one first. Big soft ones like rugs come last.
+    func piece(at p: CGPoint) -> Furnishing? {
+        Furnishing.all.filter { f in furniture[f.project].map { $0.frame.insetBy(dx: f.bleed, dy: f.bleed).contains(p) } ?? false }.max { depth(of: $0) < depth(of: $1) }
     }
 
     private func pet(_ who: Resident, at screen: CGPoint) {

@@ -69,6 +69,11 @@ final class GameStore: BoardHost {
     private(set) var toasts: [Toast] = []
     /// Rewards still flying through the air, so counters tick up when they land.
     private(set) var inFlight: [Currency: Int] = [:]
+    /// Out while she's decorating.
+    var brush: BrushTarget?
+    var wetWall: WetWall? { didSet { if wetWall != oldValue { home.wetChanged() } } }
+    /// The house before each change, newest last.
+    var houseHistory: [House] = []
     var storageOpen = false { didSet { if storageOpen != oldValue { diary.event(storageOpen ? "open" : "close", "cupboard") } } }
     /// The house is putting on a show, so controls stay out of the way.
     private(set) var isShowtime = false
@@ -222,6 +227,7 @@ final class GameStore: BoardHost {
                 sheet = nil
                 place(id, after: screen == .home ? 0.5 : 0.75)
             case let .wishGranted(wish, _):
+                for item in wish.needs { moveIn(item, for: wish.person) }
                 origin = anchors[.wish(wish.id)].map { CGPoint(x: $0.midX, y: $0.midY) }
                 let spot = origin
                 after(0.36) {
@@ -232,6 +238,7 @@ final class GameStore: BoardHost {
             case let .learned(trick): enqueue(.lesson(trick))
             case let .recast(resting, back): if !state.placed.isEmpty { enqueue(.recast(resting, back)) }
             case let .served(dish, isNew, _): supper(dish, isNew)
+            case let .wentHome(_, piece): toast(piece.item, moveIn(piece.item, for: nil) ? "It's home now." : "There's one at home already. This one goes next door.")
             case let .chapterFinished(i): enqueue(.finale(i))
             case let .bought(what): if what.hasPrefix("deal") { fire(.coin) } else { fire(.gift) }
             case .slotBought: fire(.gift)
@@ -254,28 +261,6 @@ final class GameStore: BoardHost {
     private func supper(_ dish: Int, _ isNew: Bool) {
         after(0.36) { self.fire(.supper) }
         toast(nil, isNew ? "New on the table: \(World.dishes[dish])" : World.dishes[dish])
-    }
-
-    // MARK: The house
-
-    /// The style of a piece of furniture, or nil if it isn't there yet.
-    func style(of id: ProjectID) -> Int? { engine.isPlaced(id) ? house.styles[id] ?? 0 : nil }
-
-    func restyle(_ id: ProjectID, _ style: Int) {
-        guard house.styles[id] != style else { return }
-        house.styles[id] = style
-        diary.event("restyle", id.rawValue)
-        fire(.restyle)
-        home.restyled(id)
-    }
-
-    /// Wallpaper or floor of the room that came with this chapter.
-    func decorate(_ room: ChapterID, wall: Int? = nil, floor: Int? = nil) {
-        if let wall { house.walls[room] = wall }
-        if let floor { house.floors[room] = floor }
-        diary.event("decorate", room.rawValue)
-        fire(.restyle)
-        home.decorChanged(room)
     }
 
     private func refuse(_ why: Refusal) {

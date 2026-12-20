@@ -28,20 +28,21 @@ case "art":
         if what == "baby" { for act in [PersonAct.idle, .walk, .cheer, .sleep] { for f in [1, 3] { list.append(sheetEntry(.person(PersonLook(build: .baby, skin: 2, hairColor: 2, color: 2), act, f))) } } }
         if what == "looks" { for i in 0..<10 { list.append(sheetEntry(.portrait(PersonLook(skin: i % 6, hair: i, hairColor: (i * 2 + 1) % 9, outfit: i % 6, color: i % 8, glasses: i % 4 == 3), Mood.allCases[i % 8], blink: false))) } }
         if what == "board" { list += [.cover(0), .cover(1), .cover(2), .cover(3), .tissue, .mat(ready: true), .mat(ready: false), .bubble, .ladybug(open: 0, 0), .ladybug(open: 10, 2)].map(sheetEntry) }
-        if what.hasPrefix("room") { let r = Int(what.dropFirst(4)) ?? 0; for f in Furnishing.all where f.room == r { list += (0..<3).map { sheetEntry(.furniture(f.project, style: $0, 0)) } } }
+        if what.hasPrefix("room") { let r = Int(what.dropFirst(4)) ?? 0; for f in Furnishing.all where f.room == r { list += (0..<max(3, f.shapes)).map { i in var look = f.offers[i % 3]; look.shape = i % f.shapes; return sheetEntry(.furniture(f.project, look, 0)) } } }
         if what == "icons" { list += Icon.allCases.map { sheetEntry(.icon($0)) } + ([.shadow, .spark, .petal, .ring, .selection, .tick, .sleep, .dial(7), .dial(20), .sunBadge, .growBadge, .halo, .postbox(mail: true), .postbox(mail: false)] as [Ornament]).map { sheetEntry(.ornament($0)) } }
         if what == "extras" {
             let warm: [Extra] = [0, 1, 8, 16, 24].map { .warmth($0) }, boxes: [Extra] = (1...5).flatMap { [.box(4, chapter: $0), .box(5, chapter: $0)] }
             list += (warm + [.lamplight, .pieces(0), .pieces(1), .pieces(5), .pieces(7), .boxFront, .doubleBadge, .freeBadge, .paws] + boxes).map { sheetEntry(.extra($0)) }
         }
+        if what == "patterns" { list += Cloth.Pattern.allCases.enumerated().flatMap { i, p in [Cloth(p, 8 + i % 8, 0), Cloth(p, (i * 3) % 8, 16 + i % 8)].map { sheetEntry(.swatch($0)) } } }
         if what == "tray" { list.append(sheetEntry(.ornament(.tray(columns: 7, rows: 9)))) }
         if what == "cat" { for act in CatAct.allCases { list += stride(from: 0, to: act.frames, by: max(1, act.frames / 4)).prefix(4).map { sheetEntry(.cat(CatLook(), act, $0)) } } }
     }
     writeSheet(list, cell: 190, columns: 8, to: arguments[1])
 case "home":
-    // studio home OUT.png ROOM [done] [style]   a furnished room with people, or `all` for the whole house
+    // studio home OUT.png ROOM [done] [style] [things]   a furnished room with people, or `all` for the whole house. `things` fills every place
     let what = arguments.dropFirst(2).first ?? "0", done = arguments.dropFirst(3).first.flatMap { Int($0) } ?? 9, style = arguments.dropFirst(4).first.flatMap { Int($0) } ?? 0
-    writeHome(what, done: done, style: style, to: arguments[1])
+    writeHome(what, done: done, style: style, withThings: arguments.contains("things"), to: arguments[1])
 case "speed":
     // How long drawing takes on one core, at iPhone sizes.
     func time(_ name: String, _ list: [(Sprite, CGFloat)]) {
@@ -53,8 +54,8 @@ case "speed":
     time("items", World.book.items.keys.map { (.item($0.rawValue), 50) })
     time("cat frames", (0..<10).map { (.cat(CatLook(), .walk, $0), 70) })
     time("person frames", (0..<10).map { (.person(PersonLook(), .walk, $0), 111) })
-    time("furniture", Furnishing.all.map { (.furniture($0.project, style: 0, 0), $0.size.width) })
-    time("rooms", (0..<4).map { (.room($0, wall: 0, floor: 0, .winter, .day), 400) })
+    time("furniture", Furnishing.all.map { (.furniture($0.project, $0.offers[0], 0), $0.size.width) })
+    time("rooms", (0..<4).map { (.room($0, .first(in: $0), .first, .winter, .day), 400) })
     time("outside", [(.outdoors(.winter, .day, garden: true), 700), (.house(stage: 4, .winter), 490)])
 case "icon":
     // studio icon OUT.png
@@ -100,7 +101,7 @@ case "play":
     progress.created = Set(Story.chapters.prefix(chapter + 1).flatMap(\.arrives))
     progress.coachDone = true
     family.child.look.build = chapter >= 4 ? .child : .baby
-    for (i, id) in player.engine.state.placed.enumerated() { house.styles[id] = i % 3 }
+    for (i, id) in player.engine.state.placed.enumerated() { if let f = Furnishing.byProject[id.rawValue] { house.finishes[id] = f.offers[i % 3]; if f.project == "wallpaper" { house.walls["three"] = Wall(f.offers[i % 3]) } } }
     try SaveFile(state: player.engine.state, family: family, house: house, progress: progress).data().write(to: URL(filePath: arguments[3]))
 case "trace":
     // studio trace [SEED] [DAYS]   one bot game: every day, then the last moves and the board

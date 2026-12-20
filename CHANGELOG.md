@@ -18,6 +18,11 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - A belt for boosters under the board. Tap one or drag it to where it's needed.
 - Longer families: up to 12 levels, with an heirloom at the top that nobody ever asks for.
 - The big wish wears a ribbon that shows its prize.
+- **The brush.** Every piece of furniture can change its shape, wood, paint and cloth, separately and for free. There are 32 colours, 6 woods and 19 patterns in three sizes.
+- Walls are painted with a finger. Every room can have its own paper, painted boards and floor.
+- Five patterns are there from the start. Thirteen more come from the board, with the first thing of level 5 in each family, and one comes with the cat.
+- Furniture can be moved. Hold it and slide it, turn it around, or drag it while the brush is out. Everything at home can be undone.
+- **Things move in.** The first of everything she gives to somebody stays in the house for good: on shelves, sills, tables, on the floor or hanging. The little props step aside, and she can put things anywhere or keep them in a basket.
 - Supper: now and then a shopping bag arrives with crockery and food. Something to drink or eat from and something to put into it make one of 25 dishes, for sunshine.
 - The van brings new boxes with every part of the story.
 - Cards from town. Somebody there has something to say about every new piece of furniture, and sends a little present along.

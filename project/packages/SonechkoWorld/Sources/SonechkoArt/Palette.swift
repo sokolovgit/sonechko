@@ -33,18 +33,18 @@ public enum Hue {
     public static let sunshine: Tone = 0xFFD66E
 }
 
-/// A cloth pattern with its colours. The three styles of soft furniture.
+/// A cloth as the pen sees it.
 public struct Fabric: Sendable {
-    public enum Pattern: Sendable { case plain, stripes, flowers, gingham, dots }
+    public typealias Pattern = Cloth.Pattern
     public let name: String
     public let base: Tone, accent: Tone
     public let pattern: Pattern
+    public var size: CGFloat = 1
 
     public static let honey = Fabric(name: "Honey", base: 0xEFC272, accent: 0xFFF0CB, pattern: .dots)
     public static let sage = Fabric(name: "Sage", base: 0xB0C397, accent: 0xF4F1DD, pattern: .stripes)
     public static let rose = Fabric(name: "Rose", base: 0xECAFA5, accent: 0xFFF6E8, pattern: .flowers)
     public static let sky = Fabric(name: "Sky", base: 0xA9C9D2, accent: 0xF3F3E6, pattern: .gingham)
-    public static let styles = [honey, sage, rose]
 }
 
 extension Pen {
@@ -52,35 +52,7 @@ extension Pen {
     func cloth(_ p: CGPath, _ f: Fabric, scale: CGFloat = 1, shade: CGFloat = 0.14, line: CGFloat = 1) {
         let b = p.boundingBoxOfPath
         shape(p, f.base, shade: shade, line: line) {
-            let wander = self.wander
-            self.wander = 0.3
-            switch f.pattern {
-            case .plain: break
-            case .stripes:
-                for x in stride(from: b.minX + 3 * scale, to: b.maxX, by: 9 * scale) { paint(box(x, b.minY - 2, 3.4 * scale, b.height + 4, 0), f.accent.alpha(0.75)) }
-            case .gingham:
-                for x in stride(from: b.minX, to: b.maxX, by: 10 * scale) { paint(box(x, b.minY - 2, 5 * scale, b.height + 4, 0), f.accent.alpha(0.42)) }
-                for y in stride(from: b.minY, to: b.maxY, by: 10 * scale) { paint(box(b.minX - 2, y, b.width + 4, 5 * scale, 0), f.accent.alpha(0.42)) }
-            case .dots:
-                var row = 0
-                for y in stride(from: b.minY + 4 * scale, to: b.maxY + 3, by: 8 * scale) {
-                    for x in stride(from: b.minX + (row.isMultiple(of: 2) ? 4 : 9) * scale, to: b.maxX + 3, by: 10 * scale) { dot(x, y, 1.5 * scale, f.accent.alpha(0.85)) }
-                    row += 1
-                }
-            case .flowers:
-                var row = 0
-                for y in stride(from: b.minY + 5 * scale, to: b.maxY + 4, by: 10 * scale) {
-                    for x in stride(from: b.minX + (row.isMultiple(of: 2) ? 5 : 12) * scale, to: b.maxX + 4, by: 14 * scale) {
-                        for k in 0..<5 {
-                            let a = CGFloat(k) * 2 * .pi / 5 - 0.3
-                            dot(x + cos(a) * 2.1 * scale, y + sin(a) * 2.1 * scale, 1.55 * scale, f.accent)
-                        }
-                        dot(x, y, 1.2 * scale, Hue.honey)
-                    }
-                    row += 1
-                }
-            }
-            self.wander = wander
+            weave(b, f, scale: scale)
         }
     }
 

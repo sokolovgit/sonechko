@@ -40,66 +40,62 @@ public enum Place {
 extension Pen {
     // MARK: Walls
 
-    static let plaster: [Tone] = [0xF5DFBB, 0xE6E7CB, 0xF6DACB, 0xDFD6DF]
-
-    private func wallpaper(_ room: Int, _ kind: Int, _ r: CGRect) {
-        let base = Pen.plaster[room % 4]
-        func grid(_ dx: CGFloat, _ dy: CGFloat, _ draw: (CGFloat, CGFloat, Int, Int) -> Void) {
-            var row = 0
-            for y in stride(from: r.minY + dy * 0.6, to: r.maxY, by: dy) {
-                var col = 0
-                for x in stride(from: r.minX + (row.isMultiple(of: 2) ? dx * 0.35 : dx * 0.85), to: r.maxX, by: dx) { draw(x, y, row, col); col += 1 }
-                row += 1
-            }
-        }
-        switch kind {
-        case 100...: nurseryWall(kind - 100, r)
-        case 1: // sprigs
-            paint(box(r.minX, r.minY, r.width, r.height, 0), 0xEFE9CF)
-            grid(46, 38) { x, y, _, _ in
-                line([(x, y + 9), (x + 1, y - 6)], 0.5, Hue.moss)
-                for a in [-40, -140] as [CGFloat] { leafAt(x, y + 3, a, 9, Hue.sage) }
-                dot(x + 1, y - 8, 2.6, Hue.rose)
-            }
-        case 2: // stripes
-            paint(box(r.minX, r.minY, r.width, r.height, 0), 0xF8E9CC)
-            for x in stride(from: r.minX, to: r.maxX, by: 44) { paint(box(x, r.minY - 4, 22, r.height + 8, 0), [0xF0CFA2, 0xC9D6B4, 0xF0C2B4, 0xC9C6DA][room % 4]); line([(x + 27, r.minY), (x + 27, r.maxY)], 0.5, Hue.sand) }
-        case 3: // dots
-            paint(box(r.minX, r.minY, r.width, r.height, 0), [0xF3C6A5, 0xB9D3CC, 0xF2BDB4, 0xB9B4D0][room % 4])
-            grid(34, 29) { x, y, _, _ in dot(x, y, 5, Hue.cream.alpha(0.9)) }
-        case 4: // meadow
-            wash(box(r.minX, r.minY, r.width, r.height, 0), 0xDCEBE4, 0xF8EBCB)
-            for (k, t) in [Hue.sage, Hue.leaf].enumerated() {
-                let y = r.maxY - 92 + CGFloat(k) * 40
-                paint(blob([(r.minX - 20, r.maxY + 20), (r.minX - 20, y + 14), (r.minX + 90, y - 10), (r.minX + 210, y + 16), (r.minX + 320, y - 8), (r.maxX + 20, y + 10), (r.maxX + 20, r.maxY + 20)]), t.light.mixed(Hue.cream, 0.25))
-            }
-            grid(37, 24) { x, y, row, col in
-                guard y > r.maxY - 92 else { return }
-                line([(x, y + 12), (x, y)], 0.6, Hue.moss); flower(x, y, 6, [Hue.rose, Hue.white, Hue.honey, Hue.lilac][(row + col * 3) % 4], petals: 5)
-            }
-            for (x, y) in [(70, 60), (190, 34), (310, 72)] as [(CGFloat, CGFloat)] { paint(blob([(x - 26, y + 6), (x - 12, y - 8), (x + 6, y - 11), (x + 25, y + 3), (x + 12, y + 9), (x - 14, y + 10)], tension: 0.9), Hue.white.alpha(0.85)) }
-        case 5: // night sky
-            wash(box(r.minX, r.minY, r.width, r.height, 0), 0x5C6790, 0x8E8DB0)
-            grid(41, 33) { x, y, row, col in (row * 5 + col * 3) % 7 == 0 ? star(x, y, 7, Hue.sunshine, line: 0.4) : dot(x, y, 1.5, Hue.cream.alpha(0.85)) }
-            moonShape(r.maxX - 62, r.minY + 60, 24)
-        case 6: // gingham
-            let t: Tone = [0xE8A98D, 0x9DBFB8, 0xE9A9A4, 0xA9A4C6][room % 4]
-            paint(box(r.minX, r.minY, r.width, r.height, 0), 0xFCF3E0)
-            for x in stride(from: r.minX, to: r.maxX, by: 32) { paint(box(x, r.minY - 4, 16, r.height + 8, 0), t.alpha(0.4)) }
-            for y in stride(from: r.minY, to: r.maxY, by: 32) { paint(box(r.minX - 4, y, r.width + 8, 16, 0), t.alpha(0.4)) }
-        default:
-            paint(box(r.minX, r.minY, r.width, r.height, 0), base)
+    /// Paper, or a picture of its own, and painted boards below if there are any.
+    func wall(_ wall: Wall, _ r: CGRect, boards: CGFloat = 66) {
+        switch wall.mural {
+        case .meadow: meadow(r)
+        case .night: nightSky(r)
+        case nil:
+            let f = wall.paper.fabric
+            paint(box(r.minX - 4, r.minY - 4, r.width + 8, r.height + 8, 0), f.base)
+            weave(r, f, scale: 2.6)
+            guard wall.paper.pattern == .plain else { break }
             for i in 0..<16 {
                 let x = r.minX + CGFloat((i * 97 + 31) % 380), y = r.minY + CGFloat((i * 61 + 17) % 270)
-                line([(x, y), (x + 9, y - 2), (x + 20, y + 1)], 0.6, base.shade.alpha(0.35))
+                line([(x, y), (x + 9, y - 2), (x + 20, y + 1)], 0.6, f.base.shade.alpha(0.35))
             }
         }
+        guard let panel = wall.panel else { return }
+        let t = Paint.tone(panel)
+        for x in stride(from: r.minX, to: r.maxX, by: 25) { wood(box(x, r.maxY - boards + 4, 25, boards, 0), t, grain: 0, shade: 0) }
+        wood(box(r.minX - 4, r.maxY - boards - 2, r.width + 8, 9, 1), t.light, grain: 0)
+    }
+
+    /// Spots in rows, every other one shifted.
+    private func rows(_ r: CGRect, _ dx: CGFloat, _ dy: CGFloat, _ draw: (CGFloat, CGFloat, Int, Int) -> Void) {
+        var row = 0
+        for y in stride(from: r.minY + dy * 0.6, to: r.maxY, by: dy) {
+            var col = 0
+            for x in stride(from: r.minX + (row.isMultiple(of: 2) ? dx * 0.35 : dx * 0.85), to: r.maxX, by: dx) { draw(x, y, row, col); col += 1 }
+            row += 1
+        }
+    }
+
+    private func meadow(_ r: CGRect) {
+        wash(box(r.minX, r.minY, r.width, r.height, 0), 0xDCEBE4, 0xF8EBCB)
+        for (k, t) in [Hue.sage, Hue.leaf].enumerated() {
+            let y = r.maxY - 92 + CGFloat(k) * 40
+            paint(blob([(r.minX - 20, r.maxY + 20), (r.minX - 20, y + 14), (r.minX + 90, y - 10), (r.minX + 210, y + 16), (r.minX + 320, y - 8), (r.maxX + 20, y + 10), (r.maxX + 20, r.maxY + 20)]), t.light.mixed(Hue.cream, 0.25))
+        }
+        rows(r, 37, 24) { x, y, row, col in
+            guard y > r.maxY - 92 else { return }
+            line([(x, y + 12), (x, y)], 0.6, Hue.moss)
+            flower(x, y, 6, [Hue.rose, Hue.white, Hue.honey, Hue.lilac][(row + col * 3) % 4], petals: 5)
+        }
+        for (x, y) in [(70, 60), (190, 34), (310, 72)] as [(CGFloat, CGFloat)] { paint(blob([(x - 26, y + 6), (x - 12, y - 8), (x + 6, y - 11), (x + 25, y + 3), (x + 12, y + 9), (x - 14, y + 10)], tension: 0.9), Hue.white.alpha(0.85)) }
+    }
+
+    private func nightSky(_ r: CGRect) {
+        wash(box(r.minX, r.minY, r.width, r.height, 0), 0x5C6790, 0x8E8DB0)
+        rows(r, 41, 33) { x, y, row, col in (row * 5 + col * 3) % 7 == 0 ? star(x, y, 7, Hue.sunshine, line: 0.4) : dot(x, y, 1.5, Hue.cream.alpha(0.85)) }
+        moonShape(r.maxX - 62, r.minY + 60, 24)
     }
 
     // MARK: Floors
 
-    private func floorboards(_ kind: Int, _ r: CGRect) {
-        let boards: (Tone) -> Void = { [self] t in
+    private func floorboards(_ floor: Floor, _ r: CGRect) {
+        let tone = Timber.tone(floor.tone), second = Paint.tone(floor.second)
+        func boards(_ t: Tone) {
             paint(box(r.minX - 4, r.minY, r.width + 8, r.height + 6, 0), t)
             let rows: [CGFloat] = [0, 13, 29, 48, 71, 98, 126]
             for (i, y) in rows.enumerated() where r.minY + y < r.maxY {
@@ -120,20 +116,22 @@ extension Pen {
             }
             return poly([p(u0, v0), p(u1, v0), p(u1, v1), p(u0, v1)])
         }
-        switch kind {
-        case 1: boards(0x9A6E52)
-        case 2, 5:
-            let (a, b): (Tone, Tone) = kind == 2 ? (0xFBF1DD, 0x9DBDB6) : (0xD98E6C, 0xCF7F60)
-            for row in 0..<4 { for col in 0..<10 { let p = tile(CGFloat(col) / 10, CGFloat(col + 1) / 10, CGFloat(row) / 4, CGFloat(row + 1) / 4); shape(p, (row + col).isMultiple(of: 2) ? a : b, shade: 0, line: kind == 2 ? 0.4 : 0) ; if kind == 5 { outline(p, 0.8, 0xF0C9A8) } } }
-        case 3:
-            paint(box(r.minX - 4, r.minY, r.width + 8, r.height + 6, 0), 0xC9925F)
+        switch floor.kind {
+        case .boards: boards(tone)
+        case .tiles, .bricks:
+            let chequered = floor.kind == .tiles
+            for row in 0..<4 { for col in 0..<10 {
+                let p = tile(CGFloat(col) / 10, CGFloat(col + 1) / 10, CGFloat(row) / 4, CGFloat(row + 1) / 4), even = (row + col).isMultiple(of: 2)
+                shape(p, chequered ? (even ? tone : second) : (even ? tone : tone.mixed(tone.shade, 0.5)), shade: 0, line: chequered ? 0.4 : 0)
+                if !chequered { outline(p, 0.8, second) }
+            } }
+        case .herringbone:
+            paint(box(r.minX - 4, r.minY, r.width + 8, r.height + 6, 0), tone.shade)
             for row in 0..<5 { for col in 0..<12 {
                 let v0 = CGFloat(row) / 5, v1 = CGFloat(row + 1) / 5, u = CGFloat(col) / 12, s: CGFloat = row.isMultiple(of: 2) ? 0.045 : -0.045
                 func p(_ u: CGFloat, _ v: CGFloat) -> (CGFloat, CGFloat) { let w = r.width * (1.15 + v * 0.5); return (r.midX + (u - 0.5) * w, r.minY + r.height * (v * 0.62 + v * v * 0.38)) }
-                shape(poly([p(u, v0), p(u + 1 / 12, v0), p(u + 1 / 12 + s, v1), p(u + s, v1)]), (row + col).isMultiple(of: 2) ? 0xD6A26F : 0xC58D5B, shade: 0, line: 0.45)
+                shape(poly([p(u, v0), p(u + 1 / 12, v0), p(u + 1 / 12 + s, v1), p(u + s, v1)]), (row + col).isMultiple(of: 2) ? tone : tone.mixed(tone.shade, 0.45), shade: 0, line: 0.45)
             } }
-        case 4: boards(0xDCE3D4)
-        default: boards(0xDDB07F)
         }
         wash(box(r.minX, r.minY, r.width, 16, 0), Hue.walnut.alpha(0.28), Hue.walnut.alpha(0))
     }
@@ -185,11 +183,11 @@ extension Pen {
 
     // MARK: Rooms
 
-    /// The empty shell of a room: walls, floor, window, skirting. Walls from 100 are the nursery's own papers.
-    func room(_ room: Int, wall: Int, floor: Int, season: Season, light: Daylight) {
+    /// The empty shell of a room: walls, floor, window, skirting.
+    func room(_ room: Int, _ wall: Wall, _ floor: Floor, season: Season, light: Daylight) {
         let w = Place.roomSize.width, h = Place.roomSize.height, line0 = Place.floorLine
         clipped(box(0, 0, w, h, 0)) {
-            wallpaper(room, wall, CGRect(x: 0, y: 0, width: w, height: line0))
+            self.wall(wall, CGRect(x: 0, y: 0, width: w, height: line0))
             wash(box(0, 0, w, 46, 0), Hue.walnut.alpha(0.2), Hue.walnut.alpha(0))
             switch room {
             case 0: window(146, 48, 118, 108, season, light)
@@ -197,11 +195,11 @@ extension Pen {
             case 2: window(274, 46, 96, 104, season, light)
             default: window(182, 96, 88, 88, season, light, round: true)
             }
-            if room != 3, wall < 100 { // picture rail
-                wood(box(-6, 9, w + 12, 6, 2), Pen.plaster[room % 4].light, grain: 0)
+            if room != 3 { // picture rail
+                wood(box(-6, 9, w + 12, 6, 2), Paint.tone(wall.paper.base).light, grain: 0)
             }
             floorboards(floor, CGRect(x: 0, y: line0, width: w, height: h - line0))
-            if wall < 100 { wood(box(-6, line0 - 13, w + 12, 14, 1), Hue.white, grain: 0, shade: 0) }
+            if wall.panel == nil { wood(box(-6, line0 - 13, w + 12, 14, 1), Hue.white, grain: 0, shade: 0) }
             if room == 3 { // under the roof
                 wood(poly([(236, -6), (w + 8, -6), (w + 8, 158)]), Hue.wood, grain: 0)
                 for k in 0..<4 { let d = CGFloat(k) * 34; line([(262 + d, -4), (w + 4, 132 - d)], 0.7, Hue.bark) }
