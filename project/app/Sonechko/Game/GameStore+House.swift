@@ -95,10 +95,8 @@ extension GameStore {
 
     // MARK: Shapes for coins
 
-    func shapePrice(_ piece: Furnishing) -> Int { 150 + piece.room * 75 }
-
     func buyShape(_ shape: Int, of piece: Furnishing) {
-        let price = shapePrice(piece), id = ProjectID(piece.project)
+        let price = House.price(piece), id = ProjectID(piece.project)
         guard state.coins >= price else { return fire(.refuse) }
         send(.pay(price, "shape"))
         house.shapes[id, default: []].insert(shape)

@@ -138,6 +138,8 @@ default:
 func check() -> Int32 {
     let result = ContentCheck(World.book)
     result.notes.forEach { print("  \($0)") }
+    let paid = Furnishing.all.map { ($0, max(0, $0.shapes - House.freeShapes)) }
+    print("  \(paid.reduce(0) { $0 + $1.1 }) shapes to buy for \(paid.reduce(0) { $0 + $1.1 * House.price($1.0) }) coins: " + (0..<5).map { r in "room \(r): \(paid.filter { $0.0.room == r }.reduce(0) { $0 + $1.1 * House.price($1.0) })" }.joined(separator: ", "))
     result.problems.forEach { print("✘ \($0)") }
     print(result.problems.isEmpty ? "✔ content is fine" : "\(result.problems.count) problems")
     return result.problems.isEmpty ? 0 : 1

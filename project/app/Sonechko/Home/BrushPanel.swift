@@ -241,13 +241,13 @@ private struct Shapes: View {
                     Button { owned ? onPick(i) : buy(i) } label: {
                         VStack(spacing: 6) {
                             PieceThumb(piece: piece, finish: shaped(i), height: 130)
-                            if !owned { PriceTag(coins: store.shapePrice(piece), size: 14) }
+                            if !owned { PriceTag(coins: House.price(piece), size: 14) }
                         }
                         .padding(10).frame(minWidth: 108, minHeight: 180)
                         .paper(on ? Color(0xFFE5A6 as Tone) : .paper, radius: 18, weight: on ? 2.6 : 1.5, lift: on ? 0 : 3)
                     }
                     .buttonStyle(Squish())
-                    .accessibilityLabel("Shape \(i + 1)\(owned ? "" : ", \(store.shapePrice(piece)) coins")")
+                    .accessibilityLabel("Shape \(i + 1)\(owned ? "" : ", \(House.price(piece)) coins")")
                 }
             }
             .padding(.horizontal, 16).padding(.vertical, 8)
