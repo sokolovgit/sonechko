@@ -148,11 +148,11 @@ enum Scenes {
         set.at(6) { baby.go(to: bf(250, 400), heading: 40) }
         set.at(8) { person.interest = .point(V3(-80, 10, 60)) }
         set.at(10.4) { baby.play(.stand) }
-        set.at(15.2) { baby.interest = .us; baby.begin(.wave) }
-        set.at(17.8) { baby.begin(.cheer); person.mood = .love }
-        set.at(20) { baby.begin(.idle); baby.interest = .nothing; person.interest = .nothing; person.mood = nil }
-        set.at(20.8) { baby.sit(at: bf(92, 336), height: Float(36 / b.unit), via: [bf(180, 380)], from: bf(92, 362), .sleep) }
-        return (set, 34)
+        set.at(17.3) { baby.interest = .us; baby.begin(.wave) }
+        set.at(19.8) { baby.begin(.cheer); person.mood = .love }
+        set.at(22) { baby.begin(.idle); baby.interest = .nothing; person.interest = .nothing; person.mood = nil }
+        set.at(22.8) { baby.sit(at: bf(92, 336), height: Float(36 / b.unit), via: [bf(180, 380)], from: bf(92, 362), .sleep) }
+        return (set, 38)
     }
 
     @MainActor static func named(_ name: String) -> (set: RoomSet, length: Float) {

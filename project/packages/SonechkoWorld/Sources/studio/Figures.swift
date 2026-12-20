@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 
 private let help = """
 studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gran, kim, child, baby
-  sheet OUT.png WHO ACT [HEADING]  12 moments of an activity
+  sheet OUT.png WHO ACT [HEADING]  12 moments of an activity. A baby also finds thumb, hands, clap, toes and stand to do
   turn OUT.png WHO [ACT] [ANGLE…]  24 angles, or only the given ones, bigger
   acts OUT.png WHO [ACT…]          all activities, a row each
   moves OUT.png WHO MOVE [FROM TO] getting from one thing to another: run, jump, down, sleep, wake, uturn, pet; sit, up, bed;
@@ -245,11 +245,11 @@ private func paper(_ width: Int, _ height: Int) -> CGContext {
         switch name {
         case "come": baby.settle(at: V2(0, -110)); show(0.1, 3.5, [(0.1, { baby.go(to: V2(0, 40)) })])
         case "sit": baby.settle(at: .zero, heading: 40, .walk); show(0.1, 1.2, [(0.1, { baby.begin(.idle) })])
-        case "stand": baby.settle(at: .zero, heading: 25); show(0.1, 4.8, [(0.1, { baby.play(.stand) })])
-        case "sleep": baby.settle(at: .zero, heading: 30); show(0.1, 2.4, [(0.1, { baby.begin(.sleep) })])
-        case "wake": baby.settle(at: .zero, .sleep); show(0.1, 1.9, [(0.1, { baby.begin(.idle) })])
+        case "stand": baby.settle(at: .zero, heading: 25); show(0.1, 7, [(0.1, { baby.play(.stand) })])
+        case "sleep": baby.settle(at: .zero, heading: 30); show(0.1, 3.4, [(0.1, { baby.begin(.sleep) })])
+        case "wake": baby.settle(at: .zero, .sleep); show(0.1, 2.4, [(0.1, { baby.begin(.idle) })])
         case "spin": baby.settle(at: .zero); show(0.1, 1.4, [(0.1, { baby.turn(to: 170) })])
-        case "cot": baby.settle(at: V2(20, 40), heading: -60); show(0.1, 5.2, [(0.1, { baby.sit(at: V2(0, -90), height: 60, from: V2(0, 20), .sleep) })])
+        case "cot": baby.settle(at: V2(20, 40), heading: -60); show(0.1, 6.8, [(0.1, { baby.sit(at: V2(0, -90), height: 60, from: V2(0, 20), .sleep) })])
         case "out": baby.settle(at: V2(0, -90), height: 60, .sleep); show(0.1, 5.2, [(0.1, { baby.go(to: V2(60, 40)) })])
         default: baby.settle(at: V2(-70, 0), heading: 30); show(0.1, 4.2, [(0.1, { baby.go(to: V2(60, 10), heading: 0) })])
         }
