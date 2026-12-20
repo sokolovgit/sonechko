@@ -7,6 +7,8 @@ public enum Cue: Hashable, Sendable {
     case feed, grow, ready, snip, bubble, pop, star, store, sell, parcel, undo, warm
     case nap, strike, train, learn
     case ladybug, freeTaps, freeTapsEnd
+    // At a dig
+    case earth, find, rub
     // Rewards
     case coin, energy, xp, gift, wish, supper, levelUp, discover
     // Home
@@ -43,6 +45,9 @@ public enum Cue: Hashable, Sendable {
         case .ladybug: "ladybug"
         case .freeTaps: "lucky"
         case .freeTapsEnd: "luckyEnd"
+        case .earth: "earth"
+        case .find: "find"
+        case .rub: "rub"
         case .supper: "supper"
         case .energy: "energy"
         case .wish: "wish"

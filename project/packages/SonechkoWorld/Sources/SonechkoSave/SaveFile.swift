@@ -67,15 +67,17 @@ public struct SaveFile: Codable, Equatable, Sendable {
     public var state: GameState
     public var family: Family
     public var house: House
+    public var outings: Outings
     public var settings: GameSettings
     public var progress: StoryProgress
     /// What she has heard, so that the music doesn't repeat itself.
     public var music: Programme.Memory
 
-    public init(state: GameState, family: Family = Family(), house: House = House(), settings: GameSettings = GameSettings(), progress: StoryProgress = StoryProgress(), music: Programme.Memory = Programme.Memory()) {
+    public init(state: GameState, family: Family = Family(), house: House = House(), outings: Outings = Outings(), settings: GameSettings = GameSettings(), progress: StoryProgress = StoryProgress(), music: Programme.Memory = Programme.Memory()) {
         self.state = state
         self.family = family
         self.house = house
+        self.outings = outings
         self.settings = settings
         self.progress = progress
         self.music = music

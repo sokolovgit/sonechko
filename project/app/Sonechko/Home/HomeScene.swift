@@ -26,6 +26,8 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     var people: [PersonID: Resident] = [:]
     private var outside: [SKNode] = []
     private var postbox: SKSpriteNode?
+    /// Points behind the school, as soon as she knows that there's something there.
+    var signpost: SKSpriteNode?
     private(set) var weather: SKNode?
     /// The closed front, while she's outside.
     var facade: Facade?
@@ -198,6 +200,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         }
         postbox = post
         for n in [back, house, beams, lawn, sky, post] + yard() { world.addChild(n); outside.append(n) }
+        putUpSignpost()
         fallingThings()
     }
 
@@ -871,7 +874,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         guard canExplore, let view else { return }
         let p = convertPoint(fromView: g.location(in: view))
         if store.brush != nil { return aimBrush(at: p) }
-        if facade != nil, postbox?.frame.contains(p) != true { return tapFront(at: p) }
+        if facade != nil, postbox?.frame.contains(p) != true, signpost?.frame.insetBy(dx: -8, dy: -6).contains(p) != true { return tapFront(at: p) }
         for (id, pin) in markers where pin.calculateAccumulatedFrame().insetBy(dx: -8, dy: -8).contains(p) {
             pin.run(.squash)
             store.fire(.tap)
@@ -882,6 +885,10 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
             postbox.run(.squash)
             store.fire(.page)
             return store.openPost()
+        }
+        if let signpost, signpost.frame.insetBy(dx: -8, dy: -6).contains(p) {
+            signpost.run(.squash)
+            return store.goToWall()
         }
         if let hanger = world.childNode(withName: "hanger"), let who = hanger.userData?["who"] as? String, hypot(hanger.position.x - p.x, hanger.position.y - p.y) < 30 {
             hanger.removeFromParent()

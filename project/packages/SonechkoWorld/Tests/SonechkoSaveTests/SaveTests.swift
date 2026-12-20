@@ -1,5 +1,6 @@
 import Foundation
 import HearthCore
+import HearthOuting
 import SonechkoArt
 import SonechkoContent
 @testable import SonechkoSave
@@ -97,6 +98,85 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
         save.house.shifts["bed"] = Shift(x: 12, y: -4, flipped: true)
         save.house.things = [Thing("clay.6", place: "shelf.0", person: .a, since: Date(timeIntervalSince1970: 1_800_000_000))]
         #expect(try SaveFile(data: save.data()).house == save.house)
+    }
+}
+
+@Suite struct DaysOut {
+    /// An afternoon with a few merges behind it.
+    private func afternoon() -> Outing {
+        var outing = Outing(book: OldWall.book)
+        outing.perform(.setOut(with: [.a, .cat], seed: 5))
+        for _ in 0..<5 { for source in [35, 41] { outing.perform(.tap(source)) } }
+        while let pair = outing.pairs.first { outing.perform(.merge(from: pair.from, to: pair.to)) }
+        return outing
+    }
+
+    @Test func theBoardAtTheWallWaitsInTheSave() throws {
+        var save = SaveFile.fresh()
+        let outing = afternoon()
+        #expect(outing.isUnderway && outing.state.cells.contains { $0.earth > 0 && $0.piece != nil })
+        save.outings.wall = outing.state
+        save.outings.hasReadWallInvitation = true
+        let opened = try SaveFile(data: save.data())
+        #expect(opened.outings == save.outings)
+        #expect(Outing(book: OldWall.book, state: opened.outings.wall).state == outing.state)
+    }
+
+    @Test func findsSeamsAndPostcardsAreKept() throws {
+        var save = SaveFile.fresh(), jug = Keepsake("find.10")
+        jug.seam = .paint(14)
+        jug.isClean = true
+        save.outings.wall.kept = [Keepsake("find.1"), jug]
+        save.outings.wall.postcards = [Postcard(guests: [.b, .gran], day: Date(timeIntervalSince1970: 1_800_000_000))]
+        #expect(try SaveFile(data: save.data()).outings == save.outings)
+    }
+
+    /// A child grows up, but not on a postcard.
+    @Test func postcardsRememberHowEverybodyLooked() throws {
+        var save = SaveFile.fresh()
+        save.outings.wallPictures = [Snapshot(family: save.family, chapter: 2)]
+        save.family.child.look.build = .child
+        save.family.a.name = "Somebody else"
+        let opened = try SaveFile(data: save.data())
+        #expect(opened.outings == save.outings)
+        #expect(opened.outings.wallPictures[0].family.child.look.build == .baby && opened.family.child.look.build == .child)
+    }
+
+    /// The line on a thing at home has the colour that was chosen at the wall, and gold is what it comes in.
+    @Test func theLineOnAFindKeepsItsColour() {
+        #expect(Seam.gold.paint == nil && Seam.white.paint == 0 && Seam.paint(20).paint == 20)
+        for seam in [Seam.gold, .white, .paint(20)] { #expect(Seam(paint: seam.paint) == seam) }
+        func look(_ item: ItemID, _ paint: Int?) -> Sprite { House().sprite(Thing(item, place: nil, person: nil, since: .now, paint: paint), Family(), [.a, .b]) }
+        #expect(look("find.10", 14) == .wall(.keepsake("find.10", .mended(14))) && look("find.10", nil) == .wall(.keepsake("find.10", .mended(nil))))
+        #expect(look("find.1", 14) == .wall(.keepsake("find.1", .clean)), "nothing to mend, nothing to paint")
+        #expect(look("clay.6", nil) == .item("clay.6") && look("clay.6", 14) == .painted("clay.6", 14))
+    }
+
+    @Test func aSaveFromBeforeTheWallHasBeenNowhere() throws {
+        var json = try #require(JSONSerialization.jsonObject(with: SaveFile.fresh().data()) as? Upgrade.JSON)
+        json["outings"] = nil
+        let save = try SaveFile(data: JSONSerialization.data(withJSONObject: json))
+        #expect(save.outings == Outings() && !OldWall.isInvited(save.state))
+    }
+
+    /// Whatever a later version remembers on top of this, an afternoon that's going on has to open with it.
+    @Test func whatAnAfternoonDoesntKnowYetIsFilledIn() throws {
+        var save = SaveFile.fresh()
+        save.outings.wall = afternoon().state
+        var json = try #require(JSONSerialization.jsonObject(with: save.data()) as? Upgrade.JSON), outings = try #require(json["outings"] as? Upgrade.JSON), wall = try #require(outings["wall"] as? Upgrade.JSON)
+        (wall["tray"], wall["seen"], outings["hasReadWallInvitation"]) = (nil, nil, nil)
+        outings["wall"] = wall
+        json["outings"] = outings
+        let opened = try SaveFile(data: JSONSerialization.data(withJSONObject: json)).outings
+        #expect(opened.wall.cells == save.outings.wall.cells && opened.wall.tray.isEmpty && opened.wall.seen.isEmpty && !opened.hasReadWallInvitation)
+    }
+
+    @Test func theCaretakerHasANameAndAFace() {
+        var family = Family()
+        #expect(family.name(.caretaker) == "The caretaker")
+        #expect([family.a, family.b, family.gran].allSatisfy { $0.look != family[.caretaker].look })
+        family[.caretaker].name = "Somebody else"
+        #expect(family == Family(), "nobody in the family changes")
     }
 }
 

@@ -48,8 +48,17 @@ final class ArtStore: BoardArt {
         }
     }
 
+    /// Draws whatever isn't there yet off the main thread, so that nobody has to wait for it later.
+    func prepare(_ sprites: [Sprite], _ points: CGFloat) {
+        let missing = Array(Set(sprites)).filter { textures[Key(sprite: $0, pixels: Int((points * scale).rounded()), boil: 0)] == nil }
+        if !missing.isEmpty { Task { _ = await frames(missing, points) } }
+    }
+
     /// Draws off the main thread too, but keeps nothing: for big pictures that change with every colour she tries.
     func fresh(_ sprites: [Sprite], _ points: CGFloat) async -> [SKTexture] { await draw(sprites, points).compactMap { $0.image.map { SKTexture(cgImage: $0) } } }
+
+    /// One big picture, drawn off the main thread and not kept.
+    func picture(_ sprite: Sprite, _ points: CGFloat) async -> CGImage? { await draw([sprite], points).first?.image }
 
     /// CGImage never changes once made, so it's safe to hand between threads.
     private struct Drawn: @unchecked Sendable { let image: CGImage? }
@@ -122,6 +131,7 @@ final class ArtStore: BoardArt {
         case .lamplight: texture(Sprite.extra(.lamplight), points)
         case let .pieces(bits): texture(Sprite.ornament(.buttons(bits)), points)
         case .boxFront: texture(Sprite.extra(.boxFront), points)
+        case let .dig(picture): texture(Sprite(picture), points)
         case let .cat(act, frame): texture(Sprite.cat(cat, act == .walk ? .walk : .sleep, frame), points)
         }
     }

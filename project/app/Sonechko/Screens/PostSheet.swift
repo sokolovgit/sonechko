@@ -13,7 +13,9 @@ struct PostSheet: View {
 
     var body: some View {
         Sheet(title: "In the postbox", icon: .letter, tall: false, onClose: onClose) {
-            if let project = store.state.post.first {
+            if store.hasWallCard {
+                WallCard { if store.state.post.isEmpty { onClose() } else { withAnimation(.easeInOut(duration: 0.25)) { store.readWallCard() }; slide() } }
+            } else if let project = store.state.post.first {
                 VStack(spacing: 18) {
                     PostCard(project: project)
                         .rotationEffect(.degrees(out ? -1.4 : 5)).offset(y: out ? 0 : 60)
@@ -29,7 +31,7 @@ struct PostSheet: View {
                 .padding(.horizontal, 18).padding(.bottom, 26)
             }
         }
-        .onAppear(perform: slide)
+        .onAppear { if !store.hasWallCard { slide() } }
     }
 
     private func slide() {

@@ -76,6 +76,9 @@ public struct PaintBox: Hashable, Sendable {
         "toy": toy, "paper": paper, "curio": curio, "bloom": bloom, "party": party, "berry": berry,
     ]
 
+    /// The two families of the old wall. They have a board to themselves, so they only have to differ from each other.
+    public static let wall: [String: PaintBox] = ["tool": PaintBox(main: Hue.steel, deep: Hue.steelDeep, pale: Hue.steelPale), "sherd": PaintBox(main: Hue.terracotta, deep: 0xC06A50, pale: 0xF0BFA4)]
+
     /// What a producer makes, by its item id. Its loose pieces, tiers 1 to 3, wear only the first colour.
     public static func made(by producer: String) -> [PaintBox] {
         let parts = producer.split(separator: "."), tier = parts.count > 1 ? Int(parts[1]) ?? 1 : 1
@@ -88,6 +91,8 @@ public struct PaintBox: Hashable, Sendable {
         case "can": [green, bloom]
         case "trunk": [curio, paper]
         case "fun": [party]
+        case "roll": [wall["tool"]!]
+        case "sieve": [wall["sherd"]!]
         default: []
         }
         return tier > 3 ? boxes : Array(boxes.prefix(1))
@@ -95,7 +100,7 @@ public struct PaintBox: Hashable, Sendable {
 
     /// The colours of an item's sparks. The first one also tints the ring around a merge.
     public static func sparks(of item: String) -> [Tone] {
-        let chain = String(item.prefix { $0 != "." }), boxes = chains[chain].map { [$0] } ?? made(by: item)
+        let chain = String(item.prefix { $0 != "." }), boxes = (chains[chain] ?? wall[chain]).map { [$0] } ?? made(by: item)
         if !boxes.isEmpty { return boxes.map(\.main) + boxes.map(\.pale) + boxes.map(\.deep) + [Hue.white] }
         return switch chain {
         case "coin": [copper.main, copper.pale, copper.deep, Hue.white]

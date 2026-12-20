@@ -117,7 +117,7 @@ private let allLines: [Line] = Story.chapters.flatMap { $0.opening + $0.welcome 
         case .nextDoor: things.filter { $0.0 == .nextDoor }.map(\.1)
         case .restyled, .moved: Array(Story.pieceNames.values)
         case .cooked: World.dishes
-        case .painted, .floor, .drawn: [""]
+        case .painted, .floor, .drawn, .dug: [""]
         }
         for who in [PersonID.a, .b, .cat, .child, .gran] {
             for baby in [false, true] {

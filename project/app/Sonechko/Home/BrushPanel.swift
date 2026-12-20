@@ -57,7 +57,7 @@ struct BrushPanel: View {
         case .wall: "The wall"
         case .floor: "The floor"
         case let .picture(id): id == HomeScene.quilt ? "The quilt" : "Your picture"
-        case let .thing(id): store.book[id].name
+        case let .thing(id): store.name(of: id)
         case .basket: "The basket"
         }
     }
@@ -89,16 +89,21 @@ struct BrushPanel: View {
 
     @ViewBuilder private func thing(_ id: ItemID) -> some View {
         if let now = store.house.things.first(where: { $0.item == id }) {
+            let relic = Relic[id.rawValue], takesColour = relic?.isBroken ?? true
             VStack(spacing: 10) {
                 HStack(spacing: 10) {
-                    InkButton(title: "As it was made", kind: now.paint == nil ? .quiet : .warm, size: 15) { store.paint(id, nil) }.disabled(now.paint == nil)
+                    if takesColour { InkButton(title: relic == nil ? "As it was made" : "Gold again", kind: now.paint == nil ? .quiet : .warm, size: 15) { store.paint(id, nil) }.disabled(now.paint == nil) }
                     InkButton(title: "Put it away", kind: .quiet, size: 15) {
                         store.place(id, at: nil)
                         store.fire(.store)
                         store.openBrush(.basket)
                     }
                 }
-                Colours(selected: now.paint ?? -1, size: 34) { store.paint(id, $0) }
+                if takesColour {
+                    Colours(selected: now.paint ?? -1, size: 34) { store.paint(id, $0) }
+                } else {
+                    Text("It has kept its own colours for a few hundred years. Let's not.").font(.ui(15, 600)).foregroundStyle(Color.soft).multilineTextAlignment(.center).padding(.horizontal, 24).padding(.top, 14)
+                }
             }
         }
     }
@@ -501,7 +506,7 @@ private struct Basket: View {
                     Art(store.house.sprite(thing, store.family, store.residents), 42).frame(maxWidth: .infinity).frame(height: 52).paper(.linen, radius: 14, weight: 1.3, lift: 2)
                 }
                 .buttonStyle(Squish())
-                .accessibilityLabel(store.book[thing.item].name)
+                .accessibilityLabel(store.name(of: thing.item))
             }
         }
     }

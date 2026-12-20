@@ -37,6 +37,9 @@ public struct Family: Codable, Equatable, Sendable {
     public var gran = Member(name: "Nana", look: PersonLook(build: .elder, skin: 1, hair: 3, hairColor: 5, outfit: 3, color: 4, glasses: true))
     public var cat = Cat(name: "Biscuit", look: CatLook())
 
+    /// Not one of the family, and nobody she can change.
+    private static let caretaker = Member(name: "The caretaker", look: PersonLook(skin: 3, hair: 8, hairColor: 5, outfit: 1, color: 6))
+
     public init() {}
 
     public subscript(who: PersonID) -> Member {
@@ -45,6 +48,7 @@ public struct Family: Codable, Equatable, Sendable {
             case .b: b
             case .child: child
             case .gran: gran
+            case .caretaker: Self.caretaker
             default: a
             }
         }
@@ -53,6 +57,7 @@ public struct Family: Codable, Equatable, Sendable {
             case .b: b = newValue
             case .child: child = newValue
             case .gran: gran = newValue
+            case .caretaker: break
             default: a = newValue
             }
         }

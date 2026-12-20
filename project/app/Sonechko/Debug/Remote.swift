@@ -23,6 +23,9 @@ enum Remote {
         let sent = (try? FileManager.default.attributesOfItem(atPath: input.path))?[.modificationDate] as? Date
         if let sent, Date.now.timeIntervalSince(sent) > 10 { try? FileManager.default.removeItem(at: input) }
         Task {
+            // A test can't write files for the app, so it brings its commands along: -remote "skip;scene 1 3"
+            let words = ProcessInfo.processInfo.arguments
+            if let i = words.firstIndex(of: "-remote"), words.indices.contains(i + 1) { for line in words[i + 1].split(separator: ";") { await run(line.split(separator: " ").map(String.init), store) } }
             while true {
                 if let text = try? String(contentsOf: input, encoding: .utf8) {
                     try? FileManager.default.removeItem(at: input)
@@ -42,7 +45,7 @@ enum Remote {
         func word(_ i: Int) -> String { words.count > i ? words[i] : "" }
         switch word(0) {
         case "wait": try? await Task.sleep(for: .seconds(Double(word(1)) ?? 1))
-        case "go": store.go(word(1) == "board" ? .board : .home)
+        case "go": store.go(Screen(rawValue: word(1)) ?? .home)
         case "next": store.finishMoment()
         case "skip": // ends every queued moment
             for _ in 0..<12 where store.moment != nil { store.finishMoment(); try? await Task.sleep(for: .seconds(0.05)) }
@@ -163,6 +166,7 @@ enum Remote {
             case "habit": store.enqueue(.habit(PersonID(word(2))))
             default: store.enqueue(.title)
             }
+        case "wall": await wall(Array(words.dropFirst()), store)
         case "pad": if word(1) == "off" { withAnimation { store.isDrawing = false } } else { store.draw(on: Int(word(1))) }
         case "habit": store.enqueue(.habit(PersonID(word(1))))
         case "supper": store.home.play = Task { await store.home.haveSupper(Int(word(1)) ?? 7) }
@@ -191,6 +195,15 @@ enum Remote {
             store.remoteControl?(words)
         case "keep": store.closeRemark(words.dropFirst().joined(separator: " "))
         case "save": store.save()
+        case "size": // size 375 667: the app as it looks on another phone, in the middle of this one; size off
+            guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first, let screen = window.windowScene?.screen.bounds else { break }
+            let w = CGFloat(Double(word(1)) ?? 0), h = CGFloat(Double(word(2)) ?? 0)
+            window.frame = w > 0 && h > 0 ? CGRect(x: (screen.width - w) / 2, y: (screen.height - h) / 2, width: w, height: h) : screen
+        case "photo": // photo NAME: what the app shows, also where it's bigger than the screen
+            if let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first {
+                let picture = UIGraphicsImageRenderer(size: window.bounds.size).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: false) }
+                try? picture.pngData()?.write(to: folder.appending(path: "\(word(1)).png"))
+            }
         case "music": store.sound.skip() // on to the next piece, rest or small sound
         default: break
         }
@@ -284,6 +297,7 @@ enum Remote {
             "board": stride(from: 0, to: 63, by: 7).map { board[$0..<$0 + 7].joined(separator: " ") },
             "wishes": e.state.wishes.map { "\($0.person): \($0.needs.map(\.rawValue).joined(separator: " "))" },
             "projects": e.openProjects.map { "\($0.id): \(e.needs(of: $0).map(\.rawValue).joined(separator: " "))" },
+            "wall": wallReport(store),
         ]
         if let data = try? JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted, .sortedKeys]) { try? data.write(to: folder.appending(path: "out.json")) }
     }

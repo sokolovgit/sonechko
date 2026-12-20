@@ -208,6 +208,8 @@ extension House {
     /// A thing as it looks in this house. Some of them show who lives there.
     public func sprite(_ thing: Thing, _ family: Family, _ residents: [PersonID]) -> Sprite {
         let id = thing.item.rawValue
+        // A find has its own colours. Her paint is the line that holds it together.
+        if let relic = Relic[id] { return .wall(.keepsake(id, relic.isBroken ? .mended(thing.paint) : .clean)) }
         guard Likeness.things.contains(id) else { return thing.paint.map { .painted(id, $0) } ?? .item(id) }
         let people = residents.filter { $0 != .cat }.map { Likeness.Figure(family[$0].look, family[$0].clothes(.home)) }
         return .likeness(id, Likeness(people: people, cat: residents.contains(.cat) ? family.cat.look : nil, rooms: (0..<4).map(wall)), paint: thing.paint)

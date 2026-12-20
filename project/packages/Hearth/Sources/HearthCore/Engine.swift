@@ -81,6 +81,7 @@ public struct Engine: Sendable {
         case let .buyOffer(id): buyOffer(id)
         case let .buyDeal(i): buyDeal(i)
         case let .pay(coins, what): if pay(coins) { log.append(.bought(what)) }
+        case let .receive(reward, _): grant(reward)
         case .catchLadybug: catchLadybug()
         case .tick, .undo: break
         }

@@ -4,7 +4,7 @@ import SpriteKit
 
 /// The merge board. It sends actions to the host and animates whatever the engine says happened.
 /// It fills the screen, so pieces can fly to and from the controls around the board.
-public final class BoardScene: SKScene {
+public final class BoardScene: SKScene, PieceTable {
     struct Drag {
         let spot: Spot
         let node: PieceNode
@@ -43,9 +43,8 @@ public final class BoardScene: SKScene {
 
     private var aimedAt: Spot?
 
-    /// How far above the finger a held piece floats.
-    private let lift: CGFloat = 26
-    private let magnet: CGFloat = 0.78
+    var held: PieceNode? { drag?.node }
+    func fire(_ cue: Cue) { host?.fire(cue) }
 
     var columns: Int { host?.engine.book.balance.columns ?? 7 }
     var rows: Int { host?.engine.book.balance.rows ?? 9 }
@@ -228,14 +227,7 @@ public final class BoardScene: SKScene {
             host.selected = spot
             return host.fire(node.isWrapped ? .hover : .nap)
         }
-        node.removeAllActions()
-        node.zRotation = 0
-        node.setScale(1)
-        node.alpha = 1
-        node.zPosition = 50
-        node.position = point(spot)
-        node.calm()
-        node.body.run(.scale(to: 1.16, duration: 0.08).eased(.easeOut))
+        Hand.pickUp(node, at: point(spot))
         drag = Drag(spot: spot, node: node, start: p, finger: p)
         host.fire(.pickUp)
         showTwins(of: spot)
@@ -252,13 +244,13 @@ public final class BoardScene: SKScene {
     public func drag(to p: CGPoint) {
         guard var d = drag, let host else { return }
         d.finger = p
-        if !d.moved, hypot(d.finger.x - d.start.x, d.finger.y - d.start.y) > 8 {
+        if !d.moved, hypot(d.finger.x - d.start.x, d.finger.y - d.start.y) > Hand.start {
             d.moved = true
             host.selected = nil
             d.node.mark(false)
         }
         if d.moved {
-            let match = bestMatch(for: d.spot, at: CGPoint(x: d.finger.x, y: d.finger.y + lift))
+            let match = bestMatch(for: d.spot, at: CGPoint(x: d.finger.x, y: d.finger.y + Hand.lift))
             if match != d.match {
                 if let old = d.match { highlight(old, false) }
                 if let match {
@@ -277,10 +269,10 @@ public final class BoardScene: SKScene {
         var best: (Spot, CGFloat)?
         for spot in engine.state.cells.indices {
             let c = point(spot), d = hypot(c.x - p.x, c.y - p.y)
-            guard d < cell * magnet, d < best?.1 ?? .infinity else { continue }
+            guard d < cell * Hand.magnet, d < best?.1 ?? .infinity else { continue }
             let merges = engine.canMerge(from, spot)
             // Merging wins over feeding when both are close.
-            guard merges || (d < cell * magnet * 0.8 && engine.canUse(from, on: spot)) else { continue }
+            guard merges || (d < cell * Hand.magnet * 0.8 && engine.canUse(from, on: spot)) else { continue }
             best = (spot, d)
         }
         return best?.0
@@ -332,11 +324,6 @@ public final class BoardScene: SKScene {
         }
     }
 
-    func settle(_ node: PieceNode, to p: CGPoint, _ duration: TimeInterval) {
-        node.zPosition = 20
-        node.run(.sequence([.move(to: p, duration: duration).eased(.easeOut), .run { [weak node] in node?.zPosition = 5 }]), withKey: "move")
-    }
-
     // MARK: Boosters from the belt
 
     public func showTargets() {
@@ -349,7 +336,7 @@ public final class BoardScene: SKScene {
     /// Follows a booster that's dragged over the board, in view points with the origin at the top left. Says what it would land on.
     public func aim(at p: CGPoint) -> Spot? {
         guard let host, let aiming = host.aiming else { return nil }
-        let q = CGPoint(x: p.x, y: size.height - p.y + lift), found = spot(at: q).flatMap { host.engine.canUse(aiming, on: $0) ? $0 : nil }
+        let q = CGPoint(x: p.x, y: size.height - p.y + Hand.lift), found = spot(at: q).flatMap { host.engine.canUse(aiming, on: $0) ? $0 : nil }
         if found != aimedAt {
             if let aimedAt { highlight(aimedAt, false) }
             if let found {
@@ -370,14 +357,7 @@ public final class BoardScene: SKScene {
         if idleSince == 0 { idleSince = now }
         guard let host else { return }
 
-        if let d = drag, d.moved {
-            let held = CGPoint(x: d.finger.x, y: d.finger.y + lift)
-            let goal = d.match.map { m in CGPoint(x: held.x * 0.55 + point(m).x * 0.45, y: held.y * 0.55 + point(m).y * 0.45) } ?? held
-            let k = 1 - exp(-dt * 42), dx = (goal.x - d.node.position.x) * k
-            d.node.position = CGPoint(x: d.node.position.x + dx, y: d.node.position.y + (goal.y - d.node.position.y) * k)
-            let tilt = max(-0.22, min(0.22, -dx * 0.03))
-            d.node.zRotation += (tilt - d.node.zRotation) * (1 - exp(-dt * 16))
-        }
+        if let d = drag, d.moved { Hand.follow(d.node, finger: d.finger, match: d.match.map(point), dt) }
         if Int(now) != lastSecond {
             lastSecond = Int(now)
             updateLight()

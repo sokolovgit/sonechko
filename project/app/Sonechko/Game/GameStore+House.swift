@@ -111,9 +111,9 @@ extension GameStore {
 
     /// The first of its kind stays for good. Answers whether it did.
     @discardableResult
-    func moveIn(_ item: ItemID, for person: PersonID?) -> Bool {
+    func moveIn(_ item: ItemID, for person: PersonID?, paint: Int? = nil) -> Bool {
         guard AtHome.fate(item).movesIn, !house.things.contains(where: { $0.item == item }) else { return false }
-        house.things.append(Thing(item, place: nil, person: person, since: now))
+        house.things.append(Thing(item, place: nil, person: person, since: now, paint: paint))
         let rooms = [home.focus, min(4, state.chapter)] + Array(0...min(4, state.chapter)).reversed()
         let free = rooms.compactMap { freePerch(for: item, in: $0) }
         house.things[house.things.count - 1].place = (free.first { !house.isCovered($0, by: item, built: state.placed) } ?? free.first)?.id

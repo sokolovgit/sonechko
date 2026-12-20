@@ -9,7 +9,7 @@ import SonechkoSave
 import SonechkoScore
 import SwiftUI
 
-enum Screen: String { case home, board }
+enum Screen: String { case home, board, wall }
 
 /// Something she opened herself.
 enum Sheets: Equatable {
@@ -60,6 +60,7 @@ final class GameStore: BoardHost {
         }
     }
     var house: House { didSet { if house != oldValue { scheduleSave() } } }
+    var outings: Outings { didSet { if outings != oldValue { scheduleSave() } } }
     var settings: GameSettings { didSet { applySettings() } }
     var progress: StoryProgress { didSet { if progress != oldValue { scheduleSave() } } }
 
@@ -107,6 +108,8 @@ final class GameStore: BoardHost {
         return scene
     }()
     @ObservationIgnored private(set) lazy var home = HomeScene(store: self)
+    /// The afternoon behind the school, while there is one. Ask for `wall` instead.
+    @ObservationIgnored var afternoon: Afternoon?
     @ObservationIgnored let fx = FxScene()
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var heart: Task<Void, Never>?
@@ -140,6 +143,7 @@ final class GameStore: BoardHost {
         engine = Engine(book: World.book, state: save.state)
         family = save.family
         house = save.house
+        outings = save.outings.caughtUp
         settings = save.settings
         progress = save.progress
         programme = Programme(memory: save.music, seed: .random(in: 1...UInt64.max))
@@ -604,7 +608,7 @@ final class GameStore: BoardHost {
 
     // MARK: Post
 
-    var hasPost: Bool { !state.post.isEmpty }
+    var hasPost: Bool { postCount > 0 }
 
     func openPost() {
         if hasPost { sheet = .post } else { toast(nil, "Nothing new in the postbox.") }
@@ -680,7 +684,7 @@ final class GameStore: BoardHost {
         }
     }
 
-    var copy: SaveFile { SaveFile(state: state, family: family, house: house, settings: settings, progress: progress, music: programme.memory) }
+    var copy: SaveFile { SaveFile(state: state, family: family, house: house, outings: outings, settings: settings, progress: progress, music: programme.memory) }
 
     func save() { saves.write(copy) }
 
@@ -701,6 +705,7 @@ final class GameStore: BoardHost {
         engine = Engine(book: World.book, seed: UInt64.random(in: 1...UInt64.max), now: now)
         family = Family()
         house = House()
+        outings = Outings()
         progress = StoryProgress()
         inFlight = [:]
         selected = nil
@@ -752,6 +757,7 @@ final class GameStore: BoardHost {
         engine = Engine(book: World.book, state: save.state)
         family = save.family
         house = save.house
+        outings = save.outings.caughtUp
         progress = save.progress
         inFlight = [:]
         selected = nil

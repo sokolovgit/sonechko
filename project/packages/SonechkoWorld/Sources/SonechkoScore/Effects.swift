@@ -113,6 +113,20 @@ public enum Effects {
             let body: Double = sin(2 * .pi * (150 * t - 130 * t * t)) * exp(-11 * t)
             return body * 0.85 + knock.white() * exp(-65 * t) * 0.22
         }))
+        // Earth gives way in a few soft bits, a thumb goes over dry clay, and something comes out that nobody has seen for a very long time.
+        for (seed, at) in [(61, [0, 0.05, 0.12, 0.17]), (62, [0, 0.07, 0.1, 0.2]), (63, [0, 0.04, 0.09, 0.15])] as [(UInt64, [Double])] {
+            var grit = Noise(seed)
+            out.append(("earth", Synth.render(0.34, gain: 0.8) { t in
+                let bits = at.reduce(0) { $0 + (t >= $1 ? exp(-34 * (t - $1)) : 0) }, thump: Double = sin(2 * .pi * (105 * t - 90 * t * t)) * exp(-20 * t)
+                return grit.soft(0.12) * bits * 0.8 + thump * 0.5
+            }))
+        }
+        for (seed, softness) in [(71, 0.3), (72, 0.36), (73, 0.26)] as [(UInt64, Double)] { out.append(("rub", noise(seed, 0.17, softness) { sin(.pi * min(1, $0 / 0.17)) * 0.26 })) }
+        out.append(("find", Synth.render(1.7, gain: 0.34) { t in
+            var x: Double = sin(2 * .pi * (90 * t + 130 * t * t)) * exp(-9 * t) * 0.8
+            for (i, n) in ([7, 14, 19, 26] as [Double]).enumerated() { x += Synth.kalimba(t - 0.22 - Double(i) * 0.1, Synth.hz(n), decay: 2.6) * 0.8 }
+            return x + Synth.bell(t - 0.62, Synth.hz(31), decay: 2.2) * 0.5
+        }))
         out.append(("restyle", Synth.render(0.25, gain: 0.28) { Synth.kalimba($0, Synth.hz(19), decay: 14) }))
         out.append(("finished", Synth.arpeggio([12, 16, 19, 24, 19, 24, 28, 31], gap: 0.13, tail: 1.5, gain: 0.3, decay: 2.8, k)))
         out.append(("chapter", Synth.render(5.2, gain: 0.24) { t in
