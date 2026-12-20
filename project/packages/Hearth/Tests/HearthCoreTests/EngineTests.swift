@@ -88,15 +88,13 @@ import Testing
 
     @Test func threeDifferentPiecesBringTheNextLookAndAFewFreeTaps() {
         var g = game([.item("bag.4"), .item("bag.1"), .item("bag.3"), .item("bag.1"), .item("bag.2"), .item("can.1")])
-        #expect(g.perform(.use(from: 1, on: 0), at: t0) == [.fed(0, from: 1)])
-        #expect(!g.canUse(3, on: 0), "it has that one")
-        #expect(!g.canUse(5, on: 0), "a piece of another producer")
-        g.perform(.use(from: 2, on: 0), at: t0)
-        g.perform(.use(from: 4, on: 0), at: t0)
-        #expect(g.piece(at: 0)?.item == "bag.5" && g.piece(at: 0)?.fed == 0)
+        let log = g.perform(.tick, at: t0)
+        #expect(log.filter { if case .grew(0, _, _) = $0 { true } else { false } }.count == 1)
+        #expect(g.piece(at: 0)?.item == "bag.5")
+        #expect(g.piece(at: 0)?.fed == 0b001, "the second safety pin waited for the next look, which needs all three again")
+        #expect(g.count("can.1") == 1, "a piece of another producer stays where it is")
         g.perform(.tap(0), at: t0)
         #expect(g.state.energy == 150 && g.count("yarn.2") == 1)
-        #expect(g.canUse(3, on: 0), "the next look needs all three again")
     }
 
     @Test func noRoomAndNoSunshineAreRefused() {
@@ -135,6 +133,55 @@ import Testing
         #expect(g.make("?part").item == "can.3")
         g.state.cells[11].piece = g.make("can.3")
         #expect(g.book[g.make("?part").item].isGood, "nothing is missing, so it's something nice instead")
+    }
+}
+
+@Suite struct PiecesGoIn {
+    @Test func aPieceFromAParcelGoesStraightIntoItsProducer() {
+        var g = game([.item("bag.4"), .item("gift.1")])
+        g.state.cells[1].piece!.isOpen = true
+        let log = g.perform(.tap(1), at: t0)
+        #expect(log.contains(.fed(0, from: 1)), "it lands where the gift was, then goes in")
+        #expect(g.piece(at: 0)?.fed == 0b001 && g.isFree(1))
+    }
+
+    @Test func theThirdPieceGivesTheProducerItsNextLook() throws {
+        var g = game([.item("bag.4")])
+        g.state.cells[0].piece!.fed = 0b011
+        g.state.doorstep = [g.make("bag.3")]
+        let log = g.perform(.takeFromDoorstep, at: t0)
+        #expect(log.contains { if case .grew(0, _, _) = $0 { true } else { false } })
+        let grown = try #require(g.piece(at: 0))
+        #expect(grown.item == "bag.5" && grown.fed == 0 && grown.free == 10)
+        #expect(g.count("bag.3") == 0)
+    }
+
+    @Test func aPieceWaitsWhileItsProducerIsInTheCupboard() throws {
+        var g = game([.item("bag.4")])
+        g.perform(.stow(0, slot: nil), at: t0)
+        g.state.doorstep = [g.make("bag.2")]
+        g.perform(.takeFromDoorstep, at: t0)
+        #expect(g.count("bag.2") == 1, "there's nothing to go into")
+        let log = g.perform(.unstow(slot: 0, to: nil), at: t0)
+        let back = try #require(g.state.cells.indices.first { g.item(at: $0)?.isProducer == true })
+        #expect(log.contains { if case .fed(back, _) = $0 { true } else { false } })
+        #expect(g.piece(at: back)?.fed == 0b010 && g.count("bag.2") == 0)
+    }
+
+    @Test func undoTakesTheTapAndTheFeedBackTogether() {
+        var g = game([.item("bag.4"), .item("gift.1")])
+        g.state.cells[1].piece!.isOpen = true
+        let before = g.state
+        g.perform(.tap(1), at: t0)
+        #expect(g.piece(at: 0)?.fed == 0b001)
+        #expect(g.perform(.undo, at: t0) == [.undone])
+        #expect(g.state == before)
+    }
+
+    @Test func piecesLeftLyingInAnOlderGameGoInWhenItOpens() {
+        var g = game([.item("yarn.3"), .item("bag.4"), .item("bag.1")])
+        g.catchUp()
+        #expect(g.piece(at: 1)?.fed == 0b001 && g.count("bag.1") == 0)
     }
 }
 
@@ -316,6 +363,8 @@ import Testing
 
     @Test func familiesThatAreNotNeededRestAndComeBackWithTheirThings() {
         var g = game([.item("yarn.3"), .item("bag.4"), .item("yarn.1"), .item("bag.1"), .item("rose.2")])
+        // The bag has this piece already, so the copy waits on the board.
+        g.state.cells[1].piece!.fed = 0b001
         g.perform(.giveProject("rug"), at: t0)
         g.perform(.giveProject("vase"), at: t0)
         let log = g.perform(.startNextChapter, at: t0)

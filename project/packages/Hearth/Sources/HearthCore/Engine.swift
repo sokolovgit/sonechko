@@ -84,6 +84,7 @@ public struct Engine: Sendable {
         case .catchLadybug: catchLadybug()
         case .tick, .undo: break
         }
+        feedPieces()
         wakeAll()
         goShopping()
         remember(before, action)

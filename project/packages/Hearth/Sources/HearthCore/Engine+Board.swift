@@ -203,6 +203,19 @@ extension Engine {
         log.append(.grew(on, from: from, producer))
     }
 
+    /// Pieces go into their producer by themselves, as soon as both are on the board.
+    mutating func feedPieces() {
+        while let next = nextFeed { use(next.from, next.on) }
+    }
+
+    /// A piece on the board and the producer it can go into.
+    private var nextFeed: (from: Spot, on: Spot)? {
+        for from in state.cells.indices where item(at: from)?.isPart == true {
+            if let on = state.cells.indices.first(where: { canUse(from, on: $0) }) { return (from, on) }
+        }
+        return nil
+    }
+
     /// Whether this producer has a switch: two families to make right now, and grown enough.
     public func canChoose(_ spot: Spot) -> Bool {
         guard let item = item(at: spot), let shop = item.workshop else { return false }
