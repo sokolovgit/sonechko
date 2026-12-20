@@ -7,7 +7,7 @@ extension Pen {
 
     func cutItem(_ tier: Int) {
         let red = PaintBox.toy.main, linen = Hue.white
-        /// A band of crosses and diamonds between two points.
+        /// A band of embroidered diamonds from one point to another.
         func stitches(_ from: (CGFloat, CGFloat), _ to: (CGFloat, CGFloat), _ n: Int, _ size: CGFloat) {
             let dx = (to.0 - from.0) / CGFloat(n), dy = (to.1 - from.1) / CGFloat(n), long = hypot(dx, dy), across = (-dy / long * size, dx / long * size)
             for i in 0..<n {
@@ -39,8 +39,8 @@ extension Pen {
             // The dummy has one arm done.
             let oak = PaintBox.wood
             for d in [-17, 17] as [CGFloat] { tube([(48, 84), (48 + d, 95)], 3.6, oak.deep, line: 0.9) }; tube([(48, 66), (48, 92)], 4.4, oak.deep, line: 0.9)
-            shape(oval(48, 11, 5.4, 5), oak.main, shade: 0.1); shape(blob([(42, 14), (54, 14), (56, 28), (40, 28)], tension: 0.3), PaintBox.cloth.main, shade: 0.1)
-            shape(oval(24, 32, 6.4, 11), PaintBox.cloth.main, shade: 0.08)
+            shape(oval(48, 11, 5.4, 5), oak.main, shade: 0.1); shape(blob([(42, 14), (54, 14), (56, 28), (40, 28)], tension: 0.3), PaintBox.wool.main, shade: 0.1)
+            shape(oval(24, 32, 6.4, 11), PaintBox.wool.main, shade: 0.08)
             shape(blob([(70, 22), (80, 27), (94, 56), (80, 64), (67, 46)], tension: 0.35), linen, shade: 0.1); stitches((77.5, 58.5), (91, 52.5), 4, 3)
             shape(blob([(25, 22), (39, 18), (48, 27), (58, 18), (71, 22), (69, 44), (72, 74), (60, 71), (48, 76), (36, 71), (24, 74), (28, 48), (22, 40)], tension: 0.3), linen, shade: 0.08)
             stitches((59, 27), (59, 62), 6, 3.6); line([(48, 27), (48, 46)], 1)
@@ -61,15 +61,15 @@ extension Pen {
 
     /// Leeks at the top, a loaf beside them.
     func shoppingBag() {
-        let straw = Hue.straw, leaf = PaintBox.green
+        let leaf = PaintBox.green
         for (x, lean, t) in [(38, -10, leaf.main), (47, -2, leaf.deep), (56, 7, leaf.main)] as [(CGFloat, CGFloat, Tone)] { rotated(lean, x, 50) { leafAt(x - 1, 22, -112, 22, t); leafAt(x + 1, 22, -68, 22, t == leaf.main ? leaf.deep : leaf.main); tube([(x, 50), (x, 18)], 7, Hue.white); line([(x - 1, 40), (x - 1, 22)], 0.8, leaf.pale.shade) } }
         rotated(16, 72, 40) { shape(box(63, 12, 17, 50, 8), PaintBox.bake.main); for y in [20, 29, 38] as [CGFloat] { line([(66, y + 4), (77, y - 1)], 1.8, PaintBox.bake.pale) } }
-        let bag = blob([(13, 45), (87, 45), (91, 78), (80, 93), (20, 93), (9, 78)], tension: 0.3)
-        shape(bag, straw, shade: 0.14) {
-            for row in 0..<7 { for k in 0..<13 { let x = 6 + CGFloat(k) * 8 + (row.isMultiple(of: 2) ? 0 : 4), y = 49 + CGFloat(row) * 7; line([(x - 3, y - 2), (x, y + 2), (x + 3, y - 2)], 0.8, straw.deep) } }
-            paint(box(0, 61, 100, 9, 0), PaintBox.toy.main); for k in 0..<10 { paint(poly([(5 + CGFloat(k) * 10, 62.5), (8 + CGFloat(k) * 10, 65.5), (5 + CGFloat(k) * 10, 68.5), (2 + CGFloat(k) * 10, 65.5)]), Hue.white) }
+        shape(blob([(13, 45), (87, 45), (91, 78), (80, 93), (20, 93), (9, 78)], tension: 0.3), Hue.cream, shade: 0.14) {
+            paint(box(0, 56, 100, 25, 0), PaintBox.toy.main)
+            for k in 0..<6 { let x = 7 + CGFloat(k) * 17.2; paint(poly([(x, 59), (x + 7, 68.5), (x, 78), (x - 7, 68.5)]), Hue.white); paint(poly([(x, 64), (x + 3.4, 68.5), (x, 73), (x - 3.4, 68.5)]), PaintBox.toy.deep) }
+            for y in [52, 85] as [CGFloat] { line([(0, y), (100, y)], 1.4, PaintBox.toy.main) }
         }
-        shape(box(11, 42, 78, 7, 3), straw.shade, shade: 0.06)
+        shape(box(11, 42, 78, 7, 3), Hue.straw, shade: 0.06)
         tube([(27, 48), (31, 60), (44, 66), (57, 62), (63, 48)], 4, PaintBox.wood.main, line: 0.9)
     }
 }

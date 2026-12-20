@@ -118,6 +118,13 @@ extension Pen {
         for (i, p) in along(pts, n).enumerated() { shape(poly([(p.x - 6.5 * k, p.y), (p.x + 6.5 * k, p.y), (p.x, p.y + 15 * k)]), mix[i % 5], shade: 0.1, line: 0.8) }
     }
 
+    /// Small bulbs on a string, to hang on furniture.
+    func fairyLights(_ pts: [(CGFloat, CGFloat)], _ k: CGFloat, lit: Int = 0) {
+        let mix: [Tone] = [Hue.sunshine, 0xFFB38A, 0xFFE9A8, 0xF7A6A0]
+        line(pts, 0.8, Hue.moss.deep)
+        for (i, p) in along(pts, 10).enumerated() { glow(p.x, p.y + 5 * k, 11 * k, mix[i % 4], (i + lit).isMultiple(of: 3) ? 0.45 : 0.85); shape(blob([(p.x - 2.6 * k, p.y + 1.5 * k), (p.x + 2.6 * k, p.y + 1.5 * k), (p.x + 3.6 * k, p.y + 7 * k), (p.x, p.y + 10.5 * k), (p.x - 3.6 * k, p.y + 7 * k)]), mix[i % 4], shade: 0, line: 0.65) }
+    }
+
     func present(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ t: Tone, _ ribbon: Tone) {
         shape(box(x - w / 2, y - h, w, h, 2), t); paint(box(x - 3, y - h, 6, h, 0), ribbon); shape(box(x - w / 2 - 2, y - h - 2, w + 4, h * 0.24, 2), t.light, shade: 0.08); paint(box(x - 3, y - h - 1, 6, h * 0.22, 0), ribbon)
         for s in [-1, 1] as [CGFloat] { shape(blob([(x, y - h - 2), (x + s * 10, y - h - 11), (x + s * 12, y - h - 3)], tension: 0.9), ribbon, shade: 0.1, line: 0.8) }

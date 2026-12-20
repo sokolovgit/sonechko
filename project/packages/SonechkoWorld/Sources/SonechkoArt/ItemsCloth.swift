@@ -63,13 +63,15 @@ extension Pen {
             }
             for l in [[(50, 47), (49.4, 50), (50, 53)], [(44, 44), (39, 49)], [(56, 44), (61, 49)]] as [[(CGFloat, CGFloat)]] { line(l, 0.8) }
         case 6:
-            line([(4, 9), (50, 14), (96, 7)], 1.2, Hue.bark)
-            for i in 0..<11 { let x = 21 + CGFloat(i) * 6, y = 83 + sin(CGFloat(i)) * 1.5; line([(x, y - 2), (x + 1, y + 12)], 1.1, Hue.straw.shade) }
-            shape(blob([(20, 11), (50, 14), (80, 9), (80, 40), (84, 84), (66, 87), (48, 82), (30, 87), (17, 84), (21, 44)], tension: 0.5), p.main, shade: 0.1) {
-                for k in 0..<3 { let x = 26 + CGFloat(k) * 18; paint(box(x, 4, 10, 90, 0), Hue.white.alpha(0.9)) }
-                for y in [24, 44, 64] as [CGFloat] { paint(blob([(0, y + 3), (50, y + 4), (100, y), (100, y + 8), (50, y + 12), (0, y + 11)], tension: 0.5), Hue.white.alpha(0.6)); line([(0, y + 7), (50, y + 8), (100, y + 4)], 1.1, PaintBox.toy.main) }
+            // Somebody is under it already.
+            let fur: Tone = 0xFBEEDB, tip: Tone = 0xD9B595
+            tube([(76, 86), (92, 84), (96, 68), (88, 58)], 8, fur); shape(blob([(93, 64), (95, 57), (87, 53), (83, 58), (87, 63)], tension: 0.7), tip, shade: 0, line: 0.9)
+            for i in 0..<13 { let x = 11 + CGFloat(i) * 6; line([(x, 84), (x + (x - 46) * 0.05, 95)], 1.2, Hue.straw.shade) }
+            shape(blob([(6, 87), (9, 64), (14, 42), (17, 19), (28, 27), (38, 27), (50, 18), (55, 37), (70, 46), (82, 62), (87, 87), (74, 90), (60, 87), (46, 90), (32, 87), (18, 90)], tension: 0.5), p.main, shade: 0.1) {
+                for x in [-2, 23, 48, 73, 98] as [CGFloat] { line([(34 + (x - 34) * 0.4, 14), (38 + (x - 38) * 0.75, 50), (x, 96)], 6, Hue.white.alpha(0.85)) }
+                for y in [42, 62, 82] as [CGFloat] { let fold = [(0, y + 4), (24, y - 1), (50, y + 1), (72, y + 8), (100, y + 20)] as [(CGFloat, CGFloat)]; line(fold, 6, Hue.white.alpha(0.6)); line(fold, 1.2, PaintBox.toy.main) }
             }
-            for x in [25, 75] as [CGFloat] { shape(box(x - 2.5, 3, 5, 15, 2), Hue.cream, shade: 0.2, line: 0.8) }
+            for x in [22, 38] as [CGFloat] { shape(oval(x, 90, 7, 5), fur, shade: 0.08, line: 0.95); for d in [-2, 2] as [CGFloat] { line([(x + d, 90), (x + d, 94)], 0.7) } }
         case 7:
             // Half unrolled: a fat roll at the back, the rest comes towards you.
             let red = PaintBox.toy.main
