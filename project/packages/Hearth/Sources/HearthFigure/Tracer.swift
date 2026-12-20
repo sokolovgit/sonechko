@@ -170,7 +170,7 @@ public struct Tracer: Sendable {
                 let out = simd_normalize(p - middle)
                 let high = locks.reduce(Float(0)) { high, l in
                     let off = out - l.out, run = simd_dot(off, l.along), away = simd_length(off - l.along * (run * (1 - 1 / l.tuft.stretch))).degrees / l.tuft.spread
-                    return away < 1 && simd_dot(out, l.out) > 0 ? max(high, l.tuft.height * (1 - away) * (1 - away) * (1 + 1.6 * away)) : high
+                    return away < 1 && simd_dot(out, l.out) > 0 ? max(high, l.tuft.high(away)) : high
                 }
                 rim.at += d * high
             }
@@ -202,6 +202,9 @@ public struct Tracer: Sendable {
             sides.0.append(side(r[j], left, k))
             sides.1.append(side(r[j], -left, 1 - k))
         }
+        // The line turns back at an open end. Without its corners that doesn't look like a thorn.
+        func blunt(_ side: [Rim]) -> [Rim] { Array(side.dropFirst(min(n - 2, side.firstIndex { simd_distance($0.at, side[0].at) > 0.9 } ?? 0))) }
+        if open, n > 2 { sides = (blunt(sides.0), blunt(sides.1)) }
         let root = cap(r[0], n > 1 ? r[0].at - r[1].at : V3(0, 1, 0), ends.x, -first, steps, open: open), tip = cap(r[n - 1], n > 1 ? r[n - 1].at - r[n - 2].at : V3(0, -1, 0), ends.y, along, steps)
         // Clockwise: the tip of the root end, its left side, along, round the far end, and back on the right.
         var points: [Rim] = []
@@ -213,7 +216,8 @@ public struct Tracer: Sendable {
         for (i, p) in tip.right.reversed().dropFirst().enumerated() { points.append(p.marked(0.5 + 0.1 * Float(i + 1) / Float(steps))) }
         points += sides.1.reversed()
         for (i, p) in root.left.dropLast().enumerated() { points.append(p.marked(0.9 + 0.1 * Float(i + 1) / Float(steps))) }
-        guard n > 2, !open else { return Loop(points: points, half: half) }
+        // What's cut off at both ends is worn round a body. It never lies on itself.
+        guard n > 2, !open, ends != .zero else { return Loop(points: points, half: half) }
         // No bead may stick out of the ends.
         let from = ends.x * simd_length(r[0].side), to = ends.y * simd_length(r[n - 1].side)
         let beads = r.indices.map { j in Bead(r, j, reach: min(simd_distance(r[j].at, r[0].at) + from, simd_distance(r[j].at, r[n - 1].at) + to)) }
@@ -255,7 +259,8 @@ public struct Tracer: Sendable {
         let a = simd_normalize(m.root * left)
         var b = V2(-a.y, a.x)
         if open ? at(b).z < r.at.z : simd_dot(m.root * b, along) < 0 { b = -b }
-        let turn = (1...steps).map { Float.pi / 2 * Float($0) / Float(steps) }
+        let from: Float = open ? 0.3 : 0, rest = Float.pi / 2 - from
+        let turn = (1...steps).map { (k: Int) -> Float in from + rest * Float(k) / Float(steps) }
         return (turn.map { at(a * cos($0) + b * sin($0)) }, turn.map { at(-a * cos($0) + b * sin($0)) })
     }
 
@@ -442,12 +447,18 @@ public struct Tracer: Sendable {
             for p in cut.edge where p.y < rows[j + 1] { for k in -1...1 { let a = p.x + turn * Float(k); if a > low, a < high { angles.append(a) } } }
             angles.sort()
             let covers = angles.map { cut.end($0).row > rows[j] + 0.0001 }
+            var last = turn * (angles[0] / turn).rounded()
             strips.begin()
             for (i, a) in angles.enumerated() {
                 guard covers[i] || covers[max(0, i - 1)] || covers[min(angles.count - 1, i + 1)] else { strips.begin(); continue }
                 let p = spot(j, min(one.phi + one.half, max(one.phi - one.half, a))), q = spot(j + 1, min(two.phi + two.half, max(two.phi - two.half, a)))
-                let x = a - turn * (a / turn).rounded()
-                strips.row(p.0, tile.at(u(x), p.1), q.0, tile.at(u(x), q.1))
+                strips.row(p.0, tile.at(u(a - last), p.1), q.0, tile.at(u(a - last), q.1))
+                let next = turn * (a / turn).rounded()
+                guard next != last else { continue }
+                // Past half a turn the drawing starts again.
+                last = next
+                strips.begin()
+                strips.row(p.0, tile.at(u(a - last), p.1), q.0, tile.at(u(a - last), q.1))
             }
         }
         // Slice by slice, the nearest one last, so that it covers itself rightly when it bends or points at us.

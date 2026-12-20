@@ -81,9 +81,9 @@ public struct PersonFigure: Sendable {
         init(_ garment: Garment, _ order: Float) { (self.garment, self.order) = (garment, order) }
     }
     /// Something that hangs and swings, on the head or on the body.
-    struct Soft { var strand: Strand, onHead: Bool, paper: Paper, tie: Int }
+    struct Soft { var strand: Strand, onHead: Bool, isRibbon = false, paper: Paper, tie: Int }
     /// A flower on the hair: where it is, seen from the middle of the head, and where it looks.
-    struct Bloom { var at: V3, round: Float, size: Float, petals: Int, plain: Int, drawing: Int }
+    struct Bloom { var at: V3, round: Float, size: Float, petals: Int, isLeaf: Bool, plain: Int, drawing: Int }
     /// Something hollow on the head, with its border ready for use: hair, a hat, a hood.
     struct Cap {
         var mass: Profile, border: [V3]
@@ -207,7 +207,7 @@ public struct PersonFigure: Sendable {
             }
             func strand(_ s: Strand, onHead: Bool) -> Soft {
                 let wide = s.wide.max() ?? 4, long = zip(s.path, s.path.dropFirst()).reduce(Float(0)) { $0 + simd_distance($1.0, $1.1) }
-                return Soft(strand: s, onHead: onHead, paper: sew(s.tone, Profile([V2(wide, long), V2(wide, 0)], rows: 4), around: 2 * .pi * wide, s.draw), tie: plain(s.tone ?? hue))
+                return Soft(strand: s, onHead: onHead, isRibbon: onHead, paper: sew(s.tone, Profile([V2(wide, long), V2(wide, 0)], rows: 4), around: 2 * .pi * wide, s.draw), tie: plain(s.tone ?? hue))
             }
             if g.drapes != nil { order += 3.5 }
             var d = Dressed(g, order)
@@ -217,7 +217,10 @@ public struct PersonFigure: Sendable {
             d.arm = fit.sleeves[i]
             if let arm = d.arm { d.sleeve = tube(arm) }
             if let leg = g.leg { d.leg = tube(leg) }
-            if let shaft = g.shaft { d.shaft = tube(shaft) }
+            if var shaft = g.shaft {
+                if g.fabric == nil { shaft.tone = g.shoe }
+                d.shaft = tube(shaft)
+            }
             if let shoe = g.shoe { d.shoe = sew(g.fabric == nil ? shoe : nil, PersonDrawing.shoe, around: 51, long: 21, g.toe) }
             if let hand = g.hand { d.hand = sew(g.fabric == nil ? hand : nil, PersonDrawing.mitten, around: 34, long: 16) { pen, c in for y in [10.4, 12.4] as [CGFloat] { pen.paint(pen.box(-17, y, 34, 1, 0), c.second.alpha(0.85)) } } }
             d.lining = plain((g.shell?.tone ?? hue).shade)
@@ -233,7 +236,7 @@ public struct PersonFigure: Sendable {
             for b in g.blooms?(hue, second) ?? [] {
                 let r = cap.mass.rows.min { abs($0.y - b.up) < abs($1.y - b.up) }!, wide = cap.mass.wide(b.up), a = b.round.radians
                 let drawing = add(.drawing(16, 16, fine: 1.4) { $0.bloom(b) })
-                blooms.append(Bloom(at: V3(sin(a) * wide, b.up, cos(a) * wide * r.deep / max(0.1, r.wide) + r.ahead), round: b.round, size: b.size, petals: b.petals, plain: plain(b.tone), drawing: drawing))
+                blooms.append(Bloom(at: V3(sin(a) * wide, b.up, cos(a) * wide * r.deep / max(0.1, r.wide) + r.ahead), round: b.round, size: b.size, petals: b.petals, isLeaf: b.heart == nil, plain: plain(b.tone), drawing: drawing))
             }
             soft += g.ends.map { strand($0, onHead: false) } + g.ribbons.map { strand($0, onHead: true) }
             clothes.append(d)
@@ -243,6 +246,9 @@ public struct PersonFigure: Sendable {
         self.papers = papers
         cutouts = list
     }
+
+    /// The inside of the garment that's drawn as this solid, if one can look into it when nobody is in it.
+    func lining(_ id: Int) -> Int? { PersonDrawing.isShaft(id) ? dressed.last { $0.garment.shaft != nil }?.lining : dressed.indices.contains(id) ? dressed[id].lining : nil }
 
     /// Where the parts of the skeleton are for a pose.
     struct Skeleton { var root: Frame, hips: Frame, chest: Frame, neck: Frame, head: Frame }
@@ -279,7 +285,7 @@ public struct PersonFigure: Sendable {
     func outside(_ p: V3, by r: Float = 3) -> V3 {
         var q = p
         for d in dressed {
-            guard let profile = d.body?.profile, p.y < profile.rows[0].y, let low = profile.rows.last, p.y > low.y - 4 else { continue }
+            guard let profile = d.body?.profile, p.y < profile.rows[0].y, let low = profile.rows.last, p.y > (d.garment.drapes.map { $0 + 1.5 } ?? low.y - 4) else { continue }
             let row = profile.row(p.y) * Float(profile.rows.count - 1), i = min(profile.rows.count - 2, Int(row)), a = profile.rows[i], b = profile.rows[i + 1], t = row - Float(i)
             let wide = a.wide + (b.wide - a.wide) * t + r, deep = a.deep + (b.deep - a.deep) * t + r, k = simd_length(V2(q.x / wide, q.z / deep))
             if k < 1 { q = k > 0.1 ? V3(q.x / k, q.y, q.z / k) : V3(q.x, q.y, deep) }

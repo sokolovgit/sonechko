@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import Foundation
 import HearthFigure
 import HearthInk
@@ -14,8 +15,11 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
   turn OUT.png WHO [ACT] [ANGLE…]  24 angles, or only the given ones, bigger
   acts OUT.png WHO [ACT…]          all activities, a row each
   moves OUT.png WHO MOVE           getting from one thing to another: run, jump, down, sleep, wake, uturn, pet; sit, up, bed
-  coats | hair | wardrobe | faces | portraits OUT.png
-  clothes OUT.png [GARMENT…]       garments in different cloths, from all sides and on all bodies
+  coats | hair | faces | portraits OUT.png
+  clothes OUT.png [GARMENT…]       garments in different cloths, from all sides and on all bodies. GARMENT may be dress=dots,12,0 with a cloth, and x4 makes it bigger
+  fit OUT.png [GARMENT…]           the same on a child and an elder, over long hair, lying, dancing, carrying
+  hats OUT.png [GARMENT…]          everything for the head on every hairdo
+  rail OUT.png [GARMENT…]          the cards in the wardrobe
   compare OUT.png WHO              today's drawing, the new figure, and where they differ
   film OUT.mp4 SCENE               a scene in the finished first room: first, lap
   strip OUT.png SCENE FROM TO COUNT COLUMNS [X Y W H] [SCALE]   moments of a scene side by side
@@ -63,31 +67,40 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
             for _ in 0..<30 { actor.node.live(1 / 60) }
             return actor.node
         }
-    case "wardrobe":
-        // Clothes that no look has yet, from five sides, sitting and on the way
-        let sets: [(String, [Garment])] = [("robin", [.raincoat]), ("kim", [.blouse, .pleatedSkirt]), ("sam", [.jumper, .scarf, .beanie])], turns: [Float] = [0, 45, 90, 180, 300], n = turns.count + 3
-        grid(sets.count * n, columns: n, cell: CGSize(width: 130, height: 160), scale: 1.9, to: out) { k in
-            let (name, clothes) = sets[k / n], i = k % n, actor = Actor(studioLook(name), wearing: Garment.basics + clothes)
-            actor.settle(i < turns.count ? "idle" : i == turns.count ? "sit" : "walk", heading: i < turns.count ? turns[i] : i == turns.count ? 0 : 80)
-            for _ in 0..<(40 + i * 7) { actor.node.live(1 / 60) }
-            return actor.node
-        }
     case "clothes":
-        // Garments by name, each in another cloth: from five sides, sitting, walking, and on four bodies
-        let names = words.count > 2 ? Array(words.dropFirst(2)) : Garment.all.keys.sorted { (Garment.all[$0]!.slot.rawValue, $0) < (Garment.all[$1]!.slot.rawValue, $1) }
-        let turns: [Float] = [0, 45, 90, 180, 300], bodies: [PersonLook.Body] = [.slim, .round, .strong], n = turns.count + 2 + bodies.count
-        let cloths = [Cloth.readyMade[0], Cloth.readyMade[1], Cloth.readyMade[5], Cloth.readyMade[3], Cloth(.herringbone, 21, 0), Cloth(.roses, 1, 19), Cloth.readyMade[8]]
-        grid(names.count * n, columns: n, cell: CGSize(width: 130, height: 160), scale: words.count > 2 ? 2 : 1.3, to: out) { k in
-            let g = k / n, i = k % n, slot = Garment.all[names[g]]?.slot ?? .top
-            var look = studioLook(["robin", "sam", "kim", "gran"][g % 4])
+        // From five sides, sitting, walking, and on three more bodies
+        let all = pieces(words), turns: [Float] = [0, 45, 90, 180, 300], bodies: [PersonLook.Body] = [.slim, .round, .strong], near = zoom(words), n = near == nil ? turns.count + 2 + bodies.count : 4
+        grid(all.count * n, columns: near == nil ? n : 8, cell: CGSize(width: 130, height: 160), scale: near ?? (words.count > 2 ? 2 : 1.3), to: out) { k in
+            let i = near == nil ? k % n : [0, 1, 3, 5][k % n]
+            var look = studioLook(["robin", "sam", "kim", "gran"][k / n % 4])
             if i > turns.count + 1 { look.body = bodies[i - turns.count - 2] }
-            let under = ["trousers", "boots", "jumper"].filter { Garment.all[$0]!.slot != slot && !(slot == .dress && $0 == "trousers") }
-            let wearing = under.compactMap { Clothes($0, Cloth(.plain, $0 == "trousers" ? 24 : $0 == "boots" ? 25 : 1)).made } + [Clothes(names[g], cloths[g % cloths.count]).made].compactMap { $0 }
-            let actor = Actor(look, wearing: wearing)
-            actor.settle(i == turns.count ? "sit" : i == turns.count + 1 ? "walk" : "idle", heading: i < turns.count ? turns[i] : i == turns.count + 1 ? 80 : 0)
-            for _ in 0..<(40 + i * 7) { actor.node.live(1 / 60) }
-            return actor.node
+            return wearing(all[k / n], look, i == turns.count ? "sit" : i == turns.count + 1 ? "walk" : "idle", heading: i < turns.count ? turns[i] : i == turns.count + 1 ? 80 : 0, frames: 40 + i * 7)
         }
+    case "fit":
+        let all = pieces(words), long = PersonLook(skin: 1, hair: 2, hairColor: 3)
+        let moments: [(PersonLook, String, Float, Int)] = [
+            (studioLook("child"), "idle", 0, 40), (studioLook("child"), "idle", 160, 50), (studioLook("gran"), "idle", 50, 60), (long, "idle", 0, 70), (long, "idle", 180, 45), (long, "walk", 290, 52),
+            (studioLook("sam"), "sleep", 0, 80), (studioLook("sam"), "dance", 0, 72), (studioLook("kim"), "dance", 35, 104), (studioLook("kim"), "carry", 25, 66), (long, "wave", 0, 88), (long, "read", 0, 120),
+        ]
+        grid(all.count * 12, columns: 12, cell: CGSize(width: 130, height: 160), scale: 1.6, to: out) { k in
+            let (look, act, heading, frames) = moments[k % 12]
+            return wearing(all[k / 12], look, act, heading: heading, frames: frames)
+        }
+    case "hats":
+        let all = words.count > 2 ? pieces(words) : pieces(["", "", "beanie", "strawhat", "beret", "headscarf", "wreath", "raincoat", "cape"]), n = all.count * 2
+        grid(PersonLook.hairNames.count * n, columns: n, cell: CGSize(width: 124, height: 150), scale: 1.1, to: out) { k in
+            wearing(all[k % n / 2], PersonLook(skin: 1, hair: k / n, hairColor: k / n % 4), "idle", heading: k % 2 == 0 ? 25 : 140, frames: 40)
+        }
+    case "rail":
+        let all = pieces(words), columns = 10, side = 186, c = paper(side * columns, (side + 34) * ((all.count + columns - 1) / columns))
+        for (i, one) in all.enumerated() {
+            let doll = Mannequin([one]), x = i % columns * side, y = c.height - (i / columns + 1) * (side + 34) + 34
+            if let image = Portrait.image(doll, box: doll.box, width: 62) { c.draw(image, in: CGRect(x: x, y: y, width: side, height: side)) }
+            let font = CTFontCreateWithName("Helvetica" as CFString, 26, nil), name = CTLineCreateWithAttributedString(NSAttributedString(string: Garment.all[one.garment]!.name, attributes: [.init(kCTFontAttributeName as String): font]))
+            c.textPosition = CGPoint(x: CGFloat(x) + (CGFloat(side) - CTLineGetBoundsWithOptions(name, []).width) / 2, y: CGFloat(y - 24))
+            CTLineDraw(name, c)
+        }
+        writePNG(c.makeImage(), to: out)
     case "faces":
         // Every little thing that makes a face, then the bodies
         let extras = PersonLook.Extra.allCases, bodies = PersonLook.Body.allCases, people = ["robin", "sam", "gran", "kim", "child"], n = people.count
@@ -112,6 +125,31 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
     case "check": checkFigures(loud: out == "loud", long: out == "long")
     default: print(help)
     }
+}
+
+/// `x4` among the words shows less, but bigger.
+private func zoom(_ words: [String]) -> CGFloat? { words.lazy.compactMap { $0.hasPrefix("x") ? Double($0.dropFirst()) : nil }.first.map { CGFloat($0) } }
+
+/// Garments by name, each in another cloth. `dress=dots,12,0` is one in a cloth of its own.
+private func pieces(_ words: [String]) -> [Clothes] {
+    let cloths = [Cloth.readyMade[0], Cloth.readyMade[1], Cloth.readyMade[5], Cloth.readyMade[3], Cloth(.herringbone, 21, 0), Cloth(.roses, 1, 19), Cloth.readyMade[8], Cloth(.plain, 22), Cloth(.plain, 12), Cloth(.plain, 25)]
+    let all = (Garment.basic + Garment.sewn + Garment.knitted).map(\.id), wanted = words.count > 2 ? words.dropFirst(2).filter { zoom([$0]) == nil } : all
+    return wanted.compactMap { word in
+        let parts = word.split(separator: "="), id = String(parts[0]), own = parts.count > 1 ? parts[1].split(separator: ",").map(String.init) : []
+        guard let i = all.firstIndex(of: id) else { print("no garment called \(id)"); return nil }
+        return Clothes(id, own.isEmpty ? cloths[i % cloths.count] : Cloth(.init(rawValue: own[0]) ?? .plain, own.count > 1 ? Int(own[1]) ?? 0 : 0, own.count > 2 ? Int(own[2]) ?? 0 : 0))
+    }
+}
+
+/// Somebody in it, with something plain around it.
+@MainActor private func wearing(_ one: Clothes, _ look: PersonLook, _ act: String, heading: Float, frames: Int) -> FigureNode {
+    let usual = [Clothes("trousers", Cloth(.plain, 24)), Clothes("boots", Cloth(.plain, 25)), Clothes("jumper", Cloth(.plain, 1))]
+    var all = Clothes.putOn(one, over: usual)
+    if one.slot == .dress { all.removeAll { $0.garment == "trousers" } }
+    let actor = Actor(look, wearing: Clothes.outfit(all))
+    actor.settle(act, heading: heading)
+    for _ in 0..<frames { actor.node.live(1 / 60) }
+    return actor.node
 }
 
 func studioLook(_ name: String) -> PersonLook {

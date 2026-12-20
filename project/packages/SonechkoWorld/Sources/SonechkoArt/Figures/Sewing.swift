@@ -23,6 +23,12 @@ extension Pen {
         }
     }
 
+    /// Covers all of it but an opening in front, given by its right side from the neck down. Or only the line along it.
+    func open(_ c: Unrolled, _ side: [Spot], line edge: Bool = false) {
+        let left = side.map { (-$0.0, $0.1) }, half = c.around / 2 + 2
+        if edge { for s in [left, side] { line(s, 0.95) } } else { c.cover(poly([(-half, -2)] + left + side.reversed() + [(half, -2), (half, c.height + 2), (-half, c.height + 2)]), self) }
+    }
+
     /// A line once round, like a seam.
     func round(_ c: Unrolled, _ y: CGFloat, _ scale: CGFloat = 0.6, _ tone: Tone? = nil) { line(stride(from: -c.around / 2, through: c.around / 2 + 1, by: c.around / 14).map { ($0, y) }, scale, tone) }
     func band(_ c: Unrolled, _ y: CGFloat, _ tall: CGFloat, _ tone: Tone) { paint(box(-c.around / 2 - 1, y, c.around + 2, tall, 0), tone) }
@@ -107,14 +113,17 @@ extension Pen {
 
     /// One flower of a wreath, seen from the front, on a sheet 16 wide.
     func bloom(_ b: Garment.Bloom) {
-        let soft = b.tone.light
-        let turn = 2 * CGFloat.pi / CGFloat(b.petals)
+        guard let heart = b.heart else { return line([(0, 7), (0.5, 0), (0, -7)], 0.6, b.tone.deep) }
+        let turn = 360 / CGFloat(b.petals)
         for k in 0..<b.petals {
-            let m = CGFloat(k) * turn, a = m + turn / 2
-            paint(oval(sin(m) * 4.6, -cos(m) * 4.6, 1.5, 1.5), soft)
-            line([(sin(a) * 2.6, -cos(a) * 2.6), (sin(a) * 7.6, -cos(a) * 7.6)], 0.5, b.tone.deep)
+            rotated(CGFloat(k) * turn, 0, 0) {
+                paint(oval(0, -5.4, 1.5, 1.9), b.tone.light)
+                line([(0, -2.6), (0, -5)], 0.4, b.tone.deep)
+            }
+            rotated((CGFloat(k) + 0.5) * turn, 0, 0) { line([(0, -2.8), (0, -8)], 0.55, b.tone.deep) }
         }
-        shape(oval(0, 0, 2.5, 2.5), b.heart, shade: 0.2, line: 0.45)
+        shape(oval(0, 0, 2.7, 2.7), heart, shade: 0.2, line: 0.45)
+        for k in 0..<4 { let a = CGFloat(k) * 1.6; dot(cos(a) * 1.2, sin(a) * 1.2, 0.3, heart.deep) }
     }
 }
 
@@ -148,7 +157,7 @@ extension Garment {
             Strand(path: [V3(p.x + s, p.y - 1, p.z), V3(p.x + s * 3, p.y - long * 0.5, z), V3(p.x + s * 4.5, p.y - long, z)], wide: [tall * 0.16, tall * 0.24, tall * 0.3], depth: 0.3, tone: tone, draw: draw)
         }
         let loops = [-1, 1].map { (s: Float) in
-            Strand(path: [V3(p.x + s * 2, p.y, p.z), V3(p.x + s * wide * 0.5, p.y + tall * 0.2, z), V3(p.x + s * wide, p.y + tall * 0.1, z)], wide: [tall * 0.22, tall * 0.5, tall * 0.46], depth: 0.45, tone: tone, tie: s > 0 ? .start : nil, stiff: true, draw: draw)
+            Strand(path: [V3(p.x + s * tall * 0.12, p.y, p.z), V3(p.x + s * wide * 0.5, p.y + tall * 0.2, z), V3(p.x + s * wide, p.y + tall * 0.1, z)], wide: [tall * 0.22, tall * 0.5, tall * 0.46], depth: 0.45, tone: tone, tie: s > 0 ? .start : nil, knot: tall * 0.27, stiff: true, draw: draw)
         }
         return ends + loops
     }

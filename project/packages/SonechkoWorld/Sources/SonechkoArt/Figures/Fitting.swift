@@ -12,7 +12,7 @@ struct Fitting {
     private typealias Layer = (place: Int, shape: Profile, low: Float)
 
     init(_ wearing: [Garment], _ frame: PersonLook.Body) {
-        func plain(_ b: Garment.Body) -> Profile { Profile(b.widths.map { frame.widened($0) }, rows: b.rows, depth: b.depth) }
+        func plain(_ b: Garment.Body, straight: Bool = false) -> Profile { Profile(b.widths.map { frame.widened($0) }, rows: b.rows, depth: b.depth, straight: straight || !b.hem) }
         let torso = Profile([V2(8.5, 67), V2(14.5, 63), V2(17.5, 52), V2(18, 40), V2(18, 24)].map { frame.widened($0) }, rows: 8, depth: 0.8)
         let firm = wearing.enumerated().compactMap { i, g -> Layer? in
             guard let b = g.body, !b.hugs, g.drapes == nil else { return nil }
@@ -20,9 +20,9 @@ struct Fitting {
         }
         for (i, g) in wearing.enumerated() {
             let over = firm.filter { $0.place > i }
-            func fitted(_ b: Garment.Body) -> Profile { b.hugs ? Self.lying(b, on: [torso] + bodies.compactMap { $0 }) : Self.tucked(plain(b), b, under: over) }
-            bodies.append(g.body.map(fitted))
-            trims.append(g.trims.map(fitted))
+            func fitted(_ b: Garment.Body, straight: Bool) -> Profile { b.hugs ? Self.lying(b, on: [torso] + bodies.compactMap { $0 }) : Self.tucked(plain(b, straight: straight), b, under: over) }
+            bodies.append(g.body.map { fitted($0, straight: false) })
+            trims.append(g.trims.map { fitted($0, straight: $0.base == .sheer || $0.widths[0].y < 60) })
             var sleeve = g.sleeve
             for o in wearing[(i + 1)...].compactMap(\.sleeve) where o.reach > (sleeve?.reach ?? 2) - 0.1 {
                 sleeve!.wide = simd_min(sleeve!.wide, o.wide - 0.7)
@@ -48,7 +48,7 @@ struct Fitting {
             let y = top + (low - top) * Float(k) / 10
             most = max(most, under.filter { y < $0.rows[0].y + 0.5 && y > $0.rows.last!.y }.map { $0.wide(y) }.max() ?? 0)
             return V2(most + b.widths.map { V2($0.y, $0.x) }.height(at: y), y)
-        }, rows: b.rows, depth: b.depth)
+        }, rows: b.rows, depth: b.depth, straight: true)
     }
 }
 

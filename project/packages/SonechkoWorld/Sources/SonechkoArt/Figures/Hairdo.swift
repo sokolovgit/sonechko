@@ -45,6 +45,8 @@ public struct Strand: Sendable {
     /// A ribbon in the colour of the clothes, at the start or at the tip.
     public var tie: Tie?
     public enum Tie: Sendable { case start, tip }
+    /// How big its knot is, if not as usual.
+    public var knot: Float?
     /// Keeps its shape and goes with the body, like a bow or a bag.
     public var stiff = false
     /// Where its flat side looks, in degrees from the front. Otherwise away from the body.
