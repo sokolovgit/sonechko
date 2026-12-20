@@ -22,7 +22,7 @@ let package = Package(
         .target(name: "HearthSound"),
         .target(name: "HearthDiary", dependencies: ["HearthCore"]),
         .target(name: "HearthLab", dependencies: ["HearthCore", "HearthDiary", "HearthOuting"]),
-        .target(name: "HearthStage", dependencies: ["HearthCore", "HearthInk", "HearthOuting"], swiftSettings: [.defaultIsolation(MainActor.self)]),
+        .target(name: "HearthStage", dependencies: ["HearthCore", "HearthInk", "HearthOuting", "HearthSound"], swiftSettings: [.defaultIsolation(MainActor.self)]),
         .target(name: "HearthFigure"),
         .target(name: "HearthPuppet", dependencies: ["HearthFigure", "HearthInk"]),
         .testTarget(name: "HearthCoreTests", dependencies: ["HearthCore"]),

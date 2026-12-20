@@ -266,7 +266,7 @@ import Testing
         #expect(log.contains(.partStarted(chapter: 0, part: 1)))
         #expect(g.count("can.4") == 1, "its producer comes to the house")
         #expect(g.openProjects.map(\.id) == ["vase"])
-        #expect(g.state.level == 2 && g.state.doorstep.map(\.item) == ["box.1", "shopping.1"])
+        #expect(g.state.level == 2 && g.state.doorstep.map(\.item) == ["box.1", "paper.1", "shopping.1"])
         #expect(g.perform(.giveProject("vase"), at: t0).contains(.chapterFinished(0)))
         #expect(g.chapterDone && !g.storyDone)
     }
@@ -478,6 +478,24 @@ import Testing
 }
 
 @Suite struct CatchingUp {
+    @Test func aPartCanBringSomethingToTheDoorstep() {
+        var g = game([.item("yarn.3"), .item("bag.4")])
+        g.perform(.giveProject("rug"), at: t0)
+        #expect(g.state.part == 1)
+        #expect(g.state.doorstep.contains { $0.item == "paper.1" })
+    }
+
+    @Test func keepsakesAreFinishedOnTheBoardAndThenGoHome() {
+        var g = game([.item("sleeve.1"), .item("sleeve.1"), .item("sleeve.1")])
+        #expect(g.sellPrice("sleeve.1") == nil && g.sellPrice("sleeve.2") == nil)
+        #expect(g.perform(.takeHome(0), at: t0).contains(.refused(.notPossible, at: 0)))
+        g.perform(.merge(from: 0, to: 1), at: t0)
+        let happened = g.perform(.takeHome(1), at: t0)
+        #expect(happened.contains { if case let .wentHome(1, piece) = $0 { piece.item == "sleeve.2" } else { false } })
+        // Nobody will ever wish for one, so it doesn't count as given.
+        #expect(g.piece(at: 1) == nil && !g.state.given.contains("sleeve.2"))
+    }
+
     @Test func aGameThatFitsStaysAsItWas() {
         var g = game([.item("yarn.3"), .item("bag.4"), .item("rose.2"), .covered("yarn.2"), .item("bag.1")])
         g.perform(.giveProject("rug"), at: t0)
@@ -486,13 +504,11 @@ import Testing
         #expect(g.state == before)
     }
 
-    @Test func boxesInOpenRowsStayOpenableAndOnlyTheFirstUpdateLocksAny() {
+    @Test func boxesInOpenRowsStayOpenable() {
         var g = game([.covered("yarn.2"), .item("bag.4")]) { $0.rowsByChapter = [2, 3] }
         g.state.cells[0].cover = .covered
         g.catchUp()
         #expect(g.state.cells[0].cover == .covered)
-        g.packLaterRows()
-        #expect(g.state.cells[0].cover == .shut)
     }
 
     @Test func missingProducersComeAndTheRightPartIsFound() {

@@ -69,3 +69,17 @@ extension Story {
         "feast": Card(from: "The baker", text: "I'm bringing the bread. Everybody's bringing everybody."),
     ]
 }
+
+extension Story {
+    /// What's said when everybody has sat down. `{it}` is the dish.
+    public static let atTable = [
+        "{it}! Who do I have to hug?", "Nobody talk for a minute. I'm eating with my whole face.", "I'll have what's left of everybody's.", "{it}, and all of us at one table. That's the whole plan.",
+        "Is there more? There's always more. I checked.", "{cat} has already had some. {cat} says no.", "This is how I want every evening to smell.", "I was full. Then I saw {it}.",
+    ]
+    /// What somebody says in something new.
+    public static let sewn = [
+        "It fits. How does it fit?", "I'm wearing it to the shops. And to bed.", "Somebody made this. For me.", "Look what it does when I turn.",
+        "I'll never spill anything again. Probably.", "Is there a mirror? Is there a bigger mirror?", "I used to be somebody without this. Strange times.",
+        "Don't hug me yet. All right, hug me.",
+    ]
+}

@@ -1,5 +1,6 @@
 import HearthCore
 import HearthDiary
+import HearthSound
 import HearthStage
 import Observation
 import SonechkoArt
@@ -12,7 +13,7 @@ enum Screen: String { case home, board, wall }
 
 /// Something she opened herself.
 enum Sheets: Equatable {
-    case legend(ItemID), wish(Int), album, shop, energy, settings, family, post, road, project(ProjectID)
+    case legend(ItemID), wish(Int), album, shop, energy, settings, family, post, road, project(ProjectID), person(PersonID), sewing
 
     /// Without what's inside, for the play diary.
     var name: String { String("\(self)".prefix { $0 != "(" }) }
@@ -23,8 +24,6 @@ enum Moment: Equatable {
     case title
     /// Two buttons on the lid of a box: the very first merge.
     case box
-    /// For a house that was there before the last big change.
-    case news
     case create(PersonID)
     case talk([Line])
     case place(ProjectID)
@@ -34,6 +33,7 @@ enum Moment: Equatable {
     case levelUp(Int, Reward)
     case finale(Int)
     case note(Int)
+    case habit(PersonID)
 }
 
 enum AnchorID: Hashable { case coins, energy, xp, storage, doorstep, wish(Int), project(ProjectID), board, home, belt, table }
@@ -66,16 +66,19 @@ final class GameStore: BoardHost {
     var selected: Spot?
     /// The drawing pad lies over everything else.
     var isDrawing = false
+    /// The picture that's on the pad, or nil for a new one.
+    @ObservationIgnored var redrawn: Int?
     /// A booster from the belt that's looking for its target.
     var aiming: Booster? { didSet { if aiming != oldValue { board.showTargets() } } }
     var sheet: Sheets? {
         didSet {
             guard sheet != oldValue else { return }
             if let sheet { diary.event("open", sheet.name) } else if let oldValue { diary.event("close", oldValue.name) }
+            hush()
         }
     }
     private(set) var remark: Remark?
-    private(set) var moments: [Moment] = []
+    private(set) var moments: [Moment] = [] { didSet { hush() } }
     private(set) var toasts: [Toast] = []
     /// Rewards still flying through the air, so counters tick up when they land.
     private(set) var inFlight: [Currency: Int] = [:]
@@ -93,6 +96,7 @@ final class GameStore: BoardHost {
     @ObservationIgnored let art = ArtStore.shared
     @ObservationIgnored let haptics = Haptics()
     @ObservationIgnored let sound = SoundBox()
+    @ObservationIgnored private var programme: Programme
     @ObservationIgnored let diary = Diary()
     @ObservationIgnored private(set) lazy var board: BoardScene = {
         let scene = BoardScene(art: art)
@@ -128,6 +132,9 @@ final class GameStore: BoardHost {
         case .putAside:
             save = .fresh(seed: .random(in: 1...UInt64.max))
             trouble = "The old game couldn't be opened. It's kept safe on this phone."
+        case .fromBefore:
+            save = .fresh(seed: .random(in: 1...UInt64.max))
+            trouble = "Everything begins again with the first box. The old house is kept on this phone."
         }
         engine = Engine(book: World.book, state: save.state)
         family = save.family
@@ -135,6 +142,7 @@ final class GameStore: BoardHost {
         outings = save.outings
         settings = save.settings
         progress = save.progress
+        programme = Programme(memory: save.music, seed: .random(in: 1...UInt64.max))
         moments = [.title]
         art.cat = family.cat.look
     }
@@ -143,11 +151,11 @@ final class GameStore: BoardHost {
         haptics.start()
         applySettings()
         let sound = sound
+        sound.programme = { [weak self] in self?.nextTurn() ?? .rest(60, then: nil) }
         Task {
             let effects = await Task.detached(priority: .userInitiated) { Effects.render() }.value
             for (name, samples) in effects { sound.load(name, samples) }
             sound.start()
-            startMusic()
         }
         diary.place = { [weak self] in self.map { $0.moment != nil ? "moment" : $0.sheet?.name ?? $0.screen.rawValue } ?? "" }
         diary.isOn = settings.diary
@@ -164,6 +172,7 @@ final class GameStore: BoardHost {
     private func applySettings() {
         sound.effectVolume = settings.effects
         sound.musicVolume = settings.music
+        programme.pace = settings.pace
         haptics.strength = settings.haptics
         if diary.isOn != settings.diary, heart != nil {
             diary.isOn = settings.diary
@@ -172,10 +181,22 @@ final class GameStore: BoardHost {
         scheduleSave()
     }
 
-    func startMusic() {
-        let hour = Calendar.current.component(.hour, from: now), names = hour < 7 || hour >= 19 ? ["evening", "home", "board"] : ["home", "board", "evening"]
-        sound.playMusic(names.compactMap { Bundle.main.url(forResource: $0, withExtension: "m4a") })
+    /// What the music does next depends on where she is and what time it is.
+    private func nextTurn() -> Turn {
+        let turn = programme.next(in: .init(time: now, hour: Calendar.current.component(.hour, from: now), chapter: state.chapter, isAtBoard: screen == .board))
+        if case .play = turn { scheduleSave() }
+        return turn
     }
+
+    /// Nobody can set the volume of a rest, so it ends and something plays.
+    func hearMusic() {
+        guard !sound.isPlaying else { return }
+        programme.endRest()
+        sound.skip()
+    }
+
+    /// The music steps back for sheets and stories. Not for the title, and not where she sets its volume.
+    private func hush() { sound.isHushed = ![nil, .settings].contains(sheet) || ![nil, .title].contains(moments.first) }
 
     // MARK: Time
 
@@ -262,8 +283,17 @@ final class GameStore: BoardHost {
             case let .learned(trick): enqueue(.lesson(trick))
             case let .recast(resting, back): if !state.placed.isEmpty { enqueue(.recast(resting, back)) }
             case let .served(dish, isNew, _): supper(dish, isNew)
-            case let .wentHome(_, piece): toast(piece.item, moveIn(piece.item, for: nil) ? "It's home now." : "There's one at home already. This one goes next door.")
+            case let .merged(piece, _, _, _, _) where piece.item == Sewing.garment:
+                after(1) { if self.sheet == nil, self.moment == nil { self.sheet = .sewing } }
+            case let .wentHome(_, piece) where piece.item == Sewing.garment: break
+            case let .wentHome(_, piece):
+                if AtHome.fate(piece.item) == .worn { knit(piece.item, for: nil) }
+                toast(piece.item, moveIn(piece.item, for: nil) ? "It's home now." : "There's one at home already. This one goes next door.")
             case let .chapterFinished(i): enqueue(.finale(i))
+            // The fanfare comes first, then the new chapter's own theme.
+            case .chapterStarted:
+                programme.arrive()
+                sound.makeWay(for: 4)
             case let .bought(what): if what.hasPrefix("deal") { fire(.coin) } else { fire(.gift) }
             case .slotBought: fire(.gift)
             case .postArrived, .postOpened: home.postChanged()
@@ -289,7 +319,9 @@ final class GameStore: BoardHost {
         if moveIn(item, for: person) { return remember(.given, name, for: person) }
         switch AtHome.fate(item) {
         case .eaten: remember(.eaten, name, for: person)
-        case .worn: remember(.worn, name, for: person)
+        case .worn:
+            remember(.worn, name, for: person)
+            knit(item, for: person)
         case .nextDoor: remember(.nextDoor, name, for: person)
         case .used: break
         case .top, .floor, .hang: if Bool.random() { remember(.nextDoor, name, for: person) }
@@ -298,6 +330,7 @@ final class GameStore: BoardHost {
 
     private func supper(_ dish: Int, _ isNew: Bool) {
         remember(.cooked, World.dishes[dish])
+        progress.supper = dish
         after(0.36) { self.fire(.supper) }
         toast(nil, isNew ? "New on the table: \(World.dishes[dish])" : World.dishes[dish])
     }
@@ -389,8 +422,8 @@ final class GameStore: BoardHost {
         fx.fly(art.texture(booster.picture, 34), from: CGPoint(x: point.x, y: board.size.height - point.y), to: CGPoint(x: belt.midX, y: belt.midY), delay: 0) { [weak self] in self?.fire(.gift) }
     }
 
-    func toast(_ item: ItemID?, _ text: String) {
-        let t = Toast(item: item, text: text)
+    func toast(_ item: ItemID?, _ text: String, picture: Sprite? = nil) {
+        let t = Toast(item: item, picture: picture, text: text)
         withAnimation(.spring(duration: 0.4, bounce: 0.35)) { toasts = Array((toasts + [t]).suffix(2)) }
         if item != nil { after(0.3) { self.fire(.discover) } }
         after(max(2.2, Double(text.count) * 0.07)) { withAnimation(.easeIn(duration: 0.25)) { self.toasts.removeAll { $0.id == t.id } } }
@@ -455,9 +488,6 @@ final class GameStore: BoardHost {
             if let trouble { toast(nil, trouble) }
             trouble = nil
             if moments.isEmpty { catchUp() }
-        case .news:
-            progress.newsRead = News.number
-            if moments.isEmpty { catchUp() }
         case let .create(who):
             progress.created.insert(who)
             home.familyChanged()
@@ -492,8 +522,6 @@ final class GameStore: BoardHost {
         if engine.chapterDone, progress.finales <= state.chapter { return enqueue(.finale(state.chapter)) }
         // A note can still be waiting if the app was closed, or if the last one has only just been allowed.
         if let i = (0..<progress.finales).first(where: { !progress.notes.contains($0) && isOpen(note: $0) }) { return enqueue(.note(i)) }
-        if progress.opened > 0, progress.newsRead < News.number { return enqueue(.news) }
-        progress.newsRead = News.number
         guard progress.opened <= state.chapter else { return }
         if progress.opened == 0, state.stats.merges == 0 { enqueue(.box) }
         let chapter = Story.chapters[state.chapter]
@@ -521,6 +549,26 @@ final class GameStore: BoardHost {
         }
     }
 
+    // MARK: Habits
+
+    /// Somebody who has settled in by now and has no habit yet. One question on a quiet evening, and none after a note.
+    var habitDue: PersonID? {
+        guard moments.isEmpty, sheet == nil, brush == nil, !progress.notes.contains(state.chapter), now.timeIntervalSince(progress.habitPicked ?? .distantPast) > 2400 else { return nil }
+        return residents.first { who in
+            guard family.habit(who) == nil, who == .cat || family[who].look.build != .baby else { return false }
+            // The child has lived here for long, but hasn't been this big.
+            let since = who == .child ? 4 : Story.chapters.firstIndex { $0.arrives.contains(who) } ?? 0
+            return state.chapter > since || state.part > 0 && home.light != .day
+        }
+    }
+
+    func pick(_ habit: Habit, for who: PersonID) {
+        family.pick(habit, for: who)
+        progress.habitPicked = now
+        diary.event("habit", habit.id)
+        home.show(habit, who)
+    }
+
     // MARK: Memories
 
     func remember(_ kind: Memory.Kind, _ about: String = "", for person: PersonID? = nil) {
@@ -534,6 +582,7 @@ final class GameStore: BoardHost {
     /// What somebody says when they're tapped: something she did, or small talk.
     func chat(with who: PersonID) -> String? {
         let isBaby = who != .cat && family[who].look.build == .baby
+        if let habit = family.habit(who), Double.random(in: 0...1) < (home.isAtIt(who) ? 0.75 : 0.15) { return habit.lines.randomElement().map(family.fill) }
         if Double.random(in: 0...1) < 0.6, let i = Remembering.pick(progress.memories, for: who, isBaby: isBaby),
            let line = Remembering.line(progress.memories[i], for: who, isBaby: isBaby, names: family.names, roll: .random(in: 0..<100)) {
             progress.memories[i].told += 1
@@ -620,7 +669,7 @@ final class GameStore: BoardHost {
         }
     }
 
-    var copy: SaveFile { SaveFile(state: state, family: family, house: house, outings: outings, settings: settings, progress: progress) }
+    var copy: SaveFile { SaveFile(state: state, family: family, house: house, outings: outings, settings: settings, progress: progress, music: programme.memory) }
 
     func save() { saves.write(copy) }
 
@@ -629,6 +678,8 @@ final class GameStore: BoardHost {
         save()
         saves.swap(for: other, now: now)
         load(other)
+        programme = Programme(memory: other.music, seed: .random(in: 1...UInt64.max))
+        programme.pace = settings.pace
         moments = [.title]
         screen = .home
         diary.event("seen", "swap")

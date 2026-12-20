@@ -246,7 +246,9 @@ public final class CatLife: Puppet {
             p.pitch += cos(c + 0.2) * 5 * running
             p.earLeft.fold += 0.4 * running
             p.earRight.fold += 0.4 * running
-            for (i, t) in CatPose.leap.tail.enumerated() { p.tail[i] = mix(p.tail[i], t, 0.75 * running) }
+            // The tail streams behind, but its root goes with the hips.
+            let root = p.tail[0], leap = CatPose.leap.tail
+            for i in 0..<4 { p.tail[i] = mix(p.tail[i], leap[i] - leap[0] + root, 0.75 * running) + Point3(0, -2, 7) * (f * (1 - Float(i) / 4)) }
         }
         let bend = min(1, max(-1, walk.turning / 420)) * k
         p.rump.x -= 5 * bend
@@ -472,7 +474,7 @@ extension FigureNode {
     /// Keeps a cat on the lap of somebody who sits. Call it every frame, after both have lived. False when there's no lap any more.
     @discardableResult
     public func ride(on person: FigureNode) -> Bool {
-        guard let cat = puppet as? CatLife, let life = person.puppet as? PersonLife, let lap = life.lap else { return false }
+        guard let cat = puppet as? CatLife, let life = person.puppet as? any Somebody, let lap = life.lap else { return false }
         let k = Float(person.unit / unit)
         cat.ride(at: (life.place + V2(lap.x, 0)) * k, height: (life.height + lap.y) * k)
         zPosition = person.zPosition + 0.05

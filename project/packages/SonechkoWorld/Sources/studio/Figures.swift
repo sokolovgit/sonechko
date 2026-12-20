@@ -9,14 +9,16 @@ import SpriteKit
 import UniformTypeIdentifiers
 
 private let help = """
-studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gran, kim, child
-  sheet OUT.png WHO ACT [HEADING]  12 moments of an activity
+studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gran, kim, child, baby
+  sheet OUT.png WHO ACT [HEADING]  12 moments of an activity. A baby also finds thumb, hands, clap, toes and stand to do
   turn OUT.png WHO [ACT] [ANGLE…]  24 angles, or only the given ones, bigger
   acts OUT.png WHO [ACT…]          all activities, a row each
-  moves OUT.png WHO MOVE           getting from one thing to another: run, jump, down, sleep, wake, uturn, pet; sit, up, bed
-  coats | hair | wardrobe | portraits OUT.png
-  compare OUT.png WHO              today's drawing, the new figure, and where they differ
-  film OUT.mp4 SCENE               a scene in the finished first room: first, lap
+  moves OUT.png WHO MOVE [FROM TO] getting from one thing to another: run, jump, down, sleep, wake, uturn, pet; sit, up, bed;
+                                   for the baby: go, come, sit, stand, sleep, wake, spin, cot, out
+  coats | hair | wardrobe | faces | onesies | portraits OUT.png
+  clothes OUT.png [GARMENT…]       garments in different cloths, from all sides and on all bodies
+  compare OUT.png WHO [ACT]        today's drawing, the new figure, and where they differ
+  film OUT.mp4 SCENE               a scene in a finished room: first, lap, nursery
   strip OUT.png SCENE FROM TO COUNT COLUMNS [X Y W H] [SCALE]   moments of a scene side by side
   check [loud|long]                measures overlap, stillness, jumps, sliding feet, ink, time and memory
 """
@@ -28,7 +30,9 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
     case "sheet":
         let actor = Actor(who), act = word(3)
         actor.settle(act, heading: numbers.first.map { Float($0) } ?? (act == "walk" ? 90 : actor.isCat ? -25 : 0))
-        moments(actor, columns: 4, times: (0..<12).map { 0.8 + Float($0) * (["read", "tea", "sleep", "loaf", "wash"].contains(act) ? 0.45 : act == "stretch" ? 0.3 : 0.12) }, to: out)
+        // Long enough to see what a baby finds to do by itself.
+        let step: Float = ["read", "tea", "sleep", "loaf", "wash"].contains(act) ? 0.45 : act == "stretch" ? 0.3 : actor.baby == nil ? 0.12 : act == "idle" ? 1.4 : BabyLife.Habit(rawValue: act) != nil ? 0.36 : 0.12
+        moments(actor, columns: 4, times: (0..<12).map { 0.8 + Float($0) * step }, to: out)
     case "turn":
         let turns = numbers.isEmpty ? (0..<24).map { Float($0) * 15 } : numbers.map { Float($0) }
         grid(turns.count, columns: numbers.isEmpty ? 8 : min(4, turns.count), cell: Actor(who).cell, scale: numbers.isEmpty ? 1.7 : 3.2, to: out) { k in
@@ -45,7 +49,7 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
             for _ in 0..<(k % n == 0 ? 60 : ["read", "tea", "wash", "stretch"].contains(acts[k / n]) ? 34 : 9) { row.node.live(1 / 60) }
             return row.node
         }
-    case "moves": moves(who, word(3), to: out)
+    case "moves": moves(who, word(3), only: numbers.count > 1 ? (Float(numbers[0]), Float(numbers[1])) : nil, to: out)
     case "coats":
         let coats = CatLook.Coat.allCases.flatMap { c in (0..<4).map { CatLook(coat: c, marks: $0) } }
         grid(coats.count * 2, columns: 8, cell: CGSize(width: 150, height: 120), scale: 1.6, to: out) { k in
@@ -71,9 +75,51 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
             for _ in 0..<(40 + i * 7) { actor.node.live(1 / 60) }
             return actor.node
         }
+    case "clothes":
+        // Garments by name, each in another cloth: from five sides, sitting, walking, and on four bodies
+        let names = words.count > 2 ? Array(words.dropFirst(2)) : Garment.all.keys.sorted { (Garment.all[$0]!.slot.rawValue, $0) < (Garment.all[$1]!.slot.rawValue, $1) }
+        let turns: [Float] = [0, 45, 90, 180, 300], bodies: [PersonLook.Body] = [.slim, .round, .strong], n = turns.count + 2 + bodies.count
+        let cloths = [Cloth.readyMade[0], Cloth.readyMade[1], Cloth.readyMade[5], Cloth.readyMade[3], Cloth(.herringbone, 21, 0), Cloth(.roses, 1, 19), Cloth.readyMade[8]]
+        grid(names.count * n, columns: n, cell: CGSize(width: 130, height: 160), scale: words.count > 2 ? 2 : 1.3, to: out) { k in
+            let g = k / n, i = k % n, slot = Garment.all[names[g]]?.slot ?? .top
+            var look = studioLook(["robin", "sam", "kim", "gran"][g % 4])
+            if i > turns.count + 1 { look.body = bodies[i - turns.count - 2] }
+            let under = ["trousers", "boots", "jumper"].filter { Garment.all[$0]!.slot != slot && !(slot == .dress && $0 == "trousers") }
+            let wearing = under.compactMap { Clothes($0, Cloth(.plain, $0 == "trousers" ? 24 : $0 == "boots" ? 25 : 1)).made } + [Clothes(names[g], cloths[g % cloths.count]).made].compactMap { $0 }
+            let actor = Actor(look, wearing: wearing)
+            actor.settle(i == turns.count ? "sit" : i == turns.count + 1 ? "walk" : "idle", heading: i < turns.count ? turns[i] : i == turns.count + 1 ? 80 : 0)
+            for _ in 0..<(40 + i * 7) { actor.node.live(1 / 60) }
+            return actor.node
+        }
+    case "faces":
+        // Every little thing that makes a face, then the bodies
+        let extras = PersonLook.Extra.allCases, bodies = PersonLook.Body.allCases, people = ["robin", "sam", "gran", "kim", "child"], n = people.count
+        grid((extras.count + bodies.count) * n, columns: n * 2, cell: CGSize(width: 116, height: 160), scale: 1.9, to: out) { k in
+            var look = studioLook(people[k % n])
+            let i = k / n
+            if i < extras.count { look.extras = [extras[i]] } else { look.body = bodies[i - extras.count] }
+            if look.hair == 1 { look.hair = 8 }
+            let actor = Actor(look)
+            actor.settle("idle", heading: i < extras.count ? [0, 25, -50, 0, 60][k % n] : 0)
+            for _ in 0..<30 { actor.node.live(1 / 60) }
+            return actor.node
+        }
+    case "onesies":
+        // In different cloths and skins: from three sides, crawling and asleep
+        let cloths: [Cloth?] = [nil, Cloth(.stripes, 23, 0), Cloth(.stars, 22, 2), Cloth(.knit, 12, 0), Cloth(.gingham, 14, 0), Cloth(.berries, 1, 20)], turns: [Float] = [0, 45, 180], n = turns.count + 3
+        grid(cloths.count * n, columns: n, cell: CGSize(width: 110, height: 100), scale: 2.3, to: out) { k in
+            let c = k / n, i = k % n, actor = Actor(PersonLook(build: .baby, skin: c, hairColor: [3, 4, 2, 1, 0, 8][c], color: c), cloth: cloths[c])
+            actor.settle(i < turns.count ? "idle" : ["walk", "walk", "sleep"][i - turns.count], heading: i < turns.count ? turns[i] : i == 3 ? 80 : i == 4 ? -50 : 0)
+            for _ in 0..<(60 + i * 7) { actor.node.live(1 / 60) }
+            return actor.node
+        }
     case "portraits": portraits(to: out)
     case "compare":
-        let actor = Actor(who)
+        let actor = Actor(who, words.count > 3 ? word(3) : nil)
+        if words.count > 3 {
+            actor.settle(word(3), heading: 0)
+            for _ in 0..<90 { actor.node.live(1 / 60) }
+        }
         compare(actor.today, actor.node, feet: actor.feet, to: out)
     case "film": shoot(who, to: out)
     case "strip":
@@ -90,6 +136,7 @@ func studioLook(_ name: String) -> PersonLook {
     case "gran": PersonLook(build: .elder, skin: 1, hair: 1, hairColor: 5, outfit: 0, color: 4, glasses: true)
     case "child": PersonLook(build: .child, skin: 2, hair: 5, hairColor: 3, outfit: 5, color: 4)
     case "kim": PersonLook(skin: 4, hair: 0, hairColor: 1, outfit: 1, color: 3, glasses: true)
+    case "baby": PersonLook(build: .baby, skin: 2, hairColor: 2, color: 2)
     default: PersonLook(skin: 1, hair: 1, hairColor: 2, outfit: 1, color: 1)
     }
 }
@@ -98,21 +145,22 @@ func studioLook(_ name: String) -> PersonLook {
 @MainActor struct Actor {
     let node: FigureNode, today: Sprite
     var cat: CatLife? { node.puppet as? CatLife }
-    var person: PersonLife? { node.puppet as? PersonLife }
+    var person: (any Somebody)? { node.puppet as? any Somebody }
+    var baby: BabyLife? { node.puppet as? BabyLife }
     var isCat: Bool { cat != nil }
-    var acts: [String] { isCat ? CatAct.allCases.map(\.rawValue) : PersonAct.allCases.map(\.rawValue) }
+    var acts: [String] { isCat ? CatAct.allCases.map(\.rawValue) : (baby == nil ? PersonAct.allCases : [.idle, .walk, .sleep, .cheer, .wave, .dance]).map(\.rawValue) }
     /// Where today's drawings have their feet.
     var feet: CGPoint { isCat ? CGPoint(x: 60, y: 100) : CGPoint(x: 75, y: 180) }
-    var cell: CGSize { isCat ? CGSize(width: 150, height: 130) : CGSize(width: 150, height: 175) }
+    var cell: CGSize { isCat ? CGSize(width: 150, height: 130) : baby != nil ? CGSize(width: 120, height: 106) : CGSize(width: 150, height: 175) }
 
-    init(_ name: String) { self = name == "cat" ? Actor(CatLook()) : Actor(studioLook(name)) }
+    init(_ name: String, _ act: String? = nil) { self = name == "cat" ? Actor(CatLook()) : Actor(studioLook(name), act.flatMap(PersonAct.init) ?? .idle) }
     init(_ look: CatLook, seed: Int = 1) {
         node = FigureNode(CatLife(look, seed: seed), sharpness: 4)
         today = .cat(look, .sit, 0)
     }
-    init(_ look: PersonLook, wearing: [Garment]? = nil) {
-        node = FigureNode(PersonLife(look, wearing: wearing), sharpness: 4)
-        today = .person(look, .idle, 0)
+    init(_ look: PersonLook, _ act: PersonAct = .idle, wearing: [Garment]? = nil, cloth: Cloth? = nil) {
+        node = FigureNode(look.build == .baby ? BabyLife(look, cloth: cloth) : PersonLife(look, wearing: wearing), sharpness: 4)
+        today = .person(look, act, 0)
     }
 
     /// In the middle of something. Whoever walks goes on and on.
@@ -125,6 +173,10 @@ func studioLook(_ name: String) -> PersonLook {
         if let person, let act = PersonAct(rawValue: act) {
             person.settle(at: .zero, heading: heading, act == .walk || act == .carry ? .idle : act)
             if act == .walk || act == .carry { person.go(to: far, carrying: act == .carry) }
+        }
+        if let baby, let habit = BabyLife.Habit(rawValue: act) {
+            baby.settle(at: .zero, heading: heading)
+            baby.play(habit)
         }
     }
 }
@@ -173,9 +225,10 @@ private func paper(_ width: Int, _ height: Int) -> CGContext {
     }
 }
 
-@MainActor private func moves(_ who: String, _ name: String, to path: String) {
-    let actor = Actor(who), wide = CGSize(width: 200, height: 180)
+@MainActor private func moves(_ who: String, _ name: String, only part: (Float, Float)? = nil, to path: String) {
+    let actor = Actor(who), wide = actor.baby == nil ? CGSize(width: 200, height: 180) : CGSize(width: 190, height: ["cot", "out"].contains(name) ? 170 : 118)
     func show(_ from: Float, _ to: Float, roam: Bool = true, _ cues: [(Float, () -> Void)]) {
+        let (from, to) = part ?? (from, to)
         moments(actor, columns: 6, times: (0..<18).map { from + (to - from) * Float($0) / 17 }, cell: wide, scale: 1.8, roam: roam, cues: cues.map { ($0.0, $0.1) }, to: path)
     }
     if let cat = actor.cat {
@@ -187,6 +240,18 @@ private func paper(_ width: Int, _ height: Int) -> CGContext {
         case "wake": cat.settle(at: .zero, heading: -80, .sleep); show(0.1, 3.6, [(0.1, { cat.begin(.sit) })])
         case "uturn": cat.settle(at: V2(-20, 0), heading: 90, .walk); show(0.8, 1.6, [(0.05, { cat.go(to: V2(60, 0), then: .walk) }), (0.9, { cat.go(to: V2(-300, -60)) })])
         default: cat.settle(at: .zero, heading: -20); show(0.1, 3, [(0.1, { cat.finger = V3(-12, 92, 14) }), (1.2, { cat.finger = V3(10, 92, 14) }), (2.2, { cat.finger = nil })])
+        }
+    } else if let baby = actor.baby {
+        switch name {
+        case "come": baby.settle(at: V2(0, -110)); show(0.1, 3.5, [(0.1, { baby.go(to: V2(0, 40)) })])
+        case "sit": baby.settle(at: .zero, heading: 40, .walk); show(0.1, 1.2, [(0.1, { baby.begin(.idle) })])
+        case "stand": baby.settle(at: .zero, heading: 25); show(0.1, 7, [(0.1, { baby.play(.stand) })])
+        case "sleep": baby.settle(at: .zero, heading: 30); show(0.1, 3.4, [(0.1, { baby.begin(.sleep) })])
+        case "wake": baby.settle(at: .zero, .sleep); show(0.1, 2.4, [(0.1, { baby.begin(.idle) })])
+        case "spin": baby.settle(at: .zero); show(0.1, 1.4, [(0.1, { baby.turn(to: 170) })])
+        case "cot": baby.settle(at: V2(20, 40), heading: -60); show(0.1, 6.8, [(0.1, { baby.sit(at: V2(0, -90), height: 60, from: V2(0, 20), .sleep) })])
+        case "out": baby.settle(at: V2(0, -90), height: 60, .sleep); show(0.1, 5.2, [(0.1, { baby.go(to: V2(60, 40)) })])
+        default: baby.settle(at: V2(-70, 0), heading: 30); show(0.1, 4.2, [(0.1, { baby.go(to: V2(60, 10), heading: 0) })])
         }
     } else if let person = actor.person {
         switch name {
@@ -215,7 +280,15 @@ private func paper(_ width: Int, _ height: Int) -> CGContext {
         for _ in 0..<60 { _ = cat.live(1 / 60) }
         all.append(Portrait.image(cat, box: CGRect(x: -55, y: -8, width: 110, height: 110), width: 110))
     }
-    let c = paper(330 * 5, 330 * 4)
+    for mood in [Mood.calm, .happy, .sleepy, .surprised] {
+        let baby = BabyLife(studioLook("baby"))
+        baby.mood = mood
+        baby.interest = .us
+        baby.settle(at: .zero, heading: 10)
+        for _ in 0..<40 { _ = baby.live(1 / 60) }
+        all.append(Portrait.image(baby, box: BabyLife.bust, width: 110))
+    }
+    let c = paper(330 * 6, 330 * 4)
     for (i, image) in all.enumerated() { if let image { c.draw(image, in: CGRect(x: i / 4 * 330, y: (3 - i % 4) * 330, width: 330, height: 330)) } }
     writePNG(c.makeImage(), to: path)
 }

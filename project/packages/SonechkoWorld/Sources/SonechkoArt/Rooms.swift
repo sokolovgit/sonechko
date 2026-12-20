@@ -17,6 +17,13 @@ public enum Place {
         [CGPoint(x: 0, y: 0), CGPoint(x: 400, y: 0), CGPoint(x: 0, y: -420), CGPoint(x: 400, y: -420), CGPoint(x: 0, y: 452)][room]
     }
     public static func size(_ room: Int) -> CGSize { room == 4 ? gardenSize : roomSize }
+    static let windows = [CGRect(x: 146, y: 48, width: 118, height: 108), CGRect(x: 34, y: 44, width: 116, height: 108), CGRect(x: 274, y: 46, width: 96, height: 104), CGRect(x: 182, y: 96, width: 88, height: 88)]
+
+    /// Where nothing can hang: the window with its frame and sill, and the slope of the roof.
+    public static func gaps(_ room: Int) -> [CGRect] {
+        guard windows.indices.contains(room) else { return [] }
+        return [windows[room].insetBy(dx: -12, dy: -12)] + (room == 3 ? [CGRect(x: 236, y: 0, width: 164, height: 46), CGRect(x: 284, y: 0, width: 116, height: 94), CGRect(x: 336, y: 0, width: 64, height: 162)] : [])
+    }
 
     /// The lawn around the house, also used to fill the screen below it.
     public static func lawn(_ season: Season, _ light: Daylight) -> Tone {
@@ -189,12 +196,8 @@ extension Pen {
         clipped(box(0, 0, w, h, 0)) {
             self.wall(wall, CGRect(x: 0, y: 0, width: w, height: line0))
             wash(box(0, 0, w, 46, 0), Hue.walnut.alpha(0.2), Hue.walnut.alpha(0))
-            switch room {
-            case 0: window(146, 48, 118, 108, season, light)
-            case 1: window(34, 44, 116, 108, season, light)
-            case 2: window(274, 46, 96, 104, season, light)
-            default: window(182, 96, 88, 88, season, light, round: true)
-            }
+            let hole = Place.windows[min(room, 3)]
+            window(hole.minX, hole.minY, hole.width, hole.height, season, light, round: room == 3)
             if room != 3 { // picture rail
                 wood(box(-6, 9, w + 12, 6, 2), Paint.tone(wall.paper.base).light, grain: 0)
             }

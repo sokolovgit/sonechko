@@ -52,16 +52,6 @@ extension GameStore {
         save()
         if !finds.isEmpty { after(1.2) { self.toast(finds.last?.id, self.house.things.contains { $0.place == nil } ? "It's all at home now. What had no room is with the brush." : "It's all at home now. Look at the shelves and the window sills.") } }
     }
-
-    /// Another colour for a line that has long been dry. The thing on the shelf changes with it.
-    func repaint(_ find: ItemID, _ seam: Seam) {
-        var outing = Outing(book: OldWall.book, state: outings.wall)
-        outing.perform(.mend(find, seam))
-        outings.wall = outing.state
-        guard let i = house.things.firstIndex(where: { $0.item == find }) else { return }
-        house.things[i].paint = seam.paint
-        home.repaint(find)
-    }
 }
 
 extension Sprite {

@@ -8,6 +8,10 @@ import SwiftUI
 /// What the brush is working on.
 enum BrushTarget: Equatable {
     case piece(ProjectID), wall(Int), floor(Int)
+    /// One of her own drawings.
+    case picture(Int)
+    /// Something that moved in.
+    case thing(ItemID)
     /// Things that have no place in the house yet.
     case basket
 }
@@ -111,7 +115,8 @@ extension GameStore {
         guard AtHome.fate(item).movesIn, !house.things.contains(where: { $0.item == item }) else { return false }
         house.things.append(Thing(item, place: nil, person: person, since: now, paint: paint))
         let rooms = [home.focus, min(4, state.chapter)] + Array(0...min(4, state.chapter)).reversed()
-        if let perch = rooms.lazy.compactMap({ self.freePerch(for: item, in: $0) }).first { house.things[house.things.count - 1].place = perch.id }
+        let free = rooms.compactMap { freePerch(for: item, in: $0) }
+        house.things[house.things.count - 1].place = (free.first { !house.isCovered($0, by: item, built: state.placed) } ?? free.first)?.id
         home.thingsChanged()
         return true
     }
@@ -121,6 +126,15 @@ extension GameStore {
             guard let i = house.things.firstIndex(where: { $0.item == item }) else { return }
             house.things[i].place = perch?.id
         }
+        home.thingsChanged()
+    }
+
+    func paint(_ item: ItemID, _ colour: Int?) {
+        change("thing", item.rawValue) { house in
+            guard let i = house.things.firstIndex(where: { $0.item == item }) else { return }
+            house.things[i].paint = colour
+        }
+        fire(.restyle)
         home.thingsChanged()
     }
 
@@ -141,25 +155,81 @@ extension GameStore {
         return Perch.all.filter { fits(item, $0) && isThere($0) && !taken.contains($0.id) }
     }
 
-    /// The best free place in a room: first where no prop has to step aside, then the one that suits its size.
+    /// The best free place in a room: first where nothing has to step aside, then the one that suits its size.
     func freePerch(for item: ItemID, in room: Int) -> Perch? {
         let w = AtHome.width(item)
-        return freePerches(for: item).filter { $0.room == room }.min { a, b in
-            (a.prop == nil ? 0 : 1, abs(a.width - w)) < (b.prop == nil ? 0 : 1, abs(b.width - w))
+        func trouble(_ p: Perch) -> (Int, Double) { ((house.isCovered(p, by: item, built: state.placed) ? 2 : 0) + (p.prop == nil ? 0 : 1), abs(p.width - w)) }
+        return freePerches(for: item).filter { $0.room == room }.min { trouble($0) < trouble($1) }
+    }
+
+    // MARK: Sewing
+
+    /// Everybody who stands on two feet.
+    var wearers: [PersonID] { residents.filter { $0 != .cat && family[$0].look.build != .baby } }
+
+    /// The new garment leaves the board and goes on at once. What's left of the cloth goes to the quilt.
+    func sew(_ clothes: Clothes, for who: PersonID) {
+        guard let spot = engine.spots(holding: Sewing.garment).first(where: engine.isLoose), let made = Garment.all[clothes.garment] else { return }
+        send(.takeHome(spot))
+        family.dress(who, in: clothes)
+        house.scraps.append(Scrap(clothes.cloth, garment: clothes.garment, person: who, since: now))
+        if house.quilt == nil {
+            house.quilt = house.freeWall(in: Array(0...min(3, state.chapter)), built: state.placed, size: Quilt.size(1))
         }
+        home.picturesChanged()
+        remember(.worn, made.name, for: who)
+        diary.event("sew", clothes.garment)
+        let n = house.scraps.count
+        toast(nil, n == Scrap.quilt ? "The quilt is finished. Every patch is from something you made." : n < Scrap.quilt ? "A scrap for the quilt. \(n) of \(Scrap.quilt)." : "One more patch for the quilt.", picture: .quilt(house.scraps.map(\.cloth)))
+    }
+
+    func moveQuilt(to hook: Hook) {
+        change("quilt", "\(hook.room)") { $0.quilt = hook }
+        home.picturesChanged()
+    }
+
+    /// Something knitted that somebody asked for. Matching jumpers are for everybody.
+    func knit(_ item: ItemID, for who: PersonID?) {
+        guard let garment = Sewing.knitted(from: item) else { return }
+        let lucky = garment == Sewing.forAll ? wearers : [who.flatMap { wearers.contains($0) ? $0 : nil } ?? wearers.first { !family[$0].wardrobe.made.contains(garment) } ?? .a]
+        for person in lucky where !family[person].wardrobe.made.contains(garment) { family.dress(person, in: Clothes(garment, Sewing.wool)) }
     }
 
     // MARK: Her drawings
 
+    /// The pad comes out: a clean sheet, or a drawing that hangs already.
+    func draw(on picture: Int? = nil) {
+        redrawn = picture
+        withAnimation(.easeInOut(duration: 0.3)) { isDrawing = true }
+        diary.event("open", "pad")
+    }
+
     /// Puts a new drawing on the wall of the room she's looking at. She can move it from there.
     func hangUp(_ drawing: Drawing?) {
         withAnimation(.easeInOut(duration: 0.3)) { isDrawing = false }
-        guard let drawing, house.pictures.count < Picture.most else { return }
-        let room = min(home.focus, state.chapter), spot = house.freeWall(in: room, built: state.placed)
-        let picture = Picture(id: (house.pictures.map(\.id).max() ?? 0) + 1, drawing: drawing, room: room, x: spot.x, y: spot.y)
-        change("draw", "\(room)") { $0.pictures.append(picture) }
+        guard let drawing else { return }
+        if let old = redrawn { return changePicture(old) { $0.drawing = drawing } }
+        guard house.pictures.count < Picture.most else { return toast(nil, "There's no wall left. Take one down first.") }
+        let hook = house.freeWall(in: [min(home.focus, 3, state.chapter)], built: state.placed)
+        let picture = Picture(id: (house.pictures.map(\.id).max() ?? 0) + 1, drawing: drawing, room: hook.room, x: hook.x, y: hook.y)
+        change("draw", "\(hook.room)") { $0.pictures.append(picture) }
         remember(.drawn)
         fire(.hammer)
+        home.picturesChanged(hung: true)
+    }
+
+    func changePicture(_ id: Int, _ edit: (inout Picture) -> Void) {
+        change("picture", "\(id)") { house in
+            guard let i = house.pictures.firstIndex(where: { $0.id == id }) else { return }
+            edit(&house.pictures[i])
+        }
         home.picturesChanged()
+    }
+
+    func takeDown(_ id: Int) {
+        change("picture", "down") { $0.pictures.removeAll { $0.id == id } }
+        fire(.store)
+        home.picturesChanged()
+        openBrush(.wall(min(home.focus, 3)))
     }
 }

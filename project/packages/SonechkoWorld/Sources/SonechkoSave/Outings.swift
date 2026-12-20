@@ -22,8 +22,10 @@ public struct Snapshot: Codable, Equatable, Sendable {
     }
 }
 
+/// At home a line is the paint of the thing, and gold is how it was made.
 extension Seam {
-    /// The same line on a thing in the house, where gold is the colour it was made in.
+    public init(paint: Int?) { self = switch paint { case nil: .gold; case 0: .white; case let i?: .paint(i) } }
+
     public var paint: Int? {
         switch self {
         case .gold: nil
@@ -31,9 +33,4 @@ extension Seam {
         case let .paint(i): i
         }
     }
-}
-
-extension Thing {
-    /// What it looks like on a shelf.
-    public var sprite: Sprite { Relic[item.rawValue] == nil ? .item(item.rawValue) : .wall(.keepsake(item.rawValue, .mended(paint))) }
 }

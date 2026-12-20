@@ -69,6 +69,8 @@ public enum Role: Sendable, Equatable {
     case producer(Workshop)
     /// One of the three different pieces a producer needs, counted from 0.
     case part(Int)
+    /// Made for somebody in particular. Nobody wishes for it or buys it, and the last of its family goes home.
+    case keepsake
     /// Tapped a limited number of times without sunshine, then it turns into `leaves`.
     case bundle(drops: [ItemID], count: Int, leaves: ItemID)
     /// Opens once it's warm, then gives `count` things.
@@ -193,10 +195,13 @@ public struct Part: Sendable {
     public let families: [ChainID]
     /// Producers that come to the house when it starts.
     public let arrives: [ItemID]
+    /// What's on the doorstep then.
+    public let brings: [ItemID]
     public let projects: [Project]
-    public init(_ families: [ChainID], arrives: [ItemID] = [], _ projects: [Project]) {
+    public init(_ families: [ChainID], arrives: [ItemID] = [], brings: [ItemID] = [], _ projects: [Project]) {
         self.families = families
         self.arrives = arrives
+        self.brings = brings
         self.projects = projects
     }
 }

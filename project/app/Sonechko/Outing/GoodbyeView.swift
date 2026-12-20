@@ -93,14 +93,13 @@ struct WallPostcard: View {
         .accessibilityLabel("A postcard. \(OldWall.caption(number)). \(day.guests.map(picture.family.name).formatted()) in front of the old wall, \(day.day.formatted(date: .long, time: .omitted))")
     }
 
+    /// On both sides of it, so nobody stands in front of what was found.
     private func figure(_ who: PersonID, _ i: Int, _ inner: CGFloat) -> some View {
-        let k = inner / 402, look = picture.family[who].look, isBaby = look.build == .baby && who != .cat
-        let sprite: Sprite = who == .cat ? .cat(picture.family.cat.look, .sit, 2) : .person(look, isBaby ? .sit : i == 0 ? .wave : .cheer, i == 0 ? 2 : 3)
-        // Feet are 10 units above the lower edge of both drawings.
-        let w: CGFloat = (who == .cat ? 128 : 168) * k, h = w * sprite.canvas.height / sprite.canvas.width, x = inner * (i == 0 ? 0.17 : 0.74), foot = inner * 268 / 402 * Place.postcardGround
+        let model = picture.family.model(who, .out), box = Crop.whole.box(model), unit = (who == .cat ? 0.86 : 1.1) * inner / 402, h = box.height * unit, w: CGFloat = 74 * unit
+        let x = inner * (i == 0 ? 0.17 : 0.74), foot = inner * 268 / 402 * Place.postcardGround
         return ZStack(alignment: .topLeading) {
-            Art(.ornament(.shadow), w * 0.6).offset(x: x - w * 0.3, y: foot - w * 0.11)
-            Art(sprite, w).offset(x: x - w / 2, y: foot - h + 10 * w / sprite.canvas.width)
+            Art(.ornament(.shadow), w).offset(x: x - w / 2, y: foot - w * 0.18)
+            Still(.somebody(model, .happy, heading: i == 0 ? 12 : -12, .whole, act: i == 0 ? .wave : .cheer), h).offset(x: x - h / 2, y: foot - h - box.minY * unit)
         }
     }
 }

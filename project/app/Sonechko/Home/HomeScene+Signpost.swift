@@ -37,11 +37,3 @@ extension HomeScene {
         signpost.run(.sequence([.wait(forDuration: 0.6), .run { [weak self] in self?.store.fire(.hammer) }, .pop(1.2)]))
     }
 }
-
-extension HomeScene {
-    /// A find has got another colour for its line.
-    func repaint(_ find: ItemID) {
-        things.removeValue(forKey: find)?.removeFromParent()
-        refreshThings()
-    }
-}

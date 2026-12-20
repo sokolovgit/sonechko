@@ -25,6 +25,21 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - Every piece in the nursery, the attic and the garden comes in at least three shapes, among them a bear that rocks, a moon in a nightcap, an owl to sit in, a stove of painted tiles and a tree house. The moon lamp, the rocking horse, the vegetable patch and the party table take her colours too.
 - Furniture can be moved. Hold it and slide it, turn it around, or drag it while the brush is out. Everything at home can be undone.
 - **Things move in.** The first of everything she gives to somebody stays in the house for good: on shelves, sills, tables, on the floor or hanging. The little props step aside, and she can put things anywhere or keep them in a basket.
+- **People and the cat move smoothly.** They turn, walk, sit down, get into bed and look at you when you touch them.
+- They do things together: dance, read to each other, play hide and seek, chase the cat, drink tea. The cat likes laps.
+- Stroke the cat with a finger.
+- **A wardrobe for everybody.** Four outfits each: every day, for best, in bed, out and about. Any garment in any of your cloths. They change by themselves.
+- Freckles, beards, moustaches, lashes, earrings and four builds. Tap somebody and then the hanger.
+- **Paper patterns.** From the kitchen on, every part of the story brings one. It opens into eight cut pieces, and those merge into one new garment. You choose who gets it, which of three it is, and the cloth.
+- Every garment leaves a scrap for a quilt that hangs on a wall at home. Eight scraps finish it.
+- Whatever is knitted for somebody is worn: booties, mittens, scarves, jumpers.
+- **Supper is eaten at home.** Come back after serving something, and the table is laid with it. Everybody comes, and somebody has an opinion.
+- Anything that lives in the house can be painted in any of your 32 colours. Tap it.
+- Two things show your own home once they're in it. Look closely.
+- The evenings in the album show who lives there, dressed for best, with her pictures and the quilt on the walls.
+- **Everybody has a habit.** On a quiet evening you're asked what somebody does when nobody's looking. They show you three, you pick one, and they do it for good. It can be changed on their page.
+- Whoever got something new carries it in when you come home.
+- **Draw something and hang it up.** A pad with three pens and all the colours, a frame in any wood or paint, and any wall you like. Pictures can be moved, drawn on again and taken down (Decorate, tap a wall).
 - Furniture takes its parts one at a time. Bring a thing as soon as it's ready, and watch the outline at home get clearer.
 - Whoever gets something gives something back: a smaller thing that a project still needs.
 - A copy of the whole house can be kept in a file and opened again, for a new phone or just to be safe (Settings).
@@ -41,13 +56,23 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - The pit is a small board without sunshine or a clock. Every merge loosens the earth beside it, light bits of old pots show where something lies, and the afternoon waits whenever she goes home.
 - Twelve finds from a very old kitchen. She rubs the earth off with her thumb, and what's broken gets a line in gold, white or any of her 32 colours. They all move into the house.
 - A page "Behind the school" in the album: a place for each find, and a postcard from every afternoon with everybody as they looked that day.
+- **Eight pieces of music instead of three,** each in four arrangements. The house, the board, the evening and the night have their own, and four chapters bring one each.
+- Quiet between the pieces, with a clock, a bird, rain, a kettle, a floorboard or the cat now and then.
+- Merges play along with the music, and in the quiet they play the last tune, note by note. A fulfilled wish plays the beginning of it.
+- A choice in Settings of how often there's music: sometimes, often or always.
+- Sounds for warmth, the clock, the train, supper, the brush and everything the board learns.
 
 ### Changed
 
+- **The game begins again from the first moving box.** Almost everything is new, so it deserves a fresh start. The old house is kept in a file on the phone.
 - Touching something lights up its twins and lets the rest step back.
 - Bubbles can be kept for coins or popped for a few. One that nobody touches pays the same and leaves nothing on the board.
 - The postbox stands in front of the house instead of behind it. Its flag goes up when something has come, and tapping it opens the post.
 - The outlines of people and the cat no longer flicker.
+- **Every family of things has a colour of its own,** on a calm sage green board: pink cloth, brown wood, yellow light, teal wool, red toys. All 133 things are drawn anew, with more to discover in them.
+- Producers have a mat that shows what they make, and three buttons on it for the pieces that are already in. Their eight looks go from a sewing basket to a little atelier.
+- Things that wait for their match lie in thin white paper tied with red thread. Parcels look like airmail, coins are copper and stars are white.
+- Merges sparkle in the colour of the family.
 - **A calmer board.** Every chapter has its own few families. All others rest on the shelf with everything that belongs to them and come back later.
 - The board grows with the house. It starts with four rows, and each new room unpacks another.
 - Only things lie on the board. Coins, stars and sunshine fly straight to their counters.
@@ -64,6 +89,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - The garden, the attic, the nursery and the kitchen need more kinds of things.
 - Things can be dropped right onto a card.
 - Far less wobbling. One pair hops after four quiet seconds, and nothing else moves while there's a pair to notice.
+- The music remembers what was heard, so no two sessions begin with the same recording. It steps back while somebody talks, waits while she listens to something of her own, and goes on where it was after a call.
 - Updates keep the game she already has. If a save ever can't be opened, it's put aside instead of being replaced.
 
 ### Removed

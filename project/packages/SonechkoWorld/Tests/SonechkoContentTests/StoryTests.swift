@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import HearthCore
 import SonechkoArt
 import SonechkoContent
@@ -51,18 +52,20 @@ private let allLines = Story.chapters.flatMap { $0.opening + $0.welcome + $0.fin
     for pronoun in ["he", "she", "him", "her", "his", "hers", "he's", "she's"] { #expect(!words.contains(Substring(pronoun)), "\(pronoun)") }
 }
 
+/// An empty picture is still a picture, so this looks for paint in it.
 @Test func everySpriteDraws() {
-    for id in World.book.items.keys { #expect(Sprite.item(id.rawValue).image(width: 40, scale: 1) != nil) }
+    func painted(_ sprite: Sprite) -> Bool { (sprite.image(width: 40, scale: 1)?.dataProvider?.data as Data?)?.contains { $0 > 100 } == true }
+    for id in World.book.items.keys { #expect(painted(.item(id.rawValue)), "\(id)") }
     for f in Furnishing.all {
         for shape in 0..<f.shapes {
             for (i, offer) in f.offers.enumerated() {
                 var look = offer
                 look.shape = shape
-                #expect(Sprite.furniture(f.project, look, 0, bare: i * 7).image(width: 60, scale: 1) != nil)
+                #expect(painted(.furniture(f.project, look, 0, bare: i * 7)), "\(f.project), shape \(shape)")
             }
         }
     }
-    for pattern in Cloth.Pattern.allCases { #expect(Sprite.swatch(Cloth(pattern, 3, 20)).image(width: 60, scale: 1) != nil) }
+    for pattern in Cloth.Pattern.allCases { #expect(painted(.swatch(Cloth(pattern, 3, 20)))) }
 }
 
 @Test func everybodyInTownHasSomethingToSayAboutEveryPiece() {

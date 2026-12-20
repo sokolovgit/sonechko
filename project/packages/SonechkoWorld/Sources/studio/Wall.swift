@@ -99,8 +99,9 @@ func pitPicture(_ outing: Outing, scale: CGFloat) -> CGImage? {
         for spot in outing.state.cells.indices {
             guard let item = outing.item(at: spot) else { continue }
             let p = middle(spot)
-            if item.isProducer { put(.mat(ready: true), p.x, p.y, 49) } else { put(.ornament(.shadow), p.x, p.y + 18, 39) }
-            put(.item(item.id.rawValue), p.x, p.y, 50 * (item.isProducer ? 0.94 : 0.88))
+            // Like on the board: a source stands on its mat, which lies on the floor.
+            if item.isProducer { put(.mat(item.id.rawValue, ready: true), p.x, p.y + 14.5, 50) } else { put(.ornament(.shadow), p.x, p.y + 18, 39) }
+            put(.item(item.id.rawValue), p.x, p.y, 50 * (item.isProducer ? 0.86 : 0.88))
         }
     }
 }

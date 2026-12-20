@@ -1,10 +1,13 @@
 import Foundation
 import HearthCore
 import SonechkoContent
+import SonechkoScore
 
 public struct GameSettings: Codable, Equatable, Sendable {
     public var effects = 0.8
     public var music = 0.5
+    /// How often there's music.
+    public var pace = Programme.Pace.nowAndThen
     public var haptics = 1.0
     /// Whether the play diary is kept, and whether the button for writing notes into it shows. Both start switched off from 1.0.0.
     public var diary = true
@@ -28,10 +31,14 @@ public struct StoryProgress: Codable, Equatable, Sendable {
     public var pictures: [Int: Date] = [:]
     /// Each evening at the end of a chapter, as it was.
     public var evenings: [Int: Evening] = [:]
-    /// The last page of news she has read. Only a house from before a big change gets one.
-    public var newsRead = 0
     /// The ladybug's notes she has read, by chapter.
     public var notes: Set<Int> = []
+    /// When she last picked a habit for somebody. One an evening is enough.
+    public var habitPicked: Date?
+    /// The dish that's on the table at home, until everybody has sat down to it.
+    public var supper: Int?
+    /// How often each little scene at home has been played. New ones come first.
+    public var scenes: [String: Int] = [:]
     /// The last things she did at home, oldest first.
     public var memories: [Memory] = []
     public init() {}
@@ -50,7 +57,7 @@ public struct Evening: Codable, Equatable, Sendable {
 /// Everything that's remembered between sessions.
 public struct SaveFile: Codable, Equatable, Sendable {
     /// Raise it when old saves need more than missing fields filled in, and add the step to `Upgrade.steps`.
-    public static let version = 3
+    public static let version = 4
 
     public var version = SaveFile.version
     public var state: GameState
@@ -59,14 +66,17 @@ public struct SaveFile: Codable, Equatable, Sendable {
     public var outings: Outings
     public var settings: GameSettings
     public var progress: StoryProgress
+    /// What she has heard, so that the music doesn't repeat itself.
+    public var music: Programme.Memory
 
-    public init(state: GameState, family: Family = Family(), house: House = House(), outings: Outings = Outings(), settings: GameSettings = GameSettings(), progress: StoryProgress = StoryProgress()) {
+    public init(state: GameState, family: Family = Family(), house: House = House(), outings: Outings = Outings(), settings: GameSettings = GameSettings(), progress: StoryProgress = StoryProgress(), music: Programme.Memory = Programme.Memory()) {
         self.state = state
         self.family = family
         self.house = house
         self.outings = outings
         self.settings = settings
         self.progress = progress
+        self.music = music
     }
 
     public static func fresh(seed: UInt64 = 1, now: Date = Date()) -> SaveFile {
@@ -83,7 +93,6 @@ public struct SaveFile: Codable, Equatable, Sendable {
         // Recipes and families can change between versions too.
         var engine = Engine(book: World.book, state: state)
         engine.catchUp()
-        if old["version"] as? Int ?? 1 < 3 { engine.packLaterRows() }
         state = engine.state
     }
 }

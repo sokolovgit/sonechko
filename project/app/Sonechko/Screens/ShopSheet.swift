@@ -3,6 +3,7 @@ import HearthInk
 import SonechkoArt
 import SonechkoContent
 import SonechkoSave
+import SonechkoScore
 import SwiftUI
 
 struct ShopSheet: View {
@@ -177,9 +178,13 @@ struct SettingsSheet: View {
         @Bindable var store = store
         Sheet(title: "Settings", icon: .gear, tall: false, onClose: onClose) {
             VStack(spacing: 16) {
-                slider(.note, "Music", $store.settings.music)
-                slider(.speaker, "Sounds", $store.settings.effects)
-                slider(.buzz, "Vibration", $store.settings.haptics)
+                VStack(spacing: 8) {
+                    slider(.note, "Music", $store.settings.music) { _ in store.hearMusic() }
+                    Tabs(titles: ["Sometimes", "Often", "Always"], selection: pace).opacity(store.settings.music > 0 ? 1 : 0.4)
+                        .accessibilityElement(children: .contain).accessibilityLabel("How often there's music")
+                }
+                slider(.speaker, "Sounds", $store.settings.effects, whileEditing: merge)
+                slider(.buzz, "Vibration", $store.settings.haptics, whileEditing: merge)
                 VStack(alignment: .leading, spacing: 8) {
                     toggle("Play diary", $store.settings.diary)
                     Text("Remembers which moves were made and when, so the game can get better. Never names. It stays on this phone unless you share it.").font(.ui(12.5, 500)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
@@ -210,15 +215,25 @@ struct SettingsSheet: View {
         }
     }
 
+    private var pace: Binding<Int> {
+        Binding { Programme.Pace.allCases.firstIndex(of: store.settings.pace) ?? 0 } set: {
+            store.settings.pace = Programme.Pace.allCases[$0]
+            store.hearMusic()
+        }
+    }
+
+    /// Something to judge by, once she lets go.
+    private func merge(_ isEditing: Bool) { if !isEditing { store.fire(.merge(run: 1, tier: 3)) } }
+
     private func toggle(_ title: String, _ value: Binding<Bool>) -> some View {
         Toggle(isOn: value) { Text(title).font(.ui(17, 700)).foregroundStyle(Color.ink) }.tint(Color(Hue.leaf))
     }
 
-    private func slider(_ icon: Icon, _ title: String, _ value: Binding<Double>) -> some View {
+    private func slider(_ icon: Icon, _ title: String, _ value: Binding<Double>, whileEditing: @escaping (Bool) -> Void) -> some View {
         HStack(spacing: 12) {
             Art(icon, 34)
             Text(title).font(.ui(17, 700)).foregroundStyle(Color.ink).frame(width: 88, alignment: .leading)
-            Slider(value: value, in: 0...1) { editing in if !editing { store.fire(.merge(run: 1, tier: 3)) } }.tint(Color(Hue.leaf))
+            Slider(value: value, in: 0...1, onEditingChanged: whileEditing).tint(Color(Hue.leaf))
                 .accessibilityLabel(title)
         }
     }

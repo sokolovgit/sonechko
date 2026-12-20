@@ -11,8 +11,8 @@ import SpriteKit
 /// The two who came along and the caretaker, at the edge of the pit. They follow her hand with their eyes, and they're easily pleased.
 final class Company {
     private final class Member {
-        let who: PersonID, node: SKNode, shadow: SKSpriteNode
-        let person: PersonLife?, cat: CatLife?, baby: BabySprite?
+        let who: PersonID, node: FigureNode, shadow: SKSpriteNode
+        let person: Somebody?, cat: CatLife?
         /// On the bank, in points.
         var home = CGPoint.zero
         /// Seconds until they've had enough of what they're doing, and until they get an idea of their own.
@@ -20,31 +20,24 @@ final class Company {
 
         init(_ who: PersonID, _ family: Family, scale: CGFloat) {
             self.who = who
-            let look = family[who].look, isBaby = who != .cat && look.build == .baby
-            person = who == .cat || isBaby ? nil : PersonLife(look, seed: Int(who.rawValue.unicodeScalars.first!.value))
-            cat = who == .cat ? CatLife(family.cat.look, seed: 5) : nil
-            baby = isBaby ? BabySprite(look) : nil
-            let puppet: Puppet? = person ?? cat
-            node = puppet.map { FigureNode($0, unit: (who == .cat ? 0.62 : who == .caretaker ? 0.7 : 0.8) * scale) } ?? baby!
-            baby?.setScale(scale)
-            let w: CGFloat = (who == .cat ? 66 : isBaby ? 58 : 62) * scale
+            let puppet = family.model(who, .out).puppet(seed: Int(who.rawValue.unicodeScalars.first!.value))
+            person = puppet as? Somebody
+            cat = puppet as? CatLife
+            node = FigureNode(puppet, unit: (who == .cat ? 0.62 : who == .caretaker ? 0.7 : 0.8) * scale)
+            let w: CGFloat = (who == .cat ? 66 : 62) * scale
             shadow = SKSpriteNode(texture: ArtStore.shared.texture(.ornament(.shadow), w), size: CGSize(width: w, height: w * 0.36))
         }
 
-        var figure: FigureNode? { node as? FigureNode }
-
         /// Where a point of the bank is on their floor.
-        func floor(_ p: CGPoint) -> V2 { figure!.floor(p) }
+        func floor(_ p: CGPoint) -> V2 { node.floor(p) }
 
         func rest() {
             person?.begin(.idle)
             cat?.begin(.sit)
-            baby?.show(.sit)
         }
 
         func look(at p: CGPoint?) {
-            guard let figure else { return }
-            let seen = p.map { figure.floor($0) - (person?.place ?? cat!.place) }
+            let seen = p.map { node.floor($0) - (person?.place ?? cat!.place) }
             person?.interest = seen.map { .point(V3($0.x, 12, $0.y)) } ?? .nothing
             cat?.interest = seen.map { .point(V3($0.x, 4, $0.y)) } ?? .nothing
         }
@@ -86,12 +79,9 @@ final class Company {
             } else if let cat = m.cat {
                 cat.settle(at: m.floor(from), heading: from == m.home ? turn * 2 : side < 0 ? 90 : -90)
                 if from != m.home { cat.go(to: m.floor(m.home), heading: turn * 2) }
-            } else {
-                m.node.position = m.home
-                m.baby?.show(.sit)
             }
             m.busy = walking ? 5 : isHost ? 4 : 0
-            m.figure?.wakeUp()
+            m.node.wakeUp()
         }
     }
 
@@ -128,17 +118,14 @@ final class Company {
                 cat.begin(act)
                 m.busy = .random(in: 3...6)
             }
-        } else if let person = m.person {
-            if m.who == .caretaker {
-                person.begin(.sweep)
-                m.busy = .random(in: 4...8)
-            } else {
-                let x = min(width - 34, max(34, m.home.x + .random(in: -12...12)))
-                person.go(to: m.floor(CGPoint(x: x, y: m.home.y)), heading: x < width / 2 ? 12 : -12)
-            }
+        } else if let baby = m.person as? BabyLife {
+            baby.play(BabyLife.Habit.allCases.randomElement()!)
+        } else if m.who == .caretaker {
+            m.person?.begin(.sweep)
+            m.busy = .random(in: 4...8)
         } else {
-            m.baby?.show([.idle, .wave].randomElement()!)
-            m.busy = 3
+            let x = min(width - 34, max(34, m.home.x + .random(in: -12...12)))
+            m.person?.go(to: m.floor(CGPoint(x: x, y: m.home.y)), heading: x < width / 2 ? 12 : -12)
         }
     }
 
@@ -156,7 +143,6 @@ final class Company {
         for m in members where who == nil ? m.who != .caretaker || seconds > 1.5 : m.who == who {
             m.person?.begin(.cheer)
             if let cat = m.cat { cat.jump(to: cat.place, height: 0) }
-            m.baby?.show(.cheer)
             m.busy = seconds
         }
     }
@@ -168,7 +154,6 @@ final class Company {
         m.person?.begin(.wave)
         m.cat?.interest = .us
         m.cat?.blinkSlowly()
-        m.baby?.show(.wave)
         m.busy = 2.2
     }
 
@@ -183,17 +168,16 @@ final class Company {
             m.person?.interest = .us
             m.cat?.go(to: m.floor(m.home), heading: 0)
             m.cat?.interest = .us
-            if m.baby != nil { m.node.run(.moveTo(x: x, duration: 0.8).eased()) }
             (m.busy, m.whim) = (0, .infinity)
         }
     }
 
     // MARK: Where they are
 
-    var report: [String] { members.map { "\($0.who) \(Int($0.node.position.x)) \(Int($0.node.position.y)) in \(bank.position) \($0.figure?.quads ?? -1)" } }
+    var report: [String] { members.map { "\($0.who) \(Int($0.node.position.x)) \(Int($0.node.position.y)) in \(bank.position) \($0.node.quads)" } }
 
     private func frame(_ m: Member) -> CGRect {
-        let h: CGFloat = m.who == .cat ? 62 : m.baby != nil ? 66 : m.person.map { 126 * 0.8 * CGFloat($0.size) } ?? 100
+        let h: CGFloat = m.who == .cat ? 62 : 126 * 0.8 * CGFloat(m.person?.size ?? 1)
         return CGRect(x: m.node.position.x - 34 * scale, y: m.node.position.y - 4, width: 68 * scale, height: h * scale)
     }
 
@@ -207,30 +191,5 @@ final class Company {
         guard let m = members.first(where: { $0.who == who }) else { return nil }
         let f = frame(m)
         return bank.convert(CGPoint(x: f.midX, y: f.maxY - 18), to: scene)
-    }
-}
-
-/// Babies don't have a living figure yet, so this one is drawn frame by frame, as at home.
-private final class BabySprite: SKSpriteNode {
-    private let look: PersonLook, side: CGFloat = 122
-    private var act: PersonAct?
-
-    init(_ look: PersonLook) {
-        self.look = look
-        super.init(texture: ArtStore.shared.texture(.person(look, .sit, 0), side), color: .clear, size: CGSize(width: side, height: side * 190 / 150))
-        anchorPoint = CGPoint(x: 0.5, y: 10 / 190)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    func show(_ act: PersonAct) {
-        guard act != self.act else { return }
-        self.act = act
-        Task {
-            let frames = await ArtStore.shared.frames((0..<act.frames).map { .person(look, act, $0) }, side)
-            guard act == self.act, !frames.isEmpty else { return }
-            run(.repeatForever(.animate(with: frames, timePerFrame: 1 / 9)), withKey: "act")
-        }
     }
 }

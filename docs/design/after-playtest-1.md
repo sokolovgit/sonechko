@@ -215,7 +215,7 @@ Book Two ("The long holidays": the nursery becomes the child's room) waits until
 
 - **The last note stays closed until 1.0.0.** Before that the fifth room ends with the party and nothing more.
 - After a note nothing else arrives: no card, no lesson, no new person, until she has gone on by herself.
-- Her house is never started again.
+- The version after the first playtest starts from a clean page. From 1.0.0 on her house is never started again.
 
 ## Lines that change in approved docs
 

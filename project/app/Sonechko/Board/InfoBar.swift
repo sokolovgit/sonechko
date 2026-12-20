@@ -68,6 +68,7 @@ struct InfoBar: View {
             return "Tap for \(shop.makes.filter(engine.cast.contains).map { store.book.chains[$0]!.name.lowercased() }.joined(separator: " and ")). \(grows)"
         case .parcel: return piece.isOpen ? "Tap! \(piece.charges) things inside." : "Merge beside it to open it: \(warmth ?? "")."
         case .bundle: return engine.bears(item) ? "Tap it for berries. \(piece.charges) left." : "No berries right now. Merge it instead."
+        case .keepsake: return item.next == nil ? "Finished! Who is it for?" : "Two of these make the next step. \(item.note)"
         case .part: return "A piece for your \(engine.look(of: item.chain)?.name.lowercased() ?? "producer"). Drop it there."
         case .plain: break
         }
@@ -99,6 +100,8 @@ struct InfoBar: View {
                     store.send(.popBubble(spot))
                     store.selected = nil
                 }
+            } else if item.id == Sewing.garment {
+                InkButton(title: "Who is it for?", size: 14) { store.sheet = .sewing }
             } else if store.engine.canChoose(spot) {
                 FamilySwitch(spot: spot, piece: piece, item: item)
             } else if !item.isProducer, let coins = store.engine.sellPrice(item.id) {

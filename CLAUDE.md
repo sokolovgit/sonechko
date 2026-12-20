@@ -20,7 +20,7 @@ A cozy merge-2 game for iPhone (native Swift), made as a personal gift for one p
 | `project/packages/SonechkoWorld/Sources/SonechkoContent` | Items, chapters, balance, story |
 | `…/SonechkoArt` | All drawings. `Sprite` lists them |
 | `…/SonechkoScore` | Sound effects and music |
-| `…/SonechkoSave` | The save file and `Upgrade`, which brings old saves up to date |
+| `…/SonechkoSave` | The house, the family, the save file and `Upgrade`, which brings old saves up to date |
 | `…/studio` | Command-line tool behind most `just` recipes |
 | `project/app/Sonechko` | The app. `GameStore` owns the game; screens send it actions |
 
@@ -32,7 +32,7 @@ Rules of the architecture: content never touches the engine; animation, sound an
 - **Look at what you draw:** `just art /tmp/a.png cloth cat`, `just room /tmp/r.png 2`, then read the image.
 - **Drive the real app:** `just run`, then `just do "scene 2 6" "go board" "auto 20"`. It prints the game state. Commands are in `project/app/Sonechko/Debug/Remote.swift`, those for the old wall in `Remote+Wall.swift` beside it. `just shots` photographs every screen.
 - **See how it was really played:** `just diary` copies the play diary from the phone and prints a report, `just replay` draws the board at any moment of it.
-- **Old saves must always open.** New fields in saved types get the value of a new game by themselves. Anything else needs a step in `Upgrade.steps`, a higher `SaveFile.version`, and a real save of the old version in the tests.
+- **Saves.** Version 4 began from a clean page: older houses are put aside on the phone and a new one starts (`Upgrade.first`). Before 1.0.0 a big change may do that again. From 1.0.0 on it's her house, and every save must open: new fields get the value of a new game by themselves, anything else needs a step in `Upgrade.steps`, a higher `SaveFile.version`, and a real save of the old version in the tests.
 - Take screenshots with `xcrun simctl io "iPhone 17" screenshot /tmp/s.png`.
 - Always build in Release. Drawing in Debug is about 30 times slower.
 - The notes' text comes from `private/notes.json`, copied into the app by `just notes`. Never print or quote it in public files.

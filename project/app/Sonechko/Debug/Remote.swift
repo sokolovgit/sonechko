@@ -104,6 +104,8 @@ enum Remote {
             case "energy": .energy
             case "settings": .settings
             case "family": .family
+            case "person": .person(PersonID(word(2)))
+            case "sewing": .sewing
             case "post": .post
             case "road": .road
             case "project": .project(ProjectID(word(2)))
@@ -120,13 +122,15 @@ enum Remote {
             store.catchUp()
         case "load": // load PATH: a save file from `studio play`
             if let data = try? Data(contentsOf: URL(filePath: word(1))), let save = try? SaveFile(data: data) { store.load(save) }
-        case "style", "build", "open": store.remoteControl?(words)
+        case "style", "build", "open", "wear": store.remoteControl?(words)
         case "brush": // brush bed, brush wall 0, brush floor 1, brush basket, brush off
             switch word(1) {
             case "off": store.closeBrush()
             case "wall": store.openBrush(.wall(Int(word(2)) ?? 0))
             case "floor": store.openBrush(.floor(Int(word(2)) ?? 0))
             case "basket": store.openBrush(.basket)
+            case "thing": store.openBrush(.thing(ItemID(word(2)))); if let c = Int(word(3)) { store.paint(ItemID(word(2)), c) }
+            case "picture": store.openBrush(.picture(Int(word(2)) ?? 1))
             default: store.openBrush(.piece(ProjectID(word(1))))
             }
         case "movein": for id in words.dropFirst() { store.moveIn(ItemID(id), for: .a) }
@@ -139,14 +143,33 @@ enum Remote {
             case "level": store.enqueue(.levelUp(7, Reward(coins: 48, energy: 60, items: ["parcel.2"], boosters: [.paws])))
             case "finale": store.enqueue(.finale(i))
             case "note": store.enqueue(.note(i))
-            case "news": store.enqueue(.news)
             case "create": store.enqueue(.create(PersonID(word(2))))
             case "recast": store.enqueue(.recast(["light"], ["oven", "can"]))
             case "lesson": store.enqueue(.lesson(World.book.chapters.flatMap(\.projects).compactMap(\.teaches)[i]))
             default: store.enqueue(.title)
             }
-        case "pad": store.isDrawing = true
         case "wall": await wall(Array(words.dropFirst()), store)
+        case "pad": store.draw(on: Int(word(1)))
+        case "habit": store.enqueue(.habit(PersonID(word(1))))
+        case "supper": store.home.play = Task { await store.home.haveSupper(Int(word(1)) ?? 7) }
+        case "who": // who a armchair, who b floor 0 200 390 dance, who cat lap a, who a look b, who gather 1
+            let home = store.home
+            if word(2) == "tap", let one = home.people[PersonID(word(1))] { home.pet(one, at: CGPoint(x: 200, y: 400)); break }
+            if word(1) == "gather" { home.gather(in: Int(word(2)) ?? 0); break }
+            if word(1) == "play", let scene = HomeScene.LittleScene(rawValue: word(2)) { home.play = Task { await home.play(scene) }; break }
+            guard let who = home.people[PersonID(word(1))] as? FigureResident else { break }
+            switch word(2) {
+            case "lap": if let host = home.people[PersonID(word(3))] as? FigureResident { who.curlUp(on: host) }
+            case "look": if let other = home.people[PersonID(word(3))] as? FigureResident { who.watch(8) { other.head } } else { who.lookAtUs(8) }
+            case "floor":
+                let x = Double(word(4)) ?? 200, y = Double(word(5)) ?? 390, room = Int(word(3)) ?? 0
+                who.isBusy = true
+                who.go(to: .init(room: room, x: x, y: y, act: PersonAct(rawValue: word(6)) ?? .idle, catAct: CatAct(rawValue: word(6)) ?? .sit, depth: home.depth(room, y), key: "debug\(word(1))"), carrying: words.contains("carrying"), running: words.contains("running")) {}
+            default:
+                guard let f = Furnishing.byProject[word(2)], let seat = f.seats.filter({ who.isCat ? $0.catAct != nil : $0.act != nil }).dropFirst(Int(word(3)) ?? 0).first else { break }
+                who.isBusy = true
+                who.go(to: home.place(seat, f, "debug\(word(1))")) {}
+            }
         case "tab": store.remoteControl?(words)
         case "remark": // remark TEXT...: writes a note the way a finger would
             store.openRemark()
@@ -163,6 +186,7 @@ enum Remote {
                 let picture = UIGraphicsImageRenderer(size: window.bounds.size).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: false) }
                 try? picture.pngData()?.write(to: folder.appending(path: "\(word(1)).png"))
             }
+        case "music": store.sound.skip() // on to the next piece, rest or small sound
         default: break
         }
     }
@@ -203,6 +227,7 @@ enum Remote {
         var progress = StoryProgress()
         progress.opened = c + 1
         progress.finales = c
+        progress.notes = Set(0..<c)
         progress.created = Set(Story.chapters.prefix(c + 1).flatMap(\.arrives))
         progress.coachDone = true
         var family = store.family
@@ -248,7 +273,7 @@ enum Remote {
             return c.cover == .shut ? "##" : c.cover == .covered ? "[\(c.warmth)]" : c.cover == .wrapped ? "(\(id))" : id + ((c.piece?.warmth ?? 0) > 0 ? "~\(c.piece!.warmth)" : "")
         }
         let out: [String: Any] = [
-            "hits": hits, "storage": e.state.storage.map { $0?.item.rawValue ?? "-" }, "selected": store.selected ?? -1, "screen": store.screen.rawValue, "moment": store.moment.map { "\($0)".prefix(60).description } ?? "", "sheet": store.sheet.map { "\($0)" } ?? "",
+            "hits": hits, "storage": e.state.storage.map { $0?.item.rawValue ?? "-" }, "selected": store.selected ?? -1, "screen": store.screen.rawValue, "music": store.sound.nowPlaying, "moment": store.moment.map { "\($0)".prefix(60).description } ?? "", "sheet": store.sheet.map { "\($0)" } ?? "",
             "energy": e.state.energy, "coins": e.state.coins, "xp": e.state.xp, "level": e.state.level, "chapter": e.state.chapter,
             "placed": e.state.placed.map(\.rawValue), "merges": e.state.stats.merges, "part": e.state.part + 1, "free": e.freeSpots.count, "belt": e.state.belt.map { "\($0.key) \($0.value)" }, "cast": e.cast.map(\.rawValue).sorted(), "shelf": e.state.shelf.map(\.item.rawValue), "tricks": e.tricks.count, "doorstep": e.state.doorstep.map(\.item.rawValue),
             "board": stride(from: 0, to: 63, by: 7).map { board[$0..<$0 + 7].joined(separator: " ") },

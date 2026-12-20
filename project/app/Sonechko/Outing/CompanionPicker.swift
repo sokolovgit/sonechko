@@ -40,15 +40,10 @@ struct CompanionPicker: View {
     }
 
     private func card(_ who: PersonID) -> some View {
-        let on = chosen.contains(who), look = store.family[who].look
+        let on = chosen.contains(who)
         return Button { store.fire(on ? .drop : .pickUp); choose(who) } label: {
             VStack(spacing: 2) {
-                Group {
-                    if who == .cat { Art(.cat(store.family.cat.look, .sit, 0), 92).frame(height: 104, alignment: .bottom) } else {
-                        Art(.person(look, look.build == .baby ? .sit : on ? .wave : .idle, 2), 104).frame(height: 104, alignment: .bottom).clipped()
-                    }
-                }
-                .padding(.bottom, 2)
+                Still(.somebody(store.family.model(who, .out), on ? .happy : .calm, heading: 0, .whole, act: on ? .wave : .idle), who == .cat ? 78 : 112).frame(height: 112, alignment: .bottom)
                 Text(store.family.name(who)).font(.ui(16, 800)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.6)
             }
             .padding(.horizontal, 6).padding(.vertical, 8).frame(maxWidth: 122)

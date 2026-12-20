@@ -7,10 +7,25 @@ public struct Family: Codable, Equatable, Sendable {
     public struct Member: Codable, Equatable, Sendable {
         public var name: String
         public var look: PersonLook
+        public var wardrobe = Wardrobe()
+        public var habit: String?
+
+        public init(name: String, look: PersonLook) {
+            self.name = name
+            self.look = look
+        }
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            name = try c.decode(String.self, forKey: .name)
+            look = try c.decode(PersonLook.self, forKey: .look)
+            wardrobe = try c.decodeIfPresent(Wardrobe.self, forKey: .wardrobe) ?? Wardrobe()
+            habit = try c.decodeIfPresent(String.self, forKey: .habit)
+        }
     }
     public struct Cat: Codable, Equatable, Sendable {
         public var name: String
         public var look: CatLook
+        public var habit: String?
     }
 
     public var a = Member(name: "Robin", look: PersonLook(skin: 1, hair: 1, hairColor: 2, outfit: 1, color: 1))
@@ -46,6 +61,10 @@ public struct Family: Codable, Equatable, Sendable {
     }
 
     public func name(_ who: PersonID) -> String { who == .cat ? cat.name : self[who].name }
+
+    /// Babies have none yet. Or only habits.
+    public func habit(_ who: PersonID) -> Habit? { who == .cat ? .of(.cat, cat.habit) : self[who].look.build == .baby ? nil : .of(who, self[who].habit) }
+    public mutating func pick(_ habit: Habit, for who: PersonID) { if who == .cat { cat.habit = habit.id } else { self[who].habit = habit.id } }
 
     public var names: [PersonID: String] { [.a: a.name, .b: b.name, .cat: cat.name, .child: child.name, .gran: gran.name] }
 

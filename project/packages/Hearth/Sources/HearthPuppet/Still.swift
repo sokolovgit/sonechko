@@ -17,11 +17,18 @@ public final class Camera {
 
     /// What a view of this scene would show now, with a clear background.
     public func photograph(_ scene: SKScene, at time: TimeInterval, width: Int, height: Int) -> CGImage? {
-        guard let film = expose(scene, at: time, width: width, height: height) else { return nil }
-        var bytes = [UInt8](repeating: 0, count: width * height * 4)
-        film.getBytes(&bytes, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+        guard let film = expose(scene, at: time, width: width, height: height), let buffer = queue.makeCommandBuffer(), let copy = buffer.makeBlitCommandEncoder(),
+              let bytes = device.makeBuffer(length: width * height * 4, options: .storageModeShared) else { return nil }
+        // Not every device lets us read what it has drawn on, but all of them can copy it.
+        copy.copy(from: film, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(), sourceSize: MTLSize(width: width, height: height, depth: 1),
+                  to: bytes, destinationOffset: 0, destinationBytesPerRow: width * 4, destinationBytesPerImage: width * height * 4)
+        copy.endEncoding()
+        buffer.commit()
+        buffer.waitUntilCompleted()
         let info = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
-        return CGContext(data: &bytes, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: info)?.makeImage()
+        guard let paper = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: info), let pixels = paper.data else { return nil }
+        pixels.copyMemory(from: bytes.contents(), byteCount: width * height * 4)
+        return paper.makeImage()
     }
 
     /// Milliseconds this thread has worked so far, without the time other programs took from it.
@@ -33,13 +40,18 @@ public final class Camera {
         if film?.width != width || film?.height != height {
             let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
             d.usage = [.renderTarget, .shaderRead]
+            #if os(macOS)
             d.storageMode = .shared
+            #else
+            d.storageMode = .private
+            #endif
             film = device.makeTexture(descriptor: d)
         }
         guard let film, let buffer = queue.makeCommandBuffer() else { return nil }
         if renderer.scene !== scene { renderer.scene = scene }
         let start = Self.worked
-        renderer.update(atTime: time)
+        // A scene that starts at 0 counts as one that hasn't started, and its actions never run.
+        renderer.update(atTime: time + 1)
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = film
         pass.colorAttachments[0].loadAction = .clear

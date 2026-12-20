@@ -11,13 +11,13 @@ import SpriteKit
     func share(_ a: [Float], _ k: Double) -> Float { a.isEmpty ? 0 : a.sorted()[min(a.count - 1, Int(Double(a.count) * k))] }
 
     // The same people as today
-    for (name, who) in [("Cat", "cat"), ("Adult, bob and dungarees", "robin"), ("Adult, tousled and jumper", "sam")] {
+    for (name, who) in [("Cat", "cat"), ("Adult, bob and dungarees", "robin"), ("Adult, tousled and jumper", "sam"), ("Baby", "baby")] {
         let k = overlap(Actor(who))
         row("\(name): overlap with today", "90%", String(format: "%.1f%%", k * 100), k >= 0.9)
     }
 
     // Still means still
-    for (name, puppet, unit) in [("Cat", CatLife(CatLook()) as Puppet, Scenes.catUnit), ("Adult", PersonLife(studioLook("robin")), Scenes.personUnit)] {
+    for (name, puppet, unit) in [("Cat", CatLife(CatLook()) as Puppet, Scenes.catUnit), ("Adult", PersonLife(studioLook("robin")), Scenes.personUnit), ("Baby", BabyLife(studioLook("baby")), Scenes.personUnit)] {
         let changes = flicker(FigureNode(puppet, unit: unit), seconds: 12)
         row("\(name), still: pixels that change per frame", "at most 3%", String(format: "median %.2f%%, 95%% of frames below %.2f%%", share(changes, 0.5), share(changes, 0.95)), share(changes, 0.5) <= 3)
     }
@@ -33,14 +33,22 @@ import SpriteKit
         one.settle(at: .zero, a == .walk ? .idle : a)
         return (one, { b in if b == .walk { one.go(to: V2(200, 60)) } else { one.begin(b) } }, { one.slides })
     }
-    for (name, all) in [("Cat", cats), ("Adult", people)] {
+    let baby = jumps(["idle", "walk", "sleep", "cheer", "wave", "dance"] + BabyLife.Habit.allCases.map(\.rawValue), names: ["rump", "chest", "head", "left hand", "right hand", "left knee", "right knee", "left foot", "right foot"], seconds: 5) { a in
+        let one = BabyLife(studioLook("baby"), seed: 2)
+        func does(_ what: String) { if let act = PersonAct(rawValue: what) { one.begin(act) } else { one.begin(.idle); one.play(BabyLife.Habit(rawValue: what)!) } }
+        one.settle(at: .zero)
+        does(a)
+        return (one, { b in if b == "walk" { one.go(to: V2(120, 60)) } else { does(b) } }, { one.slides })
+    }
+    for (name, all) in [("Cat", cats), ("Adult", people), ("Baby", baby)] {
         row("\(name): largest joint jump in a frame", "at most 8 units", String(format: "%.1f units, %@", all.jumps[0].0, all.jumps[0].1), all.jumps[0].0 <= 8)
         for (far, what) in all.jumps.dropFirst().prefix(loud ? 14 : 0) { print(String(format: "      %.1f %@", far, what)) }
     }
     row("Feet on the floor: largest slide in a frame", "less than 1 unit", String(format: "%.3f units", max(cats.slide, people.slide)), max(cats.slide, people.slide) < 1)
+    row("Baby's hands and knees: largest slide in a frame", "less than 1 unit", String(format: "%.3f units", baby.slide), baby.slide < 1)
 
     // The pen: as wide as in today's drawings, at three pixels a point
-    for (name, puppet, unit) in [("Cat", CatLife(CatLook()) as Puppet, Scenes.catUnit), ("Adult", PersonLife(studioLook("robin")), Scenes.personUnit)] {
+    for (name, puppet, unit) in [("Cat", CatLife(CatLook()) as Puppet, Scenes.catUnit), ("Adult", PersonLife(studioLook("robin")), Scenes.personUnit), ("Baby", BabyLife(studioLook("baby")), Scenes.personUnit)] {
         let widths = FigureNode(puppet, unit: unit).penWidths().map { Float($0) * 3 }.sorted(), m = widths[widths.count / 2], today = 1.9 * Float(unit) * 3
         row("\(name): ink at zoom 1", String(format: "%.1f px, 15%% more or less", today), String(format: "median %.1f px, middle half %.1f to %.1f", m, widths[widths.count / 4], widths[widths.count * 3 / 4]), abs(m / today - 1) < 0.15)
     }

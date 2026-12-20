@@ -29,7 +29,7 @@ final class PieceNode: SKNode {
         self.item = item
         self.art = art
         self.cell = cell
-        let working = item.isProducer, size = cell * (working ? 0.94 : 0.88)
+        let working = item.isProducer, size = cell * (working ? 0.86 : 0.88)
         body = SKSpriteNode(texture: art.texture(.item(piece.item, boil: 0), size), size: CGSize(width: size, height: size))
         shade = SKSpriteNode(texture: art.texture(.shadow, cell), size: CGSize(width: cell * 0.78, height: cell * 0.3))
         super.init()
@@ -38,16 +38,15 @@ final class PieceNode: SKNode {
         addChild(shade)
         addChild(body)
         if working || item.isParcel {
-            let m = SKSpriteNode(texture: art.texture(working ? .mat(piece.item, ready: true) : .doily, cell), size: CGSize(width: cell * 0.98, height: cell * 0.98))
+            // A mat lies on the floor and the producer stands on it. A doily is seen from above.
+            let m = SKSpriteNode(texture: art.texture(working ? .mat(piece.item, ready: true) : .doily, cell), size: working ? CGSize(width: cell, height: cell * 0.4) : CGSize(width: cell * 0.98, height: cell * 0.98))
+            m.position.y = working ? -cell * 0.29 : 0
             m.zPosition = -0.3
             addChild(m)
             mat = m
-        }
-        if working {
             shade.isHidden = true
-            frames = (0..<3).map { art.texture(.item(piece.item, boil: $0), size) }
-            body.position.y = cell * 0.03
         }
+        if working { frames = (0..<3).map { art.texture(.item(piece.item, boil: $0), size) } }
         if piece.isBubble { wrapInBubble() }
     }
 
@@ -64,7 +63,7 @@ final class PieceNode: SKNode {
     func calm() {
         body.removeAction(forKey: "breathe")
         body.zRotation = 0
-        body.position = CGPoint(x: 0, y: item.isProducer ? cell * 0.03 : 0)
+        body.position = .zero
     }
 
     func squash() {
@@ -95,21 +94,21 @@ final class PieceNode: SKNode {
         if item.grown != nil { showPieces(piece.fed) }
     }
 
-    /// The three places for its next look, at the edge of the mat.
+    /// The three buttons for its next look, on the rim of the mat.
     private func showPieces(_ bits: Int) {
         guard bits != shownPieces else { return }
         let isNew = shownPieces >= 0
         shownPieces = bits
-        let w = cell * 0.5, texture = art.texture(.pieces(bits), w)
+        let texture = art.texture(.pieces(bits), cell)
         if places == nil {
-            let p = SKSpriteNode(texture: texture, size: CGSize(width: w, height: w * 0.3))
-            p.position = CGPoint(x: -cell * 0.12, y: -cell * 0.41)
+            let p = SKSpriteNode(texture: texture, size: CGSize(width: cell, height: cell * 0.4))
+            p.position.y = -cell * 0.29
             p.zPosition = 0.9
             addChild(p)
             places = p
         }
         guard isNew else { return }
-        places?.run(.sequence([.wait(forDuration: 0.16), .setTexture(texture), .scale(to: 1.5, duration: 0.1).eased(.easeOut), .scale(to: 1, duration: 0.22).eased()]))
+        places?.run(.sequence([.wait(forDuration: 0.16), .setTexture(texture), .scale(to: 1.1, duration: 0.1).eased(.easeOut), .scale(to: 1, duration: 0.22).eased()]))
     }
 
     private func showWarmth(_ warmth: Int, of needed: Int?, always: Bool, _ delay: TimeInterval) {
@@ -159,8 +158,8 @@ final class PieceNode: SKNode {
         badge?.removeFromParent()
         badge = nil
         guard let picture else { return }
-        let s = cell * 0.34, b = SKSpriteNode(texture: art.texture(picture, s), size: CGSize(width: s, height: s))
-        b.position = CGPoint(x: cell * 0.33, y: -cell * 0.3)
+        let s = cell * 0.28, b = SKSpriteNode(texture: art.texture(picture, s), size: CGSize(width: s, height: s))
+        b.position = CGPoint(x: cell * 0.36, y: -cell * 0.36)
         b.zPosition = 1
         addChild(b)
         badge = b
@@ -211,7 +210,6 @@ final class PieceNode: SKNode {
         addChild(t)
         tissue = t
         body.setScale(0.8)
-        body.alpha = 0.82
         calm()
     }
 

@@ -10,7 +10,57 @@ import SwiftUI
 
 extension HomeScene {
     /// Her own drawings on the walls.
-    func picturesChanged() {}
+    /// Her own drawings, each on its nail.
+    func picturesChanged(hung: Bool = false) {
+        guard builtStage >= 0 else { return }
+        let here = store.house.pictures.filter { $0.room <= builtStage }, w = CGFloat(Picture.width)
+        for p in here {
+            let node = pictures[p.id] ?? SKSpriteNode(), isNew = pictures[p.id] == nil
+            let spot = point(p.room, p.x, p.y)
+            if isNew {
+                world.addChild(node)
+                pictures[p.id] = node
+            }
+            guard grip?.node !== node else { continue }
+            node.texture = store.art.texture(.drawing(p.drawing, framed: true), w)
+            node.size = CGSize(width: w, height: w)
+            node.position = spot
+            node.zPosition = 2.6 + CGFloat(p.id) * 0.001
+            // A new one swings on its nail.
+            guard isNew, hung else { continue }
+            node.run(.sequence([.rotate(toAngle: 0.12, duration: 0), .rotate(toAngle: -0.08, duration: 0.16).eased(), .rotate(toAngle: 0.04, duration: 0.14).eased(), .rotate(toAngle: 0, duration: 0.12).eased()]))
+        }
+        hangQuilt()
+        for (id, node) in pictures where id != Self.quilt && !here.contains(where: { $0.id == id }) {
+            node.removeFromParent()
+            pictures[id] = nil
+        }
+    }
+
+    /// The quilt of scraps hangs among the pictures, under a number no picture has.
+    static let quilt = 0
+
+    private func hangQuilt() {
+        guard let hook = store.house.quilt, hook.room <= builtStage else { return _ = pictures.removeValue(forKey: Self.quilt)?.removeFromParent() }
+        let node = pictures[Self.quilt] ?? SKSpriteNode(), patches = Sprite.quilt(store.house.scraps.map(\.cloth)), w = CGFloat(Quilt.width)
+        if pictures[Self.quilt] == nil {
+            world.addChild(node)
+            pictures[Self.quilt] = node
+        }
+        guard grip?.node !== node else { return }
+        node.texture = store.art.texture(patches, w)
+        node.size = CGSize(width: w, height: w * patches.canvas.height / patches.canvas.width)
+        node.position = point(hook.room, hook.x, hook.y)
+        node.zPosition = 2.58
+    }
+
+    func thing(at p: CGPoint) -> ItemID? { things.filter { $0.value.frame.insetBy(dx: -4, dy: -4).contains(p) }.max { $0.value.zPosition < $1.value.zPosition }?.key }
+
+    /// The picture under a finger, unless furniture stands before it.
+    func picture(at p: CGPoint) -> Int? {
+        guard let (id, _) = pictures.filter({ $0.value.frame.contains(p) }).max(by: { $0.value.zPosition < $1.value.zPosition }) else { return nil }
+        return piece(at: p).map { $0.layer == .wall } ?? true ? id : nil
+    }
 
     private func depth(of perch: Perch) -> CGFloat {
         if perch.kind == .hang { return 61 }
@@ -24,7 +74,7 @@ extension HomeScene {
         for thing in store.house.things {
             guard let perch = thing.place.flatMap({ Perch.byID[$0] }), perch.room <= builtStage, store.isThere(perch), perch.project != pending || pending == nil, !unseen.contains(thing.item) else { continue }
             shown.insert(thing.item)
-            let w = min(perch.width * 1.1, AtHome.width(thing.item)), node = things[thing.item] ?? sprite(thing.sprite, w, z: 0)
+            let w = perch.width(of: thing.item), picture = store.house.sprite(thing, store.family, store.residents), node = things[thing.item] ?? sprite(picture, w, z: 0)
             if things[thing.item] == nil {
                 node.name = "thing"
                 world.addChild(node)
@@ -32,6 +82,7 @@ extension HomeScene {
             }
             guard grip?.node !== node else { continue }
             let at = store.house.spot(perch)
+            node.texture = store.art.texture(picture, w)
             node.size = CGSize(width: w, height: w)
             node.anchorPoint = CGPoint(x: 0.5, y: perch.kind == .hang ? 1 : 0.06)
             node.position = point(perch.room, at.x, at.y)
@@ -53,22 +104,6 @@ extension HomeScene {
         refreshThings()
     }
 
-    /// What moved in while she was at the board shows itself when she comes home.
-    func welcomeThings() {
-        let new = store.house.things.map(\.item).filter(unseen.contains)
-        unseen = []
-        guard !new.isEmpty, builtStage >= 0 else { return }
-        refreshThings()
-        for (i, item) in new.enumerated() {
-            guard let node = things[item] else { continue }
-            node.setScale(0)
-            node.run(.sequence([.wait(forDuration: 0.7 + Double(i) * 0.3), .run { [weak self] in
-                self?.store.fire(.land)
-                self?.twinkle(at: node.position, width: node.size.width)
-            }, .scale(to: 1.2, duration: 0.12).eased(.easeOut), .scale(to: 1, duration: 0.14).eased()]))
-        }
-    }
-
     func twinkle(at p: CGPoint, width: CGFloat) {
         for k in 0..<9 {
             let n = sprite(.ornament(.spark), .random(in: 7...14), z: 95), a = CGFloat(k) / 9 * 2 * .pi, d = width * 0.5 + .random(in: 8...20)
@@ -87,6 +122,7 @@ extension HomeScene {
         let node: SKSpriteNode
         let piece: Furnishing?
         let thing: ItemID?
+        var picture: Int?
         /// From the finger to the node, so nothing jumps when it's picked up.
         let reach: CGVector
         /// Things that stand on the piece come along.
@@ -104,6 +140,8 @@ extension HomeScene {
         if only == nil, let (item, node) = things.filter({ $0.value.calculateAccumulatedFrame().insetBy(dx: -8, dy: -8).contains(p) }).max(by: { $0.value.zPosition < $1.value.zPosition }) {
             grip = Grip(node: node, piece: nil, thing: item, reach: CGVector(dx: node.position.x - p.x, dy: node.position.y - p.y), riders: [], depth: node.zPosition)
             showHints(for: item)
+        } else if only == nil, let id = picture(at: p), let node = pictures[id] {
+            grip = Grip(node: node, piece: nil, thing: nil, picture: id, reach: CGVector(dx: node.position.x - p.x, dy: node.position.y - p.y), riders: [], depth: node.zPosition)
         } else if let f = piece(at: p), canSlide(f), only.map({ $0.rawValue == f.project }) ?? true, let node = furniture[f.project] {
             let riders = store.house.things.compactMap { thing -> (SKSpriteNode, CGVector)? in
                 guard Perch.byID[thing.place ?? ""]?.project == f.project, let n = things[thing.item] else { return nil }
@@ -126,6 +164,11 @@ extension HomeScene {
         if let f = grip.piece {
             let here = keepInside(f, local(q, f.room))
             q = point(f.room, here.x, here.y - (f.layer == .hanging ? f.size.height : 0))
+        }
+        // A picture can go to any wall of the house.
+        if grip.picture != nil, let room = room(at: q) ?? room(at: p), room < 4 {
+            let here = local(q, room), half = grip.node.size.width / 2, tall = grip.node.size.height / 2
+            q = point(room, min(400 - half - 6, max(half + 6, here.x)), min(298 - tall, max(tall + 8, here.y)))
         }
         grip.node.position = q
         for (n, d) in grip.riders { n.position = CGPoint(x: q.x + d.dx, y: q.y + d.dy) }
@@ -154,6 +197,14 @@ extension HomeScene {
             held.node.setScale(1)
             if let target { store.place(item, at: target) } else { refreshThings() }
             store.fire(.drop)
+        } else if let id = held.picture {
+            held.node.setScale(1)
+            if let room = room(at: held.node.position), room < 4 {
+                let here = local(held.node.position, room)
+                if id == Self.quilt { store.moveQuilt(to: Hook(room: room, x: here.x, y: here.y)) } else { store.changePicture(id) { ($0.room, $0.x, $0.y) = (room, here.x, here.y) } }
+            }
+            picturesChanged()
+            store.fire(.hammer)
         }
     }
 
@@ -210,6 +261,7 @@ extension HomeScene {
             return true
         }
         if g.state == .began, grip == nil, case let .piece(id) = store.brush { lift(at: p, only: id) }
+        if g.state == .began, grip == nil, case let .picture(id) = store.brush, picture(at: p) == id { lift(at: p) }
         guard grip != nil else { return false }
         if g.state == .changed { carry(to: p) } else if g.state != .began { release() }
         return true
@@ -234,7 +286,13 @@ extension HomeScene {
     /// A tap with the brush: a piece, or the wall or floor behind it.
     func aimBrush(at p: CGPoint) {
         guard wet == nil else { return }
-        if let f = piece(at: p) {
+        if let item = thing(at: p) {
+            things[item]?.run(.squash)
+            store.openBrush(.thing(item))
+        } else if let id = picture(at: p) {
+            pictures[id]?.run(.squash)
+            store.openBrush(.picture(id))
+        } else if let f = piece(at: p) {
             furniture[f.project]?.run(.squash)
             store.openBrush(f.project == "wallpaper" ? .wall(2) : .piece(ProjectID(f.project)))
         } else if let room = room(at: p), room != 4 {
@@ -254,6 +312,8 @@ extension HomeScene {
             let at = store.house.spot(f), k = max(0.85, (f.size.width + 70) / store.screenSize.width)
             moveEye(to: CGPoint(x: point(f.room, at.x, 0).x, y: point(f.room, 0, at.y - f.size.height / 2).y - height * 0.2 * k), scale: k, duration: 0.5)
         case let .wall(room), let .floor(room): look(into: room)
+        case let .thing(item): look(into: store.house.things.first { $0.item == item }?.perch?.room ?? focus)
+        case let .picture(id): if let room = id == Self.quilt ? store.house.quilt?.room : store.house.pictures.first(where: { $0.id == id })?.room { look(into: room) }
         case .basket: look(into: focus)
         }
     }
