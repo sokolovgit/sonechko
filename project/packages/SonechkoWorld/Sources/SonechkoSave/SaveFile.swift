@@ -38,13 +38,15 @@ public struct SaveFile: Codable, Equatable, Sendable {
     public var state: GameState
     public var family: Family
     public var house: House
+    public var outings: Outings
     public var settings: GameSettings
     public var progress: StoryProgress
 
-    public init(state: GameState, family: Family = Family(), house: House = House(), settings: GameSettings = GameSettings(), progress: StoryProgress = StoryProgress()) {
+    public init(state: GameState, family: Family = Family(), house: House = House(), outings: Outings = Outings(), settings: GameSettings = GameSettings(), progress: StoryProgress = StoryProgress()) {
         self.state = state
         self.family = family
         self.house = house
+        self.outings = outings
         self.settings = settings
         self.progress = progress
     }

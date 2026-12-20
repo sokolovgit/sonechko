@@ -53,6 +53,7 @@ final class GameStore: BoardHost {
         }
     }
     var house: House { didSet { if house != oldValue { scheduleSave() } } }
+    var outings: Outings { didSet { if outings != oldValue { scheduleSave() } } }
     var settings: GameSettings { didSet { applySettings() } }
     var progress: StoryProgress { didSet { if progress != oldValue { scheduleSave() } } }
 
@@ -120,6 +121,7 @@ final class GameStore: BoardHost {
         engine = Engine(book: World.book, state: save.state)
         family = save.family
         house = save.house
+        outings = save.outings
         settings = save.settings
         progress = save.progress
         moments = [.title]
@@ -523,13 +525,14 @@ final class GameStore: BoardHost {
         }
     }
 
-    func save() { saves.write(SaveFile(state: state, family: family, house: house, settings: settings, progress: progress)) }
+    func save() { saves.write(SaveFile(state: state, family: family, house: house, outings: outings, settings: settings, progress: progress)) }
 
     func startOver() {
         saves.erase()
         engine = Engine(book: World.book, seed: UInt64.random(in: 1...UInt64.max), now: now)
         family = Family()
         house = House()
+        outings = Outings()
         progress = StoryProgress()
         inFlight = [:]
         selected = nil
@@ -580,6 +583,7 @@ final class GameStore: BoardHost {
         engine = Engine(book: World.book, state: save.state)
         family = save.family
         house = save.house
+        outings = save.outings
         progress = save.progress
         inFlight = [:]
         selected = nil
