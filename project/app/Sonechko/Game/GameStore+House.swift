@@ -162,6 +162,13 @@ extension GameStore {
         return freePerches(for: item).filter { $0.room == room }.min { trouble($0) < trouble($1) }
     }
 
+    /// Somebody as they are at home. A baby sleeps under a blanket of the cot's cloth.
+    func model(_ who: PersonID, _ occasion: Occasion = .home) -> Model {
+        let model = family.model(who, occasion)
+        guard case let .baby(look, onesie, _) = model else { return model }
+        return .baby(look, onesie, blanket: finish(of: "cot")?.cloth)
+    }
+
     // MARK: Sewing
 
     /// Everybody who stands on two feet.

@@ -80,10 +80,10 @@ public struct Tracer: Sendable {
         if s.form == .card { return card(s, rings) }
         if s.form == .line { return line(s, rings) }
         var loops: [Loop]
-        if s.form == .tube { loops = [tube(rings, ends: s.ends)] } else { loops = [egg(rings, s.tufts)] }
+        if s.form == .tube { loops = [tube(rings, ends: s.ends, open: s.open)] } else { loops = [egg(rings, s.tufts)] }
         if let cut = s.cut { loops = shells(hugged(loops[0], rings, cut), rings, cut) }
         loops = loops.enumerated().compactMap { trim($1, seed: s.ink?.seed ?? s.id, key: s.id * 4 + $0, around, root: s.grows) }
-        for loop in loops { fill(loop, tiles[s.fill]) }
+        if !s.open { for loop in loops { if s.cut == nil { fill(loop, tiles[s.fill]) } else { carve(loop, tiles[s.fill]) } } }
         if let wrap = s.wrap { unroll(s, rings, tiles[wrap]) }
         for p in s.patches where p.under { pin(p, s, rings) }
         if let shade = s.shade { for loop in loops { shadow(loop, tiles[shade.cutout], shade.depth, thin: s.cut != nil) } }
@@ -129,13 +129,21 @@ public struct Tracer: Sendable {
         let n = r.count, axis = (r[0].at - r[n - 1].at).xy, up = simd_length(axis) > 0.5 ? simd_normalize(axis) : V2(0, 1)
         let right = V2(up.y, -up.x)
         let round = 2 * Float.pi
-        let sides = max(16, min(48, 4 * (n - 1)))
+        // Small things need fewer corners to look round. And some are narrower in between, like wavy hair.
+        var widest: Float = 0, narrow = Float.infinity, waist = false
+        for ring in r {
+            let w = simd_length(ring.side)
+            if w < widest * 0.94 { narrow = min(narrow, w) }
+            if w > narrow * 1.06 { waist = true }
+            widest = max(widest, w)
+        }
+        let sides = max(8, min(48, 4 * (n - 1), Int(widest * .pi)))
         var angles = (0..<sides).map { (k: Int) -> Float in round * Float(k) / Float(sides) }
         let middle = (r[0].at + r[n - 1].at) / 2
         let locks = tufts.map { (out: view * $0.out, along: view * $0.along, tuft: $0) }
         for (out, _, lock) in locks where abs(out.z) < min(0.9, 0.4 * lock.stretch) {
             let a = atan2(simd_dot(out.xy, right), simd_dot(out.xy, up))
-            for k in [-0.9, -0.5, -0.2, 0, 0.2, 0.5, 0.9] as [Float] {
+            for k in lock.isRound ? [-0.97, -0.72, -0.26, 0.26, 0.72] : lock.height < 4 ? [-0.8, -0.35, 0, 0.35, 0.8] : [-0.9, -0.5, -0.2, 0, 0.2, 0.5, 0.9] as [Float] {
                 let b = a + k * lock.spread.radians
                 angles.append(b < 0 ? b + round : b >= round ? b - round : b)
             }
@@ -150,9 +158,17 @@ public struct Tracer: Sendable {
         }
         var best = 0
         for a in angles {
-            let d = up * cos(a) + right * sin(a)
+            let d = up * cos(a) + right * sin(a), before = best
             while best < n - 1, far(best + 1, d) >= far(best, d) { best += 1 }
             while best > 0, far(best - 1, d) > far(best, d) { best -= 1 }
+            // No direction points at a waist, so there every ring shows its side.
+            if waist, abs(best - before) > 2, let last = points.last, simd_distance(last.at, r[best].at.xy + d * (far(best, d) - simd_dot(r[best].at.xy, d))) > widest * 0.4 {
+                let out = right * (a < .pi ? 1 : -1), step = best > before ? 1 : -1
+                for j in stride(from: before + step, to: best, by: step) {
+                    let x = simd_dot(flat[j].side, out), y = simd_dot(flat[j].front, out), h = max(0.0001, (x * x + y * y).squareRoot()), p = r[j].at + (r[j].side * x + r[j].front * y) / h
+                    points.append(Rim(at: p.xy, z: p.z, phi: atan2(x, y), row: Float(j) / Float(n - 1), mark: last.mark + (a / round - last.mark) * Float(abs(j - before)) / Float(abs(best - before))))
+                }
+            }
             // Between two rings the true edge lies a little further out.
             var ring = r[best], row = Float(best)
             if best > 0, best < n - 1 {
@@ -172,7 +188,7 @@ public struct Tracer: Sendable {
                 let out = simd_normalize(p - middle)
                 let high = locks.reduce(Float(0)) { high, l in
                     let off = out - l.out, run = simd_dot(off, l.along), away = simd_length(off - l.along * (run * (1 - 1 / l.tuft.stretch))).degrees / l.tuft.spread
-                    return away < 1 && simd_dot(out, l.out) > 0 ? max(high, l.tuft.height * (1 - away) * (1 - away) * (1 + 1.6 * away)) : high
+                    return away < 1 && simd_dot(out, l.out) > 0 ? max(high, l.tuft.high(away)) : high
                 }
                 rim.at += d * high
             }
@@ -182,8 +198,8 @@ public struct Tracer: Sendable {
     }
 
     /// The outline of something long: both sides, and a round or flat end at each tip.
-    private func tube(_ r: [Ring], ends: V2) -> Loop {
-        let n = r.count, steps = 5
+    private func tube(_ r: [Ring], ends: V2, open: Bool) -> Loop {
+        let n = r.count, steps = simd_length(r[0].side) < 3 ? 2 : 5
         var sides: ([Rim], [Rim]) = ([], [])
         sides.0.reserveCapacity(n)
         sides.1.reserveCapacity(n)
@@ -204,7 +220,10 @@ public struct Tracer: Sendable {
             sides.0.append(side(r[j], left, k))
             sides.1.append(side(r[j], -left, 1 - k))
         }
-        let root = cap(r[0], n > 1 ? r[0].at - r[1].at : V3(0, 1, 0), ends.x, -first, steps), tip = cap(r[n - 1], n > 1 ? r[n - 1].at - r[n - 2].at : V3(0, -1, 0), ends.y, along, steps)
+        // The line turns back at an open end. Without its corners that doesn't look like a thorn.
+        func blunt(_ side: [Rim]) -> [Rim] { Array(side.dropFirst(min(n - 2, side.firstIndex { simd_distance($0.at, side[0].at) > 0.9 } ?? 0))) }
+        if open, n > 2 { sides = (blunt(sides.0), blunt(sides.1)) }
+        let root = cap(r[0], n > 1 ? r[0].at - r[1].at : V3(0, 1, 0), ends.x, -first, steps, open: open), tip = cap(r[n - 1], n > 1 ? r[n - 1].at - r[n - 2].at : V3(0, -1, 0), ends.y, along, steps)
         // Clockwise: the tip of the root end, its left side, along, round the far end, and back on the right.
         var points: [Rim] = []
         points.reserveCapacity(2 * n + 4 * steps)
@@ -215,7 +234,8 @@ public struct Tracer: Sendable {
         for (i, p) in tip.right.reversed().dropFirst().enumerated() { points.append(p.marked(0.5 + 0.1 * Float(i + 1) / Float(steps))) }
         points += sides.1.reversed()
         for (i, p) in root.left.dropLast().enumerated() { points.append(p.marked(0.9 + 0.1 * Float(i + 1) / Float(steps))) }
-        guard n > 2 else { return Loop(points: points, half: half) }
+        // What's cut off at both ends is worn round a body. It never lies on itself.
+        guard n > 2, !open, ends != .zero else { return Loop(points: points, half: half) }
         // No bead may stick out of the ends.
         let from = ends.x * simd_length(r[0].side), to = ends.y * simd_length(r[n - 1].side)
         let beads = r.indices.map { j in Bead(r, j, reach: min(simd_distance(r[j].at, r[0].at) + from, simd_distance(r[j].at, r[n - 1].at) + to)) }
@@ -247,17 +267,18 @@ public struct Tracer: Sendable {
     }
 
     /// A quarter turn from each side of a ring to the tip beyond it. `left` and `right` as seen when looking towards the tip.
-    private func cap(_ r: Ring, _ way: V3, _ reach: Float, _ along: V2, _ steps: Int) -> (left: [Rim], right: [Rim]) {
+    private func cap(_ r: Ring, _ way: V3, _ reach: Float, _ along: V2, _ steps: Int, open: Bool = false) -> (left: [Rim], right: [Rim]) {
         let far = simd_length(way) > 0.001 ? simd_normalize(way) * (reach * (simd_length(r.side) + simd_length(r.front)) / 2) : .zero
         let m = Oval(r, far), left = V2(-along.y, along.x)
-        let a = simd_normalize(m.root * left)
-        var b = V2(-a.y, a.x)
-        if simd_dot(m.root * b, along) < 0 { b = -b }
         func at(_ u: V2) -> Rim {
             let w = m.back * u, x = simd_dot(r.side.xy, w), y = simd_dot(r.front.xy, w), z = simd_dot(far.xy, w)
             return Rim(at: r.at.xy + m.root * u, z: r.at.z + r.side.z * x + r.front.z * y + far.z * z)
         }
-        let turn = (1...steps).map { Float.pi / 2 * Float($0) / Float(steps) }
+        let a = simd_normalize(m.root * left)
+        var b = V2(-a.y, a.x)
+        if open ? at(b).z < r.at.z : simd_dot(m.root * b, along) < 0 { b = -b }
+        let from: Float = open ? 0.3 : 0, rest = Float.pi / 2 - from
+        let turn = (1...steps).map { (k: Int) -> Float in from + rest * Float(k) / Float(steps) }
         return (turn.map { at(a * cos($0) + b * sin($0)) }, turn.map { at(-a * cos($0) + b * sin($0)) })
     }
 
@@ -350,13 +371,18 @@ public struct Tracer: Sendable {
             }
             guard points.count > 3, abs(area) > round * 1.7 else { continue }
             // Where the border runs into the outline it may go a little too far and come back. That would be a thorn.
-            var middle = half ?? points.count / 2, i = 0
-            while i < points.count, points.count > 4 {
-                let a = points[(i + points.count - 1) % points.count].at, b = points[i].at, c = points[(i + 1) % points.count].at
-                guard simd_dot(b - a, c - b) < -0.7 * simd_distance(a, b) * simd_distance(b, c) else { i += 1; continue }
+            var middle = half ?? points.count / 2
+            func turn(_ i: Int) -> Float {
+                let a = points[(i + points.count - 1) % points.count].at, b = points[i % points.count].at, c = points[(i + 1) % points.count].at
+                return simd_dot(b - a, c - b) / max(0.0001, simd_distance(a, b) * simd_distance(b, c))
+            }
+            var turns = points.indices.map(turn)
+            // The sharpest first, so that left and right stay alike.
+            while points.count > 4, let i = turns.indices.min(by: { turns[$0] < turns[$1] }), turns[i] < -0.7 {
                 points.remove(at: i)
+                turns.remove(at: i)
                 if i < middle { middle -= 1 }
-                i = max(0, i - 1)
+                for k in [i, i + points.count - 1] { turns[k % points.count] = turn(k % points.count) }
             }
             loops.append(Loop(points: points, half: middle))
         }
@@ -381,6 +407,55 @@ public struct Tracer: Sendable {
         }
     }
 
+    /// A shell has locks and fringes, and no ladder fits those. So its corners are cut off one by one, as long as nothing else lies in them.
+    /// It always goes on from the last cut, and so it's still a ladder most of the way.
+    private mutating func carve(_ loop: Loop, _ tile: Tile) {
+        let p = loop.points.map(\.at), n = p.count, low = p.reduce(p[0], simd_min), size = simd_max(p.reduce(p[0], simd_max) - low, V2(1, 1))
+        var before = p.indices.map { ($0 + n - 1) % n }, after = p.indices.map { ($0 + 1) % n }, gone = [Bool](repeating: false, count: n), left = n
+        /// On which side of the way from `a` to `b` this point is. Inside is on the right.
+        func side(_ a: Int, _ b: Int, _ c: Int) -> Float { (p[b].x - p[a].x) * (p[c].y - p[a].y) - (p[b].y - p[a].y) * (p[c].x - p[a].x) }
+        // Only corners that point inwards can lie in another one.
+        let hollow = p.indices.filter { side(before[$0], $0, after[$0]) > 0 }
+        func isFree(_ i: Int) -> Bool {
+            let a = before[i], c = after[i]
+            return side(a, i, c) <= 0 && !hollow.contains { !gone[$0] && $0 != a && $0 != i && $0 != c && side(a, i, $0) <= 0 && side(i, c, $0) <= 0 && side(c, a, $0) <= 0 }
+        }
+        func cut(_ i: Int) {
+            (after[before[i]], before[after[i]], gone[i]) = (after[i], before[i], true)
+            left -= 1
+        }
+        func spot(_ i: Int) -> V2 { let q = (p[i] - low) / size; return tile.at(0.06 + 0.88 * q.x, 0.94 - 0.88 * q.y) }
+        func draw(_ r: (Int, Int)) { strips.row(p[r.0], spot(r.0), p[r.1], spot(r.1)) }
+        // The last cut, the one before it, and on which side the last one went on if it isn't drawn yet.
+        var now = (0, 0), old = (0, 0), waits: Bool?
+        while left > 2 {
+            let goesLeft = left < n && isFree(now.0), goesRight = left < n && isFree(now.1)
+            guard goesLeft || goesRight else {
+                if waits != nil { draw(now) }
+                let i = p.indices.first { !gone[$0] && isFree($0) } ?? p.indices.first { !gone[$0] }!
+                strips.begin()
+                draw((i, i))
+                now = (before[i], after[i])
+                cut(i)
+                draw(now)
+                (old, waits) = (now, nil)
+                continue
+            }
+            let one = (before[now.0], now.1), two = (now.0, after[now.1])
+            let isLeft = goesLeft && (!goesRight || simd_distance_squared(p[one.0], p[one.1]) <= simd_distance_squared(p[two.0], p[two.1])), next = isLeft ? one : two
+            cut(isLeft ? now.0 : now.1)
+            if let last = waits {
+                // One step on each side make a single piece, unless it's bent inwards.
+                let isWhole = last != isLeft && side(next.0, old.0, old.1) <= 0 && side(old.0, old.1, next.1) <= 0 && side(old.1, next.1, next.0) <= 0 && side(next.1, next.0, old.0) <= 0
+                old = isWhole ? next : now
+                draw(old)
+                waits = isWhole ? nil : isLeft
+            } else { waits = isLeft }
+            now = next
+        }
+        if waits != nil { draw(now) }
+    }
+
     /// A crescent of shade along the edges that look to the lower right. Shells can be thinner than it is deep.
     private mutating func shadow(_ loop: Loop, _ tile: Tile, _ depth: Float, thin: Bool) {
         let p = loop.points, n = p.count, way = V2(depth, -depth * 1.15), long = simd_length(way)
@@ -396,39 +471,41 @@ public struct Tracer: Sendable {
         }
     }
 
-    /// How far it is from a point on the edge to the other side, if that's less than `most`.
+    /// How far it is from a point on the edge to the other side, if that's less than `most`. From a sharp tip this way may lead outside, and then it's nothing.
     private func through(_ p: [Rim], _ i: Int, _ way: V2, _ most: Float) -> Float {
-        var best = most
+        var best = Float.infinity
         for k in p.indices where k != i && (k + 1) % p.count != i {
             let a = p[k].at - p[i].at, b = p[(k + 1) % p.count].at - p[i].at, ca = way.x * a.y - way.y * a.x, cb = way.x * b.y - way.y * b.x
             guard (ca <= 0) != (cb <= 0) else { continue }
             let hit = simd_dot(a + (b - a) * (ca / (ca - cb)), way)
             if hit > 0.05 { best = min(best, hit) }
         }
-        return best
+        return best < .infinity ? min(best, most) : 0
     }
 
     /// Lays the unrolled drawing round the side of the solid that we see.
     private mutating func unroll(_ s: Solid, _ rings: [Ring], _ tile: Tile) {
+        let size = simd_length(rings[rings.count / 2].side), small = size < 8, tip = small ? 2 : 3
         var all = rings, from: Float = 0, to: Float = 1
         if s.form == .tube {
             // The round ends take an eighth of the drawing each.
             func tips(_ r: Ring, _ way: V3, _ reach: Float) -> [Ring] {
                 let far = way * (reach * (simd_length(r.side) + simd_length(r.front)) / 2 / max(0.001, simd_length(way)))
-                return [Float(1), 0.85, 0.5].map { let k = max(0.02, (1 - $0 * $0).squareRoot()); return Ring(r.at + far * $0, side: r.side * k, front: r.front * k) }
+                return (small ? [Float(1), 0.7] : [Float(1), 0.85, 0.5]).map { let k = max(0.02, (1 - $0 * $0).squareRoot()); return Ring(r.at + far * $0, side: r.side * k, front: r.front * k) }
             }
             let n = rings.count
             if s.ends.x > 0 { all = tips(rings[0], rings[0].at - rings[1].at, s.ends.x) + all; from = 0.125 }
             if s.ends.y > 0 { all += tips(rings[n - 1], rings[n - 1].at - rings[n - 2].at, s.ends.y).reversed(); to = 0.875 }
         }
-        let lead = s.form == .tube && s.ends.x > 0 ? 3 : 0, n = all.count
+        let lead = s.form == .tube && s.ends.x > 0 ? tip : 0, n = all.count
         let rows: [Float] = (0..<n).map { i in
             if i < lead { return from * Float(i) / Float(lead) }
             let k = Float(i - lead) / Float(max(1, rings.count - 1))
-            return k <= 1 ? from + (to - from) * k : to + (1 - to) * Float(i - lead - rings.count + 1) / 3
+            return k <= 1 ? from + (to - from) * k : to + (1 - to) * Float(i - lead - rings.count + 1) / Float(tip)
         }
-        let spans = all.indices.map { Surface(all, Float($0)).seen }
-        let wide = s.form == .egg ? 10 : simd_length(rings[rings.count / 2].side) < 8 ? 4 : 8
+        // Where an open end is nearly flat, like a collar, its far side could be seen too. But that lies outside the outline.
+        let spans = all.indices.map { i in let a = Surface(all, Float(i)).seen; return (phi: a.phi + (s.inside ? .pi : 0), half: s.open ? min(a.half, (3 * .pi - a.half) / 4) : a.half) }
+        let wide = s.form == .egg ? small || size < 12 ? 6 : 10 : size < 3 ? 1 : small ? 4 : 8
         let turn = 2 * Float.pi
         func u(_ phi: Float) -> Float { (0.5 + tile.spare + phi / turn) / (1 + 2 * tile.spare) }
         let middle = (rings[0].at + rings[rings.count - 1].at) / 2, high = simd_distance(rings[0].at, rings[rings.count - 1].at)
@@ -440,16 +517,32 @@ public struct Tracer: Sendable {
         /// One slice of a shell, cut wherever its border has a corner.
         func shelled(_ cut: Cut, _ j: Int, _ one: (phi: Float, half: Float), _ two: (phi: Float, half: Float)) {
             let low = min(one.phi - one.half, two.phi - two.half), high = max(one.phi + one.half, two.phi + two.half)
-            var angles = [low, high]
-            for p in cut.edge { for k in -1...1 { let a = p.x + turn * Float(k); if a > low, a < high { angles.append(a) } } }
+            var angles = (0...8).map { low + (high - low) * Float($0) / 8 }
+            for (k, p) in cut.edge.enumerated() {
+                // Its corners, and the places where it crosses the ends of the slice.
+                let q = k + 1 < cut.edge.count ? cut.edge[k + 1] : cut.edge[0] + V3(turn, 0, 0), from = rows[j], to = rows[j + 1]
+                var found = p.y > from && p.y < to ? [p.x] : []
+                for row in [from, to] where (p.y - row) * (q.y - row) < 0 { found.append(p.x + (q.x - p.x) * (row - p.y) / (q.y - p.y)) }
+                for a in found { for k in -1...1 { let b = a + turn * Float(k); if b > low, b < high { angles.append(b) } } }
+            }
             angles.sort()
             let covers = angles.map { cut.end($0).row > rows[j] + 0.0001 }
+            var last = turn * (angles[0] / turn).rounded()
             strips.begin()
             for (i, a) in angles.enumerated() {
                 guard covers[i] || covers[max(0, i - 1)] || covers[min(angles.count - 1, i + 1)] else { strips.begin(); continue }
-                let p = spot(j, min(one.phi + one.half, max(one.phi - one.half, a))), q = spot(j + 1, min(two.phi + two.half, max(two.phi - two.half, a)))
-                let x = a - turn * (a / turn).rounded()
-                strips.row(p.0, tile.at(u(x), p.1), q.0, tile.at(u(x), q.1))
+                if i > 0, !covers[i], !covers[i - 1] { strips.begin() }
+                let p = spot(j, min(one.phi + one.half, max(one.phi - one.half, a)))
+                var q = spot(j + 1, min(two.phi + two.half, max(two.phi - two.half, a)))
+                // The slices overlap a little, or one could see through between them.
+                q = (q.0 + (q.0 - p.0) * 0.05, q.1 + (q.1 - p.1) * 0.05)
+                strips.row(p.0, tile.at(u(a - last), p.1), q.0, tile.at(u(a - last), q.1))
+                let next = turn * (a / turn).rounded()
+                guard next != last else { continue }
+                // Past half a turn the drawing starts again.
+                last = next
+                strips.begin()
+                strips.row(p.0, tile.at(u(a - last), p.1), q.0, tile.at(u(a - last), q.1))
             }
         }
         // Slice by slice, the nearest one last, so that it covers itself rightly when it bends or points at us.
@@ -476,7 +569,8 @@ public struct Tracer: Sendable {
 
     private mutating func pin(_ p: Patch, _ s: Solid, _ rings: [Ring]) {
         // A negative width mirrors the drawing.
-        let tile = tiles[p.cutout], last = Float(rings.count - 1), half = abs(p.wide), side: Float = p.wide < 0 ? -1 : 1, wide = half > 1 ? 8 : half > 0.3 ? 4 : 2, tall = p.tall > 0.12 ? 4 : 2
+        let tile = tiles[p.cutout], last = Float(rings.count - 1), half = abs(p.wide), side: Float = p.wide < 0 ? -1 : 1, small = simd_length(rings[rings.count / 2].side) < 9
+        let wide = half > 1 && !small ? 8 : half > 0.3 ? 4 : 2, tall = p.tall > 0.12 && !small ? 4 : 2
         let rows = (0...tall).map { i -> (Surface, Float, Float) in
             let t = Float(i) / Float(tall), r = Surface(rings, min(last, max(0, (p.row + p.tall * (2 * t - 1)) * last)))
             return (r, t, r.seen.phi)
@@ -606,25 +700,28 @@ private struct Surface {
     let ring: Ring
     /// The part of the angle that faces us: `phi` in the middle, `half` to each side.
     let seen: (phi: Float, half: Float)
-    private let s: V3, f: V3, t: V3, a: Float, b: Float
+    private let s: V3, f: V3, t: V3
 
     init(_ r: [Ring], _ row: Float) {
         let n = r.count, i = min(max(0, n - 2), max(0, Int(row))), k = row - Float(i)
         if n == 1 || k < 0.001 { ring = r[min(n - 1, i)] } else if k > 0.999 { ring = r[i + 1] } else { ring = .between(r[max(0, i - 1)], r[i], r[i + 1], r[min(n - 1, i + 2)], k) }
-        a = max(0.0001, simd_length(ring.side))
-        b = max(0.0001, simd_length(ring.front))
-        s = ring.side / a
-        f = ring.front / b
-        // How fast it gets wider along its axis tilts the surface.
-        let lo = r[max(0, k < 0.5 ? i - 1 : i)], hi = r[min(n - 1, k < 0.5 ? i + 1 : i + 2)], way = hi.at - lo.at, long = simd_length(way)
-        t = long > 0.0001 ? way / long * ((simd_length(lo.side) * simd_length(lo.front) - simd_length(hi.side) * simd_length(hi.front)) / (2 * long)) : .zero
-        let x = b * s.z, y = a * f.z, r = (x * x + y * y).squareRoot()
+        let lo = r[max(0, k < 0.5 ? i - 1 : i)], hi = r[min(n - 1, k < 0.5 ? i + 1 : i + 2)], way = hi.at - lo.at, long = simd_length(way), flat = simd_cross(ring.side, ring.front), area = simd_length(flat)
+        if long > 0.0001 {
+            // Rings don't have to stand square on the way: on a lap they slide forward. How fast it gets wider tilts the surface, too.
+            let turn: Float = simd_dot(flat, way) < 0 ? -1 : 1, grows = (simd_length(lo.side) * simd_length(lo.front) - simd_length(hi.side) * simd_length(hi.front)) / (2 * long)
+            s = simd_cross(ring.front, way) * (turn / long)
+            f = simd_cross(way, ring.side) * (turn / long)
+            t = (area > 0.0001 ? flat * (turn / area) : way / long) * grows
+        } else {
+            (s, f, t) = (ring.side, ring.front, .zero)
+        }
+        let x = s.z, y = f.z, r = (x * x + y * y).squareRoot()
         let c = r > 0.00001 ? t.z / r : t.z > 0 ? 2 : -2
         seen = (atan2(x, y), acos(min(1, max(-1, -c))))
     }
 
     func point(_ phi: Float) -> (at: V3, out: V3) {
-        let x = sin(phi), y = cos(phi), out = s * (b * x) + f * (a * y) + t
+        let x = sin(phi), y = cos(phi), out = s * x + f * y + t
         return (ring.at + ring.side * x + ring.front * y, out / max(0.00001, simd_length(out)))
     }
 }

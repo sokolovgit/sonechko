@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import HearthFigure
+import HearthInk
 import HearthPuppet
 import SonechkoArt
 import SpriteKit
@@ -76,31 +77,75 @@ import SpriteKit
     return (all.sorted { $0.0 > $1.0 }, slide)
 }
 
-/// Share of the figure's pixels that change visibly from one frame to the next, in percent.
-@MainActor func flicker(_ node: FigureNode, seconds: Int) -> [Float] {
+/// What somebody looks like on every frame, on the spot and at three pixels a point.
+@MainActor private func film(_ node: FigureNode, seconds: Int, _ move: (Float) -> Void = { _ in }, _ show: ([UInt8]) -> Void) {
     let scene = SKScene(size: CGSize(width: 130, height: 130)), camera = Camera()!, w = 390, h = 390
     let stand = SKNode()
     stand.position = CGPoint(x: 65, y: 20)
     stand.addChild(node)
     scene.addChild(stand)
-    var last: [UInt8] = [], out: [Float] = []
     for i in 0..<(seconds * 60) {
+        move(Float(i) / 60)
         node.live(1 / 60)
-        guard let film = camera.expose(scene, at: Double(i) / 60, width: w, height: h) else { return [] }
+        node.position = CGPoint(x: 0, y: CGFloat(node.puppet!.height) * node.unit)
+        guard let film = camera.expose(scene, at: Double(i) / 60, width: w, height: h) else { return }
         var px = [UInt8](repeating: 0, count: w * h * 4)
         film.getBytes(&px, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
-        if !last.isEmpty {
-            var body = 0, moved = 0
-            for k in stride(from: 0, to: px.count, by: 4) where px[k + 3] > 8 || last[k + 3] > 8 {
-                body += 1
-                let a = (Int(px[k]) + 2 * Int(px[k + 1]) + Int(px[k + 2])) / 4, b = (Int(last[k]) + 2 * Int(last[k + 1]) + Int(last[k + 2])) / 4
-                if abs(a - b) > 10 { moved += 1 }
-            }
-            out.append(Float(moved) / Float(max(1, body)) * 100)
+        show(px)
+    }
+}
+
+private func light(_ px: [UInt8], _ k: Int) -> Int { (Int(px[k]) + 2 * Int(px[k + 1]) + Int(px[k + 2])) / 4 }
+
+/// Share of the figure's pixels that change visibly from one frame to the next, in percent.
+@MainActor func flicker(_ node: FigureNode, seconds: Int) -> [Float] {
+    var last: [UInt8] = [], out: [Float] = []
+    film(node, seconds: seconds) { px in
+        defer { last = px }
+        guard !last.isEmpty else { return }
+        var body = 0, moved = 0
+        for k in stride(from: 0, to: px.count, by: 4) where px[k + 3] > 8 || last[k + 3] > 8 {
+            body += 1
+            if abs(light(px, k) - light(last, k)) > 10 { moved += 1 }
         }
-        last = px
+        out.append(Float(moved) / Float(max(1, body)) * 100)
     }
     return out
+}
+
+/// Share of the pixels that are different for a single frame and then as before. Whatever moves doesn't do that, so it finds what flickers in any activity.
+@MainActor func blinks(_ node: FigureNode, seconds: Int, _ move: (Float) -> Void) -> [Float] {
+    var before: [UInt8] = [], last: [UInt8] = [], out: [Float] = []
+    film(node, seconds: seconds, move) { px in
+        defer { (before, last) = (last, px) }
+        guard !before.isEmpty else { return out.append(0) }
+        var body = 0, gone = 0
+        for k in stride(from: 0, to: px.count, by: 4) where px[k + 3] > 8 || last[k + 3] > 8 {
+            body += 1
+            let a = light(before, k), b = light(last, k), c = light(px, k)
+            if abs(a - c) < 12, min(abs(b - a), abs(b - c)) > 40 { gone += 1 }
+        }
+        out.append(Float(gone) / Float(max(1, body)) * 100)
+    }
+    return out
+}
+
+/// A frame and the two before it, side by side, to see what it is that flickers.
+@MainActor func blinking(_ node: FigureNode, seconds: Int, at frame: Int, _ move: (Float) -> Void) -> CGImage? {
+    let w = 390, h = 390, space = CGColorSpace(name: CGColorSpace.sRGB)!, info = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+    guard let c = CGContext(data: nil, width: w * 3, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: info) else { return nil }
+    c.setFillColor((0xF6E8CE as Tone).cg)
+    c.fill(CGRect(x: 0, y: 0, width: w * 3, height: h))
+    var i = 0
+    film(node, seconds: seconds, move) { px in
+        defer { i += 1 }
+        let k = i - frame + 2
+        guard (0...2).contains(k) else { return }
+        var px = px
+        guard let shot = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space, bitmapInfo: info)?.makeImage() else { return }
+        c.draw(shot, in: CGRect(x: k * w, y: 0, width: w, height: h))
+    }
+    return c.makeImage()
 }
 
 /// Six figures at work on a phone-sized picture.

@@ -9,12 +9,12 @@ import SwiftUI
 
 /// Who a figure shows, and in what. No clothes means the ones that go with the look.
 enum Model: Hashable {
-    case person(PersonLook, [Clothes]?), baby(PersonLook, Cloth?), cat(CatLook)
+    case person(PersonLook, [Clothes]?), baby(PersonLook, Cloth?, blanket: Cloth? = nil), cat(CatLook)
 
     func puppet(seed: Int = 1) -> Puppet {
         switch self {
         case let .person(look, clothes): PersonLife(look, seed: seed, wearing: clothes.map(Clothes.outfit))
-        case let .baby(look, onesie): BabyLife(look, seed: seed, cloth: onesie)
+        case let .baby(look, onesie, blanket): BabyLife(look, seed: seed, cloth: onesie, blanket: blanket)
         case let .cat(look): CatLife(look, seed: seed)
         }
     }
@@ -36,8 +36,8 @@ enum Crop {
     func box(_ model: Model) -> CGRect {
         switch (self, model) {
         case (.bust, .cat): CGRect(x: -55, y: -8, width: 110, height: 110)
-        // High enough for a bun.
-        case (.bust, .person): CGRect(x: -54, y: 32, width: 108, height: 108)
+        // High enough for two buns and a puff.
+        case (.bust, .person): CGRect(x: -60, y: 32, width: 120, height: 120)
         case (.bust, .baby): BabyLife.bust
         case (.whole, .baby): BabyLife.whole
         case (.whole, .cat): CGRect(x: -66, y: -14, width: 132, height: 130)

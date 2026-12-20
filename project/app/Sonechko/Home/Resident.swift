@@ -127,7 +127,7 @@ final class FigureResident: Resident {
 
     override init(_ who: PersonID, home: HomeScene) {
         occasion = .home
-        model = home.store.family.model(who, occasion)
+        model = home.store.model(who, occasion)
         (figure, person, cat) = Self.body(who, model)
         super.init(who, home: home)
         wake()
@@ -145,7 +145,7 @@ final class FigureResident: Resident {
     /// Gets a new body in other clothes. Whoever calls this puts it in its place.
     private func dress(_ new: Occasion) {
         occasion = new
-        let next = home.store.family.model(who, new)
+        let next = home.store.model(who, new)
         guard next != model else { return }
         model = next
         figure.removeFromParent()
@@ -155,7 +155,7 @@ final class FigureResident: Resident {
 
     /// Once round, and they're in their other clothes.
     private func spin(into new: Occasion, _ then: @escaping () -> Void) {
-        guard let person, home.store.family.model(who, new) != model else { return then() }
+        guard let person, home.store.model(who, new) != model else { return then() }
         person.turn(to: person.heading + 170)
         figure.run(.sequence([.wait(forDuration: 0.32), .run { [weak self] in
             guard let self, let before = self.person else { return }
@@ -319,7 +319,7 @@ final class FigureResident: Resident {
 
     /// Goes there inside this room. If that needs other clothes, they change beside the bed first.
     private func cross(to next: Goal, from before: Goal?, _ carrying: Bool, _ running: Bool, _ finish: @escaping () -> Void) {
-        guard person != nil, suits(next) != occasion, home.store.family.model(who, suits(next)) != model else { return walk(to: next, carrying, running, finish) }
+        guard person != nil, suits(next) != occasion, home.store.model(who, suits(next)) != model else { return walk(to: next, carrying, running, finish) }
         let bed = suits(next) == .bed ? next : before ?? next, at = front(bed)
         stroll(to: CGPoint(x: at.x + (bed.act == .sleep ? 56 : 0), y: at.y), false, false) { [weak self] in
             guard let self, goal?.key == next.key else { return }
@@ -546,7 +546,7 @@ final class FigureResident: Resident {
     }
 
     override func lookChanged() {
-        let new = home.store.family.model(who, occasion)
+        let new = home.store.model(who, occasion)
         guard new != model else { return }
         blanket?.sprite.removeFromParent()
         blanket = nil

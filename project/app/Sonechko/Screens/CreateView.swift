@@ -271,7 +271,7 @@ struct CreateView: View {
             let old = draft.look, some = extras.filter { _ in Double.random(in: 0...1) < 0.14 }
             draft.look = PersonLook(
                 build: old.build, skin: .random(in: 0..<PersonLook.skins.count), hair: .random(in: 0..<PersonLook.hairNames.count),
-                hairColor: old.build == .elder ? Int.random(in: 5...6) : .random(in: 0..<PersonLook.hairs.count), outfit: isEditing ? old.outfit : .random(in: 0..<PersonLook.outfitNames.count),
+                hairColor: old.build == .elder ? [5, 6, 11].randomElement()! : .random(in: 0..<PersonLook.hairs.count), outfit: isEditing ? old.outfit : .random(in: 0..<PersonLook.outfitNames.count),
                 color: isEditing ? old.color : .random(in: 0..<PersonLook.cloths.count), glasses: Double.random(in: 0...1) < (old.build == .elder ? 0.7 : 0.25)
             )
             draft.look.body = PersonLook.Body.allCases.randomElement()!
