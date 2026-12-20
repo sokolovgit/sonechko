@@ -11,7 +11,7 @@ Two people move into a tiny one-room house at the edge of a small town. They hav
 - **The house** starts as one room. Every later chapter builds something on, so its outline changes and the progress shows from outside.
 - **Two views:** inside, where rooms are furnished, and outside, where the whole house and garden can be seen.
 - **The garden** is wild but friendly. It's a backdrop until the last chapter. The game never opens with clearing an overgrown estate.
-- **The town** is only hinted at: rooftops, a road, a postbox. It has no name yet.
+- **The town** is only hinted at: rooftops, a road, a postbox, cards from people who live there. An outing shows one corner of it. It has no name and no map, and nobody else's home is ever furnished.
 
 ## How a chapter works
 
@@ -19,7 +19,7 @@ Two people move into a tiny one-room house at the edge of a small town. They hav
 2. She creates them: name, looks, small choices.
 3. A new room is built.
 4. The family makes wishes for the room.
-5. She merges and places the furniture, choosing a style for each piece.
+5. She merges and places the furniture, choosing how each piece looks.
 6. The finished room plays a small family moment.
 7. The ladybug leads to a hidden note.
 
@@ -39,7 +39,7 @@ Each chapter has its own season, which changes the light and colours. Time betwe
 
 - She creates every member. The founders can be any two people, and the story never assumes their gender or who they're modelled on.
 - For each arrival she picks a name and looks from a small set. She can change them later.
-- Personality comes from us: habits and reactions that are funny with any name or face. Details go in `characters.md`.
+- Personality comes from us: habits and reactions that are funny with any name or face. She picks one habit for each person, on a quiet evening after they've moved in. Details go in `characters.md`.
 - The grandparent is open, chatty and owns too many boxes. They have no secret past and no part in the mystery.
 
 ## The mystery
