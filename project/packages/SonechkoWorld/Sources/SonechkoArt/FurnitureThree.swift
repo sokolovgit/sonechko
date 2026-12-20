@@ -141,10 +141,12 @@ extension Pen {
             cloth(blob([(52, -4), (34, 2), (15, 24), (3, 54), (-4, 88), (10, 92), (22, 86), (26, 62), (36, 34), (54, 12)], tension: 0.5), fab)
             for pts in [[(44, 4), (24, 34), (10, 70)], [(47, 10), (31, 40), (19, 74)], [(62, 5), (90, 32), (115, 74)]] as [[(CGFloat, CGFloat)]] { line(pts, 0.5, fab.base.deep) }
             bow(52, -1, 8, d.paint)
-        case ("cot", _):
-            legs([8, w - 16], 30, 8); shape(box(14, 62, w - 28, 46, 3), Hue.cream, shade: 0.08)
-            moved(26, 36, scale: 0.4) { toyItem(5) }; cloth(blob([(56, 64), (w - 22, 60), (w - 18, 84), (54, 88)], tension: 0.35), fab, scale: 0.9)
-            for x in stride(from: CGFloat(22), to: w - 18, by: 13.5) { wood(box(x, 50, 5, h - 68, 2), wd, grain: 0) }; wood(box(6, 42, w - 12, 10, 4), wd, grain: 1); wood(box(6, h - 22, w - 12, 9, 2), wd, grain: 0)
+        case ("cot", _): // its front is let down, so that whoever sleeps in it can be seen, and can climb in and out
+            legs([8, w - 16], 30, 8)
+            for x in stride(from: CGFloat(22), to: w - 18, by: 13.5) { wood(box(x, 50, 5, 26, 2), wd.shade, grain: 0) }; wood(box(6, 42, w - 12, 10, 4), wd, grain: 1)
+            shape(box(14, 70, w - 28, 34, 3), Hue.cream, shade: 0.08)
+            moved(26, 38, scale: 0.4) { toyItem(5) }; cloth(blob([(56, 72), (w - 22, 68), (w - 18, 90), (54, 93)], tension: 0.35), fab, scale: 0.9)
+            wood(box(6, h - 33, w - 12, 20, 3), wd, grain: 1); heartCut(w / 2, h - 23, 6, d.trim)
             for x in [12, w - 12] as [CGFloat] { shape(oval(x, 28, 6.5, 6.5), d.paint) }
 
         case ("rocker", 1): // bent wood and cane
