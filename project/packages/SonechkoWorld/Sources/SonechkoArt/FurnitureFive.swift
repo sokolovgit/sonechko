@@ -19,7 +19,7 @@ extension Pen {
                 for t in row { hang(i, x0 + (x1 - x0) * t, 8 + (dip - 8) * 4 * t * (1 - t)); i += 1 }
             }
         }
-        // Not where somebody waters the flowers or sits on the bench.
+        // Clear of the faces of whoever waters the flowers or sits on the bench.
         let clear: [[CGFloat]] = [[0.2, 0.4, 0.6, 0.8], [0.31, 0.46, 0.72, 0.88], [0.2, 0.4, 0.6, 0.8]]
         switch (id, look) {
         case ("lanterns", 1): // paper stars
@@ -52,7 +52,7 @@ extension Pen {
             planter(24, 66, 152, 24) { for c in 0..<7 { let x = 38 + CGFloat(c) * 13; leafAt(x, 64, -120, 13); leafAt(x, 64, -60, 13, Hue.moss); berry(x, 61 + CGFloat(c % 2) * 4, 5.5) }; pumpkin(150, 58, 17, d.paint) }
             for x in [29, 124] as [CGFloat] { tube([(x, 68), (x, 37)], 3.4, wd.shade, line: 0.7) }; line([(29, 40), (76, 47), (124, 40)], 0.7)
             for (i, x) in ([38, 52, 66, 80, 94, 108] as [CGFloat]).enumerated() { let y = 47 - abs(x - 76) * 0.12; cloth(blob([(x - 4, y), (x + 5, y - 0.5), (x + 4, y + 12), (x, y + 9), (x - 5, y + 13)], tension: 0.3), i.isMultiple(of: 2) ? fab : fab.insideOut, scale: 0.5, shade: 0, line: 0.7) }
-        case ("veg", 2): // somebody keeps an eye on it
+        case ("veg", 2): // a scarecrow and a very big pumpkin
             for (y, x0, x1) in [(38, 14, w - 14), (64, 10, w - 10), (88, 14, w - 14)] as [(CGFloat, CGFloat, CGFloat)] { shape(blob([(x0, y + 4), ((x0 + x1) / 2, y - 4), (x1, y + 4), (x1 - 8, y + 8), (x0 + 8, y + 8)], tension: 0.5), Hue.walnut, shade: 0.1) }
             for x in [24, 120, 146, 172, 196] as [CGFloat] { cabbage(x, 32, 10) }; for x in [22, 39, 106, 122] as [CGFloat] { carrot(x, 62) }
             scarecrow(72, d); for x in [26, 45, 100, 119] as [CGFloat] { leafAt(x, 85, -120, 12); leafAt(x, 85, -60, 12, Hue.moss); berry(x, 83, 5.5) }; pumpkin(164, 66, 25, d.paint)
@@ -86,7 +86,7 @@ extension Pen {
             for i in 0..<4 { let x = 72 + CGFloat(i) * 14; wood(blob([(x - 5, h - 6), (x - 5, 50 - sin(CGFloat(i) / 3 * .pi) * 10), (x, 40 - sin(CGFloat(i) / 3 * .pi) * 10), (x + 5, 50 - sin(CGFloat(i) / 3 * .pi) * 10), (x + 5, h - 6)], tension: 0.2), d.paint.light, grain: 0) }; for y in [62, 98] as [CGFloat] { wood(box(64, y, 57, 6, 2), d.paint, grain: 0) }; dot(114, 82, 3.4, Hue.brass)
             for (x, y) in [(52, 34), (60, 50), (132, 28), (138, 46), (54, 70)] as [(CGFloat, CGFloat)] { leafAt(x, y, 20, 12); rose(x, y, 6, Hue.white) }
 
-        case ("birdbath", 1): // a cup somebody made too big
+        case ("birdbath", 1): // a teacup for birds
             shape(blob([(20, 92), (25, 76), (51, 76), (56, 92)], tension: 0.25), Hue.slate.light); shape(oval(38, 92, 22, 3), Hue.slate.light, shade: 0)
             shape(oval(38, 74, 36, 7), d.paint.light, shade: 0.14); shape(oval(38, 72.5, 20, 3.4), d.paint, shade: 0, line: 0.6)
             outline(oval(70, 50, 8, 9.5), 4.4, d.paint.shade); outline(oval(70, 50, 11, 12.5), 0.9); outline(oval(70, 50, 5.4, 7), 0.8)

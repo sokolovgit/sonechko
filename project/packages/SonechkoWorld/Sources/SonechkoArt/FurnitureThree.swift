@@ -46,7 +46,7 @@ extension Pen {
             line([(w / 2, 0), (w / 2, 44)], 0.9); wood(box(12, 42, w - 24, 6, 3), wd, grain: 0); wood(oval(w / 2, 45, 8, 6), wd, grain: 0)
             for (i, x) in ([18, 40, 64, 86] as [CGFloat]).enumerated() { let y = 84 + CGFloat(i % 2) * 22, dx = x + sway * (i.isMultiple(of: 2) ? 1 : -1); line([(x, 48), (dx, y - 10)], 0.6); switch i { case 0: star(dx, y, 11, Hue.sunshine); case 1: shape(blob([(dx - 17, y + 6), (dx - 16, y - 2), (dx - 8, y - 5), (dx - 2, y - 11), (dx + 7, y - 7), (dx + 15, y - 2), (dx + 17, y + 6), (dx, y + 8)], tension: 0.95), Hue.white, shade: 0.1); case 2: moonShape(dx, y, 12); default: shape(oval(dx, y, 10, 9), fab.base); outline(oval(dx, y, 16, 4), 0.8) } }
 
-        case ("nightlight", 3): // the moon as a cradle, with somebody in it
+        case ("nightlight", 3): // the moon as a cradle, with a teddy in it
             glow(w / 2, 44, 50, Hue.sunshine, 0.75); line([(37, 0), (6, 36)], 0.6); line([(37, 0), (68, 36)], 0.6); dot(37, 1, 2.4, Hue.brass)
             for (x, y) in [(13, 86), (37, 96), (61, 84)] as [(CGFloat, CGFloat)] { line([(x, 58), (x, y - 5)], 0.6); star(x, y, 6, Hue.sunshine) }
             cloudlet(37, 44, 25); rotated(-74, 40, 46) { moved(23, 14, scale: 0.36) { toyItem(5) } }
