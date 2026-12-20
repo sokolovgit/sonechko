@@ -58,7 +58,7 @@ extension Pen {
             }
             outline(top, 0.7, tone.deep.mixed(Hue.ink, 0.4))
             if hole { moved(0, -lift) { gap(tone, r) } }
-            moved(0, -lift) { for i in 0..<[0, 3, 6][min(crumbs, 2)] { crumb(i, strong: crumbs > 1, hole: hole, r) } }
+            moved(0, -lift) { for i in 0..<[0, 2, 6][min(crumbs, 2)] { crumb(i, strong: crumbs > 1, hole: hole, r) } }
         }
     }
 
@@ -96,10 +96,11 @@ extension Pen {
         shape(oval(x + 11 * k, y - 18.5 * k, 1.9 * k, 2.4 * k), Hue.brick, shade: 0, line: 0.4)
     }
 
+    /// Right above a find they lie thick, so its shape can be seen. Beside it there are only two small ones.
     private func crumb(_ i: Int, strong: Bool, hole: Bool, _ r: (Int, CGFloat, CGFloat) -> CGFloat) {
         // Spread over the cell, around the hole if there is one.
         let spots: [(CGFloat, CGFloat)] = hole ? [(16, 20), (84, 24), (14, 80), (86, 82), (50, 12), (52, 91)] : [(26, 30), (74, 64), (42, 74), (70, 24), (20, 62), (52, 46)]
-        let x = spots[i].0 + r(70 + i, -7, 7), y = spots[i].1 + r(80 + i, -6, 6), k = (strong ? 1.15 : 0.95) * r(90 + i, 0.85, 1.15)
+        let x = spots[i].0 + r(70 + i, -7, 7), y = spots[i].1 + r(80 + i, -6, 6), k = (strong ? 1.2 : 0.72) * r(90 + i, 0.85, 1.15)
         rotated(r(100 + i, 0, 360), x, y) {
             let chip = poly([(x - 8 * k, y + 5 * k), (x - 1 * k, y - 8 * k), (x + 9 * k, y + 3 * k), (x + 2 * k, y + 8 * k)])
             shape(chip, i % 3 == 1 ? Hue.terracotta.light : Soil.crumb, shade: 0, line: 0.95)

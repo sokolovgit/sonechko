@@ -65,7 +65,7 @@ private func pixels(_ sprite: Sprite, width: CGFloat) -> (alpha: [Double], light
         }
     }
 
-    /// Where a find is has to be clear at a glance, also for somebody who sees no colours. So it's told by brightness.
+    /// Where a find is has to be clear at a glance, also for somebody who sees no colours. So it's told by brightness, and the earth right above it is the brightest.
     @Test func crumbsStandOutFromEveryEarth() {
         for layers in 1...5 {
             for variant in [0, 7, 13] {
@@ -73,8 +73,8 @@ private func pixels(_ sprite: Sprite, width: CGFloat) -> (alpha: [Double], light
                     let earth = pixels(.wall(.earth(layers, variant: variant, crumbs: 0, hole: false)), width: 62).light, shown = pixels(.wall(.earth(layers, variant: variant, crumbs: crumbs, hole: false)), width: 62).light
                     return zip(earth, shown).count { $1 - $0 > 0.12 }
                 }
-                #expect(bright(1) > 25, "\(layers) layers, drawing \(variant): \(bright(1))")
-                #expect(bright(2) > bright(1), "more of them right above a find")
+                #expect(bright(1) > 3, "\(layers) layers, drawing \(variant): \(bright(1))")
+                #expect(bright(2) > bright(1) * 4, "the shape of a find shows: \(bright(2)) against \(bright(1))")
             }
         }
     }
