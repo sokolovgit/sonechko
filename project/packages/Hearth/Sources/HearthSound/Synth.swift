@@ -90,12 +90,13 @@ public enum Synth {
     // MARK: Blown and bowed
 
     /// One cycle of a steady tone, read by several copies that are slightly out of tune with each other.
-    /// `sway` is the vibrato in semitones; it arrives late, the way a player does it.
-    static func hum(_ f: Double, _ seconds: Double, harmonics: [Double], cents: [Double], sway: Double = 0, swayRate: Double = 5) -> [Float] {
+    /// `sway` is the vibrato in semitones; it arrives late, the way a player does it. Whatever lies below `floor` hertz gives way to the overtones.
+    static func hum(_ f: Double, _ seconds: Double, harmonics: [Double], cents: [Double], sway: Double = 0, swayRate: Double = 5, floor: Double = 0) -> [Float] {
         let size = 2048, n = Int(seconds * rate), kept = harmonics.prefix(max(1, Int(9000 / f)))
         var cycle = [Float](repeating: 0, count: size + 1)
         for (k, a) in kept.enumerated() {
-            for i in 0...size { cycle[i] += Float(a * sin(2 * .pi * Double((k + 1) * i) / Double(size))) }
+            let here = pow(f * Double(k + 1), 4), loud = a * here / (here + pow(floor, 4))
+            for i in 0...size { cycle[i] += Float(loud * sin(2 * .pi * Double((k + 1) * i) / Double(size))) }
         }
         var out = [Float](repeating: 0, count: n)
         for (copy, c) in cents.enumerated() {

@@ -30,13 +30,22 @@ public final class Mix {
         }
     }
 
-    /// Applies the reverb, brings the whole thing to a loudness, rounds off what's still too high and fades both ends.
-    /// `evenness` from 0 to 1 pulls quiet and loud stretches towards each other; what's meant to be silent is listed in `rests`.
-    public func finish(loudness: Double = -20, ceiling: Float = 0.66, evenness: Double = 0, rests: [Range<Double>] = [], fadeIn: Double = 0.4, fadeOut: Double = 4) {
+    /// Adds the room. `light` is how many decibels the top gets. The boxy middle gives some up for it, because a phone's small speaker
+    /// swallows the one and crowds the other.
+    public func settle(light: Double = 0) {
         Self.reverb(&wetLeft, spread: 0, into: &left)
         Self.reverb(&wetRight, spread: 23, into: &right)
         wetLeft = []
         wetRight = []
+        guard light > 0 else { return }
+        Self.brighten(&left, by: light)
+        Self.brighten(&right, by: light)
+    }
+
+    /// Settles it, brings the whole thing to a loudness, rounds off what's still too high and fades both ends.
+    /// `evenness` from 0 to 1 pulls quiet and loud stretches towards each other; what's meant to be silent is listed in `rests`.
+    public func finish(loudness: Double = -20, ceiling: Float = 0.66, light: Double = 0, evenness: Double = 0, rests: [Range<Double>] = [], fadeIn: Double = 0.4, fadeOut: Double = 4) {
+        settle(light: light)
         if evenness > 0 { rideTheFader(evenness, rests) }
         let gain = Float(pow(10, (loudness - Loudness(left, right).whole) / 20)), knee = ceiling * 0.7
         let inSamples = Float(max(1, fadeIn * rate)), outSamples = Float(max(1, fadeOut * rate)), n = left.count
@@ -49,6 +58,11 @@ public final class Mix {
             left[i] = rounded(left[i] * gain) * fade
             right[i] = rounded(right[i] * gain) * fade
         }
+    }
+
+    private static func brighten(_ x: inout [Float], by light: Double) {
+        var middle = Filter.bell(260, -0.6 * light), top = Filter.top(2000, light)
+        for i in x.indices { x[i] = Float(top(middle(Double(x[i])))) }
     }
 
     /// A hand on the fader, so slow that nobody hears it move.

@@ -10,16 +10,17 @@ public enum Instrument: String, Sendable, CaseIterable {
     /// Makes everyone equally loud, so that the same gain means the same for all.
     private var level: Float {
         switch self {
-        case .felt, .musicBox, .bass: 0.79
-        case .lowFelt: 0.81
+        case .felt: 0.57
+        case .lowFelt: 0.59
+        case .musicBox, .bass: 0.79
         case .string: 0.33
         case .bandura: 0.21
         case .kalimba: 0.56
-        case .mutedBox: 0.68
+        case .mutedBox: 0.5
         case .reed: 0.54
         case .whistle: 0.47
-        case .pad: 0.174
-        case .strings: 0.132
+        case .pad: 0.166
+        case .strings: 0.148
         case .shaker: 0.73
         case .bird: 0.4
         }
@@ -27,31 +28,34 @@ public enum Instrument: String, Sendable, CaseIterable {
 
     private func sound(_ f: Double, _ hold: Double, _ seed: UInt64) -> [Float] {
         switch self {
-        case .felt: Self.piano(f, hold, colour: [1, 0.5, 0.27, 0.13, 0.07, 0.03], softness: 0.006, wood: 0.5, seed)
+        case .felt: Self.piano(f, hold, colour: [1, 0.5, 0.3, 0.17, 0.1, 0.05, 0.03], softness: 0.006, wood: 0.5, seed)
         case .lowFelt: Self.piano(f, hold, colour: [1, 0.42, 0.18, 0.08, 0.03], softness: 0.011, wood: 0.8, seed)
         case .string: Self.nylon(f, hold, seed)
         case .bandura: Self.bandura(f, hold, seed)
         case .kalimba: Synth.ring([.init(f, 1, 2.6), .init(f * 2.76, 0.32, 16), .init(f * 5.4, 0.12, 38)], min(3.2, hold + 2))
         case .musicBox: Synth.ring([.init(f, 0.6, 2.2), .init(f * 2.01, 0.3, 3.5), .init(f * 3.98, 0.15, 7)], 2.6, attack: 0.003)
-        case .mutedBox: Synth.ring([.init(f, 0.7, 2.9), .init(f * 1.0015, 0.2, 2.4), .init(f * 2.01, 0.13, 6), .init(f * 5.2, 0.05, 30)], 2.2, attack: 0.004)
+        case .mutedBox: Synth.ring([.init(f, 0.7, 1.7), .init(f * 1.0003, 0.2, 1.1), .init(f * 2.01, 0.13, 4.5), .init(f * 5.2, 0.05, 24)], 3.2, attack: 0.004)
         case .reed: Self.reed(f, hold, seed)
         case .whistle: Self.whistle(f, hold, seed)
         // Short notes speak sooner, or they'd never be heard.
-        case .pad: Self.shaped(Synth.hum(f, hold + 1.6, harmonics: [1, 0.42, 0.2, 0.08], cents: [0, 6.9, -6.1]), hold, attack: min(1.3, hold * 0.4), release: 2.4, breath: 0.12, 0.23)
-        case .strings: Self.shaped(Synth.hum(f, hold + 1, harmonics: [1, 0.55, 0.36, 0.2, 0.13, 0.07, 0.04], cents: [-5, 0, 6], sway: 0.07, swayRate: 5.1), hold, attack: min(0.5, hold * 0.25), release: 4, breath: 0.08, 0.31)
+        case .pad: Self.shaped(Synth.hum(f, hold + 3.5, harmonics: [1, 0.3, 0.13, 0.07, 0.045, 0.03, 0.02], cents: [0, 4.5, -4], floor: 180), hold, attack: min(1.3, hold * 0.4), release: 1.25, breath: 0.12, 0.23)
+        case .strings: Self.shaped(Synth.hum(f, hold + 2, harmonics: [1, 0.42, 0.24, 0.15, 0.1, 0.06, 0.04], cents: [-4, 0, 4.5], sway: 0.05, swayRate: 5.1, floor: 180), hold, attack: min(0.5, hold * 0.25), release: 2.6, breath: 0.08, 0.31)
         case .bass: Self.bass(f, hold)
         case .shaker: Self.shaker(seed)
         case .bird: Self.bird(seed)
         }
     }
 
-    /// A felt-covered piano: soft hammers, quickly fading overtones, two strings to a note.
+    /// Keeps sounding for as long as it's held, so a note that the next chord shares needn't start again.
+    public var isSteady: Bool { [.pad, .strings, .reed].contains(self) }
+
+    /// A felt-covered piano: soft hammers, quickly fading overtones, and two strings to a note, of which the second sings on.
     private static func piano(_ f: Double, _ hold: Double, colour: [Double], softness: Double, wood: Double, _ seed: UInt64) -> [Float] {
         let fading = f / 400 + 0.55
         var partials: [Synth.Partial] = []
         for (k, a) in colour.enumerated() {
-            let h = Double(k + 1), high = f * h * (1 + 0.0004 * h * h), decay = (0.9 + 0.9 * h) * fading
-            partials += [.init(high, a * 0.42, decay), .init(high * 1.0011, a * 0.25, decay)]
+            let h = Double(k + 1), high = f * h * (1 + 0.0004 * h * h), decay = (0.4 + 0.7 * h) * fading
+            partials += [.init(high, a * 0.42, decay), .init(high * 1.0004, a * 0.25, decay * 0.45)]
         }
         var out = Synth.ring(partials, hold + 1.8, attack: softness), noise = Noise(seed)
         for i in 0..<min(out.count, 5000) { out[i] += Float(noise.soft(0.08) * exp(-70 * Double(i) / Synth.rate) * wood) }
