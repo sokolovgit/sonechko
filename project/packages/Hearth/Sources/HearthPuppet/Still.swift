@@ -39,7 +39,8 @@ public final class Camera {
         guard let film, let buffer = queue.makeCommandBuffer() else { return nil }
         if renderer.scene !== scene { renderer.scene = scene }
         let start = Self.worked
-        renderer.update(atTime: time)
+        // A scene that starts at 0 counts as one that hasn't started, and its actions never run.
+        renderer.update(atTime: time + 1)
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = film
         pass.colorAttachments[0].loadAction = .clear

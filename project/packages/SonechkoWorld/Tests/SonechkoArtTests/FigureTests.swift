@@ -2,6 +2,7 @@ import Foundation
 import HearthFigure
 import HearthPuppet
 import SonechkoArt
+import SpriteKit
 import Testing
 import simd
 
@@ -150,5 +151,34 @@ private func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool)
                 #expect(moment.whole && moment.quads > 300 && moment.quads < 2200, "\(build) \(act): \(moment.quads)")
             }
         }
+    }
+}
+
+@MainActor @Suite struct NodeTests {
+    private let camera = Camera(), scene = SKScene(size: CGSize(width: 120, height: 140)), node = FigureNode(CatLife(CatLook()))
+
+    init() { scene.addChild(node) }
+
+    private func roll(from start: Double, frames: Int, rate: Double = 60) throws {
+        let camera = try #require(camera)
+        for i in 0..<frames { _ = camera.expose(scene, at: start + Double(i) / rate, width: 120, height: 140) }
+    }
+
+    @Test func fadesAsOnePictureAndComesBackWithoutAVeil() throws {
+        try roll(from: 0, frames: 3)
+        node.fade(to: 0.4, duration: 0.1)
+        try roll(from: 0.1, frames: 15)
+        let veil = try #require(node.sprite.parent as? SKEffectNode)
+        #expect(abs(veil.alpha - 0.4) < 0.01)
+        node.fade(to: 1, duration: 0.1)
+        try roll(from: 0.5, frames: 15)
+        #expect(node.sprite.parent === node && veil.parent == nil)
+    }
+
+    @Test(arguments: [60.0, 120]) func movesSixtyTimesASecondOnEveryScreen(rate: Double) throws {
+        var moves = 0
+        node.wakeUp { _ in moves += 1 }
+        try roll(from: 0, frames: Int(rate) * 2, rate: rate)
+        #expect((116...121).contains(moves), "\(moves) moves in two seconds")
     }
 }
