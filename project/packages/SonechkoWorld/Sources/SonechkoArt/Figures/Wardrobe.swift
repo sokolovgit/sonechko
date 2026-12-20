@@ -7,6 +7,8 @@ import HearthPuppet
 /// The colours a garment is made in, and the unrolled cloth it's drawn on.
 public struct Unrolled: Sendable {
     public let tone: Tone
+    /// The colour of the print. Plain cloth has none, so there it's a deeper shade.
+    public let second: Tone
     /// Once round the body, in figure units.
     public let around: CGFloat
     public let height: CGFloat
@@ -21,6 +23,8 @@ public struct Unrolled: Sendable {
     }
     /// How far down a height above the floor lies on the cloth.
     public func row(_ y: Float) -> CGFloat { CGFloat(profile.row(y)) * height }
+    /// Degrees from the front, and a height above the floor.
+    public func spot(_ degrees: Float, _ y: Float) -> (CGFloat, CGFloat) { (CGFloat(degrees) / 360 * around, row(y)) }
 
     /// Covers a part of it with the cloth the garment is made of.
     public func cover(_ path: CGPath, _ pen: Pen) {
@@ -28,11 +32,22 @@ public struct Unrolled: Sendable {
         guard fabric != nil else { return }
         pen.clipped(path) { weave(pen) }
     }
+    /// And all of it.
+    func cover(_ pen: Pen) {
+        pen.c.setFillColor(tone.cg)
+        pen.c.fill(CGRect(x: -around / 2, y: -1, width: around, height: height + 2))
+        weave(pen)
+    }
     /// The pattern all over.
     func weave(_ pen: Pen) {
-        guard let fabric, fabric.pattern != .plain else { return }
+        guard let fabric else { return }
         pen.weave(CGRect(x: -around / 2, y: 0, width: around, height: height), fabric, scale: 0.62)
     }
+}
+
+extension Tone {
+    /// No cloth at all. What's worn under it can be seen.
+    static let sheer = Tone(0xFFFBF1, 0)
 }
 
 /// One piece of clothing. It's only data: a row of half widths, one unrolled drawing, and sleeves or legs.
@@ -40,6 +55,7 @@ public struct Unrolled: Sendable {
 public struct Garment: Sendable {
     /// What can be worn together. Higher ones go over lower ones.
     public enum Slot: Int, Sendable, CaseIterable { case bottom, shoes, top, dress, coat, hat, glasses, accessory }
+    public typealias Drawing = @Sendable (Pen, Unrolled) -> Void
 
     /// The part round the body.
     public struct Body: Sendable {
@@ -52,27 +68,50 @@ public struct Garment: Sendable {
         /// The cloth under the drawing. Nothing means the colour the player chose, or a lighter one for trims.
         public var base: Tone?
         public var pen: Float = 1.9
+        /// Where it ends, if that isn't the same all round: degrees, beginning at the back with -180, and the height there.
+        public var edge: [V2] = []
+        /// Lies on whatever is worn under it, and the widths count from there.
+        public var hugs = false
+        /// Whether it ends with a line. Not where it goes on into the legs, or where the drawing has a hem of its own.
+        public var hem = true
+        public var rows = 10
         /// Draws on the unrolled cloth: x is 0 in front and runs round to the back on both sides, y is 0 at the shoulder.
-        public var draw: @Sendable (Pen, Unrolled) -> Void = { _, _ in }
+        public var draw: Drawing = { _, _ in }
     }
     /// Along a limb, with half its width at the start and at the end, and how far it reaches: 1 is the wrist or the ankle.
     public struct Tube: Sendable {
         public var wide: V2, reach: Float = 1
         public var tone: Tone?
-        public var draw: (@Sendable (Pen, Unrolled) -> Void)?
+        /// Half its width in between, if it's puffed.
+        public var middle: Float?
+        /// How often it's quilted on its way.
+        public var waves = 0
+        /// How loosely its end swings.
+        public var sway: Float = 0
+        public var draw: Drawing?
     }
 
     /// Something hollow on the head: a hat, a hood. Like hair, it has half widths by height from the middle of the head, and a border.
-    /// Hair ends 34 above and to the side of the middle, so it has to be a little wider than that.
+    /// It presses down the hair under it.
     public struct Shell: Sendable {
         public var mass: [V2]
         public var depth: Float = 0.96, back: Float = 1.5
         /// Once round from the back: degrees, height, and how tightly it lies on the head. It covers everything above.
         public var edge: [V3]
         public var tone: Tone?
-        public var draw: @Sendable (Pen, Unrolled) -> Void = { _, _ in }
+        /// How far it's pulled down in front, and over our right ear, in degrees.
+        public var tilt = V2.zero
+        public var draw: Drawing = { _, _ in }
         /// A ball on top: how high its middle is, and how big.
         public var bobble: V2?
+        public var brim: Body?
+    }
+
+    /// A flower on the hair: degrees round the head from the front, height from its middle, and size.
+    public struct Bloom: Sendable {
+        public var round: Float, up: Float, size: Float
+        public var tone: Tone, heart: Tone = Hue.honey
+        public var petals = 5
     }
 
     public var name: String
@@ -85,11 +124,28 @@ public struct Garment: Sendable {
     public var sleeve: Tube?
     public var leg: Tube?
     public var shoe: Tone?
+    /// The rest of a boot or a sock, up from the ankle: 1 is the knee.
+    public var shaft: Tube?
+    /// Drawn on the unrolled shoe. The toe is in the middle and the sole at the bottom.
+    public var toe: Drawing?
+    /// How tall the ears are that stick up from every shoe.
+    public var ears: Float = 0
+    /// The colour of the hands, for mittens. A string round the neck holds them together.
+    public var hand: Tone?
     public var shell: Shell?
+    /// In the colours of the cloth: what it's dyed in, and the print.
+    public var blooms: (@Sendable (Tone, Tone) -> [Bloom])?
     /// Parts that hang from the body and swing. Heights are from the floor.
     public var ends: [Strand] = []
+    /// The same from the head. Heights are from its middle.
+    public var ribbons: [Strand] = []
+    /// It lies over the arms, too, down to this height.
+    public var drapes: Float?
 
-    public init(_ name: String, _ slot: Slot, body: Body? = nil, trims: [Body] = [], sleeve: Tube? = nil, leg: Tube? = nil, shoe: Tone? = nil, shell: Shell? = nil, ends: [Strand] = []) {
+    public init(
+        _ name: String, _ slot: Slot, body: Body? = nil, trims: [Body] = [], sleeve: Tube? = nil, leg: Tube? = nil, shoe: Tone? = nil, shaft: Tube? = nil, toe: Drawing? = nil, ears: Float = 0,
+        hand: Tone? = nil, shell: Shell? = nil, blooms: (@Sendable (Tone, Tone) -> [Bloom])? = nil, ends: [Strand] = [], ribbons: [Strand] = [], drapes: Float? = nil
+    ) {
         self.name = name
         self.slot = slot
         self.body = body
@@ -97,8 +153,15 @@ public struct Garment: Sendable {
         self.sleeve = sleeve
         self.leg = leg
         self.shoe = shoe
+        self.shaft = shaft
+        self.toe = toe
+        self.ears = ears
+        self.hand = hand
         self.shell = shell
+        self.blooms = blooms
         self.ends = ends
+        self.ribbons = ribbons
+        self.drapes = drapes
     }
 }
 

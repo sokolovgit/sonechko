@@ -18,13 +18,14 @@ struct PersonMoment {
 /// The body is 0 in the painter's order and the head 50. Everything else finds its place between them.
 struct PersonDrawing {
     private enum Part {
-        static let body = 0, trim = 10, leg = 20, shoe = 24, sleeve = 30, fist = 40, head = 50, ear = 51, earring = 53, hairBack = 55, hair = 56, knot = 60, strand = 80, hat = 100
+        static let body = 0, inside = 10, leg = 20, shaft = 22, shoe = 24, mitten = 26, sleeve = 30, fist = 40, bareArm = 42, bareLeg = 46, bareFoot = 48, torso = 78
+        static let head = 50, ear = 51, earring = 53, hairBack = 55, hair = 56, knot = 60, cloth = 100, trim = 100, upperArm = 180, string = 190, hat = 200, bloom = 250, strand = 300
     }
     private static let top: Float = 50
-    static func isCloth(_ id: Int) -> Bool { id < Part.fist || id >= Part.strand }
-    static func isLeg(_ id: Int) -> Bool { id == Part.leg || id == Part.leg + 1 }
+    static func isCloth(_ id: Int) -> Bool { id < Part.fist || id >= Part.cloth }
     private static let fist = Profile([V2(0, 5.2), V2(4.4, 3), V2(5.3, -0.4), V2(4, -3.8), V2(0, -5.1)], rows: 7, depth: 0.95)
-    private static let shoe = Profile([V2(0, 5.2), V2(5.6, 3.6), V2(8.1, -0.6), V2(6, -4.1), V2(0, -5.2)], rows: 7, depth: 1.28)
+    static let mitten = Profile([V2(0, 6.2), V2(5, 3.6), V2(6.3, -0.8), V2(4.7, -4.8), V2(0, -6)], rows: 7, depth: 0.95)
+    static let shoe = Profile([V2(0, 5.2), V2(5.6, 3.6), V2(8.1, -0.6), V2(6, -4.1), V2(0, -5.2)], rows: 7, depth: 1.28)
     private static let lobe = Profile([V2(0, 6), V2(4, 3.6), V2(5, 0), V2(4, -3.6), V2(0, -6)], rows: 6, depth: 0.9)
     private static let ball = Profile([V2(0, 0.92), V2(0.72, 0.64), V2(1, 0), V2(0.72, -0.64), V2(0, -0.92)], rows: 9)
 
@@ -37,7 +38,7 @@ struct PersonDrawing {
         func seen(_ rings: [Ring]) -> Volume { Volume(rings.map { Ring(view * $0.at, side: view * $0.side, front: view * $0.front) }) }
         (self.figure, paper, self.pose, self.bones, self.moment, self.view) = (figure, figure.papers, pose, bones, moment, view)
         big = figure.stature.head
-        mass = Self.crown(figure.hair, figure, pose, bones, lag: moment.hair, loose: 1)
+        mass = Self.crown(figure.hair.mass, figure, pose, bones, lag: moment.hair, loose: 1)
         skull = PersonFigure.skull.rings(bones.head, scale: big)
         face = seen(skull)
         mane = seen(mass)
@@ -47,6 +48,7 @@ struct PersonDrawing {
         head()
         hair()
         hats()
+        flowers()
         strands()
         for var s in moment.held {
             s.order += place(s.rings[s.rings.count / 2].at, 3)
@@ -56,16 +58,16 @@ struct PersonDrawing {
 
     private mutating func add(_ solid: Solid, shade: Float, pen: Float = 1.9) {
         var s = solid
-        s.shade = .init(paper.shade, depth: shade)
+        if shade > 0 { s.shade = .init(paper.shade, depth: shade) }
         // Small people are drawn with the same pen as big ones.
-        s.ink = .init(paper.ink, width: pen / figure.stature.size, seed: s.id)
+        if pen > 0 { s.ink = .init(paper.ink, width: pen / figure.stature.size, seed: s.id) }
         solids.append(s)
     }
 
     /// Where something of this size at this point comes in the painter's order.
     private func place(_ at: V3, _ size: Float) -> Float {
         let c = view * at, body = trunk.compactMap { $0.front(c.xy) }.max() ?? (view * bones.chest(0, 45, 0)).z, d = c.z + size - body
-        guard let front = face.front(c.xy) ?? mane.front(c.xy), c.z + size > front + 2 else { return min(40, max(-40, d + (d > 0 ? 4 : 0))) }
+        guard let front = face.front(c.xy) ?? mane.front(c.xy), c.z + size > front + 2 else { return min(40, max(-40, d + (d > 0 ? figure.front : 0))) }
         return Self.top + 12 + min(20, c.z + size - front)
     }
 
@@ -83,63 +85,152 @@ struct PersonDrawing {
     }
 
     private mutating func clothes(_ seen: ([Ring]) -> Volume) {
-        func round(_ id: Int, _ rings: [Ring], _ order: Float, _ plain: Int, _ cloth: Int) -> Solid {
-            var s = Solid(id, .tube, rings, order: order, fill: plain)
+        if let shoulders = figure.shoulders {
+            let rings = barrel(shoulders, sway: 0)
+            var s = Solid(Part.torso, .tube, rings, order: -1, fill: paper.skin)
             s.ends = .zero
-            s.wrap = cloth
-            return s
+            add(s, shade: 5)
+            trunk.append(seen(rings))
         }
         for (layer, d) in figure.dressed.enumerated() {
-            if let body = d.garment.body, let profile = d.profile {
-                let rings = barrel(profile, sway: body.sway)
-                add(round(Part.body + layer, rings, Float(layer), d.plain, d.cloth), shade: body.shade, pen: body.pen)
-                trunk.append(seen(rings))
-            }
-            for (i, (trim, part)) in zip(d.trims, d.garment.trims).enumerated() {
-                add(round(Part.trim + layer * 3 + i, barrel(trim.profile, sway: part.sway), Float(layer) + 0.7, trim.cloth, trim.cloth), shade: part.shade, pen: part.pen)
+            if let body = d.body { trunk.append(seen(round(Part.body + layer, body, d.order, open: body.cut.hugs || body.cut.base == .sheer || body.cut.widths[0].y < 62, lining: d.lining))) }
+            for (i, trim) in d.trims.enumerated() { _ = round(Part.trim + layer * 8 + i, trim, d.order + 0.2 + Float(i) * 0.1, open: true, lining: d.lining) }
+        }
+    }
+
+    private mutating func round(_ id: Int, _ part: PersonFigure.Wrap, _ order: Float, open: Bool, lining: Int) -> [Ring] {
+        let rings = barrel(part.profile, sway: part.cut.sway)
+        var s = Solid(id, .tube, rings, order: order, fill: part.paper.plain)
+        (s.ends, s.wrap, s.open) = (.zero, part.paper.wrap, open || !part.edge.isEmpty)
+        if !part.cut.hem { s.grows = .last }
+        if !part.edge.isEmpty {
+            s.cut = Cut(part.edge, half: .near)
+            if part.cut.base != .sheer {
+                var far = Solid(id < Part.inside ? Part.inside + id : id + 4, .tube, rings, order: -42, fill: lining)
+                (far.ends, far.cut) = (.zero, Cut(part.edge, half: .far))
+                add(far, shade: 0, pen: part.cut.pen)
             }
         }
+        add(s, shade: part.cut.shade, pen: part.cut.pen)
+        return rings
+    }
+
+    /// The part of a limb that's covered, from its root down to `reach`.
+    private static func covered(_ a: V3, _ b: V3, _ c: V3, _ reach: Float) -> [V3] {
+        let upper = simd_distance(a, b), all = upper + simd_distance(b, c), long = reach * all
+        if reach >= 1 { return [a, b, c] }
+        return long > upper * 1.2 ? [a, b, mix(b, c, (long - upper) / (all - upper))] : [a, mix(a, b, min(1, long / upper) / 2), mix(a, b, min(1, long / upper))]
+    }
+
+    private static func tube(_ id: Int, _ line: [V3], _ t: Garment.Tube, _ paper: PersonFigure.Paper, side: V3, order: Float) -> Solid {
+        let sizes = [t.wide.x, t.middle ?? (t.wide.x + t.wide.y) / 2, t.wide.y].map { V2($0, $0) }
+        var rings = [Ring].along(line, sizes, cuts: t.waves > 0 ? t.waves * 2 : 3, side: side)
+        for k in rings.indices where t.waves > 0 {
+            let swell = 0.9 + 0.16 * abs(sin(Float(k) / Float(rings.count - 1) * .pi * Float(t.waves)))
+            rings[k].side *= swell
+            rings[k].front *= swell
+        }
+        var s = Solid(id, .tube, rings, order: order, fill: paper.plain)
+        s.wrap = paper.wrap
+        return s
     }
 
     /// Legs and shoes, always under the hem.
     private mutating func legs() {
-        let legs = figure.dressed.last { $0.garment.leg != nil }, shoes = figure.dressed.last { $0.garment.shoe != nil }, root = bones.root, wide = legs?.garment.leg?.wide ?? V2(6.2, 5.6)
+        let legs = figure.dressed.last { $0.garment.leg != nil }, feet = figure.dressed.last { $0.garment.shoe != nil }, root = bones.root, cloth = legs?.garment.leg
+        // Wide legs fall over the shoes.
+        let wide = (cloth?.wide.y ?? 0) > 8.5 && (cloth?.reach ?? 0) > 0.9
         for (i, s) in [(0, -1), (1, 1)] as [(Int, Float)] {
             let hip = bones.hips(V3(s * 9, 26, 0)), ankle = moment.feet[i] + root.axes * V3(0, 6, -1)
             let knee = reach(from: hip, to: ankle, 10.5, 10.5, hint: root.axes * V3(s * 0.25, 0, 1), stretch: 1.5)
-            let order = -20 + (view * ((hip + ankle) / 2 - root(0, 10, 0))).z * 0.5, sizes = [wide.x, (wide.x + wide.y) / 2, wide.y].map { V2($0, $0) }
-            var leg = Solid(Part.leg + i, .tube, .along([hip, knee.middle, knee.end], sizes, cuts: 3, side: root.axes.columns.0), order: order, fill: legs?.leg ?? paper.skin)
-            leg.wrap = legs?.legWrap
-            add(leg, shade: 3.4, pen: 1.75)
-            guard let shoes else { continue }
+            let order = -20 + (view * ((hip + ankle) / 2 - root(0, 10, 0))).z * 0.5, aside = -root.axes.columns.0
+            if (cloth?.reach ?? 0) < 1 {
+                add(Solid(Part.bareLeg + i, .tube, .along([hip, knee.middle, knee.end], [6.2, 5.9, 5.6].map { V2($0, $0) }, cuts: 3, side: aside), order: order - 0.7, fill: paper.skin), shade: 3.4, pen: 1.75)
+            }
+            if let legs, let cloth {
+                var line = Self.covered(hip, knee.middle, knee.end, cloth.reach)
+                let swing = V3(moment.hem.x, 0, moment.hem.y) * cloth.sway
+                line[1] += swing * 0.4
+                line[2] += swing
+                var leg = Self.tube(Part.leg + i, line, cloth, legs.leg, side: aside, order: order)
+                if cloth.reach < 1 || wide { leg.ends = V2(1, 0) }
+                add(leg, shade: 3.4, pen: 1.75)
+            }
             let sole = Frame(moment.feet[i] + root.axes * V3(s, 3.2, 2.4), axes: root.axes).turned(s * 14, nod: moment.toes[i])
-            add(Solid(Part.shoe + i, .egg, Self.shoe.rings(sole), order: order + 1, fill: shoes.shoe), shade: 1.4, pen: 1.75)
+            guard let feet else {
+                add(Solid(Part.bareFoot + i, .egg, Self.shoe.rings(sole, scale: 0.84), order: order - 1.4, fill: paper.skin), shade: 1.4, pen: 1.75)
+                continue
+            }
+            var shoe = Solid(Part.shoe + i, .egg, Self.shoe.rings(sole), order: order + (wide ? -1.4 : 1), fill: feet.shoe.plain)
+            shoe.wrap = feet.shoe.wrap
+            if feet.garment.ears > 0 { shoe.tufts = [-1, 1].map { Tuft(sole.axes * simd_normalize(V3($0 * 0.42, 1, 0.1)), height: feet.garment.ears, spread: 15, along: sole.axes.columns.2, stretch: 2.2) } }
+            add(shoe, shade: 1.4, pen: 1.75)
+            guard let shaft = feet.garment.shaft else { continue }
+            // From the ankle up, drawn from the top down.
+            var boot = Self.tube(Part.shaft + i, Array(Self.covered(knee.end - root.axes * V3(0, 1.5, 0), knee.middle, hip, shaft.reach * 0.5).reversed()), shaft, feet.shaft, side: aside, order: order + (wide ? -0.7 : 1.7))
+            (boot.ends, boot.grows, boot.open) = (V2(0, 0.6), .last, feet.shaft.wrap != nil)
+            add(boot, shade: 2.6, pen: 1.75)
         }
     }
 
     /// The hand, and then the sleeve over the wrist.
     private mutating func arms() {
-        let chest = bones.chest
+        let chest = bones.chest, sleeves = figure.dressed.filter { $0.arm != nil }, mitten = figure.dressed.last { $0.garment.hand != nil }, cape = figure.dressed.last { $0.garment.drapes != nil }
         for (i, s) in [(0, -1), (1, 1)] as [(Int, Float)] {
-            let shoulder = chest(V3(s * 16.5, 55 + pose.shrug, 0)), tuck = i == 0 ? pose.tuckLeft : pose.tuckRight
+            let shoulder = chest(V3(s * 16.5, 55 + pose.shrug, 0)), tuck = i == 0 ? pose.tuckLeft : pose.tuckRight, hand = chest.local(moment.hands[i])
             // Elbows point back, and to the side when the hands are busy in front.
-            let busy = ramp(chest.local(moment.hands[i]).z, 8, 18) * (1 - tuck * 0.5), elbow = mix(V3(s * 0.6, -0.2, -0.75), V3(s, -0.5, 0), busy) + V3(-s * 0.3, -0.6, 0) * tuck
+            let busy = ramp(hand.z, 8, 18) * (1 - tuck * 0.5), elbow = mix(V3(s * 0.6, -0.2, -0.75), V3(s, -0.5, 0), busy) + V3(-s * 0.3, -0.6, 0) * tuck
             let arm = reach(from: shoulder, to: moment.hands[i], 12.5, 10.5, hint: chest.axes * simd_normalize(elbow), stretch: 1.75)
             // A raised arm is in front of the head as soon as any part of it is, or hair would be caught in it.
             let size = 4 + 4 * ramp(arm.end.y - shoulder.y, -8, 8)
             let points = [mix(shoulder, arm.middle, 0.6), arm.middle, mix(arm.middle, arm.end, 0.35), mix(arm.middle, arm.end, 0.7), arm.end]
-            let nearest = points.map { max(place($0, size), place($0 + V3(0, 5, 0), size)) }.max()!, order = nearest > Self.top ? nearest : place((arm.middle + arm.end) / 2, 4)
-            for (layer, d) in figure.dressed.filter({ $0.garment.sleeve != nil }).enumerated() {
-                let sleeve = d.garment.sleeve!, wrist = mix(arm.end, arm.middle, 1.2 - 0.82 * sleeve.reach), sizes = [sleeve.wide.x, (sleeve.wide.x + sleeve.wide.y) / 2, sleeve.wide.y].map { V2($0, $0) }
-                var tube = Solid(Part.sleeve + i * 4 + layer, .tube, .along([shoulder, arm.middle, wrist], sizes, cuts: 3, side: chest.axes.columns.2), order: order + Float(layer) * 0.8, fill: d.sleeve)
-                tube.wrap = d.sleeveWrap
-                tube.ends = V2(1, 0.45)
-                add(tube, shade: 3.2, pen: 1.75)
+            let nearest = points.map { max(place($0, size), place($0 + V3(0, 5, 0), size)) }.max()!, side = chest.axes.columns.2 * s
+            var order = nearest > Self.top ? nearest : place((arm.middle + arm.end) / 2, 4), hidden = false
+            let wrist = mix(arm.end, arm.middle, 0.38)
+
+            func draw(_ sleeve: Int, _ bare: Int, _ order: Float, end: V3, _ line: (Float) -> [V3]) {
+                if !sleeves.contains(where: { $0.arm!.reach > 0.95 }) {
+                    var skin = Solid(bare + i, .tube, .along(line(1), [4.7, 4.5, 4].map { V2($0, $0) }, cuts: 3, side: side), order: order - 0.8, fill: paper.skin)
+                    skin.rings.append(Ring(end, side: skin.rings.last!.side, front: skin.rings.last!.front))
+                    (skin.ends, skin.grows) = (V2(1, 0.3), .last)
+                    add(skin, shade: 2.8, pen: 1.75)
+                }
+                for (layer, d) in sleeves.enumerated() where line(d.arm!.reach).count > 1 {
+                    var tube = Self.tube(sleeve + i * 4 + layer, line(d.arm!.reach), d.arm!, d.sleeve, side: side, order: order + Float(layer) * 0.8)
+                    tube.ends = V2(1, d.arm!.reach < 1 ? 0 : 0.45)
+                    add(tube, shade: 3.2, pen: 1.75)
+                }
             }
+            if let cape, let low = cape.garment.drapes {
+                // Under a cape the arm hangs where nobody sees it, and a hand that does something comes out of the slit.
+                let under = cape.order - 2.2
+                hidden = hand.y < low + 1.5
+                if hidden { order = under } else {
+                    draw(Part.upperArm, Part.bareArm + 2, under, end: arm.middle) { Self.covered(shoulder, arm.middle, arm.end, min($0, 0.52)) }
+                    draw(Part.sleeve, Part.bareArm, order, end: mix(arm.end, arm.middle, 0.1)) { $0 < 0.6 ? [] : [arm.middle, mix(arm.middle, wrist, 0.5), wrist] }
+                }
+            }
+            if cape == nil || hidden { draw(Part.sleeve, Part.bareArm, order, end: mix(arm.end, arm.middle, 0.1)) { Self.covered(shoulder, arm.middle, wrist, $0) } }
             // Pointing at us, the hand comes before the sleeve.
-            let towardsUs = (view * simd_normalize(arm.end - arm.middle)).z > 0.55
-            add(Solid(Part.fist + i, .egg, Self.fist.rings(Frame(arm.end, axes: chest.axes)), order: towardsUs ? max(order, place(arm.end, 5) - 1) + 2 : order - 0.8, fill: paper.skin), shade: 1.2, pen: 1.65)
+            let towardsUs = !hidden && (view * simd_normalize(arm.end - arm.middle)).z > 0.55, palm = Frame(arm.end, axes: chest.axes), above = towardsUs ? max(order, place(arm.end, 5) - 1) + 2 : order - 1.6
+            guard let mitten else {
+                add(Solid(Part.fist + i, .egg, Self.fist.rings(palm), order: above, fill: paper.skin), shade: 1.2, pen: 1.65)
+                continue
+            }
+            var fist = Solid(Part.mitten + i, .egg, Self.mitten.rings(palm), order: above, fill: mitten.hand.plain)
+            fist.wrap = mitten.hand.wrap
+            fist.tufts = [Tuft(chest.axes * simd_normalize(V3(-s * 0.8, 0.35, 0.3)), height: 3.4, spread: 24, along: chest.axes.columns.2, stretch: 2)]
+            add(fist, shade: 1.4, pen: 1.65)
+            string(from: chest(figure.outside(V3(s * 10.5, 63, 9), by: 1)), to: wrist, i, order)
         }
+    }
+
+    /// Mittens hang on a string that goes round the neck.
+    private mutating func string(from neck: V3, to wrist: V3, _ i: Int, _ order: Float) {
+        let chest = bones.chest, low = mix(neck, wrist, 0.5) - V3(0, 5, 0), path = [neck, chest(figure.outside(chest.local(low), by: 1)), wrist]
+        var s = Solid(Part.string + i, .line, .along(path, path.map { _ in V2(1, 1) }, cuts: 6, side: chest.axes.columns.0), order: order - 0.4, fill: paper.skin)
+        s.ink = .init(paper.rim, width: 1.2 / figure.stature.size, seed: s.id)
+        solids.append(s)
     }
 
     // MARK: Head
@@ -202,11 +293,11 @@ struct PersonDrawing {
     }
 
     /// Hair swings after the head, its tips most. What's below the chin hangs straight down, however the head is held.
-    private static func crown(_ cap: PersonFigure.Cap, _ figure: PersonFigure, _ pose: PersonPose, _ bones: PersonFigure.Skeleton, lag: V3, loose: Float) -> [Ring] {
-        let big = figure.stature.head, f = Frame(bones.head.at + lag * 0.25 * loose, axes: bones.head.axes), chin = f(0, -14 * big, 0)
+    private static func crown(_ shape: Profile, _ figure: PersonFigure, _ pose: PersonPose, _ bones: PersonFigure.Skeleton, lag: V3, loose: Float, tilt: V2 = .zero) -> [Ring] {
+        let big = figure.stature.head, f = Frame(bones.head.at + lag * 0.25 * loose, axes: bones.head.axes).turned(nod: tilt.x, tilt: tilt.y), chin = f(0, -14 * big, 0)
         let plumb = PersonFigure.upright(bones.head), long = figure.hairdo.fall != nil && pose.lie < 0.5 && loose == 1
-        return cap.mass.rows.enumerated().map { i, r in
-            let low = Float(i) / Float(cap.mass.rows.count - 1), hang = long ? ramp(r.y, -14, -34) : 0
+        return shape.rows.enumerated().map { i, r in
+            let low = Float(i) / Float(shape.rows.count - 1), hang = long ? ramp(r.y, -14, -34) : 0
             var at = f(0, r.y * big, r.ahead * big), x = f.axes.columns.0, z = f.axes.columns.2
             if hang > 0 {
                 at = mix(at, chin + V3(0, (r.y + 14) * big, 0) + plumb.columns.2 * (r.ahead * big), hang)
@@ -217,12 +308,10 @@ struct PersonDrawing {
         }
     }
 
-    private var covered: Bool { figure.dressed.contains { $0.cap != nil } }
-
     /// The far half behind everything, the near half over the head.
     private mutating func hair() {
         let head = bones.head, hairdo = figure.hairdo
-        let locks = covered ? [] : hairdo.locks.map { l -> Tuft in
+        let locks = hairdo.locks.map { l -> Tuft in
             let a = l.round.radians, b = l.up.radians
             return Tuft(head.axes * V3(sin(a) * cos(b), sin(b), cos(a) * cos(b)), height: l.height * big, spread: l.spread, along: head.axes * V3(cos(a), 0, -sin(a)), stretch: l.long)
         }
@@ -233,7 +322,7 @@ struct PersonDrawing {
         near.strokes = figure.combed.map { Stroke(paper.hairLine, width: 1, $0, lift: 0.1) }
         add(far, shade: 0)
         add(near, shade: 4.4)
-        for (i, knot) in (covered ? [] : hairdo.knots).enumerated() {
+        for (i, knot) in hairdo.knots.enumerated() {
             let at = head(knot.at * big) + moment.hair * 0.5, size = knot.size * big
             add(Solid(Part.knot + i, .egg, Self.ball.rings(Frame(at, axes: head.axes), scale: size), order: Self.top + ((view * (at - head.at)).z > 8 ? 6 : -3), fill: paper.hair), shade: size * 0.3)
         }
@@ -243,16 +332,32 @@ struct PersonDrawing {
     private mutating func hats() {
         for (layer, d) in figure.dressed.enumerated() {
             guard let cap = d.cap, let shell = d.garment.shell else { continue }
-            let rings = Self.crown(cap, figure, pose, bones, lag: moment.hair, loose: 0.4), id = Part.hat + layer * 3
-            var far = Solid(id, .egg, rings, order: -46, fill: d.lining), near = Solid(id + 1, .egg, rings, order: Self.top + 9, fill: d.plain)
+            let rings = Self.crown(cap.mass, figure, pose, bones, lag: moment.hair, loose: 0.4, tilt: shell.tilt), id = Part.hat + layer * 4, order = Self.top + 9
+            var far = Solid(id, .egg, rings, order: -46, fill: d.lining), near = Solid(id + 1, .egg, rings, order: order, fill: d.hat.plain)
             far.cut = Cut(cap.border, half: .far, hug: 0.92)
             near.cut = Cut(cap.border, half: .near, hug: 0.92)
-            near.wrap = d.cover
+            near.wrap = d.hat.wrap
             add(far, shade: 0)
             add(near, shade: 4.4)
+            if let brim = d.brim {
+                var flat = Solid(id + 2, .egg, Self.crown(brim.profile, figure, pose, bones, lag: moment.hair, loose: 0.4, tilt: shell.tilt), order: order - 0.7, fill: brim.paper.plain)
+                flat.wrap = brim.paper.wrap
+                add(flat, shade: 3)
+            }
             guard let bobble = shell.bobble else { continue }
-            let at = Frame(bones.head(V3(0, bobble.x, -shell.back) * big) + moment.hair * 0.5, axes: bones.head.axes)
-            add(Solid(id + 2, .egg, Self.ball.rings(at, scale: bobble.y * big), order: Self.top + 10, fill: d.plain), shade: bobble.y * 0.3)
+            let at = Frame(bones.head.turned(nod: shell.tilt.x, tilt: shell.tilt.y)(V3(0, bobble.x, -shell.back) * big) + moment.hair * 0.5, axes: bones.head.axes)
+            add(Solid(id + 3, .egg, Self.ball.rings(at, scale: bobble.y * big), order: order + 1, fill: d.hat.plain), shade: bobble.y * 0.3)
+        }
+    }
+
+    private mutating func flowers() {
+        let head = bones.head
+        for (i, b) in figure.blooms.enumerated() {
+            let f = Frame(head(b.at * big) + moment.hair * 0.25, axes: head.axes).turned(b.round), out = (view * f.axes.columns.2).z, size = b.size * big
+            var s = Solid(Part.bloom + i, .egg, Self.ball.rings(f).map { Ring(f.at + ($0.at - f.at) * size, side: $0.side * size, front: $0.front * size * 0.5) }, order: out > -0.2 ? Self.top + 6 + out * 2.5 : -47, fill: b.plain)
+            s.tufts = (0..<b.petals).map { k in let a = Float(k) / Float(b.petals) * 2 * .pi; return Tuft(f.axes * V3(sin(a), cos(a), 0), height: size * 0.22, spread: 130 / Float(b.petals), along: f.axes.columns.2, stretch: 1.6) }
+            s.patches = [Patch(b.drawing, phi: 0, row: 0.5, wide: .pi / 2, tall: 0.5, under: true)]
+            add(s, shade: size * 0.25, pen: 1.5)
         }
     }
 
@@ -260,14 +365,17 @@ struct PersonDrawing {
 
     private mutating func strands() {
         for (i, line) in moment.ends.enumerated() {
-            let soft = figure.soft[i], strand = soft.strand, scale = soft.onHead ? big : 1, side = (soft.onHead ? bones.head : bones.chest).axes.columns.0
-            var rings = [Ring].along(line, strand.wide.map { V2($0, $0 * strand.depth) * scale }, cuts: strand.waves > 0 ? 5 : 2, side: side)
+            let soft = figure.soft[i], strand = soft.strand, scale = soft.onHead ? big : 1, axes = (soft.onHead ? bones.head : bones.chest).axes, mid = line.count / 2
+            let turn = (strand.turn ?? (strand.path[0].z < 0 ? 180 : 0)).radians, out = axes * V3(sin(turn), 0, cos(turn)), way = simd_normalize(line[line.count - 1] - line[0])
+            let across = simd_cross(out, -way)
+            var rings = [Ring].along(line, strand.wide.map { V2($0, $0 * strand.depth) * scale }, cuts: strand.waves > 0 ? 5 : 2, side: simd_length(across) > 0.1 ? simd_normalize(across) : axes.columns.0)
             for k in rings.indices where strand.waves > 0 {
                 let swell = 0.8 + 0.24 * abs(sin(Float(k) / Float(rings.count - 1) * .pi * Float(strand.waves)))
                 rings[k].side *= swell
                 rings[k].front *= swell
             }
-            var s = Solid(Part.strand + i * 2, .tube, rings, order: place(line[line.count / 2], strand.wide[line.count / 2]), fill: soft.paper)
+            var s = Solid(Part.strand + i * 2, .tube, rings, order: place(line[mid], strand.wide[mid] * strand.depth), fill: soft.paper.plain)
+            s.wrap = soft.paper.wrap
             s.ends = V2(0.6, strand.depth < 0.6 ? 0 : 0.8)
             s.strokes = (0..<strand.waves).map { k in
                 let t = (Float(k) + 0.9) / Float(strand.waves)
@@ -275,7 +383,7 @@ struct PersonDrawing {
             }
             add(s, shade: 2.6, pen: 1.7)
             guard let tie = strand.tie else { continue }
-            let knot = Frame(tie == .start ? line[0] : line[line.count - 1], axes: bones.head.axes)
+            let knot = Frame(tie == .start ? line[0] : line[line.count - 1], axes: axes)
             add(Solid(Part.strand + i * 2 + 1, .egg, Self.ball.rings(knot, scale: (tie == .start ? 5 : 3.8) * scale), order: s.order + 1, fill: soft.tie), shade: 1, pen: 1.5)
         }
     }

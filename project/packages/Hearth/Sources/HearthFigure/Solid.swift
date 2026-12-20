@@ -173,6 +173,8 @@ public struct Solid: Sendable {
     /// The end of a tube that's inside something else, so there's no line round it.
     public var grows: End?
     public enum End: Sendable { case first, last }
+    /// Something comes out of the first end, like a waist out of a skirt. Its far edge is hidden, and what its drawing leaves free can be seen through.
+    public var open = false
     public var cut: Cut?
     public var tufts: [Tuft] = []
     public var patches: [Patch] = []

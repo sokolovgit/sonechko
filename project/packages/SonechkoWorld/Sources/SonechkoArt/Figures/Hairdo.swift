@@ -45,6 +45,12 @@ public struct Strand: Sendable {
     /// A ribbon in the colour of the clothes, at the start or at the tip.
     public var tie: Tie?
     public enum Tie: Sendable { case start, tip }
+    /// Keeps its shape and goes with the body, like a bow or a bag.
+    public var stiff = false
+    /// Where its flat side looks, in degrees from the front. Otherwise away from the body.
+    public var turn: Float?
+    /// Drawn on it, from where it's tied on to the tip.
+    public var draw: Garment.Drawing?
 }
 
 extension Hairdo {

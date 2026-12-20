@@ -76,7 +76,7 @@ extension Garment {
 
 /// Clothes with nobody in them, for choosing.
 public final class Mannequin: Puppet {
-    private let life: PersonLife, legs: Bool
+    private let life: PersonLife
     public var cutouts: [Cutout] { life.cutouts }
     public var size: Float { life.size }
     public var place: V2 { life.place }
@@ -84,15 +84,13 @@ public final class Mannequin: Puppet {
     public var joints: [V3] { life.joints }
 
     public init(_ clothes: [Clothes]) {
-        let wearing = clothes.compactMap(\.made)
         // Hair without tails, because what hangs from clothes is kept.
-        life = PersonLife(PersonLook(hair: 8), wearing: wearing)
-        legs = wearing.contains { $0.leg != nil }
+        life = PersonLife(PersonLook(hair: 8), wearing: clothes.compactMap(\.made))
         life.settle(at: .zero, heading: 14)
         for _ in 0..<30 { _ = life.live(1 / 60) }
     }
 
-    public func live(_ dt: Float) -> [Solid] { life.live(dt).filter { PersonDrawing.isCloth($0.id) && (legs || !PersonDrawing.isLeg($0.id)) } }
+    public func live(_ dt: Float) -> [Solid] { life.live(dt).filter { PersonDrawing.isCloth($0.id) } }
 
     /// Where to look to see only this piece, in figure units.
     public static func box(_ slot: Garment.Slot) -> CGRect {

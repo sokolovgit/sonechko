@@ -242,7 +242,7 @@ public final class PersonLife: Puppet {
         }
         let top = behind(&hair, bones.head.at, rate: 2.6, 0.8, most: 5), low = behind(&hem, bones.hips(0, 15, 0), rate: 2.3, 0.7, most: 6)
         let ends = figure.hang(bones, lie: p.lie).enumerated().map { i, line in
-            figure.lay(chains[i].follow(line.map { $0 + here }, dt).map { $0 - here }, i, on: bones)
+            figure.soft[i].strand.stiff ? line : figure.lay(chains[i].follow(line.map { $0 + here }, dt).map { $0 - here }, i, on: bones)
         }
         return (V2(low.x, low.z), top, ends)
     }
