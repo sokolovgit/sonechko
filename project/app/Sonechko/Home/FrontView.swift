@@ -43,7 +43,7 @@ private struct FrontBar: View {
             Spacer()
             if store.houseHistory.isEmpty { Text("Tap anything to change it.").font(.ui(15, 700)).foregroundStyle(Color.ink).padding(.horizontal, 14).padding(.vertical, 7).paper(.paper, radius: 16) }
             HStack(alignment: .bottom, spacing: 12) {
-                side(.pencil, "Name") { store.aim(.naming) }
+                SideButton(icon: .pencil, title: "Name") { store.aim(.naming) }
                 Button { store.goInside() } label: {
                     HStack(spacing: 8) {
                         Art(.front(.icon(store.house.front)), 44)
@@ -53,22 +53,10 @@ private struct FrontBar: View {
                     .paper(Color(0xA9C77F as Tone), radius: 24, weight: 2, lift: 4)
                 }
                 .buttonStyle(Squish())
-                side(.paint, "Decorate") { store.aim(.painting(.walls)) }
+                SideButton(icon: .paint, title: "Decorate") { store.aim(.painting(.walls)) }
             }
             .padding(.horizontal, 12).padding(.bottom, 4)
         }
-    }
-
-    private func side(_ icon: Icon, _ title: String, _ action: @escaping () -> Void) -> some View {
-        Button { store.fire(.open); action() } label: {
-            VStack(spacing: 0) {
-                Art(icon, 40)
-                Text(title).font(.ui(13, 700)).foregroundStyle(Color.ink)
-            }
-            .frame(width: 68, height: 72)
-            .paper(.paper, radius: 20)
-        }
-        .buttonStyle(Squish())
     }
 }
 

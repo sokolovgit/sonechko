@@ -110,7 +110,7 @@ private struct HomeBar: View {
     @Environment(GameStore.self) private var store
     var body: some View {
         HStack(alignment: .bottom, spacing: 12) {
-            side(.album, "Album", badge: 0) { store.sheet = .album }
+            SideButton(icon: .album, title: "Album") { store.sheet = .album }
             Button { store.go(.board) } label: {
                 HStack(spacing: 8) {
                     Art(.board, 42)
@@ -122,12 +122,19 @@ private struct HomeBar: View {
             .buttonStyle(Squish())
             .modifier(Bob(on: store.state.stats.merges == 0))
             .anchor(.board, store)
-            side(.paint, "Decorate", badge: store.house.things.count { $0.place == nil }) { store.openBrush(store.house.things.contains { $0.place == nil } ? .basket : .wall(store.home.focus)) }
+            SideButton(icon: .paint, title: "Decorate", badge: store.house.things.count { $0.place == nil }) { store.openBrush(store.house.things.contains { $0.place == nil } ? .basket : .wall(store.home.focus)) }
         }
         .padding(.horizontal, 12).padding(.bottom, 4)
     }
+}
 
-    private func side(_ icon: Icon, _ title: String, badge: Int, _ action: @escaping () -> Void) -> some View {
+/// Beside the big green button.
+struct SideButton: View {
+    @Environment(GameStore.self) private var store
+    let icon: Icon, title: String
+    var badge = 0
+    let action: () -> Void
+    var body: some View {
         Button { store.fire(.open); action() } label: {
             VStack(spacing: 0) {
                 Art(icon, 40)

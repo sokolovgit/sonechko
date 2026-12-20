@@ -302,15 +302,3 @@ final class Facade {
         sprite.warpGeometry = SKWarpGeometryGrid(columns: columns, rows: rows, sourcePositions: flat, destinationPositions: bent)
     }
 }
-
-extension ArtStore {
-    /// CGImage never changes once made, so it's safe to hand between threads.
-    private struct Drawn: @unchecked Sendable { let image: CGImage? }
-
-    /// Draws off the main thread and keeps nothing, for big pictures that change with every colour she tries.
-    func fresh(_ sprites: [Sprite], _ points: CGFloat) async -> [SKTexture] {
-        let density = scale
-        let drawn = await Task.detached(priority: .userInitiated) { sprites.map { Drawn(image: $0.image(width: points, scale: density)) } }.value
-        return drawn.compactMap { $0.image.map { SKTexture(cgImage: $0) } }
-    }
-}
