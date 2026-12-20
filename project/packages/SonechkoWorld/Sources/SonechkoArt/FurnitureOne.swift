@@ -345,8 +345,8 @@ extension Pen {
             sides { m in wood(blob([(m(4), h - 64), (m(14), h - 64), (m(12), h - 2), (m(6), h - 2)], tension: 0.1), wd, grain: 0); wood(blob([(m(-2), h - 66), (m(2), h - 73), (m(20), h - 77), (m(28), h - 72), (m(26), h - 66), (m(8), h - 62)], tension: 0.5), wd.light, grain: 0) }
             shape(blob([(w - 23, h - 76), (w - 7, h - 76), (w + 1, h - 70), (w + 1, h - 40), (w - 20, h - 38)], tension: 0.3), d.trim, shade: 0.12); for y in [60, 68, 76] as [CGFloat] { line([(w - 21, y), (w, y)], 1.3, fab.base) }; for k in 0..<5 { line([(w - 18 + CGFloat(k) * 4.4, h - 39), (w - 18.5 + CGFloat(k) * 4.6, h - 33)], 0.9, d.trim.deep) }
         case ("armchair", 2): // round as a nest
-            for x in [26, w / 2, w - 26] as [CGFloat] { shape(oval(x, h - 7, 6.5, 6), wd, shade: 0.2) }
-            cloth(blob([(2, 68), (6, 40), (24, 20), (w / 2, 12), (w - 24, 20), (w - 6, 40), (w - 2, 68), (w - 6, 100), (w - 22, h - 10), (22, h - 10), (6, 100)], tension: 0.5), fab, scale: 1.3)
+            for x in [26, w / 2, w - 26] as [CGFloat] { shape(oval(x, h - 6, 6.5, 5.5), wd, shade: 0.2) }; wood(blob([(10, h - 20), (w - 10, h - 20), (w - 19, h - 7), (w / 2, h - 5), (19, h - 7)], tension: 0.5), wd, grain: 0)
+            cloth(blob([(2, 68), (6, 40), (24, 20), (w / 2, 12), (w - 24, 20), (w - 6, 40), (w - 2, 68), (w - 6, 98), (w - 22, h - 14), (22, h - 14), (6, 98)], tension: 0.5), fab, scale: 1.3)
             let nest = blob([(18, 66), (23, 45), (38, 32), (w / 2, 28), (w - 38, 32), (w - 23, 45), (w - 18, 66), (w - 24, 86), (24, 86)], tension: 0.5)
             cloth(nest, fab, scale: 1.3, shade: 0); clipped(nest) { paint(nest, fab.base.shade.alpha(0.4)); for k in -3...3 { let x = CGFloat(k); line([(w / 2 + x * 9, 84), (w / 2 + x * 12, 52), (w / 2 + x * 12.5, 26 + x * x * 1.6)], 0.8, fab.base.deep) } }
             outline(nest, 2.4, d.trim); outline(nest, 0.7)
@@ -362,13 +362,13 @@ extension Pen {
                     p.addLine(to: CGPoint(x: w / 2 + rx * 0.5, y: 90)); p.closeSubpath()
                 }
             }
-            for x in [14, w - 14] as [CGFloat] { shape(oval(x, h - 6, 6, 5.5), Hue.brass, shade: 0.15) }
+            for x in [14, w - 14] as [CGFloat] { shape(oval(x, h - 6, 7, 5.5), wd, shade: 0.15) }
             shape(shell(60, 85), d.trim, shade: 0.04); let back = shell(53, 77)
             cloth(back, fab, scale: 1.3, shade: 0.05)
             clipped(back) { for k in 1..<7 { let a = 0.02 + CGFloat(k) * (.pi - 0.04) / 7; line([(w / 2 - cos(a) * 10, 84 - sin(a) * 10), (w / 2 - cos(a) * 50, 82 - sin(a) * 72)], 1, fab.base.deep) } }
             cloth(box(12, h - 42, w - 24, 28, 5), fab, scale: 1.3); shape(scallops(12, w - 12, h - 20, h - 13, 8, 4), d.trim, shade: 0.05, line: 0.8)
             cloth(box(20, h - 61, w - 40, 24, 11), fab, scale: 1.3); line([(26, h - 48), (w / 2, h - 46), (w - 26, h - 48)], 0.6, fab.base.deep)
-            sides { m in cloth(blob([(m(-1), h - 58), (m(3), h - 70), (m(16), h - 73), (m(27), h - 64), (m(25), h - 52), (m(23), h - 12), (m(4), h - 12), (m(5), h - 48)], tension: 0.45), fab, scale: 1.2); shape(oval(m(13), h - 60, 8, 8), d.trim, shade: 0.1, line: 0.8); line([(m(17), h - 57), (m(13), h - 55), (m(9), h - 60), (m(13), h - 64), (m(16), h - 61)], 0.7, d.trim.deep) }
+            sides { m in cloth(blob([(m(-1), h - 58), (m(3), h - 70), (m(16), h - 73), (m(27), h - 64), (m(25), h - 52), (m(23), h - 12), (m(4), h - 12), (m(5), h - 48)], tension: 0.45), fab, scale: 1.2); shape(oval(m(13), h - 60, 9, 9), wd, shade: 0.12, line: 0.9); line([(m(18), h - 57), (m(13), h - 54), (m(8), h - 60), (m(13), h - 65), (m(17), h - 61), (m(13), h - 59)], 0.8, cut) }
         case ("armchair", _), ("wingchair", _):
             let wing = id == "wingchair"
             for x in [16, w - 25] as [CGFloat] { wood(box(x, h - 14, 9, 13, 1), Hue.walnut, grain: 0) }
@@ -404,7 +404,7 @@ extension Pen {
             for x in [15, w - 19] as [CGFloat] {
                 for a in [-8, 8] as [CGFloat] { tube([(x + a, 66), (x + a * 1.15, h - 4)], 5, wd.shade, line: 0.9) }
                 wood(blob([(x - 10, 66), (x - 12.5, 34), (x - 11, 12), (x, 3), (x + 11, 12), (x + 12.5, 34), (x + 10, 66)], tension: 0.5), wd, grain: 0)
-                carvedHeart(x, 19, 1.15, cut); shape(oval(x, 3, 3.5, 3.5), Hue.brass, shade: 0, line: 0.7)
+                shape(blob([(x - 7, 62), (x - 8.4, 34), (x - 7, 15), (x, 9), (x + 7, 15), (x + 8.4, 34), (x + 7, 62)], tension: 0.5), d.paint, shade: 0.06, line: 0.8); carvedHeart(x, 22, 0.95, d.trim); shape(oval(x, 3, 3.5, 3.5), Hue.brass, shade: 0, line: 0.7)
                 cloth(box(x - 13, 60, 26, 9, 4), fab, scale: 0.8)
             }
             let skirt = blob([(23, 32), (w - 23, 32), (w - 19, 62), (w - 12, h - 4), (w - 29, h - 1), (w - 45, h - 5), (w / 2, h - 1), (45, h - 5), (29, h - 1), (12, h - 4), (19, 62)], tension: 0.35)
