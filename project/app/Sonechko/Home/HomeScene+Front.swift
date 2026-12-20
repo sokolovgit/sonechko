@@ -123,12 +123,6 @@ extension HomeScene {
 
     // MARK: The brush
 
-    /// The panels lie over the scene, so a finger on them is none of its business.
-    @objc func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        guard let yard = store.yard, let view else { return true }
-        return touch.location(in: view).y < view.bounds.height - yard.covered
-    }
-
     /// A tap on the house points the brush at whatever is there. Somebody at a window comes first, unless she's painting already.
     func tapFront(at p: CGPoint) {
         guard let facade, let view, store.yard != .leaving else { return }
