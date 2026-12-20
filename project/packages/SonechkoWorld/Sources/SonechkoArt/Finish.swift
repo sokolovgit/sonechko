@@ -105,7 +105,7 @@ extension Furnishing {
         case "stove", "sink", "cooker", "pendant", "telescope", "birdbath", "gate", "swing": [.paint]
         case "rug", "curtains", "windowseat", "attbed", "lanterns", "beds", "gbench", "wallpaper": [.paint, .cloth]
         case "herbs", "larder", "clock": [.wood]
-        case "armchair", "wingchair", "catbed", "playmat", "bookcase": [.cloth]
+        case "wingchair", "catbed", "playmat", "bookcase": [.cloth]
         case "nightlight", "horse", "veg", "feast": []
         case "table", "ktable", "changing", "cot", "desk": [.wood, .paint, .cloth]
         default: [.wood, .cloth]
