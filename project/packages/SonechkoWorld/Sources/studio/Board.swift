@@ -42,6 +42,28 @@ func boardPicture(_ engine: Engine, at now: Date, scale: CGFloat = 2) -> CGImage
     }
 }
 
+/// A full board of seven random families with everything that can lie on it, for judging the art.
+func randomBoard(_ seed: UInt64) -> CGImage? {
+    let book = World.book, now = Date(timeIntervalSince1970: 0)
+    var dice = SeededRandom(seed: seed), state = Engine(book: book, seed: seed, now: now).state, pieces: [(ItemID, CellState.Cover)] = []
+    /// Lower levels lie around more often.
+    func pick(_ chain: ChainID, _ tiers: ClosedRange<Int>) -> ItemID {
+        let tier = min(Int.random(in: tiers, using: &dice), Int.random(in: tiers, using: &dice))
+        return book.chains[chain]!.item(min(tier, book.chains[chain]!.top))
+    }
+    let makers = Array(book.families).sorted { $0.rawValue < $1.rawValue }, goods = book.chainOrder.filter { !book.families.contains($0) && !book.specialChains.contains($0) }
+    let seven = goods.shuffled(using: &dice).prefix(7)
+    for chain in seven { for _ in 0..<4 { pieces.append((pick(chain, 1...9), .open)) } }
+    for chain in makers.shuffled(using: &dice).prefix(5) { pieces += [(pick(chain, 4...8), .open), (pick(chain, 1...3), .open)] }
+    for chain in ["coin", "coin", "sun", "star", "gem", "parcel", "joker"] as [ChainID] { pieces.append((pick(chain, 1...5), .open)) }
+    for _ in 0..<6 { pieces.append((pick(goods.randomElement(using: &dice)!, 1...6), .wrapped)) }
+    for _ in 0..<6 { pieces.append(("coin.1", .covered)) }
+    for (i, spot) in state.cells.indices.shuffled(using: &dice).enumerated() {
+        state.cells[spot] = i < pieces.count ? CellState(cover: pieces[i].1, piece: Piece(id: i, item: pieces[i].0, charges: 1)) : CellState(cover: .open, piece: nil)
+    }
+    return boardPicture(Engine(book: book, state: state), at: now)
+}
+
 func save(_ image: CGImage?, to path: String) {
     guard let image, let out = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, UTType.png.identifier as CFString, 1, nil) else { return }
     CGImageDestinationAddImage(out, image, nil)

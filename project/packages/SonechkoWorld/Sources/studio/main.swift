@@ -34,6 +34,7 @@ case "art":
         if what == "cat" { for act in CatAct.allCases { list += stride(from: 0, to: act.frames, by: max(1, act.frames / 4)).prefix(4).map { sheetEntry(.cat(CatLook(), act, $0)) } } }
     }
     writeSheet(list, cell: 190, columns: 8, to: arguments[1])
+case "board": save(randomBoard(arguments.dropFirst(2).first.flatMap { UInt64($0) } ?? 1), to: arguments[1])
 case "home":
     // studio home OUT.png ROOM [done] [style]   a furnished room with people, or `all` for the whole house
     let what = arguments.dropFirst(2).first ?? "0", done = arguments.dropFirst(3).first.flatMap { Int($0) } ?? 9, style = arguments.dropFirst(4).first.flatMap { Int($0) } ?? 0
@@ -95,6 +96,7 @@ default:
       sim [games]     a bot plays the whole game; prints pacing
       chains          every chain with costs
       art OUT WHAT    contact sheet: chain ids, cat, people, baby, looks, icons, board, mats, room0 to room4
+      board OUT [N]   a full random board; another N, another board
       home OUT ROOM   a furnished room, or all, or stage0 to stage4
       music FOLDER    render the music
       icon OUT        the app icon
