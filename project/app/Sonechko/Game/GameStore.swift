@@ -65,6 +65,8 @@ final class GameStore: BoardHost {
 
     var screen: Screen = .home { didSet { if screen != oldValue { diary.event("screen", screen.rawValue) } } }
     var selected: Spot?
+    /// The drawing pad lies over everything else.
+    var isDrawing = false
     /// A booster from the belt that's looking for its target.
     var aiming: Booster? { didSet { if aiming != oldValue { board.showTargets() } } }
     var sheet: Sheets? {

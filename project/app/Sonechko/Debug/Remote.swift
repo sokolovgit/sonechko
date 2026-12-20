@@ -1,6 +1,8 @@
 #if targetEnvironment(simulator)
 import Foundation
 import HearthCore
+import HearthFigure
+import HearthPuppet
 import HearthStage
 import SonechkoArt
 import SonechkoContent
@@ -142,6 +144,7 @@ enum Remote {
         case "movein": for id in words.dropFirst() { store.moveIn(ItemID(id), for: .a) }
         case "wetwall": store.wetWall = WetWall(room: Int(word(1)) ?? 0, wall: Wall(Cloth.readyMade[Int(word(2)) ?? 5]))
         case "stroke": store.home.debugStroke(Double(word(1)) ?? 0.5)
+        case "figures": figures(store, show: word(1) != "off")
         case "moment":
             let i = Int(word(2)) ?? 0
             switch word(1) {
@@ -155,6 +158,7 @@ enum Remote {
             case "lesson": store.enqueue(.lesson(World.book.chapters.flatMap(\.projects).compactMap(\.teaches)[i]))
             default: store.enqueue(.title)
             }
+        case "pad": store.isDrawing = true
         case "tab": store.remoteControl?(words)
         case "remark": // remark TEXT...: writes a note the way a finger would
             store.openRemark()
@@ -207,6 +211,37 @@ enum Remote {
         var family = store.family
         family.child.look.build = c >= 4 ? .child : .baby
         store.load(SaveFile(state: engine.state, family: family, house: house, settings: store.settings, progress: progress))
+    }
+
+    /// The figures of the new kind in the first room, beside the ones they will replace: `figures`, and `figures off`.
+    private static func figures(_ store: GameStore, show: Bool) {
+        let home = store.home, floor = SKNode()
+        home.world.childNode(withName: "figures")?.removeFromParent()
+        guard show else { return }
+        floor.name = "figures"
+        floor.position = home.point(0, 0, 0)
+        home.world.addChild(floor)
+        let person = PersonLife(store.family.a.look, seed: 3), cat = CatLife(store.family.cat.look, seed: 5)
+        let nodes = [FigureNode(person, unit: 0.76), FigureNode(cat, unit: 0.567)]
+        for node in nodes {
+            floor.addChild(node)
+            node.wakeUp { $0.zPosition = home.depth(0, -$0.position.y) }
+        }
+        func on(_ node: FigureNode, _ x: CGFloat, _ y: CGFloat) -> V2 { node.floor(CGPoint(x: x, y: -y)) }
+        person.settle(at: on(nodes[0], 150, 392), heading: 10, .wave)
+        cat.settle(at: on(nodes[1], 214, 404), heading: -14)
+        cat.interest = .us
+        Task {
+            let acts: [PersonAct] = [.idle, .dance, .sweep, .cheer, .water, .wave]
+            for i in 0... {
+                try? await Task.sleep(for: .seconds(6))
+                guard floor.parent != nil else { return }
+                let there = i.isMultiple(of: 2)
+                person.go(to: on(nodes[0], there ? 236 : 150, there ? 374 : 392), heading: there ? -12 : 10, then: acts[i % acts.count])
+                cat.go(to: on(nodes[1], there ? 120 : 214, there ? 398 : 404), run: i % 3 == 2, heading: there ? 20 : -14, then: CatAct.allCases[i % CatAct.allCases.count])
+            }
+        }
+        hits.append("figures: \(nodes.map(\.quads)) quads")
     }
 
     private static func report(_ store: GameStore) {

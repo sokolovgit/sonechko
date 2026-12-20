@@ -23,10 +23,12 @@ public enum Sprite: Hashable, Sendable {
     /// Wings open from 0 to 10, frame 0 ..< 8.
     case ladybug(open: Int, Int)
     case extra(Extra)
+    /// Something she drew, on its sheet or in its frame.
+    case drawing(Drawing, framed: Bool)
 
     public var canvas: CGSize {
         switch self {
-        case .item, .cover, .tissue, .mat, .bubble, .ladybug, .icon, .swatch: CGSize(width: 100, height: 100)
+        case .item, .cover, .tissue, .mat, .bubble, .ladybug, .icon, .swatch, .drawing: CGSize(width: 100, height: 100)
         case let .ornament(o): o.canvas
         case let .extra(e): e.canvas
         case .cat: CGSize(width: 120, height: 110)
@@ -46,7 +48,7 @@ public enum Sprite: Hashable, Sendable {
         case let .item(id): id.utf8.reduce(5381) { ($0 << 5) &+ $0 &+ UInt64($1) }
         // One line for every frame. A fresh one each time makes the whole figure flicker.
         case .cat, .person: 2
-        case .portrait, .tissue, .mat, .bubble, .icon, .ornament, .extra, .swatch: 7
+        case .portrait, .tissue, .mat, .bubble, .icon, .ornament, .extra, .swatch, .drawing: 7
         case .room, .shabby, .garden, .house, .beams, .outdoors, .front: 5
         case let .cover(v): UInt64(v + 40)
         case let .furniture(id, _, _, _): id.utf8.filter { $0 != 43 }.reduce(99) { $0 &* 33 &+ UInt64($1) }
@@ -77,6 +79,7 @@ public enum Sprite: Hashable, Sendable {
         case let .mat(ready): pen.mat(ready: ready)
         case .bubble: pen.bubble()
         case let .extra(e): pen.extra(e)
+        case let .drawing(d, framed): pen.weight = framed ? 1.9 : 1.5; if framed { pen.framed(d) } else { pen.sheet(d) }
         case let .ladybug(open, frame): pen.moved(50, 54) { pen.ladybug(CGFloat(frame) / 8, open: CGFloat(open) / 10) }
         }
     }
