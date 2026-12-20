@@ -2,7 +2,7 @@
 import HearthCore
 import SpriteKit
 
-extension BoardScene {
+extension PieceTable {
     var gold: UIColor { UIColor(red: 1, green: 0.84, blue: 0.43, alpha: 1) }
 
     func burst(at p: CGPoint, count: Int, reach: CGFloat, tones: [UIColor]) {
