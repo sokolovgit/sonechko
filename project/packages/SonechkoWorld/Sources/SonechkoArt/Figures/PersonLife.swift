@@ -1,0 +1,437 @@
+import Foundation
+import HearthFigure
+import HearthPuppet
+import simd
+
+/// How a person lives. Standing still means shifting weight, breathing and looking round; sitting down and getting up are real movements;
+/// and a new activity grows out of the one before.
+public final class PersonLife: Puppet {
+    public enum Interest: Sendable { case nothing, us, point(V3) }
+    private enum Posture { case stand, sit, lie }
+    private struct Hop { var t: Float = 0, long: Float, from: V2, to: V2, low: Float, high: Float, arc: Float }
+
+    public let figure: PersonFigure
+    public var cutouts: [Cutout] { figure.cutouts }
+    public var place: V2 { walk.at }
+    public var heading: Float { walk.heading }
+    public private(set) var height: Float = 0
+    public private(set) var act = PersonAct.idle
+    /// What they look at. A point is in figure units, seen from where they are.
+    public var interest = Interest.nothing
+    /// Overrides the mood that goes with the activity.
+    public var mood: Mood?
+
+    private var walk = Walk(), steps = Steps(), carry = Carry<PersonPose>()
+    private var base = PersonPose(), posture = Posture.stand, plan: [(pose: PersonPose, seconds: Float, halfLife: Float)] = []
+    private var planTime: Float = 0, actTime: Float = 0, time: Float = 0, cut: Float?
+    private var next: (act: PersonAct, seat: (at: V2, height: Float)?)?, hop: Hop?, floor: (at: V2, height: Float)?
+
+    private var blink: Blink, glances: Glances, shift: Now, breath = Breath(3.8), aim = V3.zero
+    private var weight = Spring<Float>(0), weightGoal: Float = 0, squash = Spring<Float>(0), bounce = Spring<Float>(0)
+    private var hands = (Spring(V3.zero), Spring(V3.zero)), settled = false, hair = Spring(V3.zero), hem = Spring(V3.zero)
+    private var face = Face(), faceGoal = Face(), swap: Float = 1, prop = Prop.none, propSize = Spring<Float>(0)
+    private var sitting: Bool { posture != .stand }
+
+    public init(_ look: PersonLook, seed: Int = 1, wearing: [Garment]? = nil) {
+        figure = PersonFigure(look, wearing: wearing)
+        blink = Blink(seed)
+        glances = Glances(seed + 1, gaps: 1.1...3.8, range: V3(30, 7, 5))
+        shift = Now(seed + 2, gaps: 2.6...6)
+        walk.nimble = 0.12
+        walk.pace = figure.frame.pace
+    }
+
+    // MARK: What they can be asked to do
+
+    /// Is there at once, without getting up and walking.
+    public func settle(at p: V2, height: Float = 0, heading: Float = 0, _ act: PersonAct = .idle) {
+        let pace = walk.pace
+        walk = Walk(at: p, heading: heading)
+        walk.nimble = 0.12
+        walk.pace = pace
+        self.height = height
+        (plan, next, hop, cut, floor) = ([], nil, nil, nil, height > 0 ? (p + V2(0, 34), 0) : nil)
+        self.act = act
+        posture = Self.posture(act)
+        actTime = 0
+        base = Self.pose(posture)
+        carry = Carry()
+        steps = Steps()
+        settled = false
+        prop = Self.prop(act)
+        propSize = Spring(1)
+        face = Face(mood ?? Self.mood(act))
+        faceGoal = face
+        bounce = Spring(base.hips.y)
+    }
+
+    /// Does this here, after sitting down or getting up if that's needed.
+    public func begin(_ act: PersonAct) {
+        guard act != self.act || walk.isWalking else { return }
+        walk.stop()
+        next = nil
+        change(to: act)
+    }
+
+    /// Walks there. `heading` is how they stand in the end.
+    public func go(to p: V2, via: [V2] = [], heading: Float? = nil, carrying: Bool = false, then act: PersonAct = .idle) {
+        leave(for: carrying ? .carry : .walk)
+        walk.go(via + [p], facing: heading)
+        next = (act, nil)
+    }
+
+    /// Walks to the front of a seat, turns round, gets on it and starts. Seats are high for short legs, so it takes a little hop.
+    public func sit(at seat: V2, height: Float, via: [V2] = [], from front: V2, _ act: PersonAct = .sit) {
+        leave()
+        walk.go(via + [front], facing: 0)
+        next = (act, (seat, height))
+    }
+
+    public func turn(to heading: Float) { walk.facing = heading }
+
+    /// Gets down from a seat before walking off.
+    private func leave(for act: PersonAct = .walk) { if self.act != act { change(to: act) } }
+
+    // MARK: Postures
+
+    private static func posture(_ act: PersonAct) -> Posture {
+        switch act { case .sit, .read, .tea, .knit: .sit; case .sleep: .lie; default: .stand }
+    }
+    private static func pose(_ posture: Posture) -> PersonPose {
+        switch posture {
+        case .stand: PersonPose()
+        case .sit: PersonPose().with {
+            $0.hips = Spot(0, -9, -1); $0.sit = 1
+            $0.footLeft = Spot(-12, 1, 10); $0.footRight = Spot(12, 1, 10)
+            $0.left = Spot(-16, 34, 11); $0.right = Spot(16, 34, 11); $0.tuckLeft = 0.3; $0.tuckRight = 0.3
+        }
+        case .lie: PersonPose().with {
+            $0.lie = 1; $0.nod = -4; $0.tilt = 6
+            $0.footLeft = Spot(-8, 1, 2); $0.footRight = Spot(8, 1, 2)
+            $0.left = Spot(-13, 44, 13); $0.right = Spot(13, 41, 14); $0.tuckLeft = 1; $0.tuckRight = 1
+        }
+        }
+    }
+    private static func prop(_ act: PersonAct) -> Prop {
+        switch act { case .read: .book; case .tea: .mug; case .stir: .spoon; case .knit: .needles; case .sweep: .broom; case .hammer: .hammer; case .water: .can; case .carry: .box; default: .none }
+    }
+    private static func mood(_ act: PersonAct) -> Mood {
+        switch act { case .wave, .stir, .water, .tea: .happy; case .cheer, .dance: .love; case .sleep: .sleepy; case .carry, .hammer: .proud; default: .calm }
+    }
+
+    private func change(to act: PersonAct) {
+        let before = posture, after = Self.posture(act)
+        self.act = act
+        actTime = 0
+        posture = after
+        var way: [(PersonPose, Float, Float)] = []
+        let sit = Self.pose(.sit), stand = Self.pose(.stand)
+        switch (before, after) {
+        case (.stand, .sit) where hop == nil:
+            // Looks back, sticks the hips out, and lets go at the end.
+            way.append((stand.with { $0.hips = Spot(0, -4, -6); $0.bend = 20; $0.nod = 2; $0.left = Spot(-25, 37, 10); $0.right = Spot(25, 37, 10) }, 0.2, 0.09))
+            way.append((sit.with { $0.bend = 10; $0.hips.y -= 1.5 }, 0.2, 0.08))
+        case (.sit, .stand):
+            way.append((sit.with { $0.bend = 22; $0.nod = 0; $0.left = Spot(-19, 32, 14); $0.right = Spot(19, 32, 14) }, 0.22, 0.09))
+            if let floor { hop = Hop(long: 0.3, from: walk.at, to: floor.at, low: height, high: floor.height, arc: 5); hopIn = 0.2 } else { way.append((stand.with { $0.bend = 8; $0.hips = Spot(0, 1.5, 1) }, 0.16, 0.08)) }
+        case (.sit, .lie):
+            way.append((sit.with { $0.lean = -14; $0.tilt = -10; $0.left = Spot(-30, 32, 6) }, 0.22, 0.1))
+        case (.lie, .sit), (.lie, .stand):
+            way.append((sit.with { $0.lean = -8; $0.bend = 10 }, 0.5, 0.15))
+            if after == .stand { posture = .sit; plan = []; show(way[0].0, 0.15); pending = act; pendingIn = 0.55; return }
+        case (.stand, .lie):
+            way.append((sit, 0.4, 0.1))
+            way.append((sit.with { $0.lean = -14; $0.tilt = -10; $0.left = Spot(-30, 32, 6) }, 0.22, 0.1))
+        default: break
+        }
+        plan = way
+        planTime = 0
+        show(plan.first?.0 ?? Self.pose(after), plan.first?.2 ?? 0.108)
+    }
+    private var hopIn: Float = 0, pending: PersonAct?, pendingIn: Float = 0
+
+    private func show(_ pose: PersonPose, _ halfLife: Float) {
+        base = pose
+        cut = halfLife
+    }
+
+    private func advance(_ dt: Float) {
+        if pendingIn > 0 {
+            pendingIn -= dt
+            if pendingIn <= 0, let act = pending { pending = nil; change(to: act) }
+        }
+        guard !plan.isEmpty else { return }
+        planTime += dt
+        guard planTime >= plan[0].seconds else { return }
+        planTime = 0
+        plan.removeFirst()
+        if let p = plan.first { show(p.pose, p.halfLife) } else { show(Self.pose(posture), posture == .lie ? 0.17 : 0.11); actTime = 0 }
+    }
+
+    // MARK: One moment
+
+    public func live(_ dt: Float) -> [Solid] {
+        time += dt
+        advance(dt)
+        if plan.isEmpty { actTime += dt }
+        let gettingUp = hop != nil || pending != nil || (posture == .stand && !plan.isEmpty)
+        if !gettingUp, posture == .stand, walk.move(dt), let goal = next { arrive(goal) } else if posture != .stand { walk.move(dt) }
+        fly(dt)
+
+        var p = base, held = false
+        let speed = walk.speed, k = min(1, speed / 50)
+        if plan.isEmpty, hop == nil { perform(&p, k) }
+        if k > 0 { stride(&p, k) }
+        if let halfLife = cut { carry.change(to: p, halfLife: halfLife); cut = nil }
+        p = carry.smooth(p, dt)
+        rest(&p, dt, busy: k)
+        held = posture != .stand || hop != nil
+
+        let root = stage(p), bones = figure.skeleton(p, root)
+
+        // Feet
+        let turn = Frame().turned(walk.heading), size: [Spot] = [p.footLeft, p.footRight]
+        let at = size.map { s -> V2 in let v = turn.axes * V3(s.x, 0, s.z); return walk.at + V2(v.x, v.z) }
+        let gait = Gait(stride: figure.frame.stride, stance: 0.58, lift: 5.5, beats: [0, 0.5], shuffle: 0.17)
+        steps.move(at, way: walk.way, gait: gait, held: [held, held], dt)
+        onFloor.follow(held ? 0 : 1, halfLife: 0.05, dt)
+        if !settled { onFloor = Spring(held ? 0 : 1) }
+        let w = min(1, max(0, onFloor.value))
+        let feet = (0..<2).map { i in mix(root(size[i].v), Floor.spot(steps.feet[i].at - walk.at, lift: steps.feet[i].lift) + V3(0, size[i].y, 0), w) }
+        let toes = steps.feet.map { f -> Float in f.swing.map { (34 * (1 - $0) * (1 - $0) - 16 * ramp($0, 0.55, 0.9)) * w } ?? 0 }
+
+        // Hands swing after the body, quickly
+        let here = V3(walk.at.x, height, walk.at.y)
+        let wish = (mix(bones.chest(p.left.v), root(p.left.v), p.gripLeft) + here, mix(bones.chest(p.right.v), root(p.right.v), p.gripRight) + here)
+        if !settled { hands = (Spring(wish.0), Spring(wish.1)); hair = Spring(bones.head.at + here); hem = Spring(bones.hips(0, 15, 0) + here); settled = true }
+        hands.0.follow(wish.0, halfLife: 0.045, dt)
+        hands.1.follow(wish.1, halfLife: 0.045, dt)
+        let lag = walk.way * 0.035, left = hands.0.value - here + V3(lag.x, 0, lag.y), right = hands.1.value - here + V3(lag.x, 0, lag.y)
+
+        // Hair and hem come last
+        hair.swing(bones.head.at + here, rate: 2.6, damping: 0.42, dt)
+        hem.swing(bones.hips(0, 15, 0) + here, rate: 2.3, damping: 0.42, dt)
+        func most(_ v: V3, _ l: Float) -> V3 { let n = simd_length(v); return n > l ? v * (l / n) : v }
+        let hairLag = most((hair.value - here - bones.head.at) * 0.8, 5), hemLag = most((hem.value - here - bones.hips(0, 15, 0)) * 0.7, 6)
+
+        express(dt)
+        var things = figure.props.solids(prop, left: left, right: right, chest: bones.chest, body: root, t: time)
+        let wanted = plan.isEmpty && !(act == .walk) ? Self.prop(act) : prop == Self.prop(act) ? prop : .none
+        if wanted != prop { propSize.follow(0, halfLife: 0.05, dt); if propSize.value < 0.12 { prop = wanted } } else { propSize.swing(prop == .none ? 0 : 1, rate: 3.2, damping: 0.6, dt) }
+        if abs(propSize.value - 1) > 0.01 {
+            let hold = prop == .book || prop == .box || prop == .needles || prop == .broom ? (left + right) / 2 : right, s = max(0.01, propSize.value)
+            for i in things.indices { things[i].rings = things[i].rings.map { Ring(hold + ($0.at - hold) * s, side: $0.side * s, front: $0.front * s) } }
+        }
+
+        var out = figure.solids(p, bones, hands: [left, right], feet: feet, toes: toes, hem: V2(hemLag.x, hemLag.z), hairLag: hairLag, face: face, held: things, view: Frame.rotation(0, nod: 12))
+        if abs(p.squash) > 0.002 {
+            let s = simd_float3x3(diagonal: V3(1 - p.squash * 0.5, 1 + p.squash, 1 - p.squash * 0.5))
+            for i in out.indices { out[i].rings = out[i].rings.map { Ring(s * $0.at, side: s * $0.side, front: s * $0.front) } }
+        }
+        return out
+    }
+    private var onFloor = Spring<Float>(1)
+
+    /// Where the whole person is: upright, or tipped over to lie with the head to our left.
+    private func stage(_ p: PersonPose) -> Frame {
+        var f = Frame().turned(walk.heading * (1 - p.lie))
+        // We look down a little, which makes people shorter than they were drawn.
+        f.axes.columns.1 *= 1.022
+        guard p.lie > 0.001 else { return f }
+        let l = min(1, max(0, p.lie)), tipped = Frame(V3(56, 7, 0) * l).turned(tilt: -80 * l)
+        return Frame(tipped.at, axes: tipped.axes * f.axes)
+    }
+
+    private func arrive(_ goal: (act: PersonAct, seat: (at: V2, height: Float)?)) {
+        guard let seat = goal.seat else { next = nil; return change(to: goal.act) }
+        // Turns round first.
+        guard abs(wrapped(walk.heading)) < 25 else { waiting = true; return }
+        waiting = false
+        next = nil
+        floor = (walk.at, height)
+        posture = .sit
+        act = goal.act
+        actTime = 0
+        hop = Hop(long: 0.34, from: walk.at, to: seat.at, low: height, high: seat.height, arc: 7)
+        hopIn = 0.17
+        plan = [(PersonPose().with { $0.hips = Spot(0, -5.5, -4); $0.bend = 17; $0.nod = -2; $0.left = Spot(-28, 36, -4); $0.right = Spot(28, 36, -4) }, 0.17, 0.08),
+                (Self.pose(.sit).with { $0.bend = 6; $0.hips.y += 4; $0.left = Spot(-30, 46, 4); $0.right = Spot(30, 46, 4); $0.footLeft.z += 5; $0.footRight.z += 5 }, 0.34, 0.08)]
+        if goal.act == .sleep { after = .sleep; act = .sit }
+        planTime = 0
+        show(plan[0].pose, 0.08)
+    }
+    private var waiting = false, after: PersonAct?
+
+    private func fly(_ dt: Float) {
+        if waiting, let goal = next { arrive(goal) }
+        if let act = after, hop == nil, plan.isEmpty, actTime > 0.35 { after = nil; change(to: act) }
+        guard var h = hop else { return }
+        hopIn -= dt
+        guard hopIn <= 0 else { return }
+        h.t += dt
+        let u = min(1, h.t / h.long)
+        walk.at = mix(h.from, h.to, eased(u))
+        height = h.low + (h.high - h.low) * u + h.arc * 4 * u * (1 - u)
+        hop = h
+        guard u >= 1 else { return }
+        height = h.high
+        hop = nil
+        squash.speed -= 1.1
+        bounce.speed -= 45
+        steps = Steps()
+        if posture == .stand { floor = nil; settledFeet() }
+    }
+    private func settledFeet() { onFloor = Spring(1) }
+
+    private func stride(_ p: inout PersonPose, _ k: Float) {
+        let c = steps.phase * 2 * .pi, pass = c - 0.58 * .pi, brisk = figure.frame.size < 0.8 ? Float(1.5) : 1
+        p.hips.y += (1.2 * cos(2 * pass) - 0.6) * k * brisk
+        p.hips.x -= 1.5 * cos(pass) * k
+        p.hipTurn += 7 * cos(c) * k
+        p.twist -= 13 * cos(c) * k
+        p.lean += 1.6 * cos(pass) * k
+        p.bend += 4 * k
+        p.turn += 5 * cos(c) * k
+        p.nod += (1.2 * sin(2 * c) - 2) * k
+        if act != .carry {
+            let s = cos(c) * k
+            p.left = mix(p.left, Spot(-24.5, 37.5 + abs(s) * 1.5, 4 - 12 * s), k)
+            p.right = mix(p.right, Spot(24.5, 37.5 + abs(s) * 1.5, 4 + 12 * s), k)
+        }
+        // Into the turn, the head first.
+        let t = min(1, max(-1, walk.turning / 300)) * k
+        p.lean += 5 * t
+        p.twist += 12 * t
+    }
+
+    /// What belongs to every moment, whatever they are doing.
+    private func rest(_ p: inout PersonPose, _ dt: Float, busy: Float) {
+        let asleep = act == .sleep && plan.isEmpty, calm = (1 - busy) * (hop == nil ? 1 : 0)
+        breath.seconds = asleep ? 4.6 : 3.8 - 1.2 * busy
+        let air = breath.move(dt) - 0.4
+        p.shrug += air * 1.3
+        p.hips.y += air * 0.35 * calm
+        p.left.y += air * 0.9; p.right.y += air * 0.9
+        if asleep { p.bend -= air * 2.5 }
+
+        // From one leg to the other
+        let idles = posture == .stand && [.idle, .wave, .carry, .stir, .water].contains(act)
+        if shift.comes(dt) { weightGoal = weightGoal > 0 ? shift.roll(-1 ... -0.4) : shift.roll(0.4...1) }
+        weight.follow(idles && busy < 0.1 && hop == nil ? weightGoal : 0, halfLife: 0.32, dt)
+        let w = weight.value
+        p.hips.x += 2.5 * w; p.hips.y -= abs(w) * 0.5
+        p.lean -= 3.4 * w; p.hipTurn += 5 * w; p.twist -= 3 * w; p.tilt += 1.8 * w
+
+        // Head
+        let free: Float = asleep || posture == .lie ? 0 : [.read, .knit, .hammer, .sweep].contains(act) ? 0.2 : act == .dance || act == .cheer ? 0.35 : 1
+        let heading = walk.heading, glance = glances.move(dt)
+        var wish = V3(min(50, max(-50, -wrapped(heading) * 0.5)) * (1 - 0.5 * busy), 0, 0) + glance * (1 - 0.5 * busy)
+        switch interest {
+        case .nothing: break
+        case .us: wish = V3(min(70, max(-70, -wrapped(heading))), -1, 0)
+        case let .point(q):
+            let g = gaze(from: V3(0, 90 + p.hips.y, 0), to: q)
+            wish = V3(min(70, max(-70, wrapped(g.turn - heading))), min(30, max(-24, g.nod)), 0)
+        }
+        // Looks where they're about to turn.
+        if let facing = walk.facing, !walk.isWalking { wish.x += min(50, max(-50, wrapped(facing - heading) * 0.8)) }
+        wish.x += min(38, max(-38, walk.turning * 0.09))
+        wish *= free
+        let off = wish - aim
+        aim = glide(aim, to: wish, halfLife: 0.1, dt)
+        p.turn += aim.x * 0.78; p.twist += aim.x * 0.22
+        p.nod += aim.y; p.tilt += aim.z
+        p.look += Spot(min(1.9, max(-1.9, off.x * 0.06)), min(1.2, max(-1.2, -off.y * 0.07)), 0)
+
+        // The body swings a little past where it wants to be.
+        bounce.swing(p.hips.y, rate: 3.2, damping: 0.5, dt)
+        p.hips.y += min(4, max(-4, bounce.value - p.hips.y)) * 0.5 * (p.lie > 0.5 ? 0 : 1)
+        squash.swing(0, rate: 4, damping: 0.42, dt)
+        p.squash += squash.value * (p.lie > 0.5 ? 0 : 1)
+    }
+
+    /// Faces are drawn, so they change behind a blink, and the mouth closes before it opens as another one.
+    private func express(_ dt: Float) {
+        var goal = Face(mood ?? (plan.isEmpty || act == .sleep ? Self.mood(act) : .calm))
+        if act == .tea, sip > 0.35, mood == nil { goal.eyes = .shut; goal.mouth = .calm }
+        if act == .hammer, mood == nil { goal.mouth = hit > 0.4 ? .calm : .laugh }
+        if (goal.eyes, goal.mouth) != (faceGoal.eyes, faceGoal.mouth) { faceGoal = goal; swap = 0 }
+        let lids = blink.move(dt)
+        swap = min(1, swap + dt / 0.16)
+        if swap >= 0.45 { (face.eyes, face.mouth) = (faceGoal.eyes, faceGoal.mouth) }
+        let closing = swap < 0.45 ? 1 - swap / 0.45 : (swap - 0.45) / 0.55
+        let asleep = act == .sleep && plan.isEmpty
+        face.lids = min(lids, swap < 1 ? closing : 1, act == .read ? 0.62 : 1) * (asleep ? 0 : 1)
+        face.lips = swap < 1 ? 0.25 + 0.75 * closing : 1
+    }
+    private var sip: Float = 0, hit: Float = 0
+
+    // MARK: Doing things
+
+    private func perform(_ p: inout PersonPose, _ busy: Float) {
+        let t = actTime
+        func wave(_ seconds: Float, _ late: Float = 0) -> Float { sin((t / seconds - late) * 2 * .pi) }
+        switch act {
+        case .idle, .walk: break
+        case .sleep: break
+        case .wave:
+            let up = ramp(t, 0, 0.22), swing = wave(0.62) * ramp(t, 0.15, 0.4) * (0.65 + 0.35 * wave(3.1))
+            p.right = mix(p.right, Spot(42 + 6 * swing, 80 - abs(swing) * 2.5, 8), up)
+            p.tuckRight = 0.2
+            p.lean -= 2.5 * up; p.tilt += 4 + 1.5 * swing; p.hips.x -= 1 * up
+            p.left = Spot(-25, 37, 7)
+        case .cheer:
+            let long: Float = 0.74, u = (t / long).truncatingRemainder(dividingBy: 1), air = u > 0.3 ? 4 * (u - 0.3) / 0.7 * (1 - (u - 0.3) / 0.7) : 0, dip = u < 0.3 ? sin(u / 0.3 * .pi) : 0
+            p.hips.y += air * 11 - dip * 4.5
+            p.footLeft.y += air * 10; p.footRight.y += air * 10
+            p.squash += air * 0.05 - dip * 0.06
+            p.left = Spot(-39 - 2 * air, 82 + 13 * air - 6 * dip, 5); p.right = Spot(39 + 2 * air, 82 + 13 * air - 6 * dip, 5)
+            p.tilt += 5 * wave(long * 2); p.bend += dip * 6 - 3
+        case .sit:
+            p.footLeft.z += 2.2 * wave(1.9) * ramp(t, 0.5, 1.5); p.footRight.z += 2.2 * wave(1.9, 0.45) * ramp(t, 0.5, 1.5)
+            p.footLeft.y += 0.8 * wave(1.9, 0.2); p.footRight.y += 0.8 * wave(1.9, 0.65)
+        case .read:
+            let long: Float = 6, u = t.truncatingRemainder(dividingBy: long), line = (u / 1.5).truncatingRemainder(dividingBy: 1), flip = window(u, 5.2, 5.9, rise: 0.25, fall: 0.3)
+            p.left = Spot(-15, 45, 17); p.right = Spot(15 - 12 * flip, 45 + 5 * flip, 17 + 4 * flip); p.tuckLeft = 0.6; p.tuckRight = 0.6
+            p.nod += 13; p.bend += 4
+            p.look += Spot((line < 0.85 ? line / 0.85 : (1 - line) / 0.15) * 2.4 - 1.2, -1, 0)
+            p.turn += 4 * (line - 0.5)
+        case .tea:
+            let long: Float = 4.8, u = t.truncatingRemainder(dividingBy: long)
+            sip = window(u, 0.5, 2.5, rise: 0.55, fall: 0.5)
+            let drink = window(u, 1.05, 2.1, rise: 0.25, fall: 0.25)
+            p.right = mix(Spot(13, 40, 17), Spot(4.5, 64.5, 25), sip); p.tuckRight = 0.45
+            p.left = mix(Spot(-15, 35, 12), Spot(-5, 58, 22), sip * 0.9); p.tuckLeft = 0.5
+            p.nod += 5 * sip - 7 * drink; p.bend += 3 * sip - 3 * drink; p.shrug += 1.2 * sip
+            p.tilt += 2.5 * window(u, 2.7, 4.2)
+        case .knit:
+            p.left = Spot(-11.5 + 2 * wave(0.5), 43 + 1.6 * wave(1), 16); p.right = Spot(11.5 - 2 * wave(0.5), 43 - 1.6 * wave(1), 16)
+            p.tuckLeft = 0.5; p.tuckRight = 0.5; p.nod += 12; p.tilt += 3 + wave(4); p.bend += 4; p.twist += 1.5 * wave(1)
+        case .stir:
+            let a = t * 2 * .pi / 1.5, r = ramp(t, 0.1, 0.6)
+            p.right = Spot(13 + 9 * sin(a) * r, 47 + 1.5 * cos(a), 17 + 5 * cos(a) * r); p.tuckRight = 0.4
+            p.left = Spot(-25, 40, 4); p.lean += 1.8 * sin(a - 0.3); p.twist += 5 * sin(a - 0.2); p.nod += 8; p.tilt += 2.5 * sin(a - 0.8)
+        case .sweep:
+            // A push to the side, a lift, and back for the next one.
+            let long: Float = 1.5, u = (t / long).truncatingRemainder(dividingBy: 1), push = u < 0.55 ? eased(u / 0.55) : 1 - eased((u - 0.55) / 0.45), lift = u < 0.55 ? 0 : sin((u - 0.55) / 0.45 * .pi), x = push * 2 - 1
+            p.left = Spot(-4 + 7 * x, 57 + 2 * lift, 14); p.right = Spot(11 + 10 * x, 40 + 4 * lift, 16); p.tuckLeft = 0.5; p.tuckRight = 0.3
+            p.lean += 4.5 * x; p.twist += 13 * x; p.hipTurn += 5 * x; p.hips.x += 2 * x; p.bend += 8 - 3 * lift; p.nod += 9; p.turn -= 8 * x
+        case .hammer:
+            let long: Float = 0.86, u = (t / long).truncatingRemainder(dividingBy: 1), raise = window(u, 0.02, 0.62, rise: 0.4, fall: 0.11)
+            hit = raise
+            let jolt = u > 0.6 ? exp(-(u - 0.6) * 22) * cos((u - 0.6) * 50) : 0
+            p.right = mix(Spot(29, 42, 17), Spot(31, 80, 0), raise) + Spot(0, 3 * jolt, 0); p.tuckRight = 0.1
+            p.left = Spot(-19, 42, 13); p.lean += 4 - 9 * raise; p.twist += -8 * raise + 5; p.bend += 8 - 8 * raise + 3 * jolt; p.nod += 5 - 7 * raise; p.squash -= 0.02 * max(0, jolt)
+        case .water:
+            p.left = Spot(-20, 41, 8); p.right = Spot(28, 47 + 1.5 * wave(2.2), 12); p.tuckRight = 0.1
+            p.lean += 3.5 + 1.2 * wave(2.2, 0.1); p.tilt += 4; p.twist += 8 + 5 * wave(4.4); p.turn += 10
+        case .dance:
+            let beat: Float = 0.96, w = wave(beat), two = abs(sin(t * 2 * .pi / beat))
+            p.hips.x += 4.5 * w; p.hips.y += 2.2 * two - 2; p.hipTurn += 12 * w; p.lean += 6 * wave(beat, 0.06); p.twist -= 10 * w; p.tilt += 7 * wave(beat, 0.12)
+            p.left = Spot(-37, 59 - 20 * wave(beat, 0.04), 8); p.right = Spot(37, 59 + 20 * wave(beat, 0.04), 8)
+            p.footLeft.y += 7 * max(0, w); p.footRight.y += 7 * max(0, -w)
+        case .carry:
+            p.left = Spot(-18, 42, 16); p.right = Spot(18, 42, 16); p.tuckLeft = 0.35; p.tuckRight = 0.35; p.bend -= 5; p.nod -= 1
+        }
+    }
+}

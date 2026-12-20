@@ -10,7 +10,7 @@ public struct CatFigure: Sendable {
     public let look: CatLook
     public init(_ look: CatLook) { self.look = look }
 
-    enum Paper: Int, CaseIterable { case coat, sock, nose, ink, coatShade, sockShade, body, skull, tail, innerEar, muzzle, mouth, yawn, eye, shut, cheek }
+    enum Paper: Int, CaseIterable { case coat, sock, nose, ink, shade, body, skull, tail, innerEar, muzzle, mouth, yawn, eye, shut, cheek }
     enum Part: Int { case body, tail, head, nose, leftEar, rightEar, leg = 10, paw = 20 }
 
     /// A round forehead, a short muzzle and a chin that steps back.
@@ -26,8 +26,7 @@ public struct CatFigure: Sendable {
             case .sock: .plain(sock)
             case .nose: .plain(Hue.brick)
             case .ink: .line(Hue.ink)
-            case .coatShade: .shade(coat)
-            case .sockShade: .shade(sock)
+            case .shade: .shade
             case .body: .wrapped(around: 150, 70, on: coat) { pen in
                 let turn: CGFloat = 150
                 if patches { pen.paint(pen.oval(turn * 0.2, 48, 25, 17), mark) }
@@ -64,9 +63,9 @@ public struct CatFigure: Sendable {
         }
     }
 
-    private func shaded(_ solid: Solid, _ paper: Paper, _ depth: Float, ink: Float, _ melts: [(Part, Float)] = []) -> Solid {
+    private func shaded(_ solid: Solid, _ depth: Float, ink: Float, _ melts: [(Part, Float)] = []) -> Solid {
         var s = solid
-        s.shade = .init(paper.rawValue, depth: depth)
+        s.shade = .init(Paper.shade.rawValue, depth: depth)
         s.ink = .init(Paper.ink.rawValue, width: ink, seed: s.id)
         s.melts = melts.map { ($0.0.rawValue, $0.1) }
         return s
@@ -86,7 +85,7 @@ public struct CatFigure: Sendable {
         var body = Solid(Part.body.rawValue, .tube, spine, order: 0, fill: Paper.coat.rawValue)
         body.ends = V2(0.6, p.round)
         body.wrap = Paper.body.rawValue
-        out.append(shaded(body, .coatShade, 6, ink: pen))
+        out.append(shaded(body, 6, ink: pen))
         let trunk = Volume(seen(spine), ends: body.ends), middle = (view * spine[4].at).z
 
         let head = Frame(root(p.head.v), axes: root.axes).turned(p.turn, nod: p.nod, tilt: p.tilt)
@@ -100,7 +99,7 @@ public struct CatFigure: Sendable {
 
         var tail = Solid(Part.tail.rawValue, .tube, .along(line, [4.9, 4.8, 4.7, 4.6].map { V2($0, $0) }, cuts: 3, side: root.axes.columns.1), order: place((line[1] + line[2]) / 2, 2), fill: Paper.coat.rawValue)
         tail.wrap = Paper.tail.rawValue
-        out.append(shaded(tail, .coatShade, 3.6, ink: pen * 0.95, [(.body, 1)]))
+        out.append(shaded(tail, 3.6, ink: pen * 0.95, [(.body, 1)]))
 
         for (i, foot) in paws.enumerated() {
             let s: Float = i % 2 == 0 ? 1 : -1, front = i < 2, hold = front ? p.chest : p.rump
@@ -109,9 +108,9 @@ public struct CatFigure: Sendable {
             let sizes: [Float] = front ? [6, 5, 4.6] : [8.5, 6, 4.7]
             // Legs that hardly stand out from the body stay behind it, like the front ones of a sitting cat.
             let leg = Solid(Part.leg.rawValue + i, .tube, .along([hip, bend.middle, bend.end], sizes.map { V2($0, $0) }, cuts: 3, side: root.axes.columns.0), order: place((bend.middle + bend.end) / 2, 4.5, under: 9 - 13 * free[i]), fill: (look.marks == 3 ? Paper.sock : .coat).rawValue)
-            out.append(shaded(leg, look.marks == 3 ? .sockShade : .coatShade, 2.4, ink: pen * 0.95, [(.body, 1)]))
+            out.append(shaded(leg, 2.4, ink: pen * 0.95, [(.body, 1)]))
             let sole = Frame(foot + root.axes.columns.2 * 1.5, axes: root.axes).turned(nod: min(50, max(0, foot.y - 4) * 4))
-            out.append(shaded(Solid(Part.paw.rawValue + i, .egg, Self.toes.rings(sole), order: max(place(foot, 6), leg.order) + 1, fill: Paper.sock.rawValue), .sockShade, 1, ink: pen * 0.85))
+            out.append(shaded(Solid(Part.paw.rawValue + i, .egg, Self.toes.rings(sole), order: max(place(foot, 6), leg.order) + 1, fill: Paper.sock.rawValue), 1, ink: pen * 0.85))
         }
 
         // Head
@@ -130,7 +129,7 @@ public struct CatFigure: Sendable {
         for s in [-1, 1] as [Float] {
             skull.patches += [feature(.cheek, s * 15.5, -8, 4, 2.5), open ? feature(.eye, s * 9 + p.look.x, -2.5 + p.look.y, 3, 3.5 * p.lids) : feature(.shut, s * 9, -3.4, 5, 2.5)]
         }
-        out.append(shaded(skull, .coatShade, 3, ink: pen))
+        out.append(shaded(skull, 3, ink: pen))
         if looks.z > -0.1 {
             out.append(Solid(Part.nose.rawValue, .egg, Self.nose.rings(head.moved(V3(0, -7 + 1.5 * p.yawn, 20.8))), order: top + 2, fill: Paper.nose.rawValue))
         }
@@ -147,7 +146,7 @@ public struct CatFigure: Sendable {
             var solid = Solid((s > 0 ? Part.leftEar : .rightEar).rawValue, .tube, cone, order: top + (near > 0 ? 3 : -3), fill: Paper.coat.rawValue)
             solid.ends = V2(0.9, 0.2)
             solid.patches = [Patch(Paper.innerEar.rawValue, phi: 0, row: 0.5, wide: 0.95, tall: 0.45, under: true)]
-            out.append(shaded(solid, .coatShade, 0.1, ink: pen * 0.95, [(.head, ramp(near, 0, 0.12))]))
+            out.append(shaded(solid, 0.1, ink: pen * 0.95, [(.head, ramp(near, 0, 0.12))]))
         }
         return out
     }

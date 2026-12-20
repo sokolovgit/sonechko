@@ -4,7 +4,7 @@ import HearthInk
 
 /// A drawing our pen makes once, to be wrapped round a solid or pinned on it.
 public struct Cutout: Sendable {
-    enum Kind: Sendable { case drawing, wrapped, line(Tone), shade(Tone) }
+    enum Kind: Sendable { case drawing, wrapped, line(Tone), shade }
     let kind: Kind
     /// In figure units.
     let size: CGSize
@@ -19,8 +19,8 @@ public struct Cutout: Sendable {
     }
     /// The ink of an outline.
     public static func line(_ tone: Tone) -> Cutout { Cutout(kind: .line(tone), size: .zero, fine: 1) { _ in } }
-    /// The shadow on something of this colour.
-    public static func shade(_ tone: Tone) -> Cutout { Cutout(kind: .shade(tone), size: .zero, fine: 1) { _ in } }
+    /// The soft shadow. Over any colour it gives what the pen gives with `Tone.shade`, so one is enough for everything.
+    public static let shade = Cutout(kind: .shade, size: .zero, fine: 1) { _ in }
     /// A small drawing with its origin in the middle.
     public static func drawing(_ width: CGFloat, _ height: CGFloat, fine: CGFloat = 1, _ draw: @escaping @Sendable (Pen) -> Void) -> Cutout {
         Cutout(kind: .drawing, size: CGSize(width: width, height: height), fine: fine, draw: draw)
@@ -66,7 +66,7 @@ public struct Sheet: @unchecked Sendable {
                 c.saveGState()
                 switch cutout.kind {
                 case let .line(tone): Self.thread(c, box, tone) { min(1, min($0, 16 - $0) / 3) }
-                case let .shade(tone): Self.thread(c, box, tone.shade.alpha(0.62)) { min(1, $0 / 2.2) }
+                case .shade: Self.thread(c, box, Tone(0x7A4E5C, 0.26 * 0.62)) { min(1, $0 / 2.2) }
                 case .drawing:
                     c.clip(to: box.insetBy(dx: -1, dy: -1))
                     c.translateBy(x: box.midX, y: box.midY)

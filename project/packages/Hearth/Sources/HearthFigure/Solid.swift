@@ -82,25 +82,30 @@ public struct Stroke: Sendable {
 /// A shell covers only a part of its solid: hair on a head, a hood, an open coat.
 public struct Cut: Sendable {
     public enum Half: Sendable { case near, far }
-    /// The border, as angle and row, once round the solid. The rows before it, towards the first ring, are covered.
-    public let edge: [V2]
+    /// The border once round the solid: angle, row, and how tightly it lies on what's below, 0 to 1. The angles rise from -180 degrees.
+    /// The rows before it, towards the first ring, are covered.
+    public let edge: [V3]
     /// Shells are drawn twice: the far half behind what they cover, the near half in front.
     public var half: Half
+    /// The size of what's below, as a share of the shell's own.
+    public var hug: Float
 
-    public init(_ edge: [V2], half: Half) {
+    public init(_ edge: [V3], half: Half, hug: Float = 1) {
         self.edge = edge
         self.half = half
+        self.hug = hug
     }
 
-    /// The row where the cover ends at this angle.
-    public func end(_ phi: Float) -> Float {
-        let p = phi - 2 * .pi * ((phi + .pi) / (2 * .pi)).rounded(.down)
-        for (i, a) in edge.enumerated() {
-            var b = edge[(i + 1) % edge.count], a = a
-            if b.x < a.x - .pi { if p > a.x { b.x += 2 * .pi } else { a.x -= 2 * .pi } }
-            if p >= a.x, p <= b.x, b.x > a.x { return a.y + (b.y - a.y) * (p - a.x) / (b.x - a.x) }
+    /// The row where the cover ends at this angle, and how tight it is there.
+    public func end(_ phi: Float) -> (row: Float, tight: Float) {
+        let n = edge.count, p = phi - 2 * .pi * ((phi - edge[0].x) / (2 * .pi)).rounded(.down)
+        var low = 0, high = n
+        while high - low > 1 {
+            let mid = (low + high) / 2
+            if edge[mid].x <= p { low = mid } else { high = mid }
         }
-        return edge.first?.y ?? 1
+        let a = edge[low], b = high < n ? edge[high] : edge[0] + V3(2 * .pi, 0, 0), t = (p - a.x) / max(0.0001, b.x - a.x)
+        return (a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t)
     }
 }
 
@@ -108,10 +113,14 @@ public struct Cut: Sendable {
 public struct Tuft: Sendable {
     public var out: V3
     public var height: Float, spread: Float
-    public init(_ out: V3, height: Float, spread: Float) {
+    /// Runs on along the surface this way, so that it can be seen from more sides.
+    public var along: V3, stretch: Float
+    public init(_ out: V3, height: Float, spread: Float, along: V3 = .zero, stretch: Float = 1) {
         self.out = out
         self.height = height
         self.spread = spread
+        self.along = along
+        self.stretch = stretch
     }
 }
 
@@ -122,6 +131,10 @@ public struct Solid: Sendable {
         case egg
         /// Long: arms, tails, skirts. It may bend and taper.
         case tube
+        /// Flat, with a drawing on it: a page, the side of a box. Two rings, the upper and the lower edge.
+        case card
+        /// Only a pen line along the rings: steam, a thread.
+        case line
     }
     public struct Ink: Sendable {
         public var cutout: Int, width: Float, seed: Int

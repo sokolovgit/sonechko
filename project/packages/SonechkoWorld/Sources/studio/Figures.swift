@@ -54,6 +54,14 @@ func writePNG(_ image: CGImage?, to path: String) {
     }
 }
 
+func studioLook(_ name: String) -> PersonLook {
+    switch name {
+    case "sam": PersonLook(skin: 3, hair: 0, hairColor: 0, outfit: 0, color: 2)
+    case "gran": PersonLook(build: .elder, skin: 1, hair: 1, hairColor: 5, outfit: 0, color: 4, glasses: true)
+    default: PersonLook(skin: 1, hair: 1, hairColor: 2, outfit: 1, color: 1)
+    }
+}
+
 @MainActor func figure(_ words: [String]) {
     let cell = CGSize(width: 150, height: 130), feet = CGPoint(x: 75, y: 22)
     switch words.first {
@@ -94,6 +102,55 @@ func writePNG(_ image: CGImage?, to path: String) {
         moments(cat, cell: wide, feet: CGPoint(x: 95, y: 24), scale: 2.4, columns: 6, at: (0..<18).map { from + (to - from) * Float($0) / 17 }, follow: ["run"].contains(words[2]), to: words[1]) { t in
             for (at, act) in cues where abs(at - t) < 1 / 121 { act() }
         }
+    case "film": shoot(words.count > 2 ? words[2] : "first", to: words[1])
+    case "strip":
+        // studio figure strip OUT.png SCENE FROM TO COUNT COLUMNS [X Y W H] [SCALE]   moments of a scene side by side
+        let n = words.dropFirst(3).compactMap { Double($0) }, crop = n.count > 7 ? CGRect(x: n[4], y: n[5], width: n[6], height: n[7]) : CGRect(x: 0, y: 160, width: 400, height: 260)
+        strip(words[2], from: Float(n[0]), to: Float(n[1]), count: Int(n[2]), columns: Int(n[3]), crop: crop, scale: n.count > 8 ? n[8] : 1, out: words[1])
+    case "acts":
+        // studio figure acts OUT.png LOOK [FRAMES]   every activity of a person, a row each
+        let tall = CGSize(width: 150, height: 175), n = words.dropFirst(3).first.flatMap { Int($0) } ?? 6, only = words.dropFirst(4).compactMap { PersonAct(rawValue: $0) }
+        let acts = only.isEmpty ? PersonAct.allCases : only
+        var lives: [PersonAct: (PersonLife, FigureNode, Float)] = [:]
+        writeGrid(acts.count * n, columns: n * (acts.count > 8 ? 2 : 1), cell: tall, scale: acts.count > 4 ? 1.6 : 2.6, to: words[1]) { k in
+            let act = acts[k / n]
+            if lives[act] == nil {
+                let one = PersonLife(studioLook(words[2]))
+                one.settle(at: .zero, act == .walk || act == .carry ? .idle : act)
+                if act == .walk || act == .carry { one.go(to: V2(3000, act == .carry ? 3000 : 0), then: act) }
+                lives[act] = (one, FigureNode(Sheet(one.cutouts, density: 4)), 0)
+            }
+            let (one, node, _) = lives[act]!
+            let step: Float = act == .read || act == .tea ? 0.5 : act == .walk ? 0.1 : 0.16, skip: Float = k % n == 0 ? 1.1 : step
+            var solids: [Solid] = []
+            for _ in 0..<Int((skip * 60).rounded()) { solids = one.live(1 / 60) }
+            node.show(solids)
+            node.removeFromParent()
+            node.position = CGPoint(x: 75, y: 18 + CGFloat(one.height))
+            return node
+        }
+    case "person":
+        // studio figure person OUT.png LOOK [ANGLE...]   somebody who stands still
+        let figure = PersonFigure(studioLook(words[2])), sheet = Sheet(figure.cutouts, density: 4), box = CGSize(width: 130, height: 160)
+        let few = words.dropFirst(3).compactMap { Float($0) }, angles = few.isEmpty ? (0..<24).map { Float($0) * 15 } : few
+        print("sheet \(sheet.image.width) x \(sheet.image.height)")
+        writeGrid(angles.count, columns: few.isEmpty ? 8 : min(4, few.count), cell: box, scale: few.isEmpty ? 2 : 3.4, to: words[1]) { k in
+            let node = FigureNode(sheet)
+            node.position = CGPoint(x: 65, y: 14)
+            node.show(figure.standIn(turn: angles[k]))
+            if k % 6 == 0 { print("\(angles[k]) degrees: \(node.quads) quads") }
+            return node
+        }
+        writePNG(sheet.image, to: words[1].replacingOccurrences(of: ".png", with: "-sheet.png"))
+    case "match":
+        // studio figure match OUT.png LOOK
+        let figure = PersonFigure(studioLook(words[2])), node = FigureNode(Sheet(figure.cutouts, density: 4))
+        node.show(figure.standIn(turn: 0))
+        compare(.person(studioLook(words[2]), .idle, 0), node, feet: CGPoint(x: 75, y: 180), to: words[1])
+    case "today":
+        // studio figure today OUT.png   today's people, big
+        let robin = PersonLook(skin: 1, hair: 1, hairColor: 2, outfit: 1, color: 1), sam = PersonLook(skin: 3, hair: 0, hairColor: 0, outfit: 0, color: 2)
+        writeSheet([.person(robin, .idle, 0), .person(sam, .idle, 0), .person(robin, .sit, 0), .person(robin, .walk, 2)].map(sheetEntry), cell: 480, columns: 4, to: words[1])
     case "overlap":
         // studio figure overlap OUT.png   today's drawing, the new figure, and both on top of each other
         let cat = CatLife(CatLook()), node = FigureNode(Sheet(cat.cutouts, density: 4))

@@ -1,42 +1,108 @@
 import HearthFigure
 import SpriteKit
 
-/// Shows a puppet as a single sprite.
+/// Shows a puppet as a single sprite, so it has one depth among the furniture.
 public final class FigureNode: SKNode {
     /// The part of figure space that can be seen, in figure units. The figure stands at (0, 0).
     public static let stage = CGRect(x: -150, y: -60, width: 300, height: 260)
 
     public let sprite = SKSpriteNode()
+    public let puppet: Puppet?
+    /// Points for one figure unit.
+    public let unit: CGFloat
     private var tracer: Tracer
+    private var veil: SKEffectNode?
 
-    public init(_ sheet: Sheet) {
-        let s = Self.stage
-        tracer = Tracer(corner: V2(Float(s.minX), Float(s.minY)), size: V2(Float(s.width), Float(s.height)), tiles: sheet.tiles)
+    /// - Parameter sharpness: pixels in the drawings for one figure unit.
+    public init(_ puppet: Puppet, unit: CGFloat = 1, sharpness: CGFloat = 3) {
+        self.puppet = puppet
+        self.unit = unit
+        let sheet = Sheet(puppet.cutouts, density: sharpness)
+        tracer = Self.tracer(sheet)
         super.init()
-        sprite.size = s.size
-        sprite.anchorPoint = CGPoint(x: -s.minX / s.width, y: -s.minY / s.height)
-        sprite.subdivisionLevels = 0
-        addChild(sprite)
-        dress(sheet)
+        setUp(sheet)
+        setScale(unit)
+        live(0)
+    }
+
+    /// For showing solids that come from somewhere else.
+    public init(_ sheet: Sheet) {
+        puppet = nil
+        unit = 1
+        tracer = Self.tracer(sheet)
+        super.init()
+        setUp(sheet)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    private static func tracer(_ sheet: Sheet) -> Tracer {
+        Tracer(corner: V2(Float(stage.minX), Float(stage.minY)), size: V2(Float(stage.width), Float(stage.height)), tiles: sheet.tiles)
+    }
+
+    private func setUp(_ sheet: Sheet) {
+        let s = Self.stage
+        sprite.texture = SKTexture(cgImage: sheet.image)
+        sprite.size = s.size
+        sprite.anchorPoint = CGPoint(x: -s.minX / s.width, y: -s.minY / s.height)
+        sprite.subdivisionLevels = 0
+        addChild(sprite)
+    }
+
+    // MARK: Living
+
+    /// Where a point of the picture is on the puppet's floor. The floor begins where the parent has its zero.
+    public func floor(_ p: CGPoint) -> V2 {
+        let x = Float(p.x / unit), y = Float(p.y / unit)
+        return V2(x, -y / Floor.slope)
+    }
+
+    /// Lives on by `dt` seconds. The node goes where the puppet goes.
+    public func live(_ dt: TimeInterval) {
+        guard let puppet else { return }
+        show(puppet.live(Float(dt)))
+        let up = puppet.height - puppet.place.y * Floor.slope
+        position = CGPoint(x: CGFloat(puppet.place.x) * unit, y: CGFloat(up) * unit)
+    }
+
+    /// Lives by itself from now on, as long as it's in a scene that runs.
+    public func wakeUp() {
+        var last: CGFloat = 0
+        run(.repeatForever(.customAction(withDuration: 3600) { node, time in
+            // After a pause they go on where they were.
+            let dt = min(0.05, max(0, Double(time - last)))
+            last = time
+            (node as? FigureNode)?.live(dt)
+        }), withKey: "life")
+    }
+
     /// SpriteKit draws about 20000 of these a frame, for the whole scene.
     public var quads: Int { tracer.strips.rows }
-
-    public func dress(_ sheet: Sheet) {
-        sprite.texture = SKTexture(cgImage: sheet.image)
-        sprite.size = Self.stage.size
-        tracer.tiles = sheet.tiles
-    }
 
     public func show(_ solids: [Solid]) {
         tracer.trace(solids)
         let s = tracer.strips
-        guard s.rows > 0 else { return sprite.isHidden = true }
-        sprite.isHidden = false
+        sprite.isHidden = s.rows == 0
+        guard s.rows > 0 else { return }
         sprite.warpGeometry = SKWarpGeometryGrid(columns: 1, rows: s.rows, sourcePositions: s.source, destinationPositions: s.target)
+    }
+
+    /// Fades as one picture. Its parts overlap, so plain transparency would show them through each other.
+    public func fade(to alpha: CGFloat, duration: TimeInterval) {
+        let cover = veil ?? SKEffectNode()
+        if veil == nil {
+            sprite.removeFromParent()
+            cover.addChild(sprite)
+            addChild(cover)
+            veil = cover
+        }
+        cover.run(.sequence([.fadeAlpha(to: alpha, duration: duration), .run { [weak self] in
+            guard let self, alpha >= 1 else { return }
+            sprite.removeFromParent()
+            addChild(sprite)
+            cover.removeFromParent()
+            veil = nil
+        }]), withKey: "fade")
     }
 }
