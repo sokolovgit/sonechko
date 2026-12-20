@@ -53,9 +53,6 @@ public struct Strips: Sendable {
         target.append(a)
         target.append(b)
     }
-
-    /// Back to figure space, for measuring.
-    public func place(_ i: Int) -> V2 { corner + target[i] * size }
 }
 
 /// Repeatable uneven numbers for a line drawn by hand, from -1 to 1.

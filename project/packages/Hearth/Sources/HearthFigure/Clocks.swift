@@ -117,8 +117,6 @@ public struct Chain: Sendable {
         self.quick = quick
     }
 
-    public mutating func shift(_ by: V3) { for i in points.indices { points[i].value += by } }
-
     /// `goal` is the shape at rest. The first point is tied to it, and the lengths between the points stay as they are there.
     public mutating func follow(_ goal: [V3], _ dt: Float) -> [V3] {
         guard points.count == goal.count else { points = goal.map { Spring($0) }; return goal }

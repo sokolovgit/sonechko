@@ -41,14 +41,13 @@ public final class PersonLife: Puppet {
     private var weight = Spring<Float>(0), weightGoal: Float = 0, squash = Spring<Float>(0), bounce = Spring<Float>(0)
     private var hands = (Spring(V3.zero), Spring(V3.zero)), settled = false, hair = Spring(V3.zero), hem = Spring(V3.zero), chains: [Chain]
     private var face = Face(), faceGoal = Face(), swap: (eyes: Float, mouth: Float) = (1, 1), prop = Prop.none, propSize = Spring<Float>(0)
-    private var sitting: Bool { posture != .stand }
 
     public init(_ look: PersonLook, seed: Int = 1, wearing: [Garment]? = nil) {
         figure = PersonFigure(look, wearing: wearing)
         blink = Blink(seed)
         glances = Glances(seed + 1, gaps: 1.1...3.8, range: V3(30, 7, 5))
         shift = Now(seed + 2, gaps: 2.6...6)
-        chains = Array(repeating: Chain(rate: (3.2, 1.9), damping: 0.38), count: figure.chains)
+        chains = Array(repeating: Chain(rate: (3.2, 1.9), damping: 0.38), count: figure.soft.count)
         walk = Walk(pace: figure.build.pace, nimble: 0.11, spin: 520)
     }
 
@@ -248,7 +247,8 @@ public final class PersonLife: Puppet {
             for i in things.indices { things[i].rings = things[i].rings.map { Ring(hold + ($0.at - hold) * s, side: $0.side * s, front: $0.front * s) } }
         }
 
-        var out = figure.solids(p, bones, hands: [left, right], feet: feet, toes: toes.map(\.value), hem: V2(hemLag.x, hemLag.z), hairLag: hairLag, ends: ends, face: face, held: things, view: Frame.rotation(0, nod: 12))
+        let moment = PersonMoment(hands: [left, right], feet: feet, toes: toes.map(\.value), hem: V2(hemLag.x, hemLag.z), hair: hairLag, ends: ends, face: face, held: things)
+        var out = figure.solids(p, bones, moment, view: Frame.rotation(0, nod: 12))
         if abs(p.squash) > 0.002 {
             let s = simd_float3x3(diagonal: V3(1 - p.squash * 0.5, 1 + p.squash, 1 - p.squash * 0.5))
             for i in out.indices { out[i].rings = out[i].rings.map { Ring(s * $0.at, side: s * $0.side, front: s * $0.front) } }
