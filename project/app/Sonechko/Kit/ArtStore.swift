@@ -5,13 +5,12 @@ import SonechkoArt
 import SpriteKit
 import SwiftUI
 
-/// Draws sprites on demand and keeps them. Drawing one takes about a millisecond, so there are no image files.
+/// Draws sprites on demand and keeps the ones that are looked at. Drawing one takes about a millisecond, so there are no image files.
 final class ArtStore: BoardArt {
     static let shared = ArtStore()
 
     private struct Key: Hashable { let sprite: Sprite, pixels: Int, boil: Int }
-    private var images: [Key: CGImage] = [:]
-    private var textures: [Key: SKTexture] = [:]
+    private var images = Shelf<Key, CGImage>(), textures = Shelf<Key, SKTexture>()
     let scale: CGFloat = 3
     /// The family's own cat also walks on the board.
     var cat = CatLook()
@@ -20,35 +19,42 @@ final class ArtStore: BoardArt {
         let key = Key(sprite: sprite, pixels: Int((points * scale).rounded()), boil: boil)
         if let hit = images[key] { return hit }
         let image = sprite.image(width: points, scale: scale, boil: boil)
-        if keep { images[key] = image }
+        if keep, let image { images.put(image, for: key, pixels: image.width * image.height) }
         return image
     }
 
     func texture(_ sprite: Sprite, _ points: CGFloat, boil: Int = 0) -> SKTexture {
         let key = Key(sprite: sprite, pixels: Int((points * scale).rounded()), boil: boil)
         if let hit = textures[key] { return hit }
-        let texture = cgImage(sprite, points, boil: boil, keep: false).map { SKTexture(cgImage: $0) } ?? SKTexture()
-        textures[key] = texture
+        guard let image = cgImage(sprite, points, boil: boil, keep: false) else { return SKTexture() }
+        let texture = SKTexture(cgImage: image)
+        textures.put(texture, for: key, pixels: image.width * image.height)
         return texture
     }
 
     /// Frames of an animation, drawn off the main thread.
     func frames(_ sprites: [Sprite], _ points: CGFloat) async -> [SKTexture] {
         let keys = sprites.map { Key(sprite: $0, pixels: Int((points * scale).rounded()), boil: 0) }
-        if keys.allSatisfy({ textures[$0] != nil }) { return keys.compactMap { textures[$0] } }
+        let known = keys.compactMap { textures[$0] }
+        if known.count == keys.count { return known }
         let density = scale
         let drawn = await Task.detached(priority: .userInitiated) { sprites.map { Drawn(image: $0.image(width: points, scale: density)) } }.value
-        for (key, d) in zip(keys, drawn) where textures[key] == nil { textures[key] = d.image.map { SKTexture(cgImage: $0) } }
-        return keys.compactMap { textures[$0] }
+        return zip(keys, drawn).compactMap { key, d in
+            if let hit = textures[key] { return hit }
+            guard let image = d.image else { return nil }
+            let texture = SKTexture(cgImage: image)
+            textures.put(texture, for: key, pixels: image.width * image.height)
+            return texture
+        }
     }
 
     /// CGImage never changes once made, so it's safe to hand between threads.
     private struct Drawn: @unchecked Sendable { let image: CGImage? }
 
-    /// Forgets big pictures that can be drawn again.
-    func trim(keeping keep: (Sprite) -> Bool) {
-        textures = textures.filter { keep($0.key.sprite) }
-        images = images.filter { keep($0.key.sprite) }
+    /// Drops everything nobody is showing right now.
+    func forget() {
+        images = Shelf()
+        textures = Shelf()
     }
 
     // MARK: BoardArt
@@ -110,6 +116,33 @@ final class ArtStore: BoardArt {
         default: [Hue.terracotta, Hue.teal, Hue.sunshine]
         }
         return tones.map { UIColor(cgColor: $0.cg) }
+    }
+}
+
+/// Keeps what was used last and lets go of the rest. Whatever is on screen holds on to its own picture, so nothing disappears.
+private struct Shelf<Key: Hashable, Value> {
+    /// 28 million pixels are about 110 MB.
+    private static var most: Int { 28_000_000 }
+    private var all: [Key: (value: Value, pixels: Int, used: Int)] = [:]
+    private var clock = 0, pixels = 0
+
+    subscript(key: Key) -> Value? {
+        mutating get {
+            clock += 1
+            all[key]?.used = clock
+            return all[key]?.value
+        }
+    }
+
+    mutating func put(_ value: Value, for key: Key, pixels size: Int) {
+        clock += 1
+        pixels += size - (all[key]?.pixels ?? 0)
+        all[key] = (value, size, clock)
+        guard pixels > Self.most else { return }
+        for (old, entry) in all.sorted(by: { $0.value.used < $1.value.used }) where pixels > Self.most * 3 / 4 {
+            pixels -= entry.pixels
+            all[old] = nil
+        }
     }
 }
 

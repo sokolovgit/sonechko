@@ -49,7 +49,7 @@
 ## Checks before it's called done
 
 - [ ] All tests green, `just check` clean, the old save from the first phone opens
-- [ ] 16 of 16 bot games finish, in short sittings and in long evenings
+- [ ] 16 of 16 bot games finish for each of three kinds of players (careful, practical, generous), in short sittings and in long evenings, and nobody waits longer than 25 minutes for a piece
 - [ ] An hour of play without a hug doesn't empty the jar
 - [ ] 400 of 400 afternoons at the wall finish
 - [ ] Every screen photographed on an iPhone 17 and looked at

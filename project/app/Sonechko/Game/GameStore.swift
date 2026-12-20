@@ -60,6 +60,8 @@ final class GameStore: BoardHost {
 
     var screen: Screen = .home { didSet { if screen != oldValue { diary.event("screen", screen.rawValue) } } }
     var selected: Spot?
+    /// A booster from the belt that's looking for its target.
+    var aiming: Booster? { didSet { if aiming != oldValue { board.showTargets() } } }
     var sheet: Sheets? {
         didSet {
             guard sheet != oldValue else { return }
@@ -228,6 +230,15 @@ final class GameStore: BoardHost {
                 progress.unrevealed.append(id)
                 sheet = nil
                 place(id, after: screen == .home ? 0.5 : 0.75)
+            case let .handedIn(project, _, _):
+                let spot = anchors[.project(project.id)].map { CGPoint(x: $0.midX, y: $0.midY) }
+                after(0.4) {
+                    self.fire(.wish)
+                    if let spot { self.fx.hearts(self.art.texture(.icon(.star), 20), at: spot, count: 3) }
+                }
+            case let .thanked(piece, person, _):
+                // Said out loud the first few times. After that it goes without saying.
+                if state.stats.wishes <= 4 { after(0.9) { self.toast(piece.item, "\(self.family.name(person)) gives something back. A project needs it.") } }
             case let .wishGranted(wish, _):
                 for item in wish.needs { receive(item, for: wish.person) }
                 origin = anchors[.wish(wish.id)].map { CGPoint(x: $0.midX, y: $0.midY) }
@@ -409,7 +420,7 @@ final class GameStore: BoardHost {
         selected = nil
         withAnimation(.easeInOut(duration: 0.4)) { screen = to }
         fire(.open)
-        board.aiming = nil
+        aiming = nil
     }
 
     /// Ends the current moment and works out what the story needs next.
@@ -526,6 +537,11 @@ final class GameStore: BoardHost {
     func dropped(_ spot: Spot, at point: CGPoint) -> Bool {
         let p = CGPoint(x: point.x, y: board.size.height - point.y)
         if let table = anchors[.table], table.insetBy(dx: -14, dy: -14).contains(p) { return setTable(spot) }
+        func isOver(_ id: AnchorID) -> Bool { anchors[id]?.insetBy(dx: -10, dy: -10).contains(p) ?? false }
+        if let item = engine.item(at: spot)?.id {
+            if let project = engine.openProjects.first(where: { isOver(.project($0.id)) && engine.needs(of: $0).contains(item) }) { send(.giveProject(project.id)); return true }
+            if let wish = state.wishes.first(where: { isOver(.wish($0.id)) && $0.needs.contains(item) && engine.spots(for: $0.needs) != nil }) { send(.giveWish(wish.id)); return true }
+        }
         guard let cupboard = anchors[.storage], cupboard.insetBy(dx: -30, dy: -34).contains(p) else { return false }
         guard state.storage.contains(where: { $0 == nil }) else { return false }
         send(.stow(spot, slot: nil))

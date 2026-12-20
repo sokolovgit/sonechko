@@ -89,12 +89,11 @@ private struct DoubleSwitch: View {
 private struct Belt: View {
     @Environment(GameStore.self) private var store
     @State private var held: (Booster, CGPoint)?
-    @State private var aiming: Booster?
 
     var body: some View {
         HStack(spacing: 5) {
             ForEach(Booster.allCases.filter { store.state.belt[$0] != nil }, id: \.self) { booster in
-                let isPicked = aiming == booster
+                let isPicked = store.aiming == booster
                 Art(booster.picture, 30)
                     .frame(width: 42, height: 36)
                     .paper(isPicked ? Color(0xFFD982 as Tone) : .paper, radius: 13, weight: isPicked ? 2 : 1.4, lift: isPicked ? 0 : 2)
@@ -120,7 +119,6 @@ private struct Belt: View {
                 .allowsHitTesting(false)
             }
         }
-        .onChange(of: store.board.aiming) { aiming = store.board.aiming }
     }
 
     private var needsTarget: Set<Booster> { [.joker, .scissors] }
@@ -129,8 +127,7 @@ private struct Belt: View {
         guard needsTarget.contains(booster), hypot(value.translation.width, value.translation.height) > 9 else { return }
         if held == nil {
             store.fire(.pickUp)
-            store.board.aiming = booster
-            aiming = booster
+            store.aiming = booster
         }
         held = (booster, value.location)
         _ = store.board.aim(at: value.location)
@@ -140,8 +137,7 @@ private struct Belt: View {
         guard held != nil else { return use(booster) }
         held = nil
         let target = store.board.aim(at: value.location)
-        store.board.aiming = nil
-        aiming = nil
+        store.aiming = nil
         if let target { store.send(.useBooster(booster, on: target)) } else { store.fire(.drop) }
     }
 
@@ -149,9 +145,8 @@ private struct Belt: View {
         guard needsTarget.contains(booster) else { return store.send(.useBooster(booster, on: nil)) }
         store.fire(.tap)
         store.selected = nil
-        store.board.aiming = store.board.aiming == booster ? nil : booster
-        aiming = store.board.aiming
-        if aiming != nil { store.toast(nil, booster == .joker ? "Tap what should get a level better" : "Tap what you want to cut in two") }
+        store.aiming = store.aiming == booster ? nil : booster
+        if store.aiming != nil { store.toast(nil, booster == .joker ? "Tap what should get a level better" : "Tap what you want to cut in two") }
     }
 }
 

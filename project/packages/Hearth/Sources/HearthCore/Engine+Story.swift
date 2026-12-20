@@ -121,23 +121,46 @@ extension Engine {
     // MARK: Wishes
 
     mutating func fillWishes() {
-        for size in rules.wishTaps.indices where !state.wishes.contains(where: { $0.size == size }) {
+        let most = state.chapter == 0 && rules.wishesAtFirst.indices.contains(state.part) ? rules.wishesAtFirst[state.part] : rules.wishTaps.count
+        for size in rules.wishTaps.indices.prefix(most) where !state.wishes.contains(where: { $0.size == size }) {
             guard let wish = newWish(size) else { continue }
             state.wishes.insert(wish, at: min(size, state.wishes.count))
             log.append(.wishArrived(wish))
         }
     }
 
+    /// When a new project opens, nobody insists on what it's made of. Whatever could be given right now stays.
+    private mutating func makeWayForProjects() {
+        guard rules.wishGap > 0 else { return }
+        let scarce = scarce
+        func isInTheWay(_ id: ItemID) -> Bool { scarce.contains(book[id].chain) && (isProjectWork(id) || source(of: book[id].chain) != nil && !openNeeds.contains { book[$0].chain == book[id].chain }) }
+        let stay = state.wishes.filter { spots(for: $0.needs) != nil || !$0.needs.contains(where: isInTheWay) }
+        state.wishes = stay
+        fillWishes()
+    }
+
+    /// Leaves alone what projects are short of, unless there's nothing else to ask for.
     private mutating func newWish(_ size: Int) -> Wish? {
-        let cast = cast, asking = Set(state.wishes.map(\.person))
+        let budget = rules.wishTaps[size] * (0.8 + state.random.unit() * 0.4)
+        guard rules.wishGap > 0 else { return newWish(size, budget, from: cast, clear: false) }
+        // Not everybody talks about the same family either.
+        let asked = Dictionary(grouping: state.wishes.flatMap(\.needs).map { book[$0].chain }, by: \.self).filter { $0.value.count > 1 }.keys
+        for (families, clear) in [(cast.subtracting(scarce).subtracting(asked), true), (cast.subtracting(asked), true), (cast, true), (cast, false)] {
+            let able = families.filter { best(of: $0, for: budget, not: wanted, clear: clear) != nil }
+            if let wish = newWish(size, budget, from: able, clear: clear) { return wish }
+        }
+        return nil
+    }
+
+    private mutating func newWish(_ size: Int, _ budget: Double, from cast: Set<ChainID>, clear: Bool) -> Wish? {
+        let asking = Set(state.wishes.map(\.person))
         let able = book.tastes.filter { $0.chapters.contains(state.chapter) && $0.chains.contains(where: cast.contains) }, fresh = able.filter { !asking.contains($0.person) }
         guard var taste = state.random.pick(fresh.isEmpty ? able : fresh) else { return nil }
-        let budget = rules.wishTaps[size] * (0.8 + state.random.unit() * 0.4)
         // Two wishes never compete for the same thing.
         var taken = wanted
 
         var needs: [ItemID] = []
-        if size < 2, state.random.chance(0.6), let found = somethingLyingAround(upTo: budget, not: taken) {
+        if size < 2, state.random.chance(0.6), let found = somethingLyingAround(upTo: budget, not: taken, from: cast, clear: clear) {
             needs = [found]
             let chain = book[found].chain
             if !taste.chains.contains(chain), let fan = state.random.pick(able.filter { $0.chains.contains(chain) }) { taste = fan }
@@ -147,7 +170,7 @@ extension Engine {
             let second = size > 0 && state.random.chance(size == rules.wishTaps.count - 1 ? 0.6 : 0.4) ? state.random.pick(liked.filter { $0 != first }) : nil
             // The first need takes the larger share, so a wish has one clear goal.
             for (family, share) in [(first, second == nil ? 1 : 0.68), (second, 0.32)] {
-                guard let family, let need = best(of: family, for: budget * share, not: taken) else { continue }
+                guard let family, let need = best(of: family, for: budget * share, not: taken, clear: clear) else { continue }
                 needs.append(need)
                 taken.insert(need)
             }
@@ -158,7 +181,7 @@ extension Engine {
         defer { state.nextID += 1 }
         var wish = Wish(
             id: state.nextID, person: taste.person, line: Int(state.random.next() % UInt64(max(1, taste.lines.count))), size: size, needs: needs,
-            reward: Reward(coins: Int((effort * 0.7 + 3).rounded()), energy: rules.wishSunshine[size], xp: Int((effort * 0.6 + 2).rounded())), ribbon: nil
+            reward: Reward(coins: Int((effort * rules.wishCoins + 3).rounded()), energy: min(rules.wishSunshine[size], Int((effort * rules.wishSunshineShare).rounded())), xp: Int((effort * 0.6 + 2).rounded())), ribbon: nil
         )
         if size == rules.wishTaps.count - 1, !rules.ribbons.isEmpty {
             let prize = rules.ribbons[state.ribbons % rules.ribbons.count]
@@ -168,33 +191,73 @@ extension Engine {
     }
 
     /// The highest level this many taps can pay for. Something that nobody has been given yet comes first, if it isn't much smaller.
-    private func best(of family: ChainID, for budget: Double, not taken: Set<ItemID>) -> ItemID? {
-        let options = book.chains[family]!.items.filter { book[$0].isGood && (2...rules.wishTop).contains(book[$0].tier) && !book.isHeirloom($0) && !taken.contains($0) }
+    private func best(of family: ChainID, for budget: Double, not taken: Set<ItemID>, clear: Bool) -> ItemID? {
+        let options = book.chains[family]!.items.filter { book[$0].isGood && (2...rules.wishTop).contains(book[$0].tier) && !book.isHeirloom($0) && !taken.contains($0) && !(clear && isProjectWork($0)) }
         let payable = options.filter { taps(for: $0) <= budget * 1.3 }
         return payable.last { !state.given.contains($0) && taps(for: $0) >= budget * 0.4 } ?? payable.last ?? options.first
     }
 
     /// Small wishes like to ask for what's already there, or one merge away. So lonely things find somebody.
-    private mutating func somethingLyingAround(upTo budget: Double, not taken: Set<ItemID>) -> ItemID? {
-        let cast = cast
+    private mutating func somethingLyingAround(upTo budget: Double, not taken: Set<ItemID>, from cast: Set<ChainID>, clear: Bool) -> ItemID? {
         var found: [ItemID] = []
         for spot in state.cells.indices where isLoose(spot) {
             let item = item(at: spot)!
             guard item.isGood, item.tier >= 3, cast.contains(item.chain) else { continue }
             let choice = item.next.flatMap { state.random.chance(0.5) ? $0 : nil } ?? item.id
-            if !taken.contains(choice), book[choice].tier <= rules.wishTop, !book.isHeirloom(choice), taps(for: choice) <= budget * 1.6 { found.append(choice) }
+            if !taken.contains(choice), book[choice].tier <= rules.wishTop, !book.isHeirloom(choice), !(clear && isProjectWork(choice)), taps(for: choice) <= budget * 1.6 { found.append(choice) }
         }
         let new = found.filter { !state.given.contains($0) }
         return state.random.pick(new.isEmpty ? found : new)
     }
 
+    /// What open projects need that isn't on the board yet.
+    private var stillMissing: [ItemID] {
+        openProjects.flatMap { p in
+            let needs = needs(of: p)
+            return zip(needs, readiness(needs)).filter { !$0.1 }.map(\.0)
+        }
+    }
+
+    /// Families an open project is still short of, with whatever they're made from, and whatever would use them up.
+    var scarce: Set<ChainID> {
+        let missing = stillMissing, short = Set(bigNeeds.filter(missing.contains).map { book[$0].chain }), sources = short.union(short.compactMap { source(of: $0) })
+        return sources.union(cast.filter { family in source(of: family).map(sources.contains) ?? false })
+    }
+
+    /// Berries grow on a bush, and the bush is a green thing.
+    private func source(of family: ChainID) -> ChainID? { book.bundleOf[family].map { book[$0].chain } }
+
+    /// What open projects need, without what's made in no time.
+    private var bigNeeds: [ItemID] { openNeeds.filter { taps(for: $0) > rules.wishTaps[0] } }
+
+    /// A big step towards something a project waits for.
+    private func isProjectWork(_ id: ItemID) -> Bool {
+        let item = book[id]
+        return bigNeeds.contains { book[$0].chain == item.chain && item.tier > book[$0].tier - rules.wishGap }
+    }
+
+    /// What somebody gives back for a wish: a piece of whatever a project still needs most. It's smaller than what was given, so wishes can never feed each other, and never the finished thing.
+    public func thanks(for wish: Wish) -> ItemID? {
+        let given = Set(wish.needs.map { book[$0].chain }), level = wish.needs.map { book[$0].tier }.max()! - rules.thanksBelow
+        guard rules.thanksBelow > 0, level > 0 else { return nil }
+        let missing = stillMissing.filter { book[$0].tier > 1 }
+        let others = missing.filter { !given.contains(book[$0].chain) }
+        guard let need = (others.isEmpty ? missing : others).max(by: { taps(for: $0) < taps(for: $1) }) else { return nil }
+        return book.chains[book[need].chain]!.item(min(level, book[need].tier - 1))
+    }
+
     mutating func giveWish(_ id: Int) {
         guard let i = state.wishes.firstIndex(where: { $0.id == id }), let spots = spots(for: state.wishes[i].needs) else { return refuse(.notPossible) }
-        let wish = state.wishes.remove(at: i)
+        let wish = state.wishes.remove(at: i), thanks = thanks(for: wish)
         for s in spots { state.cells[s].piece = nil }
         state.given.formUnion(wish.needs)
         state.stats.wishes += 1
         log.append(.wishGranted(wish, from: spots))
+        if let thanks {
+            let piece = make(thanks)
+            place(piece, at: spots[0])
+            log.append(.thanked(piece, by: wish.person, at: spots[0]))
+        }
         grant(wish.reward)
         if let ribbon = wish.ribbon {
             state.ribbons += 1
@@ -223,9 +286,18 @@ extension Engine {
 
     // MARK: Projects, parts and chapters
 
+    /// Takes whatever is there for it. With the last part it's finished.
     mutating func giveProject(_ id: ProjectID) {
-        guard let project = openProjects.first(where: { $0.id == id }), let spots = spots(for: project.needs) else { return refuse(.notPossible) }
+        guard let project = openProjects.first(where: { $0.id == id }) else { return refuse(.notPossible) }
+        let spots = ready(for: project), isLast = canFinish(project)
+        guard !spots.isEmpty else { return refuse(.notPossible) }
+        let parts = spots.compactMap { piece(at: $0)?.item }
         for s in spots { state.cells[s].piece = nil }
+        guard isLast else {
+            state.handed[id, default: []] += parts
+            return log.append(.handedIn(project, parts, from: spots))
+        }
+        state.handed[id] = nil
         state.placed.append(id)
         log.append(.projectDone(project, from: spots))
         if let trick = project.teaches {
@@ -237,6 +309,7 @@ extension Engine {
             state.post.append(id)
             log.append(.postArrived)
         }
+        defer { makeWayForProjects() }
         let chapter = book.chapters[state.chapter]
         guard let part, part.projects.allSatisfy({ isPlaced($0.id) }) else { return }
         if state.part + 1 < chapter.parts.count {
@@ -246,6 +319,7 @@ extension Engine {
             state.chaptersFinished += 1
             log.append(.chapterFinished(state.chapter))
             grant(chapter.reward)
+            if storyDone { unpack(rowsOpen) }
         }
     }
 
@@ -256,13 +330,24 @@ extension Engine {
         log.append(.chapterStarted(state.chapter))
         unpack(rowsOpen)
         beginPart()
+        makeWayForProjects()
     }
 
-    private var rowsOpen: Int { rules.rowsByChapter[min(state.chapter, rules.rowsByChapter.count - 1)] }
+    private var rowsOpen: Int { rules.rowsByChapter[min(storyDone ? book.chapters.count : state.chapter, rules.rowsByChapter.count - 1)] }
 
-    /// For a game from before the board grew with the house: boxes in rows nobody has reached yet wait for their rooms, and the van comes by.
+    /// For a game from before the board grew with the house: boxes wait in the rows nobody has reached yet, everything that lay there is carried down, and the van comes by. Nothing gets lost.
     public mutating func packLaterRows() {
-        for spot in state.cells.indices where state.cells[spot].cover == .covered && spot / rules.columns < rules.rows - rowsOpen { state.cells[spot].cover = .shut }
+        var carried: [Piece] = []
+        for spot in state.cells.indices where spot / rules.columns < rules.rows - rowsOpen {
+            if state.cells[spot].cover == .open || state.cells[spot].cover == .wrapped {
+                if let piece = state.cells[spot].piece { carried.append(piece) }
+                state.cells[spot].piece = if case let .thing(id) = book.boxes.pick(&state.random) { make(id) } else { nil }
+            }
+            state.cells[spot].cover = .shut
+        }
+        for piece in carried.sorted(by: { (book[$0.item].isProducer ? 1 : 0, book[$0.item].tier) > (book[$1.item].isProducer ? 1 : 0, book[$1.item].tier) }) {
+            if let spot = nearestFree(to: front), freeSpots.count > rules.roomKept || book[piece.item].isProducer { state.cells[spot].piece = piece } else { state.doorstep.append(piece) }
+        }
         bringBoxes()
     }
 

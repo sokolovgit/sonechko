@@ -51,6 +51,8 @@ Nine reports, then three complete proposals written independently, then three ju
 | Pieces for coins | Not for sale | Coins only change how the home looks |
 | The newest thing pushes the oldest into a trunk | The first of a kind moves in for good | "What I give stays" has to be true |
 | A daily present | A card for every finished piece | Missed days cost nothing |
+| Wishes that ask for whatever lies on the board | Nobody asks for what a project is short of, and whoever gets something gives something back | Measured: a generous player needed 10 hours where a strict one needed 4, and waited up to five hours for one piece |
+| A piece takes everything at once | It takes its parts one at a time | Richer pieces without longer waits |
 | Three outings with bus fares and a map | One outing. A second only if she goes back unasked | The town stays hinted at, and a fare is a price on playing |
 
 ## The board
@@ -82,8 +84,8 @@ When the piece stands at home, the board learns its trick. One sentence, shown o
 - **One list of families for a chapter, six at most.** Nobody asks for any other, and nothing else falls out of producers and parcels. Some join one part later, none leaves before the chapter ends.
 - Between chapters comes **a moving evening**: producers that aren't needed go to the shelf, with their loose things in a basket. Both come back together.
 - She may keep one family of her choice out. After the story she picks six, and the wishes follow.
-- The board has 9 rows. 5 are open at first, and every room opens one more. A save with more open cells keeps them.
-- **The van** comes with every part from chapter 2 on and fills the board up to 18 or 16 boxes, on the outermost free cells. At least 14 cells stay free.
+- The board has 9 rows. 5, 6, 6, 7 and 7 are open in the five chapters, and the last two when the story is over. In an older save the later rows close, and everything that lay there is carried down.
+- **The van** comes with every part from chapter 2 on and fills the board up to 20 boxes, on the outermost free cells. At least 12 cells stay free.
 
 | Chapter | Families | New producers |
 |---|---|---|
@@ -110,9 +112,16 @@ When the piece stands at home, the board learns its trick. One sentence, shown o
 
 Wood, cloth, light, green things, crockery and baking have 12 levels. Toys, curiosities, flowers and wool have 10. Paper and party things have 8, berries 5. **Nobody ever asks for the top of a long family.** It's an heirloom, and it's hers.
 
+### Pieces and their parts
+
+Every piece of furniture needs two to four things. **Each goes home as soon as it's ready,** with a tap or by dropping it on the card. The outline at home gets clearer with every part. Nothing big has to lie around and wait for the rest.
+
 ### Wishes
 
-Four at a time: small, two middle ones, and a big one with **a ribbon that shows its prize**. Sizes count taps (9, 20, 26, 55), so they grow with her producers. Six times in ten they ask for something that's nearly there, and first for things that haven't moved in yet. Every wish brings 2, 4, 4 or 8 sunshine.
+Four at a time (two in the first part of the story, three in the second): small, two middle ones, and a big one with **a ribbon that shows its prize**. Sizes count taps (9, 20, 26, 55), so they grow with her producers. They like to ask for something that's nearly there, and first for things that haven't moved in yet. Every wish brings 2, 4, 4 or 8 sunshine.
+
+- **Nobody asks for what a project is short of,** nor for what it's made of: while the lanterns wait for green things, nobody wishes for berries. If nothing else is left, wishes stay four levels below. When a new project opens, people change their mind, unless the thing is already there.
+- **Whoever gets something gives something back:** one level smaller, from a family a project still needs. It lies where the first thing was. So lonely things turn into useful ones, and being generous never sets her back.
 
 ### Helping hands
 
@@ -192,7 +201,7 @@ A second outing waits until she has gone back to this one without being asked.
 
 ## Sunshine, coins, levels
 
-- **Sunshine:** a jar of 300, one a minute. Wishes, levels and suppers bring more. The test: an hour of play without a single hug.
+- **Sunshine:** a jar of 300, one a minute. Wishes, levels and suppers bring more. The test: an hour of play without a single hug, and something left to save up for.
 - **Coins** buy shapes, parts for the front, shelves in the cupboard, small things from the market and other wishes. Never colours, and never changing something back.
 - **The lane home** is a road of levels to her gate. Every stone has sunshine, coins and a parcel, every few a booster. It has no end.
 

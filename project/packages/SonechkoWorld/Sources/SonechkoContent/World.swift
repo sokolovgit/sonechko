@@ -2,20 +2,29 @@ import Foundation
 import HearthCore
 
 public enum World {
-    public static let book = Rulebook(
-        chains: Chains.all, chapters: Chapters.all, tastes: tastes, offers: offers, start: start, balance: balance,
-        runGifts: LootTable([(.give(.coins, 6), 34), (.give(.energy, 5), 38), (.give(.xp, 8), 24)]),
-        boxes: Chains.boxes, post: post, kitchen: kitchen
-    )
+    public static let book = book(with: balance)
+
+    /// The same world with other numbers, for trying things out.
+    public static func book(with balance: Balance) -> Rulebook {
+        Rulebook(
+            chains: Chains.all, chapters: Chapters.all, tastes: tastes, offers: offers, start: start, balance: balance,
+            runGifts: LootTable([(.give(.coins, 6), 34), (.give(.energy, 3), 38), (.give(.xp, 8), 24)]),
+            boxes: Chains.boxes, post: post, kitchen: kitchen
+        )
+    }
 
     static let balance: Balance = {
         var b = Balance()
-        b.rowsByChapter = [5, 6, 7, 8, 9]
+        // The last two rows open when the story is over.
+        b.rowsByChapter = [5, 6, 6, 7, 7, 9]
         b.boxRings = [0, 4, 9, 15, 22]
-        b.boxesByPart = [18, 16, 16]
-        b.roomKept = 14
+        b.boxesByPart = [20, 20, 20]
+        b.roomKept = 12
         b.energyCap = 300
         b.wishSunshine = [2, 4, 4, 8]
+        b.wishGap = 4
+        b.wishesAtFirst = [2, 3]
+        b.thanksBelow = 1
         b.slotPrices = [40, 60, 90, 130, 190, 270, 380, 530, 700, 900]
         b.ribbons = [.thing("?part"), .booster(.joker), .thing("parcel.3"), .thing("?part"), .booster(.paws), .thing("parcel.3"), .thing("?part"), .booster(.scissors)]
         // Quick first levels, then about 8% more for each.
@@ -26,7 +35,7 @@ public enum World {
 
     /// Every stone on the road of levels has something on it.
     private static func reward(for level: Int) -> Reward {
-        var r = Reward(coins: 10 + level * 3, energy: 60)
+        var r = Reward(coins: 10 + level * 3, energy: 25)
         r.items = switch level {
         case ..<5: ["parcel.1"]
         case let n where n.isMultiple(of: 10): ["parcel.4"]
@@ -81,8 +90,8 @@ public enum World {
 
     /// A neighbour sends something for every finished piece of furniture.
     static let post: [Reward] = [
-        Reward(coins: 20, items: ["parcel.1"]), Reward(energy: 30), Reward(coins: 40), Reward(items: ["parcel.2"]), Reward(energy: 20, boosters: [.scissors]),
-        Reward(coins: 60), Reward(items: ["parcel.2"]), Reward(boosters: [.joker]), Reward(coins: 30, energy: 30),
+        Reward(coins: 20, items: ["parcel.1"]), Reward(energy: 20), Reward(coins: 40), Reward(items: ["parcel.2"]), Reward(energy: 15, boosters: [.scissors]),
+        Reward(coins: 60), Reward(items: ["parcel.2"]), Reward(boosters: [.joker]), Reward(coins: 30, energy: 20),
     ]
 
     // MARK: Supper
@@ -118,8 +127,8 @@ public enum World {
     /// `.` free, `name` a free item, `(name)` wrapped, `[name]` in a box, `[]` an empty box. The upper rows belong to rooms that come later.
     static let start: [StartCell] = layout("""
     [wood.8]  [bloom.6] []        [green.7] [parcel.3] [bloom.5] [party.5]
-    [paper.5] [wool.6]  [curio.5] []        [cloth.7] [parcel.2] [wood.7]
     [toy.5]   []        [wool.5]  [parcel.2] [light.6] [toy.4]  [cloth.6]
+    [paper.5] [wool.6]  [curio.5] []        [cloth.7] [parcel.2] [wood.7]
     [clay.4]  [wood.6]  [parcel.1] [clay.5] [light.5] []        [clay.3]
     [wood.4]  [cloth.5] [parcel.1] [cloth.4] [wood.5] []        [cloth.4]
     [cloth.4] (wood.3)  (cloth.2) cloth.1   (wood.2)  (cloth.3) [wood.4]

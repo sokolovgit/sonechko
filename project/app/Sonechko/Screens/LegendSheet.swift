@@ -151,7 +151,7 @@ struct LegendSheet: View {
     }
 
     @ViewBuilder private var wantedBy: some View {
-        let wishes = store.state.wishes.filter { $0.needs.contains(id) }, projects = store.engine.openProjects.filter { $0.needs.contains(id) }
+        let wishes = store.state.wishes.filter { $0.needs.contains(id) }, projects = store.engine.openProjects.filter { store.engine.needs(of: $0).contains(id) }
         if !wishes.isEmpty || !projects.isEmpty {
             section("Wanted by") {
                 ForEach(projects) { p in row(p.person, p.title) }
@@ -181,92 +181,6 @@ struct Silhouette: View {
             Art(id, size).colorMultiply(.black).opacity(0.13)
                 .overlay { Text("?").font(.ui(size * 0.44, 800)).foregroundStyle(Color.soft) }
         }
-    }
-}
-
-// MARK: Album
-
-struct AlbumSheet: View {
-    @Environment(GameStore.self) private var store
-    let onClose: () -> Void
-    @State private var tab = 0
-    var body: some View {
-        Sheet(title: "Album", icon: .album, onClose: onClose) {
-            VStack(spacing: 10) {
-                Tabs(titles: ["Things", "Pictures", "Notes"], selection: $tab).padding(.horizontal, 16)
-                ScrollView {
-                    Group {
-                        switch tab {
-                        case 0: things
-                        case 1: pictures
-                        default: notes
-                        }
-                    }
-                    .padding(.horizontal, 16).padding(.bottom, 40).padding(.top, 4)
-                }
-                .scrollIndicators(.hidden)
-            }
-            .onAppear { store.remoteControl = { tab = Int($0.last ?? "") ?? 0 } }
-        }
-    }
-
-    private var things: some View {
-        VStack(spacing: 10) {
-            InkButton(title: "The family", icon: .people, kind: .warm, size: 16) { store.sheet = .family }
-            ForEach(store.book.chainOrder.filter { (store.book.goods.contains($0) && !store.book.guests.contains($0)) || store.book.producers.contains($0) }, id: \.self) { c in chainRow(store.book.chains[c]!) }
-        }
-    }
-
-    private func chainRow(_ chain: Chain) -> some View {
-        let seen = chain.items.filter { store.state.seen.contains($0) }
-        return Button { store.fire(.page); store.sheet = .legend(seen.last ?? chain.item(1)) } label: {
-            HStack(spacing: 10) {
-                Silhouette(id: seen.last ?? chain.item(chain.top), seen: !seen.isEmpty, size: 52)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(seen.isEmpty ? "???" : chain.name).font(.ui(17, 700)).foregroundStyle(Color.ink)
-                    HStack(spacing: 3) {
-                        ForEach(chain.items, id: \.self) { i in
-                            Capsule().fill(store.state.seen.contains(i) ? Color(store.book.producers.contains(chain.id) ? Hue.honey : Hue.leaf) : .linen).frame(height: 8).overlay(Capsule().strokeBorder(Color.ink.opacity(0.45), lineWidth: 0.8))
-                        }
-                    }
-                    .frame(width: 170)
-                }
-                Spacer()
-            }
-            .padding(.horizontal, 12).padding(.vertical, 8).frame(maxWidth: .infinity)
-            .paper(.paper, radius: 18, weight: 1.4, lift: 2)
-        }
-        .buttonStyle(Squish(depth: 0.98))
-    }
-
-    private var pictures: some View {
-        VStack(spacing: 22) {
-            ForEach(0..<5, id: \.self) { i in
-                if store.progress.finales > i {
-                    ChapterPicture(chapter: i, width: 300).rotationEffect(.degrees(i.isMultiple(of: 2) ? -1.6 : 1.4))
-                } else {
-                    EmptyPage(text: i == store.progress.finales ? "The next picture goes here." : "…")
-                }
-            }
-        }
-        .frame(maxWidth: .infinity).padding(.top, 8)
-    }
-
-    private var notes: some View {
-        VStack(spacing: 26) {
-            if store.progress.finales == 0 { EmptyPage(text: "Nothing here yet. But something keeps flying past the window.") }
-            ForEach(0..<store.progress.finales, id: \.self) { i in NotePaper(chapter: i) }
-        }
-        .frame(maxWidth: .infinity).padding(.top, 16)
-    }
-}
-
-private struct EmptyPage: View {
-    let text: String
-    var body: some View {
-        Text(text).font(.note(22)).foregroundStyle(Color.soft).multilineTextAlignment(.center).padding(24)
-            .frame(width: 300, height: 120)
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.ink.opacity(0.25), style: StrokeStyle(lineWidth: 1.5, dash: [6, 6])))
     }
 }
 

@@ -329,15 +329,28 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
                 ghost.zPosition = depth(of: f) - 0.05
                 ghost.color = .white
                 ghost.colorBlendFactor = 0.86
-                ghost.alpha = 0.34
-                ghost.run(.repeatForever(.sequence([.fadeAlpha(to: 0.2, duration: 1.3).eased(), .fadeAlpha(to: 0.38, duration: 1.3).eased()])))
                 world.addChild(ghost)
                 ghosts[f.project] = ghost
             }
+            if let ghost = ghosts[f.project], let project = store.book.projects[ProjectID(f.project)] { sketch(ghost, share: share(of: project)) }
             if !open.contains(f.project) { ghosts.removeValue(forKey: f.project)?.removeFromParent() }
         }
         refreshThings()
         refreshMarkers()
+    }
+
+    /// How much of a piece has been brought already.
+    private func share(of project: Project) -> CGFloat { CGFloat(store.engine.progress(of: project).count { $0 == .given }) / CGFloat(max(1, project.needs.count)) }
+
+    /// The outline of a piece gets clearer and warmer with every part that's brought.
+    private func sketch(_ ghost: SKSpriteNode, share: CGFloat) {
+        let was = ghost.userData?["share"] as? CGFloat
+        guard was != share else { return }
+        ghost.userData = ["share": share]
+        ghost.removeAllActions()
+        ghost.alpha = 0.34 + share * 0.4
+        ghost.run(.colorize(withColorBlendFactor: 0.86 - share * 0.8, duration: was == nil ? 0 : 0.8))
+        ghost.run(.repeatForever(.sequence([.fadeAlpha(to: 0.2 + share * 0.45, duration: 1.3).eased(), .fadeAlpha(to: 0.38 + share * 0.45, duration: 1.3).eased()])))
     }
 
     func refreshMarkers() {
@@ -350,12 +363,13 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         for project in open {
             let id = project.id.rawValue
             guard let f = Furnishing.byProject[id] else { continue }
-            let ready = store.engine.spots(for: project.needs) != nil
-            if markers[id]?.userData?["ready"] as? Bool == ready { continue }
+            let ready = !store.engine.ready(for: project).isEmpty
+            let state = "\(ready) \(store.engine.needs(of: project).first?.rawValue ?? "")"
+            if markers[id]?.userData?["state"] as? String == state { continue }
             markers[id]?.removeFromParent()
             let pin = sprite(.ornament(.pin(ready: ready)), 52, z: 90)
             pin.anchorPoint = CGPoint(x: 0.5, y: 0)
-            let item = sprite(.item(project.needs[0].rawValue), 30, z: 1)
+            let item = sprite(.item((store.engine.needs(of: project).first ?? project.needs[0]).rawValue), 30, z: 1)
             item.position = CGPoint(x: 0, y: 30)
             pin.addChild(item)
             if ready {
@@ -363,7 +377,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
                 tick.position = CGPoint(x: 19, y: 44)
                 pin.addChild(tick)
             }
-            pin.userData = ["ready": ready]
+            pin.userData = ["state": state]
             pin.name = "pin.\(id)"
             let y = f.project == "wallpaper" ? 190 : f.y - f.size.height * (f.layer == .floor ? 0.5 : 0.45)
             pin.position = point(f.room, min(370, max(30, f.x)).clamped(to: f.room == 4 ? 30...770 : 30...370), y)
@@ -677,6 +691,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         for h in happened {
             switch h {
             case let .projectDone(project, _): pending = project.id.rawValue; changed = true
+            case .handedIn: changed = true
             case .merged, .spawned, .sold, .undone, .tookFromDoorstep, .unstowed, .stowed, .wishGranted: changed = true
             default: break
             }

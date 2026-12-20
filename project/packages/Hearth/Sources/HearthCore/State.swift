@@ -140,6 +140,8 @@ public struct GameState: Codable, Sendable, Equatable {
     public var part = 0
     /// Finished projects, in the order they were finished.
     public var placed: [ProjectID] = []
+    /// What open projects have been given so far.
+    public var handed: [ProjectID: [ItemID]] = [:]
     public var chaptersFinished = 0
     public var wishes: [Wish] = []
 
@@ -273,7 +275,11 @@ public enum Happening: Sendable, Equatable {
     case doorstepGrew(Int)
     case tookFromDoorstep(Piece, to: Spot)
     case wishGranted(Wish, from: [Spot])
+    /// Somebody gave something back. It lies where the first thing was.
+    case thanked(Piece, by: PersonID, at: Spot)
     case wishArrived(Wish)
+    /// Some of what a project needs went home. The rest is still missing.
+    case handedIn(Project, [ItemID], from: [Spot])
     case projectDone(Project, from: [Spot])
     case learned(Trick)
     case partStarted(chapter: Int, part: Int)

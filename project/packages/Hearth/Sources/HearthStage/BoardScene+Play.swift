@@ -12,6 +12,7 @@ extension BoardScene {
         var landing = 0.0 // things caused by a merge wait for it to land
         var warmed = 0.0 // things woken by warmth wait for it to arrive
         var train: (row: Int, start: TimeInterval)?
+        var giver: BoardAnchor = .home
         for h in happenings {
             switch h {
             case let .refused(why, at): refuse(why, at)
@@ -83,7 +84,11 @@ extension BoardScene {
             case let .unstowed(_, spot):
                 if let piece = host.engine.state.cells[spot].piece { arrive(piece, spot, from: host.anchor(.storage)) }
             case let .tookFromDoorstep(piece, spot): arrive(piece, spot, from: host.anchor(.doorstep))
-            case let .wishGranted(wish, spots): for (i, s) in spots.enumerated() { fly(s, to: .wish(wish.id), after: Double(i) * 0.07) }
+            case let .wishGranted(wish, spots):
+                giver = .wish(wish.id)
+                for (i, s) in spots.enumerated() { fly(s, to: giver, after: Double(i) * 0.07) }
+            case let .thanked(piece, _, spot): arrive(piece, spot, from: host.anchor(giver), after: 0.42)
+            case let .handedIn(project, _, spots): for (i, s) in spots.enumerated() { fly(s, to: .project(project.id), after: Double(i) * 0.09) }
             case let .projectDone(project, spots): for (i, s) in spots.enumerated() { fly(s, to: .project(project.id), after: Double(i) * 0.09) }
             case let .served(_, _, spots): for (i, s) in spots.enumerated() { fly(s, to: .table, after: Double(i) * 0.07) }
             case let .discovered(id):
@@ -322,13 +327,19 @@ extension BoardScene {
         ]))
     }
 
-    private func arrive(_ piece: Piece, _ spot: Spot, from start: CGPoint) {
+    private func arrive(_ piece: Piece, _ spot: Spot, from start: CGPoint, after delay: TimeInterval = 0) {
         let node = add(piece, at: spot)
         node.position = start
         node.zPosition = 60
-        node.setScale(0.5)
-        host?.fire(.spawn)
+        node.setScale(delay > 0 ? 0 : 0.5)
+        if delay == 0 { host?.fire(.spawn) }
         node.run(.sequence([
+            .wait(forDuration: delay),
+            .run { [weak self, weak node] in
+                guard delay > 0 else { return }
+                node?.setScale(0.5)
+                self?.host?.fire(.spawn)
+            },
             .group([.arc(from: start, to: point(spot), lift: cell * 0.7, duration: 0.28), .scale(to: 1, duration: 0.24)]),
             .run { [weak self, weak node] in
                 guard let self, let node, drag?.node !== node else { return }
