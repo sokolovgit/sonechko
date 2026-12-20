@@ -3,7 +3,7 @@ import HearthInk
 
 extension Furnishing {
     /// How many shapes each piece comes in. Pieces that aren't listed have one.
-    static let drawingsTwo: [String: Int] = ["herbs": 3, "pendant": 4, "sink": 3, "cooker": 3, "dresser": 3, "larder": 3, "catbed": 4, "teacorner": 3, "ktable": 3]
+    static let drawingsTwo: [String: Int] = ["herbs": 3, "pendant": 4, "sink": 3, "cooker": 3, "dresser": 3, "larder": 3, "catbed": 4, "teacorner": 3, "ktable": 4]
 }
 
 extension Pen {
@@ -13,19 +13,8 @@ extension Pen {
         func legs(_ xs: [CGFloat], _ top: CGFloat, _ width: CGFloat = 7) { for x in xs { wood(box(x, top, width, h - top - 1, 1), wd.shade, grain: 0) } }
         func prop(_ i: Int, _ draw: () -> Void) { if bare & (1 << i) == 0 { draw() } }
         switch (id, look) {
-        case ("herbs", 1): // a window box: basil, thyme, and that one
-            for a in [-168, -140, -112, -90, -66, -38, -12] as [CGFloat] { leafAt(24, 33, a, 23, Hue.moss) }; for a in [-150, -120, -90, -60, -30] as [CGFloat] { leafAt(24, 35, a, 16) }
-            for k in -4...4 { let x = CGFloat(k), tip = (60 + x * 4.4, 13 + abs(x) * 2.6); line([(60 + x * 2, 38), (60 + x * 3, 26), tip], 0.8, Hue.forest); for t in [0.35, 0.6, 0.85] as [CGFloat] { dot(60 + x * (2 + t * 2.4) + 1.6, 38 + (tip.1 - 38) * t, 1.7, Hue.sage); dot(60 + x * (2 + t * 2.4) - 1.6, 37 + (tip.1 - 38) * t, 1.7, Hue.leaf) }; shape(oval(tip.0, tip.1, 2.6, 2.4), Hue.lilac, shade: 0, line: 0.5) }
-            tube([(95, 38), (92, 18), (99, 1), (110, 2), (111, 11), (104, 12)], 4, Hue.leaf, line: 0.8); leafAt(93, 26, 200, 17); leafAt(93, 20, -18, 18, Hue.sage)
-            for (x, sign) in [(41, 0), (78, 1), (108, 2)] as [(CGFloat, Int)] {
-                line([(x, 28), (x, 38)], 0.9, Hue.bark); shape(box(x - 6, 18, 12, 11, 2), Hue.white, shade: 0.06, line: 0.8)
-                if sign == 2 { line([(x - 2.4, 21.8), (x, 20), (x + 2.4, 22), (x, 24.4)], 0.7); dot(x, 26.6, 0.8) } else { line([(x - 3.6, 22), (x + 3.6, 22)], 0.5); line([(x - 3.6, 25.5), (x + CGFloat(sign) * 3, 25.5)], 0.5) }
-            }
-            wood(box(3, 38, w - 6, 22, 3), wd, grain: 1); wood(box(0, 34, w, 7, 3), wd.light, grain: 0)
-            for x in [26, 60, 94] as [CGFloat] { shape(blob([(x, 56), (x - 6, 49), (x - 3.5, 45), (x, 48), (x + 3.5, 45), (x + 6, 49)], tension: 0.7), wd.shade, shade: 0, line: 0.6) }
-            for (x, e, n) in [(10, -4, 3), (80, 5, 2)] as [(CGFloat, CGFloat, Int)] { line([(x, 36), (x + e * 0.5, 46), (x + e, 58)], 0.8, Hue.moss); for k in 0..<n { let y = 42 + CGFloat(k) * 7; leafAt(x + e * CGFloat(k + 1) / 4, y, k.isMultiple(of: 2) ? 25 : 155, 9) } }
-        case ("herbs", 2): // three pails on a rail, where nobody can knock them over
-            tube([(-3, 5), (w + 3, 5)], 5, wd); for x in [-4, w + 4] as [CGFloat] { shape(oval(x, 5, 5, 5), wd.light) }
+        case ("herbs", 1): // three pails on a rail, where nobody can knock them over
+            tube([(-2, 5), (w + 2, 5)], 5, wd); for x in [-3.5, w + 3.5] as [CGFloat] { shape(oval(x, 5, 4.6, 4.6), wd.light) }
             for (i, x) in ([21, 60, 99] as [CGFloat]).enumerated() {
                 outline(blob([(x - 3, 5), (x, 0.5), (x + 3, 5), (x, 12)], closed: false), 1.1, Hue.iron); for s in [-1, 1] as [CGFloat] { line([(x, 12), (x + s * 12, 36)], 0.8, Hue.iron) }
                 switch i {
@@ -38,6 +27,17 @@ extension Pen {
                 wood(box(x - 14.5, 34, 29, 6, 2.5), wd.light, grain: 0)
                 for (s, n) in [(-1, 2), (1, 1)] as [(CGFloat, Int)] where i != 2 { for k in 0..<n { leafAt(x + s * (10 + CGFloat(k) * 2), 38 + CGFloat(k) * 6, s < 0 ? 130 : 50, 9, i == 0 ? Hue.moss : Hue.sage) } }
             }
+        case ("herbs", 2): // a window box: basil, thyme, and that one
+            for a in [-168, -140, -112, -90, -66, -38, -12] as [CGFloat] { leafAt(24, 33, a, 23, Hue.moss) }; for a in [-150, -120, -90, -60, -30] as [CGFloat] { leafAt(24, 35, a, 16) }
+            for k in -4...4 { let x = CGFloat(k), tip = (60 + x * 4.4, 13 + abs(x) * 2.6); line([(60 + x * 2, 38), (60 + x * 3, 26), tip], 0.8, Hue.forest); for t in [0.35, 0.6, 0.85] as [CGFloat] { dot(60 + x * (2 + t * 2.4) + 1.6, 38 + (tip.1 - 38) * t, 1.7, Hue.sage); dot(60 + x * (2 + t * 2.4) - 1.6, 37 + (tip.1 - 38) * t, 1.7, Hue.leaf) }; shape(oval(tip.0, tip.1, 2.6, 2.4), Hue.lilac, shade: 0, line: 0.5) }
+            tube([(95, 38), (92, 18), (99, 1), (110, 2), (111, 11), (104, 12)], 4, Hue.leaf, line: 0.8); leafAt(93, 26, 200, 17); leafAt(93, 20, -18, 18, Hue.sage)
+            for (x, sign) in [(41, 0), (78, 1), (108, 2)] as [(CGFloat, Int)] {
+                line([(x, 28), (x, 38)], 0.9, Hue.bark); shape(box(x - 6, 18, 12, 11, 2), Hue.white, shade: 0.06, line: 0.8)
+                if sign == 2 { line([(x - 2.4, 21.8), (x, 20), (x + 2.4, 22), (x, 24.4)], 0.7); dot(x, 26.6, 0.8) } else { line([(x - 3.6, 22), (x + 3.6, 22)], 0.5); line([(x - 3.6, 25.5), (x + CGFloat(sign) * 3, 25.5)], 0.5) }
+            }
+            wood(box(3, 38, w - 6, 22, 3), wd, grain: 1); wood(box(0, 34, w, 7, 3), wd.light, grain: 0)
+            for x in [26, 60, 94] as [CGFloat] { shape(blob([(x, 56), (x - 6, 49), (x - 3.5, 45), (x, 48), (x + 3.5, 45), (x + 6, 49)], tension: 0.7), wd.shade, shade: 0, line: 0.6) }
+            for (x, e, n) in [(10, -4, 3), (80, 5, 2)] as [(CGFloat, CGFloat, Int)] { line([(x, 36), (x + e * 0.5, 46), (x + e, 58)], 0.8, Hue.moss); for k in 0..<n { let y = 42 + CGFloat(k) * 7; leafAt(x + e * CGFloat(k + 1) / 4, y, k.isMultiple(of: 2) ? 25 : 155, 9) } }
         case ("herbs", _):
             wood(box(2, h - 12, w - 4, 10, 2), wd, grain: 1)
             for (i, t) in [4, 3, 4].enumerated() { moved(4 + CGFloat(i) * 37, h - 54, scale: 0.46) { greenItem(t) } }
@@ -271,8 +271,20 @@ extension Pen {
                 cloth(towel, fab, scale: 0.8, shade: 0.05); clipped(towel) { paint(box(x, 54, 24, 11, 0), d.trim); for y in [55, 63.5] as [CGFloat] { line([(x, y), (x + 24, y)], 1.1, d.paint) }; for k in 0..<3 { let q = x + 4 + CGFloat(k) * 8; paint(poly([(q, 56.4), (q + 3.2, 59.3), (q, 62.2), (q - 3.2, 59.3)]), d.paint) } }; line([(x, 54), (x + 24, 54)], 0.5); outline(towel)
             }
             cup(36, 42, 0.36, Hue.cream, d.paint); cup(w - 36, 42, 0.36, Hue.cream, d.paint)
-            prop(0) { moved(w / 2 - 24, 4, scale: 0.46) { bakeItem(6) } }; prop(1) { moved(w / 2 + 22, 8, scale: 0.34) { bloomItem(3) } }
-        case ("ktable", 2): // a round one, so nobody has to sit at the end
+            prop(0) { moved(w / 2 - 24, 4, scale: 0.46) { bakeItem(6) } }; prop(1) { moved(w / 2 + 22, 10, scale: 0.34) { bloomItem(3) } }
+        case ("ktable", 2): // a baker's counter, with four stools for whoever wants to lick the spoon
+            wood(box(44, 50, w - 88, h - 58, 3), d.paint, grain: 0); shape(box(50, h - 12, w - 100, 9, 1), d.paint.deep, shade: 0)
+            for x in [50, w - 84] as [CGFloat] { for y in [59, 77] as [CGFloat] { shape(box(x, y, 34, 14, 3), d.paint.light, shade: 0.08, line: 0.8) }; shape(blob([(x + 12, 64), (x + 22, 64), (x + 21, 68.5), (x + 13, 68.5)], tension: 0.5), Hue.brass, shade: 0, line: 0.6) }
+            for s in [0, 1] as [CGFloat] { let m: (CGFloat) -> CGFloat = { s == 0 ? $0 : w - $0 }; wood(blob([(m(45), 53), (m(45), 74), (m(37), 66), (m(28), 54)], tension: 0.4), d.paint.shade, grain: 0) }
+            wood(box(10, 42, w - 20, 13, 3), wd, grain: 2); for x in stride(from: CGFloat(42), to: w - 20, by: 31) { line([(x, 43), (x + 0.6, 54)], 0.5, wd.deep) }
+            cloth(scallops(w / 2 - 13, w / 2 + 13, 41, 73, 3, 4), fab, scale: 0.8, shade: 0.08); line([(w / 2 - 12, 68), (w / 2 + 12, 68)], 1.4, d.trim)
+            for x in [20, 68, w - 68, w - 20] as [CGFloat] {
+                for (a, b) in [(-8, -11), (8, 11)] as [(CGFloat, CGFloat)] { tube([(x + a, 82), (x + b, h - 4)], 4.4, wd, line: 0.9) }; tube([(x - 9, 93), (x + 9, 93)], 3.2, wd.shade, line: 0.8)
+                wood(box(x - 14, 78, 28, 6, 2.5), wd, grain: 0); cloth(blob([(x - 13, 78), (x - 8, 73), (x + 8, 73), (x + 13, 78), (x + 8, 80), (x - 8, 80)], tension: 0.5), fab, scale: 0.7)
+            }
+            cup(42, 43, 0.36, Hue.cream, d.paint); cup(w - 44, 43, 0.36, Hue.cream, d.paint)
+            prop(0) { moved(w / 2 - 24, 4, scale: 0.46) { bakeItem(6) } }; prop(1) { moved(w / 2 + 22, 10, scale: 0.34) { bloomItem(3) } }
+        case ("ktable", 3): // a round one, so nobody has to sit at the end
             for x in [66, w - 66] as [CGFloat] {
                 for a in [-11, 11] as [CGFloat] { wood(box(x + a - 2.5, 14, 5, 56, 2), d.paint.shade, grain: 0) }; for a in [-4, 4] as [CGFloat] { wood(box(x + a - 1.5, 14, 3, 30, 1), d.paint, grain: 0) }
                 wood(blob([(x - 16, 18), (x - 13, 7), (x, 2), (x + 13, 7), (x + 16, 18), (x, 13)], tension: 0.5), d.paint, grain: 0)
