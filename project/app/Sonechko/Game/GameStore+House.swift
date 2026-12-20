@@ -39,6 +39,8 @@ extension GameStore {
     func restyle(_ id: ProjectID, _ finish: Finish, quietly: Bool = false) {
         change("restyle", id.rawValue) {
             $0.finishes[id] = finish
+            // A shape that came with a new piece is hers, whatever it costs otherwise.
+            if finish.shape >= House.freeShapes { $0.shapes[id, default: []].insert(finish.shape) }
             if id == "wallpaper" { $0.walls[2] = Wall(finish) }
         }
         guard !quietly else { return }
@@ -93,10 +95,8 @@ extension GameStore {
 
     // MARK: Shapes for coins
 
-    func shapePrice(_ piece: Furnishing) -> Int { 150 + piece.room * 75 }
-
     func buyShape(_ shape: Int, of piece: Furnishing) {
-        let price = shapePrice(piece), id = ProjectID(piece.project)
+        let price = House.price(piece), id = ProjectID(piece.project)
         guard state.coins >= price else { return fire(.refuse) }
         send(.pay(price, "shape"))
         house.shapes[id, default: []].insert(shape)

@@ -42,6 +42,8 @@ public struct House: Codable, Equatable, Sendable {
     public func bare(_ f: Furnishing) -> Int { things.compactMap(\.perch).filter { $0.project == f.project }.compactMap(\.prop).reduce(0) { $0 | 1 << $1 } }
 
     public static let freeShapes = 2
+    /// Coins for one more shape. Later rooms cost more, because by then there's more to spend.
+    public static func price(_ piece: Furnishing) -> Int { 150 + piece.room * 75 }
     public func owns(_ shape: Int, of piece: Furnishing) -> Bool { shape < Self.freeShapes || shapes[ProjectID(piece.project)]?.contains(shape) == true }
 
     public func owns(_ shape: Int, of part: Front.Part) -> Bool { shape < Self.freeShapes || frontShapes[part]?.contains(shape) == true }

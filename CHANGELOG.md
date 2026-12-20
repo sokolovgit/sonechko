@@ -19,8 +19,10 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - Longer families: up to 12 levels, with an heirloom at the top that nobody ever asks for.
 - The big wish wears a ribbon that shows its prize.
 - **The brush.** Every piece of furniture can change its shape, wood, paint and cloth, separately and for free. There are 32 colours, 6 woods and 19 patterns in three sizes.
+- Three to five shapes for each of the eighteen pieces in the first two rooms. Among them are a kilim, café curtains, a canopy bed with lights, a wicker chair to curl up in, a tiled stove, a village stove painted with flowers, a straw hat that became a lamp, a bathtub for the dishes, a ladder full of jam and a cave with ears for the cat. The armchair can change its wood now.
 - Walls are painted with a finger. Every room can have its own paper, painted boards and floor.
 - Five patterns are there from the start. Thirteen more come from the board, with the first thing of level 5 in each family, and one comes with the cat.
+- Every piece in the nursery, the attic and the garden comes in at least three shapes, among them a bear that rocks, a moon in a nightcap, an owl to sit in, a stove of painted tiles and a tree house. The moon lamp, the rocking horse, the vegetable patch and the party table take her colours too.
 - Furniture can be moved. Hold it and slide it, turn it around, or drag it while the brush is out. Everything at home can be undone.
 - **Things move in.** The first of everything she gives to somebody stays in the house for good: on shelves, sills, tables, on the floor or hanging. The little props step aside, and she can put things anywhere or keep them in a basket.
 - **Her own front door.** The game opens on her house from outside: closed, in the light of the real hour, with the family at the windows or their shadows on the curtains. A tap on the door, or a moment of waiting, swings the whole front open like a dollhouse, and the camera walks to the room she was in last.
