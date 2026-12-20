@@ -68,6 +68,27 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
         #expect(!save.state.storage.isEmpty)
     }
 
+    /// Every evening in the album keeps a house and a family of its own, and those may be older than anything new.
+    @Test func anOldEveningGetsTheNewFieldsToo() throws {
+        var save = SaveFile.fresh()
+        save.progress.evenings[1] = Evening(house: save.house, family: save.family)
+        var json = try #require(JSONSerialization.jsonObject(with: save.data()) as? Upgrade.JSON)
+        var progress = try #require(json["progress"] as? Upgrade.JSON)
+        progress["evenings"] = ["1": ["house": Upgrade.JSON(), "family": ["a": ["name": "Robin"]]]]
+        json["progress"] = progress
+        #expect(try SaveFile(data: JSONSerialization.data(withJSONObject: json)).progress.evenings == save.progress.evenings)
+    }
+
+    /// Copies from real phones stay out of the repo. Where there are any, they have to open.
+    @Test func everyCopyFromAPhoneOpens() throws {
+        let root = (0..<6).reduce(URL(filePath: #filePath)) { url, _ in url.deletingLastPathComponent() }
+        let files = FileManager.default.enumerator(at: root.appending(path: "private/save-backups"), includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
+        for file in files where file.pathExtension == "json" {
+            let save = try SaveFile(data: Data(contentsOf: file))
+            #expect(save.version == SaveFile.version && !save.state.placed.isEmpty, "\(file.deletingLastPathComponent().lastPathComponent)")
+        }
+    }
+
     @Test func savingAndOpeningChangesNothing() throws {
         let save = try SaveFile(data: old(1))
         #expect(try SaveFile(data: save.data()) == save)
