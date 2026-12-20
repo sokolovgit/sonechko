@@ -20,7 +20,7 @@ private func signature(_ item: Item) -> Tone { PaintBox.chains[item.chain.rawVal
 private func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
 
 @Test func everyThingWearsTheColourOfItsFamily() {
-    #expect(goods.count == 98)
+    #expect(goods.count == 127)
     for item in goods {
         let own = looks[item.id]!.share(of: signature(item))
         #expect(own >= 0.45, "\(item.name): \(percent(own))")
@@ -44,10 +44,9 @@ private func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
 }
 
 @Test func everyLevelIsAClearStep() {
-    for item in goods {
-        guard let next = item.next else { continue }
-        let step = looks[item.id]!.distance(to: looks[next]!)
-        #expect(step >= 0.6, "\(item.name) and \(book[next].name): \(step)")
+    for (item, next) in zip(goods, goods.dropFirst()) where item.chain == next.chain {
+        let step = looks[item.id]!.distance(to: looks[next.id]!)
+        #expect(step >= 0.6, "\(item.name) and \(next.name): \(step)")
     }
 }
 

@@ -52,7 +52,7 @@ struct LegendSheet: View {
 
     private var ladder: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 10) {
-            ForEach(chain.items, id: \.self) { step in
+            ForEach(chain.inPlay, id: \.self) { step in
                 let tier = store.book[step].tier, isNew = seen(step) && !store.state.claimed.contains(step) && !chain.isSpecial
                 Button {
                     store.fire(isNew ? .gift : .tap)
@@ -202,14 +202,14 @@ struct AlbumSheet: View {
     }
 
     private func chainRow(_ chain: Chain) -> some View {
-        let seen = chain.items.filter { store.state.seen.contains($0) }, fresh = seen.filter { !store.state.claimed.contains($0) }.count
+        let seen = chain.inPlay.filter { store.state.seen.contains($0) }, fresh = seen.filter { !store.state.claimed.contains($0) }.count
         return Button { store.fire(.page); store.sheet = .legend(seen.last ?? chain.item(1)) } label: {
             HStack(spacing: 10) {
                 Silhouette(id: seen.last ?? chain.item(chain.top), seen: !seen.isEmpty, size: 52)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(seen.isEmpty ? "???" : chain.name).font(.ui(17, 700)).foregroundStyle(Color.ink)
                     HStack(spacing: 3) {
-                        ForEach(chain.items, id: \.self) { i in
+                        ForEach(chain.inPlay, id: \.self) { i in
                             Capsule().fill(store.state.seen.contains(i) ? Color(store.book.families.contains(chain.id) ? Hue.honey : Hue.leaf) : .linen).frame(height: 8).overlay(Capsule().strokeBorder(Color.ink.opacity(0.45), lineWidth: 0.8))
                         }
                     }

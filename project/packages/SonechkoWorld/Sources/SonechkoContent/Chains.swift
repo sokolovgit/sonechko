@@ -4,10 +4,10 @@ import HearthCore
 enum Chains {
     static let all: [Chain] = makeable + producers + special
 
-    // MARK: Things the family wants
+    // MARK: Things the family wants. Levels above `top` are drawn and named, and wait for rules that lead to them.
 
     static let makeable: [Chain] = [
-        Chain("cloth", "Cloth", [
+        Chain("cloth", "Cloth", top: 8, [
             .init("Button", "Always the last one you need."),
             .init("Thread spool", "Somewhere in there is an end."),
             .init("Fabric scrap", "Too small to use, too nice to throw out."),
@@ -16,8 +16,12 @@ enum Chains {
             .init("Blanket", "Legally belongs to whoever is under it."),
             .init("Woven rug", "Holds the whole room together."),
             .init("Patchwork quilt", "Every square remembers something."),
+            .init("Hammock", "Room for one and a half."),
+            .init("Canopy", "A room inside the room."),
+            .init("Tapestry", "The whole family, in thread."),
+            .init("Story quilt", "Bring it closer, it tells better than it looks."),
         ]),
-        Chain("wood", "Wood", [
+        Chain("wood", "Wood", top: 9, [
             .init("Wood chip", "Smells like a good weekend."),
             .init("Offcut", "Will definitely be useful one day."),
             .init("Plank", "Measured twice."),
@@ -27,8 +31,11 @@ enum Chains {
             .init("Table", "Where everything ends up."),
             .init("Cabinet", "Shuts properly if you lift a little."),
             .init("Wardrobe", "Suspiciously deep."),
+            .init("Four-poster bed", "Getting up was never harder."),
+            .init("Winding staircase", "Goes up. Takes its time."),
+            .init("Tree house", "No adults without a password."),
         ]),
-        Chain("light", "Light", [
+        Chain("light", "Light", top: 8, [
             .init("Wax drop", "Still warm."),
             .init("Candle", "For power cuts and good moods."),
             .init("Jar light", "It used to be jam."),
@@ -37,8 +44,12 @@ enum Chains {
             .init("Table lamp", "The correct kind of light."),
             .init("Floor lamp", "Stands in the corner, minds its business."),
             .init("Chandelier", "A bit much. Perfect."),
+            .init("Lantern tree", "Blooms after dark."),
+            .init("Stained-glass window", "Makes the floor colourful."),
+            .init("Lighthouse lamp", "Nobody gets lost on the way to the kitchen."),
+            .init("The little moon", "On loan. Nobody asked for it back."),
         ]),
-        Chain("green", "Green things", [
+        Chain("green", "Green things", top: 8, [
             .init("Seed", "A plant, folded up very small."),
             .init("Sprout", "Two leaves and a lot of hope."),
             .init("Seedling", "Please don't lean."),
@@ -47,8 +58,12 @@ enum Chains {
             .init("Hanging plant", "Waves when the window's open."),
             .init("Berry bush", "Tap it for berries.", .bundle(drops: DropTable([("berry.1", 75), ("berry.2", 25)]), count: 8, leaves: "green.4")),
             .init("Lemon tree", "Three lemons! Nobody touch them."),
+            .init("Topiary cat", "Holds still, unlike the other one."),
+            .init("Vine arbour", "Shade you can eat."),
+            .init("Winter garden", "July, with a door."),
+            .init("Old apple tree", "Somebody planted it and hoped."),
         ]),
-        Chain("clay", "Crockery", [
+        Chain("clay", "Crockery", top: 8, [
             .init("Teaspoon", "There were six."),
             .init("Cup", "The good one."),
             .init("Bowl", "Soup-shaped."),
@@ -57,8 +72,12 @@ enum Chains {
             .init("Teapot", "Short and stout, as advertised."),
             .init("Tea set", "Matching! Finally."),
             .init("Soup tureen", "For when everybody comes."),
+            .init("Cake stand", "Three floors, no stairs."),
+            .init("Painted vase", "Mallow and swallows, done by hand."),
+            .init("Dinner service", "Sixty pieces. Fifty-nine, sorry."),
+            .init("Tiled stove", "Every tile is a different story."),
         ]),
-        Chain("bake", "Baking", [
+        Chain("bake", "Baking", top: 8, [
             .init("Flour", "Now it's on everything."),
             .init("Dough", "Resting. Don't disturb."),
             .init("Bun", "Gone before it cools."),
@@ -67,6 +86,10 @@ enum Chains {
             .init("Pie", "The window sill is a trap."),
             .init("Layer cake", "Leaning, but proudly."),
             .init("Party cake", "Make a wish."),
+            .init("Gingerbread house", "Already missing a window."),
+            .init("Cream-puff tower", "Engineering, but edible."),
+            .init("Three-storey cake", "Please mind the step."),
+            .init("Korovai", "Braids, birds and the whole village's best wishes."),
         ]),
         Chain("wool", "Wool", [
             .init("Fluff", "Possibly the cat's."),
@@ -77,7 +100,7 @@ enum Chains {
             .init("Jumper", "Itchy with love."),
             .init("Knitted throw", "A whole winter of evenings."),
         ]),
-        Chain("toy", "Toys", [
+        Chain("toy", "Toys", top: 8, [
             .init("Bead", "Not for eating."),
             .init("Rattle", "You'll hear it in your sleep."),
             .init("Blocks", "Best thrown."),
@@ -86,6 +109,8 @@ enum Chains {
             .init("Toy train", "Always on time."),
             .init("Rocking horse", "Fastest in the house."),
             .init("Dollhouse", "A tiny family lives there. They want a lamp."),
+            .init("Puppet theatre", "Tonight: the sock and the spoon."),
+            .init("Toy village", "The train finally has somewhere to go."),
         ]),
         Chain("paper", "Paper", [
             .init("Loose page", "Page 47. Of what?"),
@@ -95,7 +120,7 @@ enum Chains {
             .init("Book crate", "Heavier than it looks."),
             .init("Bookcase", "Sorted by feeling."),
         ]),
-        Chain("curio", "Curiosities", [
+        Chain("curio", "Curiosities", top: 8, [
             .init("Old key", "Opens something. Probably."),
             .init("Postcard", "'Weather lovely, miss you.'"),
             .init("Pocket watch", "Right twice a day."),
@@ -104,8 +129,10 @@ enum Chains {
             .init("Gramophone", "Dust is part of the sound."),
             .init("Tall clock", "Clears its throat before it chimes."),
             .init("Telescope", "The moon is closer than the shop."),
+            .init("Globe", "Spin it and pack."),
+            .init("Orrery", "All the planets, and they get along."),
         ]),
-        Chain("bloom", "Flowers", [
+        Chain("bloom", "Flowers", top: 8, [
             .init("Petal", "She loves me."),
             .init("Daisy", "The friendliest flower."),
             .init("Posy", "Picked on the way home."),
@@ -114,6 +141,8 @@ enum Chains {
             .init("Rose bush", "Look, don't hug."),
             .init("Flower arch", "Walk through it twice."),
             .init("Flower cart", "The whole market in one go."),
+            .init("Flower clock", "Always a little past spring."),
+            .init("Rose pavilion", "For tea, secrets and naps."),
         ]),
         Chain("party", "Party things", [
             .init("Paper strip", "Humble beginnings."),
