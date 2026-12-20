@@ -314,7 +314,7 @@ extension Pen {
         case .confetti:
             let mix = [a, Hue.sunshine, Hue.teal, Hue.terracotta, a]
             spots(9, 7) { x, y, i in
-                let k = (i * 7 + Int(y.magnitude)) % 5
+                let k = abs(i * 7 + Int(y)) % 5
                 i.isMultiple(of: 3) ? dot(x, y, 1.2 * s, mix[k]) : rotated(CGFloat(k * 40 + i * 25), x, y) { paint(box(x - 2 * s, y - 0.8 * s, 4 * s, 1.7 * s, 0.4), mix[k]) }
             }
         case .berries:
