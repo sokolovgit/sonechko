@@ -60,13 +60,17 @@ import Testing
 
     @Test func aRunAlwaysClimbsAndNeverRubs() {
         for (seed, tones) in Self.chords.enumerated() {
-            var duet = Duet(seed: UInt64(seed)), last = 0
-            for run in 1...14 {
-                let note = duet.note(run: run, over: tones, tune: [])
-                #expect(!Duet.clashes(note, with: tones))
-                #expect(note > last || note >= 38, "\(tones): merge \(run) plays \(note) after \(last)")
-                if run > 1 { #expect(note >= Duet.ladder[min(run, 13) - 2], "\(tones): merge \(run) is down at \(note)") }
-                last = note
+            // Whatever was played before: something low, or a tune that ends as high as E6.
+            for start in [9, 16, 21, 24, 28] {
+                var duet = Duet(seed: UInt64(seed)), last = start
+                _ = duet.note(run: 1, over: [], tune: [start])
+                for run in 2...14 {
+                    let note = duet.note(run: run, over: tones, tune: [])
+                    #expect(!Duet.rubs(note, on: tones))
+                    #expect(note > last || note >= 36, "\(tones): merge \(run) plays \(note) after \(last)")
+                    #expect(note >= Duet.ladder[min(run, 13) - 2], "\(tones): merge \(run) is down at \(note)")
+                    last = note
+                }
             }
         }
     }
@@ -77,6 +81,7 @@ import Testing
             for _ in 0..<40 {
                 let note = duet.note(run: 1, over: tones, tune: [])
                 #expect(tones.contains(note % 12))
+                #expect(!Duet.rubs(note, on: tones))
                 #expect(!notes.suffix(2).contains(note))
                 notes.append(note)
             }
@@ -86,9 +91,14 @@ import Testing
     @Test func inARestShePlaysTheTuneHerself() {
         let tune = Arrangement(.nursery, form: 1).sheet.tune
         var duet = Duet(seed: 1)
-        #expect((0..<tune.count + 3).map { _ in duet.note(run: 1, over: [], tune: tune) } == tune + tune.prefix(3))
-        // A run in between doesn't make her lose her place.
-        _ = duet.note(run: 2, over: [], tune: tune)
+        #expect((0..<tune.count + 3).map { duet.note(run: $0 % 3 + 1, over: [], tune: tune) } == tune + tune.prefix(3))
+        // From the fourth merge on a run climbs, and that doesn't make her lose her place.
+        var last = tune[2]
+        for run in 4...9 {
+            let note = duet.note(run: run, over: [], tune: tune)
+            #expect(note > last)
+            last = note
+        }
         #expect(duet.note(run: 1, over: [], tune: tune) == tune[3])
     }
 

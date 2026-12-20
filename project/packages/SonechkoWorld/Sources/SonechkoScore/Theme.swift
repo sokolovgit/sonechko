@@ -78,17 +78,19 @@ package struct Form: Sendable {
 }
 
 /// Where a theme is at home. Chapters count from 0.
-enum Place: Equatable, Sendable { case house, board, chapter(Int), evening, night }
+package enum Place: Equatable, Sendable { case house, board, chapter(Int), evening, night }
 
 /// A place, a season or an hour, as music: chords and tunes written by hand, and four ways to play them. The last way has no tune.
 public struct Theme: Sendable {
     public let name: String
-    let place: Place
+    package let place: Place
     package let metre: Metre
     /// Where the off-beat falls: 0.5 is straight, more is swung.
     var swing = 0.5
     /// The middle of the accompaniment, in semitones from middle C.
     var centre = 4.0
+    /// How bright the room is: decibels on top.
+    package var light = 4.0
     /// Progressions and tunes share names: the tune `A` goes over the chords `A`. `hook` is the two bars that say it all.
     package let chords: [String: String]
     package let tunes: [String: String]

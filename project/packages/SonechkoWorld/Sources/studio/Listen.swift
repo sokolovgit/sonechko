@@ -66,7 +66,19 @@ struct Listen {
     /// The quietest second of the written rest, compared with the whole.
     var rest: Double {
         guard let i = sheet.chords.firstIndex(where: { $0.tones.isEmpty }) else { return 0 }
-        return loudness.over(sheet.chords[i + 1].at - 1.2, 1) - whole
+        return stride(from: sheet.chords[i].at, to: sheet.chords[i + 1].at - 1, by: 0.2).map { loudness.over($0, 1) }.min()! - whole
+    }
+    /// How loud it's again one second after that rest.
+    var comeback: Double {
+        guard let i = sheet.chords.firstIndex(where: { $0.tones.isEmpty }) else { return 0 }
+        return loudness.over(sheet.chords[i + 1].at, 1) - whole
+    }
+    /// How far it sinks where a long chord gives way to the next, most of the time.
+    var sag: Double {
+        func levels(_ from: Double, _ to: Double) -> [Double] { stride(from: from, to: to, by: 0.1).map { loudness.over($0, 0.2) } }
+        let chords = sheet.chords, long = chords.indices.dropFirst(2).dropLast(3).filter { !chords[$0].tones.isEmpty && !chords[$0 - 1].tones.isEmpty && chords[$0].at - chords[$0 - 1].at > 2 }
+        let drops = long.map { levels(chords[$0 - 1].at + 0.8, chords[$0].at - 0.3).max()! - levels(chords[$0].at - 1, chords[$0].at + 0.8).min()! }.sorted()
+        return drops.isEmpty ? 0 : drops[drops.count / 2]
     }
 
     /// Part of the energy between two frequencies.
@@ -93,34 +105,30 @@ struct Listen {
         return vDSP.divide(bands, max(vDSP.rootMeanSquare(bands) * Float(bands.count).squareRoot(), 1e-9))
     }
 
-    /// How many groups of four bars sound almost exactly like an earlier group.
-    var copies: Double {
+    /// Four bars, beat by beat.
+    typealias Block = [[Float]]
+
+    func block(from first: Int) -> Block {
         let bars = sheet.bars
-        var groups: [[[Float]]] = []
-        for first in stride(from: 0, to: bars.count - 4, by: 4) where (first..<first + 4).allSatisfy({ !sheet.tones(at: bars[$0] + 0.01).isEmpty }) {
-            var group: [[Float]] = []
-            for bar in first..<first + 4 {
-                let beat = (bars[bar + 1] - bars[bar]) / 4
-                for k in 0..<4 { group.append(fingerprint(bars[bar] + Double(k) * beat, bars[bar] + Double(k + 1) * beat)) }
-            }
-            groups.append(group)
+        return (first..<first + 4).flatMap { bar in
+            let beat = (bars[bar + 1] - bars[bar]) / 4
+            return (0..<4).map { fingerprint(bars[bar] + Double($0) * beat, bars[bar] + Double($0 + 1) * beat) }
         }
-        func alike(_ a: [[Float]], _ b: [[Float]]) -> Float {
-            var sum: Float = 0
-            for (x, y) in zip(a, b) { sum += vDSP.dot(x, y) }
-            return sum / Float(a.count)
-        }
-        let same = groups.indices.filter { i in groups[..<i].contains { alike($0, groups[i]) > 0.95 } }.count
-        return Double(same) / Double(max(1, groups.count))
     }
 
-    /// The sharpest corner in the wave where one bar meets the next. A click is one big step in an otherwise smooth line.
+    /// Whether two blocks sound almost exactly the same.
+    static func isCopy(_ a: Block, _ b: Block) -> Bool { zip(a, b).reduce(0) { $0 + vDSP.dot($1.0, $1.1) } / Float(a.count) > 0.95 }
+
+    /// How far the sharpest corner of the wave sticks out where one bar meets the next. A click stands alone, a bright note has company.
     var click: Double {
         var worst: Float = 0
         for bar in sheet.bars.dropFirst() {
-            let i = Int(bar * Synth.rate)
             for x in [left, right] {
-                for k in max(2, i - 40)..<min(x.count, i + 40) { worst = max(worst, abs(x[k] - 2 * x[k - 1] + x[k - 2])) }
+                let i = Int(bar * Synth.rate)
+                let corners: [Float] = (max(2, i - 60)..<min(x.count, i + 60)).map { k in abs(x[k] - 2 * x[k - 1] + x[k - 2]) }
+                guard let sharpest = corners.max(), let top = corners.firstIndex(of: sharpest) else { continue }
+                let others = corners.prefix(max(0, top - 4)) + corners.dropFirst(top + 5)
+                worst = max(worst, sharpest - (others.max() ?? 0))
             }
         }
         return Double(worst)

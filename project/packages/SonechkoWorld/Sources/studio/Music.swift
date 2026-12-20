@@ -135,7 +135,7 @@ func writeRoll(_ theme: Theme, form: Int, to path: String) {
                 if inRow(at) { sheet.write("\(section.part.tune.map { "\u{266A} " + $0 } ?? section.part.chords ?? "rest")  \(section.part.figures.joined(separator: " "))", x(at) + 3, top - 8, 11) }
             }
             for sound in piece.sounds.sorted(by: { $0.hold > $1.hold }) where inRow(sound.at) && pitches.contains(sound.pitch) && sound.instrument != .shaker && sound.instrument != .bird {
-                sheet.fill(sound.isTune ? 0xC8503C : tones[sound.instrument] ?? 0x999999, x(sound.at), top + CGFloat(pitches.upperBound - 1 - sound.pitch) * step, max(3, CGFloat(sound.hold) * scale - 1), step)
+                sheet.fill(sound.part == .tune ? 0xC8503C : tones[sound.instrument] ?? 0x999999, x(sound.at), top + CGFloat(pitches.upperBound - 1 - sound.pitch) * step, max(3, CGFloat(sound.hold) * scale - 1), step)
             }
         }
         for (i, name) in Set(piece.sounds.map(\.instrument)).sorted(by: { $0.rawValue < $1.rawValue }).enumerated() {
@@ -147,46 +147,70 @@ func writeRoll(_ theme: Theme, form: Int, to path: String) {
 
 // MARK: Checking
 
+/// What there is to say about one recording.
+private struct Heard {
+    var line = "", flaws: [String] = []
+    /// Every four bars, and whether somebody sings there.
+    var blocks: [(isSung: Bool, sound: Listen.Block)] = []
+}
+
 /// Listens to every recording in a folder and says what's wrong. Returns how many problems there are.
 func checkMusic(in path: String) -> Int {
-    let folder = URL(fileURLWithPath: path), names = Music.recordings.map(\.name), score = ScoreCheck()
+    let folder = URL(fileURLWithPath: path), score = ScoreCheck()
+    let jobs = Theme.all.flatMap { theme in theme.forms.indices.map { (theme, $0 + 1) } }
     score.notes.forEach { print($0) }
     let lock = NSLock()
-    nonisolated(unsafe) var lines = [String](repeating: "", count: names.count), found: [String] = []
-    nonisolated(unsafe) var next = 0
-    DispatchQueue.concurrentPerform(iterations: 5) { _ in
-        while let i = lock.withLock({ next < names.count ? { next += 1; return next - 1 }() : nil }) {
+    nonisolated(unsafe) var heard = [Heard](repeating: Heard(), count: jobs.count), next = 0
+    DispatchQueue.concurrentPerform(iterations: 4) { _ in
+        while let i = lock.withLock({ next < jobs.count ? { next += 1; return next - 1 }() : nil }) {
             autoreleasepool {
-                let (line, flaws) = listen(to: names[i], in: folder)
-                lock.withLock {
-                    lines[i] = line
-                    found += flaws
-                }
+                let one = listen(to: Arrangement(jobs[i].0, form: jobs[i].1), "\(jobs[i].0.name)-\(jobs[i].1)", in: folder)
+                lock.withLock { heard[i] = one }
             }
         }
     }
-    print("recording        length  LUFS  range swell  peak | rest | <120   mud  mid  bright | copies click")
-    lines.forEach { print($0) }
-    let problems = score.problems + found.sorted()
+    print("recording        length  LUFS  range swell  peak | rest  back  sag | <120   mud  mid  bright | copies click | tune above the rest")
+    heard.forEach { print($0.line) }
+    var problems = score.problems + heard.flatMap(\.flaws)
+    for theme in Theme.all {
+        let forms = jobs.indices.filter { jobs[$0].0.name == theme.name }.map { heard[$0].blocks }
+        let bare = forms.indices.flatMap { i in forms[i].filter { !$0.isSung }.map { one in forms.indices.contains { $0 != i && forms[$0].contains { Listen.isCopy(one.sound, $0.sound) } } } }
+        let share = Double(bare.filter { $0 }.count) / Double(max(1, bare.count))
+        print("\(theme.name): \(Int(share * 100))% of the bars without a tune sound like some in another form")
+        if share > 0.4 { problems.append("\(theme.name): the four forms sound alike") }
+    }
     problems.forEach { print("✘ \($0)") }
     print(problems.isEmpty ? "✔ the music is fine" : "\(problems.count) problems")
     return problems.count
 }
 
-private func listen(to name: String, in folder: URL) -> (String, [String]) {
-    guard let piece = try? Listen(folder.appending(path: "\(name).m4a")) else { return ("\(name): missing", ["\(name): can't be read"]) }
-    let low = piece.share(20, 120), mud = piece.share(150, 400), middle = piece.share(400, 2000), bright = piece.share(2000, 5000)
-    let line = name.padding(toLength: 16, withPad: " ", startingAt: 0) + String(format: "%6.0f %6.1f %5.1f %5.1f %6.1f | %4.0f | %3.0f%% %4.0f%% %4.0f%% %5.1f%% | %3.0f%% %6.3f", piece.seconds, piece.whole, piece.range, piece.swell, piece.peak, piece.rest, low * 100, mud * 100, middle * 100, bright * 100, piece.copies * 100, piece.click)
-    var flaws: [String] = []
-    func expect(_ fine: Bool, _ flaw: String) { if !fine { flaws.append("\(name): \(flaw)") } }
+private func listen(to score: Arrangement, _ name: String, in folder: URL) -> Heard {
+    guard let piece = try? Listen(folder.appending(path: "\(name).m4a")) else { return Heard(line: "\(name): missing", flaws: ["\(name): can't be read"]) }
+    var heard = Heard()
+    for section in score.sections where !section.chords.isEmpty {
+        heard.blocks += stride(from: section.bars.lowerBound, to: section.bars.upperBound - 3, by: 4).map { (section.tune != nil, piece.block(from: $0)) }
+    }
+    let copies = heard.blocks.indices.filter { i in heard.blocks[..<i].contains { Listen.isCopy($0.sound, heard.blocks[i].sound) } }.count, same = Double(copies) / Double(heard.blocks.count)
+    let low = piece.share(20, 120), mud = piece.share(150, 400), middle = piece.share(400, 2000), bright = piece.share(2000, 5000), balance = Balance(score).parts
+    heard.line = name.padding(toLength: 16, withPad: " ", startingAt: 0) + String(format: "%6.0f %6.1f %5.1f %5.1f %6.1f | %4.0f %5.1f %4.1f | %3.0f%% %4.0f%% %4.0f%% %5.1f%% | %3.0f%% %6.3f | ", piece.seconds, piece.whole, piece.range, piece.swell, piece.peak, piece.rest, piece.comeback, piece.sag, low * 100, mud * 100, middle * 100, bright * 100, same * 100, piece.click)
+        + balance.map { "\($0.tune) \($0.lead) " + String(format: "%.1f", $0.above) }.joined(separator: ", ")
+    func expect(_ fine: Bool, _ flaw: String) { if !fine { heard.flaws.append("\(name): \(flaw)") } }
+    let isNight = score.theme.place == .night
     expect(abs(piece.whole + 20) <= 1, "isn't as loud as the others")
     expect(piece.range <= 5, "has quiet and loud parts")
     expect(piece.swell <= 5, "swells")
     expect(piece.peak <= -3, "peaks too high")
     expect(piece.rest < -15, "doesn't really rest")
     expect(low <= 0.2, "has more bass than a phone can play")
-    expect(bright <= 0.06, "is harsh")
-    expect(piece.copies <= 0.25, "copies itself")
-    expect(piece.click < 0.02, "clicks")
-    return (line, flaws)
+    expect(mud <= (isNight ? 0.6 : 0.45), "is muddy")
+    expect(bright >= (isNight ? 0.003 : 0.01), "is muffled")
+    expect(bright <= 0.05, "is harsh")
+    expect(same <= 0.25, "copies itself")
+    expect(piece.click < 0.006, "clicks")
+    if isNight {
+        expect(piece.comeback < -4, "comes back too suddenly after the silence")
+        expect(piece.sag < 5, "sags at every new chord")
+    }
+    for part in balance { expect((2...7).contains(part.above), "the tune \(part.tune) is \(part.above < 2 ? "hard to follow" : "too far in front")") }
+    return heard
 }

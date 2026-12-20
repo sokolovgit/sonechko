@@ -30,11 +30,17 @@ public enum Music {
     public static let recordings = Theme.all.flatMap { theme in theme.forms.indices.map { Recording(theme, $0 + 1) } }
 
     public static func render(_ piece: Arrangement) -> Mix {
+        let mix = play(piece) { _ in true }
+        mix.finish(light: piece.theme.light, evenness: 0.8, rests: piece.rests, fadeIn: 4)
+        return mix
+    }
+
+    /// The bare notes of everybody who's wanted, without the room.
+    package static func play(_ piece: Arrangement, only isWanted: (Arrangement.Sound) -> Bool) -> Mix {
         let mix = Mix(seconds: piece.length)
-        for (i, s) in piece.sounds.enumerated() {
+        for (i, s) in piece.sounds.enumerated() where isWanted(s) {
             mix.add(s.instrument.play(Synth.hz(Double(s.pitch)), s.hold, seed: UInt64(i + 1)), at: s.at, gain: s.gain, pan: s.pan, room: s.room)
         }
-        mix.finish(evenness: 0.7, rests: piece.rests, fadeIn: 4)
         return mix
     }
 }

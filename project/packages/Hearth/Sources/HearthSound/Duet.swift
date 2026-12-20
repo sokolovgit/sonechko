@@ -18,24 +18,30 @@ public struct Duet: Sendable {
     private var dice: Noise
     private var last: [Int] = []
     private var song: [Int] = [], place = 0
+    private var isClimbing = false
 
     public init(seed: UInt64) { dice = Noise(seed) }
 
     /// `tones` are the pitches from 0 to 11 of the chord that sounds right now, none while the music rests.
-    /// Then single merges play `tune`, note by note, as slowly or as fast as she likes.
+    /// Then merges play `tune`, note by note, as slowly or as fast as she likes. A run leaves it after three notes and climbs.
     public mutating func note(run: Int, over tones: [Int], tune: [Int]) -> Int {
-        let note = run > 1 ? step(run, tones) : tones.isEmpty && !tune.isEmpty ? next(of: tune) : single(tones)
+        let sings = tones.isEmpty && !tune.isEmpty, wasClimbing = isClimbing && run > 1
+        isClimbing = wasClimbing || run > (sings ? 3 : 1)
+        let note = isClimbing ? step(run, tones, isFirst: !wasClimbing) : sings ? next(of: tune) : single(tones)
         last = (last + [note]).suffix(2)
         return note
     }
 
-    /// A semitone above a note of the chord sounds like a mistake.
-    public static func clashes(_ pitch: Int, with tones: [Int]) -> Bool { !tones.contains(pitch % 12) && tones.contains((pitch + 11) % 12) }
+    /// A semitone above a note of the chord is harsh, even if it belongs to the chord itself.
+    public static func rubs(_ pitch: Int, on tones: [Int]) -> Bool { tones.contains((pitch + 11) % 12) }
+    /// And if it doesn't belong there, it sounds like a mistake.
+    public static func clashes(_ pitch: Int, with tones: [Int]) -> Bool { rubs(pitch, on: tones) && !tones.contains(pitch % 12) }
 
     /// Always higher than the merge before, and never lower than a run this long should be, so she hears how far she's come.
-    private func step(_ run: Int, _ tones: [Int]) -> Int {
-        let fitting = Self.ladder.filter { !Self.clashes($0, with: tones) }, least = Self.ladder[min(run, Self.ladder.count) - 1]
-        let before = run == 2 ? min(last.last ?? 0, Self.ladder[4]) : last.last ?? 0
+    private func step(_ run: Int, _ tones: [Int], isFirst: Bool) -> Int {
+        let fitting = Self.ladder.filter { !Self.rubs($0, on: tones) }, least = Self.ladder[min(run, Self.ladder.count) - 1], note = last.last ?? 0
+        // From a very high note there'd be nothing left to climb.
+        let before = isFirst && note > 28 ? Self.ladder[4] : note
         return fitting.first { $0 > before && $0 >= least } ?? fitting.last!
     }
 
@@ -46,10 +52,8 @@ public struct Duet: Sendable {
     }
 
     private mutating func single(_ tones: [Int]) -> Int {
-        func options(_ range: ClosedRange<Int>) -> [Int] {
-            range.filter { (tones.isEmpty ? Self.ladder.contains($0) : tones.contains($0 % 12)) && !last.contains($0) }
-        }
-        let near = options(12...19), all = near.isEmpty ? options(Self.singles) : near
+        let own = Self.singles.filter { (tones.isEmpty ? Self.ladder.contains($0) : tones.contains($0 % 12)) && !last.contains($0) }
+        let soft = own.filter { !Self.rubs($0, on: tones) }, near = soft.filter((12...19).contains), all = [near, soft, own].first { !$0.isEmpty }!
         return all[Int(abs(dice.white()) * Double(all.count)) % all.count]
     }
 

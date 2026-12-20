@@ -33,7 +33,7 @@ package enum Notation {
     private static let steps: [Character: Int] = ["C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11]
     private static let shapes: [Substring: [Int]] = [
         "": [0, 4, 7], "add9": [0, 4, 7, 2], "maj7": [0, 4, 7, 11], "6": [0, 4, 7, 9], "7": [0, 4, 7, 10], "9": [0, 4, 10, 2, 7],
-        "m": [0, 3, 7], "m7": [0, 3, 7, 10], "m9": [0, 3, 10, 2, 7], "m6": [0, 3, 7, 9], "dim7": [0, 3, 6, 9], "sus": [0, 5, 7, 2], "7sus": [0, 5, 7, 10],
+        "m": [0, 3, 7], "m7": [0, 3, 7, 10], "m9": [0, 3, 7, 10, 2], "m6": [0, 3, 7, 9], "dim7": [0, 3, 6, 9], "sus": [0, 5, 7, 2], "7sus": [0, 5, 7, 10],
     ]
 
     /// Splits `F#5` into semitones above C and the rest of the text.
@@ -87,7 +87,7 @@ package enum Notation {
         }
     }
 
-    /// Puts each chord where its notes are closest to the one before, so that the harmony moves by small steps.
+    /// Puts each chord where its notes are close to the one before but not to each other, so that the harmony moves by small steps.
     static func voicings(_ chords: [Chord], around centre: Double) -> [[Int]] {
         var last: [Int]?
         var out: [[Int]] = []
@@ -99,7 +99,8 @@ package enum Notation {
                 let open: [Int] = [close[0], close[2], close[3], close[1] + 12].sorted()
                 for notes in [close, open] {
                     var cost = abs(Double(notes.reduce(0, +)) / 4 - centre)
-                    for i in 0..<3 where notes[i + 1] - notes[i] == 1 { cost += 5 }
+                    // Neighbours held together growl.
+                    for i in 0..<3 where notes[i + 1] - notes[i] < 3 { cost += notes[i + 1] - notes[i] == 1 ? 14 : 4 }
                     if let last { for i in 0..<4 { cost += Double(abs(notes[i] - last[i])) } }
                     if cost < cheapest { (best, cheapest) = (notes, cost) }
                 }

@@ -9,7 +9,7 @@ public enum Effects {
 
     public static func render() -> [(String, [Float])] { merges() + board() + rewards() + home() + room() }
 
-    /// Every note a merge can play: the ladder with its sparkles, and plain ones for chords, tunes and hooks.
+    /// Every note a merge can play: the ladder with its sparkles, and those of chords, tunes and hooks.
     private static func merges() -> [(String, [Float])] {
         func note(_ pitch: Int, _ sparkle: Int) -> (String, [Float]) {
             let f = Synth.hz(Double(pitch))
@@ -23,8 +23,8 @@ public enum Effects {
             if sparkle >= 3 { add([.init(f * 3, 0.12, 9), .init(f * 8.3, 0.038, 20)], after: 0.14) }
             return (Duet.sound(pitch, sparkle: sparkle), out.map { Float(Synth.soft(Double($0) * (1 + Double(sparkle) * 0.07))) })
         }
-        let plain = Set(Duet.singles).union(Duet.ladder).union(Theme.all.flatMap(Arrangement.pitches))
-        return plain.sorted().map { note($0, 0) } + (1...3).flatMap { sparkle in Duet.ladder.dropFirst(sparkle + 1).map { note($0, sparkle) } }
+        let tunes = Set(Theme.all.flatMap(Arrangement.pitches)), plain = tunes.union(Duet.singles).union(Duet.ladder), one = tunes.union(Duet.ladder.dropFirst(2))
+        return plain.sorted().map { note($0, 0) } + one.sorted().map { note($0, 1) } + [2, 3].flatMap { sparkle in Duet.ladder.dropFirst(sparkle + 1).map { note($0, sparkle) } }
     }
 
     private static func noise(_ seed: UInt64, _ seconds: Double, _ softness: Double, _ shape: @escaping (Double) -> Double) -> [Float] {
@@ -127,7 +127,7 @@ public enum Effects {
         return out
     }
 
-    /// Small sounds of a quiet house, for the rests between two pieces. All of them are softer than the music.
+    /// Small sounds of a quiet house, for the rests between two pieces. A little softer than the music, but clear enough that nobody thinks it broke.
     private static func room() -> [(String, [Float])] {
         var out: [(RoomSound, [Float])] = []
         func add(_ sound: RoomSound, _ seconds: Double, _ draw: (inout [Float], inout Noise) -> Void) {
@@ -143,31 +143,31 @@ public enum Effects {
             add(.clock, Double(ticks) - 0.7) { x, _ in
                 for k in 0..<ticks {
                     let f = k.isMultiple(of: 2) ? 1.0 : 0.84, near = sin(.pi * (Double(k) + 0.8) / (Double(ticks) + 0.6))
-                    put(Synth.ring([.init(1850 * f, 0.5, 130), .init(2930 * f, 0.3, 170), .init(430 * f, 0.6, 55)], 0.15, attack: 0.001), &x, at: Double(k) + 0.05, 0.22 * near)
+                    put(Synth.ring([.init(1850 * f, 0.5, 130), .init(2930 * f, 0.3, 170), .init(430 * f, 0.6, 55)], 0.15, attack: 0.001), &x, at: Double(k) + 0.05, 0.44 * near)
                 }
             }
         }
         for seed in [5, 8, 13] as [UInt64] {
             add(.bird, 1.6) { x, _ in
                 let call = Instrument.bird.play(0, 0, seed: seed)
-                for (delay, gain) in [(0.0, 0.085), (0.11, 0.03), (0.27, 0.015)] { put(call, &x, at: 0.05 + delay, gain) }
+                for (delay, gain) in [(0.0, 0.21), (0.11, 0.075), (0.27, 0.038)] { put(call, &x, at: 0.05 + delay, gain) }
             }
         }
         for drops in [34, 52] {
             add(.rain, 4.5) { x, dice in
-                for i in x.indices { x[i] = Float(dice.soft(0.25) * 0.05) }
-                for _ in 0..<drops { put(Synth.ring([.init(1500 + 1300 * abs(dice.white()), 0.5, 160), .init(620 + 200 * dice.white(), 0.3, 90)], 0.06, attack: 0.001), &x, at: 4.3 * abs(dice.white()), 0.06 + 0.09 * abs(dice.white())) }
+                for i in x.indices { x[i] = Float(dice.soft(0.25) * 0.1) }
+                for _ in 0..<drops { put(Synth.ring([.init(1500 + 1300 * abs(dice.white()), 0.5, 160), .init(620 + 200 * dice.white(), 0.3, 90)], 0.06, attack: 0.001), &x, at: 4.3 * abs(dice.white()), 0.12 + 0.18 * abs(dice.white())) }
                 for i in x.indices { x[i] *= Float(sin(.pi * Double(i) / Double(x.count))) }
             }
         }
         for rattles in [2, 3] {
             add(.kettle, 3.4) { x, dice in
-                for i in x.indices { x[i] = Float(dice.soft(0.1) * 0.045) }
+                for i in x.indices { x[i] = Float(dice.soft(0.1) * 0.09) }
                 for _ in 0..<26 {
                     let f = 260 + 240 * abs(dice.white())
-                    put(Synth.render(0.07) { sin(2 * .pi * (f * $0 + 2100 * $0 * $0)) * sin(.pi * $0 / 0.07) }, &x, at: 3.2 * abs(dice.white()), 0.05)
+                    put(Synth.render(0.07) { sin(2 * .pi * (f * $0 + 2100 * $0 * $0)) * sin(.pi * $0 / 0.07) }, &x, at: 3.2 * abs(dice.white()), 0.1)
                 }
-                for k in 0..<rattles { put(Synth.ring([.init(2210, 0.4, 60), .init(3470, 0.25, 80)], 0.12), &x, at: 2.1 + Double(k) * 0.13, 0.03) }
+                for k in 0..<rattles { put(Synth.ring([.init(2210, 0.4, 60), .init(3470, 0.25, 80)], 0.12), &x, at: 2.1 + Double(k) * 0.13, 0.06) }
                 for i in x.indices { x[i] *= Float(sin(.pi * Double(i) / Double(x.count))) }
             }
         }
@@ -176,7 +176,7 @@ public enum Effects {
             add(.floorboard, 0.9) { x, dice in
                 var t = 0.02, gap = slow
                 while t < 0.6 {
-                    put(Synth.ring([.init(330 * high, 0.5, 45), .init(540 * high, 0.4, 60), .init(910 * high, 0.2, 90)], 0.1), &x, at: t, 0.095 * sin(.pi * t / 0.62) * (1 + 0.3 * dice.white()))
+                    put(Synth.ring([.init(330 * high, 0.5, 45), .init(540 * high, 0.4, 60), .init(910 * high, 0.2, 90)], 0.1), &x, at: t, 0.19 * sin(.pi * t / 0.62) * (1 + 0.3 * dice.white()))
                     gap *= 0.95
                     t += gap
                 }
@@ -188,7 +188,7 @@ public enum Effects {
                 for i in x.indices {
                     let t = Double(i) / Synth.rate
                     let cloth = (0..<turns).reduce(0.0) { $0 + exp(-pow((t - 0.25 - Double($1) * 0.38) / 0.11, 2)) }, breath = t > 1 ? sin(.pi * min(1, (t - 1) / 1.1)) : 0
-                    x[i] = Float(dice.soft(0.3) * cloth * 0.08 + dice.soft(0.06) * breath * 0.09)
+                    x[i] = Float(dice.soft(0.3) * cloth * 0.2 + dice.soft(0.06) * breath * 0.225)
                 }
             }
         }
