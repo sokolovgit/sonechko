@@ -79,7 +79,7 @@ public enum Rough {
     }
 
     /// A pen line as a filled ribbon: wandering a little, thick and thin, tapered at the ends.
-    static func ribbon(_ line: Line, width: CGFloat, wander: CGFloat, seed: UInt64) -> CGPath? {
+    public static func ribbon(_ line: Line, width: CGFloat, wander: CGFloat, seed: UInt64) -> CGPath? {
         var pts = line.points
         guard pts.count > 1 else { return nil }
         let side = Wobble(seed: seed), weight = Wobble(seed: seed ^ 0xA5A5), start = Wobble(seed: seed ^ 0x77)
@@ -117,7 +117,7 @@ public enum Rough {
     }
 
     /// The same shape with a slightly uneven edge.
-    static func loosen(_ path: CGPath, wander: CGFloat, seed: UInt64) -> CGPath {
+    public static func loosen(_ path: CGPath, wander: CGFloat, seed: UInt64) -> CGPath {
         let out = CGMutablePath()
         for (k, line) in flatten(path, step: 2.2).enumerated() {
             let w = Wobble(seed: seed &+ UInt64(k) &* 31), n = line.points.count

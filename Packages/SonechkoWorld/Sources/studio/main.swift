@@ -26,6 +26,8 @@ case "art":
         if what == "looks" { for i in 0..<10 { list.append(sheetEntry(.portrait(PersonLook(skin: i % 6, hair: i, hairColor: (i * 2 + 1) % 9, outfit: i % 6, color: i % 8, glasses: i % 4 == 3), Mood.allCases[i % 8], blink: false))) } }
         if what == "board" { list += [.cover(0), .cover(1), .cover(2), .cover(3), .tissue, .mat(ready: true), .mat(ready: false), .bubble, .ladybug(open: 0, 0), .ladybug(open: 10, 2)].map(sheetEntry) }
         if what.hasPrefix("room") { let r = Int(what.dropFirst(4)) ?? 0; for f in Furnishing.all where f.room == r { list += (0..<3).map { sheetEntry(.furniture(f.project, style: $0, 0)) } } }
+        if what == "icons" { list += Icon.allCases.map { sheetEntry(.icon($0)) } + ([.shadow, .spark, .petal, .ring, .selection, .tick, .sleep, .dial(7), .dial(20), .sunBadge, .growBadge] as [Ornament]).map { sheetEntry(.ornament($0)) } }
+        if what == "tray" { list.append(sheetEntry(.ornament(.tray(columns: 7, rows: 9)))) }
         if what == "cat" { for act in CatAct.allCases { list += stride(from: 0, to: act.frames, by: max(1, act.frames / 4)).prefix(4).map { sheetEntry(.cat(CatLook(), act, $0)) } } }
     }
     writeSheet(list, cell: 190, columns: 8, to: arguments[1])
@@ -33,6 +35,20 @@ case "home":
     // studio home OUT.png ROOM [done] [style]   a furnished room with people, or `all` for the whole house
     let what = arguments.dropFirst(2).first ?? "0", done = arguments.dropFirst(3).first.flatMap { Int($0) } ?? 9, style = arguments.dropFirst(4).first.flatMap { Int($0) } ?? 0
     writeHome(what, done: done, style: style, to: arguments[1])
+case "speed":
+    // How long drawing takes on one core, at iPhone sizes.
+    func time(_ name: String, _ list: [(Sprite, CGFloat)]) {
+        let start = Date()
+        for (s, w) in list { _ = s.image(width: w, scale: 3) }
+        let ms = Date().timeIntervalSince(start) * 1000
+        print("\(name): \(list.count) in \(Int(ms)) ms, \(String(format: "%.1f", ms / Double(list.count))) ms each")
+    }
+    time("items", World.book.items.keys.map { (.item($0.rawValue), 50) })
+    time("cat frames", (0..<10).map { (.cat(CatLook(), .walk, $0), 70) })
+    time("person frames", (0..<10).map { (.person(PersonLook(), .walk, $0), 111) })
+    time("furniture", Furnishing.all.map { (.furniture($0.project, style: 0, 0), $0.size.width) })
+    time("rooms", (0..<4).map { (.room($0, wall: 0, floor: 0, .winter, .day), 400) })
+    time("outside", [(.outdoors(.winter, .day), 700), (.house(stage: 4, .winter), 490)])
 case "trace":
     var player = Player(book: World.book, seed: 17)
     player.trace = true

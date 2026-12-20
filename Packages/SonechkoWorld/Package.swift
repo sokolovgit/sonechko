@@ -7,6 +7,7 @@ let package = Package(
     products: [
         .library(name: "SonechkoContent", targets: ["SonechkoContent"]),
         .library(name: "SonechkoArt", targets: ["SonechkoArt"]),
+        .library(name: "SonechkoScore", targets: ["SonechkoScore"]),
     ],
     dependencies: [.package(path: "../Hearth")],
     targets: [

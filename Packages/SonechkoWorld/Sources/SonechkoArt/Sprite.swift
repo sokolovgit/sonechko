@@ -14,15 +14,17 @@ public enum Sprite: Hashable, Sendable {
     case shabby(Int, stage: Int)
     case garden(Season, Daylight, stage: Int)
     case house(stage: Int, Season), beams(stage: Int), outdoors(Season, Daylight)
+    case icon(Icon), ornament(Ornament)
     case cover(Int), tissue, mat(ready: Bool), bubble
     /// Wings open from 0 to 10, frame 0 ..< 8.
     case ladybug(open: Int, Int)
 
     public var canvas: CGSize {
         switch self {
-        case .item, .cover, .tissue, .mat, .bubble, .ladybug: CGSize(width: 100, height: 100)
+        case .item, .cover, .tissue, .mat, .bubble, .ladybug, .icon: CGSize(width: 100, height: 100)
+        case let .ornament(o): o.canvas
         case .cat: CGSize(width: 120, height: 110)
-        case let .furniture(id, _, _): Furnishing.byProject[id.replacingOccurrences(of: "+", with: "")]?.size ?? CGSize(width: 100, height: 100)
+        case let .furniture(id, _, _): Furnishing.byProject[id.replacingOccurrences(of: "+", with: "")]?.canvas ?? CGSize(width: 100, height: 100)
         case .person: CGSize(width: 150, height: 190)
         case .room, .shabby: Place.roomSize
         case .garden: Place.gardenSize
@@ -36,7 +38,7 @@ public enum Sprite: Hashable, Sendable {
         switch self {
         case let .item(id): id.utf8.reduce(5381) { ($0 << 5) &+ $0 &+ UInt64($1) }
         case let .cat(_, _, frame), let .person(_, _, frame): UInt64(frame % 3 + 1)
-        case .portrait, .tissue, .mat, .bubble: 7
+        case .portrait, .tissue, .mat, .bubble, .icon, .ornament: 7
         case .room, .shabby, .garden, .house, .beams, .outdoors: 5
         case let .cover(v): UInt64(v + 40)
         case let .furniture(id, _, _): id.utf8.filter { $0 != 43 }.reduce(99) { $0 &* 33 &+ UInt64($1) }
@@ -52,13 +54,15 @@ public enum Sprite: Hashable, Sendable {
         case let .person(look, act, frame): pen.person(look, act, CGFloat(frame) / CGFloat(act.frames))
         case let .portrait(look, mood, blink): pen.portrait(look, mood, blink: blink)
         case let .cover(v): pen.cover(v)
-        case let .furniture(id, style, frame): pen.weight = 1.7; pen.furniture(id, style, frame: frame)
+        case let .furniture(id, style, frame): pen.weight = 1.7; let b = Furnishing.byProject[id.replacingOccurrences(of: "+", with: "")]?.bleed ?? 0; pen.moved(b, b) { pen.furniture(id, style, frame: frame) }
         case let .room(i, wall, floor, season, light): pen.room(i, wall: wall, floor: floor, season: season, light: light)
         case let .shabby(i, stage): pen.shabby(i, stage: stage)
         case let .garden(season, light, stage): pen.garden(season: season, light: light, stage: stage)
         case let .house(stage, season): pen.weight = 2.4; pen.house(stage: stage, season: season)
         case let .beams(stage): pen.weight = 2.2; pen.beams(stage: stage)
         case let .outdoors(season, light): pen.weight = 2.6; pen.outdoors(season: season, light: light)
+        case let .icon(i): pen.icon(i)
+        case let .ornament(o): pen.ornament(o)
         case .tissue: pen.tissue()
         case let .mat(ready): pen.mat(ready: ready)
         case .bubble: pen.bubble()
@@ -66,10 +70,15 @@ public enum Sprite: Hashable, Sendable {
         }
     }
 
+    /// Tinted or see-through shapes get no paper grain.
+    private var isFlat: Bool {
+        switch self { case .ornament(.shadow), .ornament(.spark), .ornament(.petal), .ornament(.ring), .ornament(.cloud), .ornament(.dust), .ornament(.leafFall), .ornament(.snow): true; default: false }
+    }
+
     /// Renders at `points` wide.
     public func image(width points: CGFloat, scale: CGFloat, boil: Int = 0) -> CGImage? {
         let unit = points / canvas.width
-        return Raster.image(CGSize(width: points, height: canvas.height * unit), scale: scale, unit: unit) { draw(in: $0, boil: boil) }
+        return Raster.image(CGSize(width: points, height: canvas.height * unit), scale: scale, unit: unit, grain: isFlat ? 0 : 1) { draw(in: $0, boil: boil) }
     }
 }
 

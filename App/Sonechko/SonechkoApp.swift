@@ -1,0 +1,104 @@
+import HearthStage
+import SwiftUI
+
+@main
+struct SonechkoApp: App {
+    @State private var store = GameStore()
+    @Environment(\.scenePhase) private var phase
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(store)
+                .statusBarHidden()
+                .persistentSystemOverlays(.hidden)
+                .preferredColorScheme(.light)
+                .dynamicTypeSize(.large)
+                .onAppear {
+                    store.start()
+                    #if targetEnvironment(simulator)
+                    Remote.start(store)
+                    #endif
+                }
+        }
+        .onChange(of: phase) { _, new in store.appear(active: new == .active) }
+    }
+}
+
+struct RootView: View {
+    @Environment(GameStore.self) private var store
+
+    var body: some View {
+        ZStack {
+            if store.screen == .home {
+                HomeScreen().transition(.asymmetric(insertion: .opacity, removal: .opacity))
+            } else {
+                BoardScreen().transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .move(edge: .bottom).combined(with: .opacity)))
+            }
+            SheetLayer()
+            MomentLayer()
+            ToastLayer()
+            Stage(store.fx, hotArea: .zero).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+        }
+        .background(Color(red: 0.96, green: 0.91, blue: 0.80).ignoresSafeArea())
+    }
+}
+
+private struct SheetLayer: View {
+    @Environment(GameStore.self) private var store
+    var body: some View {
+        let close = { store.sheet = nil }
+        Group {
+            switch store.sheet {
+            case let .legend(id): LegendSheet(start: id, onClose: close)
+            case .album: AlbumSheet(onClose: close)
+            case .shop: ShopSheet(onClose: close)
+            case .energy: EnergySheet(onClose: close)
+            case .settings: SettingsSheet(onClose: close)
+            case .family: FamilySheet(onClose: close)
+            case .daily: DailySheet(onClose: close)
+            case let .project(id): ProjectSheet(id: id, onClose: close).id(id)
+            case nil: EmptyView()
+            }
+        }
+    }
+}
+
+private struct MomentLayer: View {
+    @Environment(GameStore.self) private var store
+    var body: some View {
+        Group {
+            switch store.moment {
+            case .title: TitleView()
+            case let .create(who): CreateView(who: who) { store.finishMoment() }.id(who)
+            case let .talk(lines): TalkView(lines: lines) { store.finishMoment() }
+            case let .place(id): PlaceView(id: id).id(id)
+            case let .levelUp(level, reward): LevelUpView(level: level, reward: reward).id(level)
+            case let .finale(i): FinaleView(chapter: i)
+            case let .note(i): NoteView(chapter: i)
+            case nil: EmptyView()
+            }
+        }
+        .transition(.opacity)
+    }
+}
+
+private struct ToastLayer: View {
+    @Environment(GameStore.self) private var store
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(store.toasts) { toast in
+                HStack(spacing: 8) {
+                    if let item = toast.item { Art(item, 34) }
+                    Text(toast.text).font(.ui(16, 700)).foregroundStyle(Color.ink)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 7)
+                .paper(.paper, radius: 17)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            Spacer()
+        }
+        .padding(.top, 58)
+        .allowsHitTesting(false)
+    }
+}

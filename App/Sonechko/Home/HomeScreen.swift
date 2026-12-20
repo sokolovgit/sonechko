@@ -1,0 +1,220 @@
+import HearthCore
+import HearthInk
+import HearthStage
+import SonechkoArt
+import SonechkoContent
+import SwiftUI
+
+struct HomeScreen: View {
+    @Environment(GameStore.self) private var store
+    @State private var zoomedOut = false
+
+    private var isQuiet: Bool { store.moment == nil }
+
+    var body: some View {
+        ZStack {
+            Stage(store.home).ignoresSafeArea()
+            if isQuiet {
+                VStack(spacing: 10) {
+                    Hud()
+                    HStack(alignment: .top) {
+                        ChapterTag()
+                        Spacer()
+                        VStack(spacing: 12) {
+                            if !store.state.dailyClaimedToday { IconButton(icon: .gift, label: "Today's present", size: 52, fill: Color(0xFFE3A8 as Tone)) { store.sheet = .daily }.modifier(Bob(on: true)) }
+                            IconButton(icon: zoomedOut ? .house : .people, label: zoomedOut ? "Closer" : "See the whole house", size: 46) {
+                                zoomedOut.toggle()
+                                if zoomedOut { store.home.overview() } else { store.home.focus(on: store.home.focus) }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    Spacer()
+                    if store.state.chapter > 0 { RoomTabs(zoomedOut: $zoomedOut) }
+                    HomeBar()
+                }
+                .padding(.top, 2)
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.3), value: isQuiet)
+    }
+}
+
+/// The chapter's name and how far along it is.
+private struct ChapterTag: View {
+    @Environment(GameStore.self) private var store
+    var body: some View {
+        let chapter = store.book.chapters[store.state.chapter], done = chapter.projects.filter { store.state.placed[$0.id] != nil }.count
+        VStack(alignment: .leading, spacing: 4) {
+            Text(chapter.title).font(.ui(17, 800)).foregroundStyle(Color.ink)
+            HStack(spacing: 3) {
+                ForEach(chapter.projects.indices, id: \.self) { i in
+                    Capsule().fill(i < done ? Color(Hue.leaf) : .linen).frame(width: 11, height: 9).overlay(Capsule().strokeBorder(Color.ink.opacity(0.6), lineWidth: 1))
+                }
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .paper(.paper, radius: 15)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(chapter.title), \(done) of \(chapter.projects.count) done")
+    }
+}
+
+private struct RoomTabs: View {
+    @Environment(GameStore.self) private var store
+    @Binding var zoomedOut: Bool
+    var body: some View {
+        HStack(spacing: 7) {
+            ForEach(0...store.state.chapter, id: \.self) { i in
+                let waiting = i == store.state.chapter && store.engine.openProjects.contains { store.engine.spots(for: $0.needs) != nil }
+                Button {
+                    store.fire(.tap)
+                    zoomedOut = false
+                    store.home.focus(on: i)
+                } label: {
+                    Art([.item("wood.6"), .item("clay.6"), .item("toy.5"), .item("curio.8"), .item("bloom.6")][i], 32)
+                        .frame(width: 44, height: 44)
+                        .paper(waiting ? Color(0xCFE0A8 as Tone) : .paper, radius: 14, weight: 1.4, lift: 2)
+                }
+                .buttonStyle(Squish())
+                .accessibilityLabel(Place.names[i])
+            }
+        }
+    }
+}
+
+private struct HomeBar: View {
+    @Environment(GameStore.self) private var store
+    var body: some View {
+        let unclaimed = store.state.seen.filter { !store.state.claimed.contains($0) && !store.book.specialChains.contains(store.book[$0].chain) }.count
+        HStack(alignment: .bottom, spacing: 12) {
+            side(.album, "Album", badge: unclaimed) { store.sheet = .album }
+            Button { store.go(.board) } label: {
+                HStack(spacing: 10) {
+                    Art(.board, 46)
+                    Text("Make things").font(.ui(22, 800)).foregroundStyle(Color.ink)
+                }
+                .frame(maxWidth: .infinity).frame(height: 72)
+                .paper(Color(0xA9C77F as Tone), radius: 24, weight: 2, lift: 4)
+            }
+            .buttonStyle(Squish())
+            .anchor(.board, store)
+            side(.shop, "Shop", badge: 0) { store.sheet = .shop }
+        }
+        .padding(.horizontal, 12).padding(.bottom, 4)
+    }
+
+    private func side(_ icon: Icon, _ title: String, badge: Int, _ action: @escaping () -> Void) -> some View {
+        Button { store.fire(.open); action() } label: {
+            VStack(spacing: 0) {
+                Art(icon, 40)
+                Text(title).font(.ui(13, 700)).foregroundStyle(Color.ink)
+            }
+            .frame(width: 68, height: 72)
+            .paper(.paper, radius: 20)
+            .overlay(alignment: .topTrailing) { if badge > 0 { CountBadge(count: badge).offset(x: 5, y: -5) } }
+        }
+        .buttonStyle(Squish())
+        .accessibilityLabel(title)
+    }
+}
+
+// MARK: A project or a finished piece
+
+struct ProjectSheet: View {
+    @Environment(GameStore.self) private var store
+    let id: ProjectID
+    let onClose: () -> Void
+
+    var body: some View {
+        if let project = store.book.projects[id], let story = Story.projects[id] {
+            Sheet(title: project.title, tall: false, onClose: onClose) {
+                if let style = store.state.placed[id] {
+                    StylePicker(id: id, selected: style) { store.send(.setStyle(id, $0)) }
+                        .padding(.horizontal, 16).padding(.bottom, 22)
+                } else {
+                    wish(project, story)
+                }
+            }
+        }
+    }
+
+    private func wish(_ project: Project, _ story: ProjectStory) -> some View {
+        let have = store.engine.readiness(project.needs), ready = have.allSatisfy(\.self)
+        return VStack(spacing: 14) {
+            HStack(alignment: .bottom, spacing: 4) {
+                Face(project.person, ready ? .love : .happy, 84)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(store.family.name(project.person)).font(.ui(14, 700)).foregroundStyle(Color.soft)
+                    Text(store.family.fill(story.ask)).font(.ui(17, 600)).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .paper(.linen, radius: 18, weight: 1.4, lift: 0)
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 10) {
+                ForEach(Array(zip(project.needs, have).enumerated()), id: \.offset) { _, need in
+                    Button { store.fire(.tap); store.sheet = .legend(need.0) } label: {
+                        VStack(spacing: 3) {
+                            NeedTile(item: need.0, have: need.1, size: 68)
+                            Text(store.book[need.0].name).font(.ui(12, 600)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.7).frame(width: 74)
+                        }
+                    }
+                    .buttonStyle(Squish())
+                }
+            }
+            HStack(spacing: 8) {
+                Text("You'll get").font(.ui(14, 600)).foregroundStyle(Color.soft)
+                RewardStrip(reward: project.reward, size: 21)
+            }
+            if ready {
+                InkButton(title: "Build it!", icon: .paint, size: 20) { store.send(.giveProject(id)) }.modifier(Bob(on: true))
+            } else {
+                InkButton(title: "Make the pieces", icon: .board, kind: .warm, size: 18) {
+                    onClose()
+                    store.go(.board)
+                }
+            }
+        }
+        .padding(.horizontal, 16).padding(.bottom, 22).padding(.top, 4)
+        .anchor(.project(id), store)
+    }
+}
+
+/// Three looks with pictures of the real thing.
+struct StylePicker: View {
+    @Environment(GameStore.self) private var store
+    let id: ProjectID, selected: Int
+    let onPick: (Int) -> Void
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(0..<3, id: \.self) { i in
+                Button {
+                    store.fire(.restyle)
+                    onPick(i)
+                } label: {
+                    VStack(spacing: 6) {
+                        thumbnail(i).frame(height: 96)
+                        Text(Kit.all[i].name).font(.ui(13, 700)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .padding(8).frame(maxWidth: .infinity)
+                    .paper(i == selected ? Color(0xFFE5A6 as Tone) : .paper, radius: 18, weight: i == selected ? 2.4 : 1.5, lift: i == selected ? 0 : 3)
+                    .overlay(alignment: .topTrailing) { if i == selected { Art(.ornament(.tick), 24).offset(x: 5, y: -7).transition(.scale) } }
+                }
+                .buttonStyle(Squish())
+                .accessibilityLabel(Kit.all[i].name)
+            }
+        }
+        .animation(.spring(duration: 0.25, bounce: 0.4), value: selected)
+    }
+
+    @ViewBuilder private func thumbnail(_ i: Int) -> some View {
+        if id == "wallpaper" {
+            Art(.furniture("wallpaper", style: i, 0), 100).clipShape(RoundedRectangle(cornerRadius: 10))
+        } else {
+            let size = Furnishing.byProject[id.rawValue]?.canvas ?? CGSize(width: 100, height: 100), k = min(96 / size.width, 94 / size.height)
+            Art(.furniture(id.rawValue, style: i, 0), size.width * k)
+        }
+    }
+}

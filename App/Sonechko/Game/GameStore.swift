@@ -1,0 +1,411 @@
+import HearthCore
+import HearthStage
+import Observation
+import SonechkoArt
+import SonechkoContent
+import SonechkoScore
+import SwiftUI
+
+enum Screen: String { case home, board }
+
+/// Something she opened herself.
+enum Sheets: Equatable { case legend(ItemID), album, shop, energy, settings, family, daily, project(ProjectID) }
+
+/// Something the story shows, one at a time.
+enum Moment: Equatable {
+    case title
+    case create(PersonID)
+    case talk([Line])
+    case place(ProjectID)
+    case levelUp(Int, Reward)
+    case finale(Int)
+    case note(Int)
+}
+
+enum AnchorID: Hashable { case coins, gems, energy, xp, storage, doorstep, wish(Int), project(ProjectID), board, home }
+
+struct Toast: Identifiable, Equatable {
+    let id = UUID()
+    let item: ItemID?
+    let text: String
+}
+
+/// The one place that owns the game. Screens read from it and send it actions.
+@Observable
+final class GameStore: BoardHost {
+    private(set) var engine: Engine
+    var family: Family { didSet { if family != oldValue { scheduleSave(); home.familyChanged() } } }
+    var settings: Settings { didSet { applySettings() } }
+    var progress: Progress { didSet { if progress != oldValue { scheduleSave() } } }
+
+    var screen: Screen = .home
+    var selected: Spot?
+    var sheet: Sheets?
+    private(set) var moments: [Moment] = []
+    private(set) var toasts: [Toast] = []
+    /// Rewards still flying through the air, so counters tick up when they land.
+    private(set) var inFlight: [Currency: Int] = [:]
+    var storageOpen = false
+    var isActive = true
+
+    @ObservationIgnored var anchors: [AnchorID: CGRect] = [:]
+    @ObservationIgnored let art = ArtStore.shared
+    @ObservationIgnored let haptics = Haptics()
+    @ObservationIgnored let sound = SoundBox()
+    @ObservationIgnored private(set) lazy var board: BoardScene = {
+        let scene = BoardScene(art: art)
+        scene.host = self
+        return scene
+    }()
+    @ObservationIgnored private(set) lazy var home = HomeScene(store: self)
+    @ObservationIgnored let fx = FxScene()
+    @ObservationIgnored private var saving: Task<Void, Never>?
+    @ObservationIgnored private var heart: Task<Void, Never>?
+    @ObservationIgnored private var lastLuckyTick = 0
+    /// Set by screens that the debug remote can press buttons on.
+    @ObservationIgnored var remoteControl: (([String]) -> Void)?
+    /// Moves the game's clock forward. Only the debug remote changes it.
+    @ObservationIgnored var clockOffset: TimeInterval = 0
+
+    var now: Date { Date().addingTimeInterval(clockOffset) }
+    var book: Rulebook { engine.book }
+    var state: GameState { engine.state }
+    var moment: Moment? { moments.first }
+
+    init() {
+        if let save = SaveFile.load() {
+            engine = Engine(book: World.book, state: save.state)
+            family = save.family
+            settings = save.settings
+            progress = save.progress
+        } else {
+            engine = Engine(book: World.book, seed: UInt64.random(in: 1...UInt64.max), now: Date())
+            family = Family()
+            settings = Settings()
+            progress = Progress()
+        }
+        moments = [.title]
+    }
+
+    func start() {
+        haptics.start()
+        applySettings()
+        let sound = sound
+        Task {
+            let effects = await Task.detached(priority: .userInitiated) { Effects.render() }.value
+            for (name, samples) in effects { sound.load(name, samples) }
+            sound.start()
+            startMusic()
+        }
+        heart = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                self?.beat()
+            }
+        }
+        send(.tick)
+    }
+
+    private func applySettings() {
+        sound.effectVolume = settings.effects
+        sound.musicVolume = settings.music
+        haptics.strength = settings.haptics
+        scheduleSave()
+    }
+
+    func startMusic() {
+        let names = screen == .home ? ["home", "evening", "board"] : ["board", "home", "evening"]
+        sound.playMusic(names.compactMap { Bundle.main.url(forResource: $0, withExtension: "m4a") })
+    }
+
+    // MARK: Time
+
+    private func beat() {
+        guard isActive else { return }
+        var copy = engine
+        let happened = copy.perform(.tick, at: now)
+        if !happened.isEmpty || copy.state.energy != engine.state.energy {
+            engine = copy
+            react(happened)
+        }
+        if let until = engine.state.luckyUntil {
+            let left = Int(until.timeIntervalSince(now).rounded(.up))
+            if left != lastLuckyTick, left <= 10, left > 0 { fire(.luckyTick(secondsLeft: left)) }
+            lastLuckyTick = left
+        }
+    }
+
+    func appear(active: Bool) {
+        guard active != isActive else { return }
+        isActive = active
+        if active {
+            haptics.start()
+            sound.start()
+            send(.tick)
+            if screen == .board { send(.resumeLucky) }
+        } else {
+            send(.pauseLucky)
+            haptics.stop()
+            sound.stop()
+            save()
+        }
+    }
+
+    // MARK: Actions
+
+    func send(_ action: HearthCore.Action) {
+        let happened = engine.perform(action, at: now)
+        react(happened)
+        scheduleSave()
+    }
+
+    func fire(_ cue: Cue) {
+        sound.play(cue)
+        haptics.play(cue)
+    }
+
+    private func react(_ happened: [Happening]) {
+        guard !happened.isEmpty else { return }
+        board.play(happened)
+        home.play(happened)
+        var earned: [Currency: Int] = [:]
+        var origin: CGPoint?
+        for h in happened {
+            switch h {
+            case let .collected(kind, amount, nil): earned[kind, default: 0] += amount
+            case let .projectDone(project, _):
+                origin = anchors[.project(project.id)].map { CGPoint(x: $0.midX, y: $0.midY) }
+                let id = project.id
+                after(0.75) { self.sheet = nil; self.goHome(then: .place(id)) }
+            case let .wishGranted(wish, _):
+                origin = anchors[.wish(wish.id)].map { CGPoint(x: $0.midX, y: $0.midY) }
+                after(0.36) { self.fire(.wish) }
+            case let .leveledUp(level, reward): enqueue(.levelUp(level, reward))
+            case let .chapterFinished(i): enqueue(.finale(i))
+            case let .bought(what): if what == "daily" { fire(.gift) } else if what.hasPrefix("deal") { fire(.coin) } else { fire(.gift) }
+            case .slotBought: fire(.gift)
+            case let .refused(why, nil): refuse(why)
+            case .styled, .decorated: fire(.restyle)
+            default: break
+            }
+        }
+        // Level rewards are handed over in their own moment, so only plain earnings fly here.
+        let levelUps = happened.compactMap { if case let .leveledUp(_, r) = $0 { r } else { nil } }
+        for r in levelUps {
+            earned[.coins, default: 0] -= r.coins
+            earned[.gems, default: 0] -= r.gems
+            earned[.energy, default: 0] -= r.energy
+        }
+        let start = origin ?? CGPoint(x: screenSize.width / 2, y: screenSize.height * 0.45)
+        for (kind, amount) in earned where amount > 0 { flyReward(kind, amount, from: start, after: origin == nil ? 0 : 0.4) }
+    }
+
+    private func refuse(_ why: Refusal) {
+        fire(.refuse)
+        switch why {
+        case .cantAfford: toast(nil, "Not enough yet")
+        case .soldOut: toast(nil, "That's all for today")
+        case .noRoom: toast(nil, "The board is full")
+        case .storageFull: toast(nil, "The cupboard is full")
+        default: break
+        }
+    }
+
+    // MARK: Flying rewards
+
+    var screenSize: CGSize { fx.size }
+
+    func shown(_ kind: Currency) -> Int {
+        let real = switch kind {
+        case .coins: state.coins
+        case .gems: state.gems
+        case .energy: state.energy
+        case .xp: state.xp
+        }
+        return max(0, real - inFlight[kind, default: 0])
+    }
+
+    /// `point` in screen points, y down.
+    func flyReward(_ kind: Currency, _ amount: Int, from point: CGPoint, after delay: TimeInterval = 0) {
+        let id: AnchorID = switch kind {
+        case .coins: .coins
+        case .gems: .gems
+        case .energy: .energy
+        case .xp: .xp
+        }
+        guard amount > 0, let target = anchors[id] else { return }
+        let icon: Icon = switch kind {
+        case .coins: .coins
+        case .gems: .gems
+        case .energy: .energy
+        case .xp: .star
+        }
+        inFlight[kind, default: 0] += amount
+        let pieces = min(amount, kind == .coins ? 9 : 6)
+        var left = amount
+        for i in 0..<pieces {
+            let share = i == pieces - 1 ? left : amount / pieces
+            left -= share
+            fx.fly(art.texture(.icon(icon), 26), from: point, to: CGPoint(x: target.minX + 16, y: target.midY), delay: delay + Double(i) * 0.05) { [weak self] in
+                guard let self else { return }
+                inFlight[kind, default: 0] -= share
+                if i % 2 == 0 {
+                    fire(kind == .coins ? .coin : kind == .gems ? .gem : kind == .energy ? .energy : .xp)
+                }
+            }
+        }
+    }
+
+    func collected(_ kind: Currency, _ amount: Int, from point: CGPoint) {
+        flyReward(kind, amount, from: CGPoint(x: point.x, y: board.size.height - point.y))
+    }
+
+    func toast(_ item: ItemID?, _ text: String) {
+        let t = Toast(item: item, text: text)
+        withAnimation(.spring(duration: 0.4, bounce: 0.35)) { toasts = Array((toasts + [t]).suffix(2)) }
+        if item != nil { after(0.3) { self.fire(.discover) } }
+        after(2.2) { withAnimation(.easeIn(duration: 0.25)) { self.toasts.removeAll { $0.id == t.id } } }
+    }
+
+    func after(_ seconds: TimeInterval, _ work: @escaping () -> Void) {
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            work()
+        }
+    }
+
+    // MARK: Moments
+
+    func enqueue(_ moment: Moment) { moments.append(moment) }
+
+    private func goHome(then moment: Moment) {
+        // Placing comes before any level-up or finale that the same action caused.
+        let i = moments.firstIndex { if case .levelUp = $0 { true } else if case .finale = $0 { true } else { false } } ?? moments.endIndex
+        moments.insert(moment, at: i)
+        go(.home)
+    }
+
+    func go(_ to: Screen) {
+        guard to != screen else { return }
+        storageOpen = false
+        selected = nil
+        withAnimation(.easeInOut(duration: 0.4)) { screen = to }
+        fire(.open)
+        send(to == .board ? .resumeLucky : .pauseLucky)
+    }
+
+    /// Ends the current moment and works out what the story needs next.
+    func finishMoment() {
+        guard !moments.isEmpty else { return }
+        let done = moments.removeFirst()
+        switch done {
+        case .title: if moments.isEmpty { catchUp() }
+        case let .create(who):
+            progress.created.insert(who)
+            home.familyChanged()
+            if moments.isEmpty { catchUp() }
+        case let .finale(i):
+            progress.finales = max(progress.finales, i + 1)
+            progress.pictures[i] = now
+            moments.insert(.note(i), at: 0)
+        case .note:
+            if engine.chapterDone, book.chapters.indices.contains(state.chapter + 1) {
+                send(.startNextChapter)
+                home.chapterChanged()
+                after(1.4) { self.catchUp() }
+            }
+        default: if moments.isEmpty { catchUp() }
+        }
+        scheduleSave()
+    }
+
+    /// Whatever part of the story hasn't been shown yet. Works from the save, so nothing is lost if the app closes.
+    func catchUp() {
+        guard moments.isEmpty else { return }
+        if engine.chapterDone, progress.finales <= state.chapter { return enqueue(.finale(state.chapter)) }
+        if engine.chapterDone, book.chapters.indices.contains(state.chapter + 1) {
+            send(.startNextChapter)
+            home.chapterChanged()
+        }
+        guard progress.opened <= state.chapter else { return }
+        let chapter = Story.chapters[state.chapter]
+        progress.opened = state.chapter + 1
+        if !chapter.opening.isEmpty { enqueue(.talk(chapter.opening)) }
+        if state.chapter == 4 { family.child.look.build = .child }
+        for who in chapter.arrives { enqueue(.create(who)) }
+        enqueue(.talk(chapter.welcome))
+        home.refreshMarkers()
+    }
+
+    /// Family members who live here by now.
+    var residents: [PersonID] {
+        var list: [PersonID] = []
+        for (i, chapter) in Story.chapters.enumerated() where i <= state.chapter {
+            for who in chapter.arrives where !list.contains(who) && progress.created.contains(who) { list.append(who) }
+        }
+        return list
+    }
+
+    // MARK: BoardHost
+
+    func dropped(_ spot: Spot, at point: CGPoint) -> Bool {
+        let p = CGPoint(x: point.x, y: board.size.height - point.y)
+        guard let cupboard = anchors[.storage], cupboard.insetBy(dx: -30, dy: -34).contains(p) else { return false }
+        guard state.storage.contains(where: { $0 == nil }) else { return false }
+        send(.stow(spot, slot: nil))
+        return true
+    }
+
+    func anchor(_ place: BoardAnchor) -> CGPoint {
+        let id: AnchorID = switch place {
+        case .storage: .storage
+        case .doorstep: .doorstep
+        case let .wish(i): .wish(i)
+        case let .project(p): .project(p)
+        case .coins: .coins
+        }
+        let rect = anchors[id] ?? CGRect(x: board.size.width / 2, y: 60, width: 1, height: 1)
+        return CGPoint(x: rect.midX, y: board.size.height - rect.midY)
+    }
+
+    // MARK: Saving
+
+    private func scheduleSave() {
+        guard saving == nil else { return }
+        saving = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            self?.saving = nil
+            self?.save()
+        }
+    }
+
+    func save() { SaveFile(state: state, family: family, settings: settings, progress: progress).write() }
+
+    func startOver() {
+        SaveFile.erase()
+        engine = Engine(book: World.book, seed: UInt64.random(in: 1...UInt64.max), now: now)
+        family = Family()
+        progress = Progress()
+        inFlight = [:]
+        selected = nil
+        sheet = nil
+        moments = [.title]
+        screen = .home
+        board.rebuild()
+        home.rebuild()
+    }
+
+    /// Replaces the whole game, for scenarios and tests.
+    func load(_ save: SaveFile) {
+        engine = Engine(book: World.book, state: save.state)
+        family = save.family
+        progress = save.progress
+        inFlight = [:]
+        selected = nil
+        sheet = nil
+        moments = []
+        toasts = []
+        board.rebuild()
+        home.rebuild()
+    }
+}

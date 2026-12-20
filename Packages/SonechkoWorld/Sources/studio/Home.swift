@@ -29,11 +29,11 @@ func writeHome(_ what: String, done: Int, style: Int, to path: String) {
         var who = 0
         for f in Furnishing.all where f.room == r && order.contains(f.project) && f.project != "wallpaper" {
             let z = f.layer == .wall ? -2000 + f.y : f.layer == .floor ? -1000 : f.layer == .hanging ? 2000 : f.y
-            things.append((z, 0, { place($0, .furniture(f.project, style: style, 0), f.x - f.size.width / 2, f.y - f.size.height) }))
+            things.append((z, 0, { place($0, .furniture(f.project, style: style, 0), f.x - f.canvas.width / 2, f.y - f.canvas.height + f.bleed) }))
             if people, who < family.count - 1, let seat = f.seats.first, let act = seat.act {
                 let (look, k) = family[who], size: CGFloat = 0.74 * k
                 things.append((z + (seat.inFront ? 1 : -1), 0, { place($0, .person(look, act, 1), seat.x - 75 * size, seat.y - 180 * size, scale: size) }))
-                if act == .sleep, Furnishing.covers.contains(f.project) { things.append((z + 1.5, 0, { place($0, .furniture(f.project + "+", style: style, 0), f.x - f.size.width / 2, f.y - f.size.height) })) }
+                if act == .sleep, Furnishing.covers.contains(f.project) { things.append((z + 1.5, 0, { place($0, .furniture(f.project + "+", style: style, 0), f.x - f.canvas.width / 2, f.y - f.canvas.height + f.bleed) })) }
                 if who == 0, f.seats.count > 1, let cat = f.seats[1].catAct { things.append((z + 2, 0, { place($0, .cat(CatLook(), cat, 1), f.seats[1].x - 32, f.seats[1].y - 54, scale: 0.55) })) }
                 who += 1
             }

@@ -106,6 +106,11 @@ public struct Furnishing: Sendable {
         .init("feast", 4, 426, 388, 320, 256, .standing, [.init(612, 398, .dance, cat: .sit)]),
     ]
 
+    /// Extra canvas around the piece, so soft hems and lamplight aren't cut off.
+    public var bleed: CGFloat { ["jar", "nightlight", "desk", "pendant", "lanterns"].contains(project) ? 40 : 10 }
+    /// Size of the sprite, with the bleed.
+    public var canvas: CGSize { CGSize(width: size.width + bleed * 2, height: size.height + bleed * 2) }
+
     /// These have a second sprite, `id+`, drawn over whoever is in them.
     public static let covers: Set<String> = ["bed", "attbed"]
 

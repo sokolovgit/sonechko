@@ -69,25 +69,32 @@ extension Pen {
 
     // MARK: The board's own pieces
 
-    /// A moving blanket hiding whatever is in the cell.
+    /// An unopened moving box hiding whatever is in the cell.
     func cover(_ variant: Int) {
-        let t: [Tone] = [0xD9CBB6, 0xC5CEBC, 0xD8C2B8, 0xC6C9D2]
-        let c = t[variant % 4]
-        let p = blob([(8, 88), (11, 50), (26, 22), (50, 15), (75, 21), (90, 50), (92, 88), (80, 84), (66, 91), (50, 85), (34, 91), (20, 84)], tension: 0.62)
-        shape(p, c, shade: 0.12) {
-            for k in -4..<8 { let x = CGFloat(k) * 17; line([(x, 0), (x + 56, 100)], 0.45, c.deep.alpha(0.6)); line([(x + 56, 0), (x, 100)], 0.45, c.deep.alpha(0.6)) }
+        let card: Tone = [0xDDBB8E, 0xD8B487, 0xE1C197, 0xD5B289][variant % 4], tape: Tone = [0xF3E6CB, 0xE9B9A6, 0xBFD3CC, 0xF0D592][variant / 4 % 4]
+        shape(box(8, 12, 84, 80, 6), card, shade: 0.09, line: 1.05)
+        line([(10, 40), (50, 41), (90, 40)], 0.75, card.deep)
+        shape(box(41, 12, 18, 80, 0), tape, shade: 0, line: 0.55)
+        line([(50, 13), (50, 39)], 0.55, card.deep)
+        func ink(_ draw: () -> Void) { draw() }
+        let mark = card.deep
+        switch variant % 10 {
+        case 1: shape(box(62, 52, 23, 18, 2), Hue.white, shade: 0, line: 0.7); line([(66, 58), (81, 58)], 0.6); line([(66, 64), (76, 64)], 0.6)
+        case 3: for x in [18, 28] as [CGFloat] { line([(x, 78), (x, 58)], 1, mark); line([(x - 4, 64), (x, 57), (x + 4, 64)], 1, mark, smooth: false) }
+        case 4: shape(blob([(25, 78), (14, 66), (19, 56), (25, 62), (31, 56), (36, 66)], tension: 0.7), Hue.terracotta.mixed(card, 0.25), shade: 0, line: 0)
+        case 6: outline(blob([(18, 54), (32, 54), (30, 64), (25, 67), (20, 64)], tension: 0.4), 0.9, mark); line([(25, 67), (25, 77)], 0.9, mark); line([(19, 78), (31, 78)], 0.9, mark)
+        case 8: star(74, 66, 9, Hue.honey.mixed(card, 0.2), line: 0)
+        default: break
         }
-        line([(24, 40), (30, 60), (27, 76)], 0.7, c.deep); line([(74, 38), (70, 58), (74, 78)], 0.7, c.deep)
-        if variant % 5 == 0 { shape(box(40, 46, 20, 20, 2), [Hue.rose, Hue.honey, Hue.teal][variant % 3].light, shade: 0.06, line: 0.7) }
     }
 
-    /// Tissue paper over an item that's waiting for its match.
+    /// Tissue paper over an item that's waiting for its match. The item shows through.
     func tissue() {
-        let p = blob([(10, 84), (14, 46), (32, 26), (50, 30), (68, 25), (87, 46), (91, 84), (50, 92)], tension: 0.5)
-        shape(p, Tone(0xFDF4E6, 0.6), shade: 0, line: 0.8)
-        for l in [[(20, 78), (30, 54), (46, 34)], [(80, 80), (70, 56), (56, 36)], [(36, 86), (42, 62), (49, 38)], [(64, 88), (58, 62), (52, 38)]] as [[(CGFloat, CGFloat)]] { line(l, 0.5, Hue.sand.deep.alpha(0.7)) }
-        shape(blob([(34, 26), (28, 12), (44, 16), (50, 8), (57, 16), (72, 11), (66, 26), (50, 31)], tension: 0.6), Tone(0xFDF4E6, 0.85), shade: 0.06, line: 0.8)
-        tube([(36, 28), (50, 32), (64, 28)], 4, Hue.rose, line: 0.6)
+        let p = blob([(7, 80), (8, 30), (20, 10), (50, 6), (80, 10), (92, 30), (93, 80), (78, 93), (50, 95), (22, 93)], tension: 0.5)
+        paint(p, Tone(0xFFFDF6, 0.4))
+        for l in [[(8, 46), (24, 30), (30, 9)], [(92, 52), (78, 34), (72, 9)], [(9, 70), (22, 76), (30, 93)], [(92, 72), (80, 78), (70, 94)]] as [[(CGFloat, CGFloat)]] { line(l, 0.7, Hue.white) }
+        outline(p, 0.9, Tone(0xB99D80))
+        for (x, y, a) in [(8, 22, -42), (92, 22, 42)] as [(CGFloat, CGFloat, CGFloat)] { rotated(a, x, y) { shape(box(x - 11, y - 5, 22, 9, 1), Tone(0xF2C9BC, 0.95), shade: 0, line: 0.5) } }
     }
 
     /// The woven mat under every producer. `state` 0 resting, 1 ready.

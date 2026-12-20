@@ -1,0 +1,133 @@
+#if targetEnvironment(simulator)
+import Foundation
+import HearthCore
+import HearthStage
+import SonechkoContent
+import SwiftUI
+
+/// Lets a script on the Mac drive the app in the simulator through two files:
+/// it reads commands from Documents/remote/in.txt (one per line) and writes what happened to Documents/remote/out.json.
+enum Remote {
+    private static let folder = URL.documentsDirectory.appending(path: "remote")
+
+    static func start(_ store: GameStore) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let input = folder.appending(path: "in.txt")
+        try? FileManager.default.removeItem(at: input)
+        Task {
+            while true {
+                if let text = try? String(contentsOf: input, encoding: .utf8) {
+                    try? FileManager.default.removeItem(at: input)
+                    for line in text.split(separator: "\n") { await run(line.split(separator: " ").map(String.init), store) }
+                    report(store)
+                }
+                try? await Task.sleep(for: .seconds(0.08))
+            }
+        }
+    }
+
+    private static func spot(_ s: String) -> Spot { Int(s) ?? 0 }
+
+    private static func run(_ words: [String], _ store: GameStore) async {
+        func word(_ i: Int) -> String { words.count > i ? words[i] : "" }
+        switch word(0) {
+        case "wait": try? await Task.sleep(for: .seconds(Double(word(1)) ?? 1))
+        case "go": store.go(word(1) == "board" ? .board : .home)
+        case "next": store.finishMoment()
+        case "skip": // ends every queued moment
+            for _ in 0..<12 where store.moment != nil { store.finishMoment(); try? await Task.sleep(for: .seconds(0.05)) }
+        case "select": store.selected = Int(word(1))
+        case "tap": store.selected = spot(word(1)); store.send(.tap(spot(word(1))))
+        case "merge": store.send(.merge(from: spot(word(1)), to: spot(word(2))))
+        case "move": store.send(.move(from: spot(word(1)), to: spot(word(2))))
+        case "use": store.send(.use(from: spot(word(1)), on: spot(word(2))))
+        case "sell": store.send(.sell(spot(word(1))))
+        case "stow": store.send(.stow(spot(word(1)), slot: nil))
+        case "unstow": store.send(.unstow(slot: spot(word(1)), to: nil))
+        case "doorstep": store.send(.takeFromDoorstep)
+        case "wish": if let w = store.state.wishes.first(where: { store.engine.spots(for: $0.needs) != nil }) { store.send(.giveWish(w.id)) }
+        case "project": store.send(.giveProject(ProjectID(word(1))))
+        case "ladybug": store.send(.catchLadybug)
+        case "drawer": withAnimation { store.storageOpen.toggle() }
+        case "room": store.home.focus(on: Int(word(1)) ?? 0)
+        case "overview": store.home.overview()
+        case "time": store.clockOffset += (Double(word(1)) ?? 0) * 60; store.send(.tick)
+        case "sheet":
+            store.sheet = switch word(1) {
+            case "legend": .legend(ItemID(word(2)))
+            case "album": .album
+            case "shop": .shop
+            case "energy": .energy
+            case "settings": .settings
+            case "family": .family
+            case "daily": .daily
+            case "project": .project(ProjectID(word(2)))
+            default: nil
+            }
+        case "auto": await autoplay(store, steps: Int(word(1)) ?? 20)
+        case "scene": scene(store, word(1), Int(word(2)) ?? 9)
+        case "style", "build": store.remoteControl?(words)
+        case "save": store.save()
+        default: break
+        }
+    }
+
+    /// Plays sensible moves, the way a person might.
+    private static func autoplay(_ store: GameStore, steps: Int) async {
+        for _ in 0..<steps {
+            let e = store.engine
+            let cells = e.state.cells.indices
+            if let a = cells.first(where: { i in cells.contains { e.canMerge(i, $0) } }), let b = cells.first(where: { e.canMerge(a, $0) }) {
+                store.send(.merge(from: a, to: b))
+            } else if let w = e.state.wishes.first(where: { e.spots(for: $0.needs) != nil }) {
+                store.send(.giveWish(w.id))
+            } else if let s = cells.filter({ e.item(at: $0)?.isProducer == true && e.piece(at: $0)?.readyAt == nil }).randomElement(), !e.freeSpots.isEmpty {
+                store.send(.tap(s))
+            }
+            try? await Task.sleep(for: .seconds(0.32))
+        }
+    }
+
+    /// Jumps to a point in the story: `scene <chapter> <projects done>`.
+    private static func scene(_ store: GameStore, _ chapter: String, _ done: Int) {
+        let c = Int(chapter) ?? 0, book = World.book
+        var engine = Engine(book: book, seed: 7, now: store.now)
+        var state = engine.state
+        for (i, ch) in book.chapters.enumerated() {
+            for (k, p) in ch.projects.enumerated() where i < c || (i == c && k < done) { state.placed[p.id] = (k + i) % 3 }
+        }
+        state.chapter = c
+        state.chaptersFinished = c
+        state.level = 1 + c * 8 + done
+        state.coins = 340 + c * 400
+        state.gems = 25 + c * 10
+        for id in book.items.keys where book[id].tier <= 4 + c { state.seen.insert(id) }
+        engine = Engine(book: book, state: state)
+        var progress = Progress()
+        progress.opened = c + 1
+        progress.finales = c
+        progress.created = Set(Story.chapters.prefix(c + 1).flatMap(\.arrives))
+        progress.coachDone = true
+        var family = store.family
+        family.child.look.build = c >= 4 ? .child : .baby
+        store.load(SaveFile(state: engine.state, family: family, settings: store.settings, progress: progress))
+    }
+
+    private static func report(_ store: GameStore) {
+        let e = store.engine
+        let board = e.state.cells.enumerated().map { i, c in
+            let id = c.piece?.item.rawValue ?? "."
+            return c.cover == .covered ? "[]" : c.cover == .wrapped ? "(\(id))" : id
+        }
+        let out: [String: Any] = [
+            "screen": store.screen.rawValue, "moment": store.moment.map { "\($0)".prefix(60).description } ?? "", "sheet": store.sheet.map { "\($0)" } ?? "",
+            "energy": e.state.energy, "coins": e.state.coins, "gems": e.state.gems, "xp": e.state.xp, "level": e.state.level, "chapter": e.state.chapter,
+            "placed": e.state.placed.keys.map(\.rawValue).sorted(), "merges": e.state.stats.merges, "doorstep": e.state.doorstep.map(\.item.rawValue),
+            "board": stride(from: 0, to: 63, by: 7).map { board[$0..<$0 + 7].joined(separator: " ") },
+            "wishes": e.state.wishes.map { "\($0.person): \($0.needs.map(\.rawValue).joined(separator: " "))" },
+            "projects": e.openProjects.map { "\($0.id): \($0.needs.map(\.rawValue).joined(separator: " "))" },
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted, .sortedKeys]) { try? data.write(to: folder.appending(path: "out.json")) }
+    }
+}
+#endif
