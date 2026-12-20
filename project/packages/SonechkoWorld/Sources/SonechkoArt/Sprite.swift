@@ -5,6 +5,8 @@ import HearthInk
 /// Everything that can be drawn, with its canvas.
 public enum Sprite: Hashable, Sendable {
     case item(String)
+    /// A producer that is closed for now: lid down, fire out, shutters shut.
+    case resting(String)
     case cat(CatLook, CatAct, Int)
     case person(PersonLook, PersonAct, Int)
     case portrait(PersonLook, Mood, blink: Bool)
@@ -23,7 +25,7 @@ public enum Sprite: Hashable, Sendable {
 
     public var canvas: CGSize {
         switch self {
-        case .item, .cover, .tissue, .mat, .doily, .bubble, .ladybug, .icon: CGSize(width: 100, height: 100)
+        case .item, .resting, .cover, .tissue, .mat, .doily, .bubble, .ladybug, .icon: CGSize(width: 100, height: 100)
         case let .ornament(o): o.canvas
         case .cat: CGSize(width: 120, height: 110)
         case let .furniture(id, _, _): Furnishing.byProject[id.replacingOccurrences(of: "+", with: "")]?.canvas ?? CGSize(width: 100, height: 100)
@@ -38,7 +40,7 @@ public enum Sprite: Hashable, Sendable {
 
     private var seed: UInt64 {
         switch self {
-        case let .item(id): id.utf8.reduce(5381) { ($0 << 5) &+ $0 &+ UInt64($1) }
+        case let .item(id), let .resting(id): id.utf8.reduce(5381) { ($0 << 5) &+ $0 &+ UInt64($1) }
         // One line for every frame. A fresh one each time makes the whole figure flicker.
         case .cat, .person: 2
         case .portrait, .tissue, .mat, .doily, .bubble, .icon, .ornament: 7
@@ -53,6 +55,7 @@ public enum Sprite: Hashable, Sendable {
         let pen = Pen(context, ink: ink, seed: seed, boil: boil)
         switch self {
         case let .item(id): pen.item(id)
+        case let .resting(id): pen.item(id, rests: true)
         case let .cat(look, act, frame): pen.cat(look, act, CGFloat(frame) / CGFloat(act.frames))
         case let .person(look, act, frame): pen.person(look, act, CGFloat(frame) / CGFloat(act.frames))
         case let .portrait(look, mood, blink): pen.portrait(look, mood, blink: blink)
@@ -87,7 +90,7 @@ public enum Sprite: Hashable, Sendable {
 }
 
 extension Pen {
-    func item(_ id: String) {
+    func item(_ id: String, rests: Bool = false) {
         let parts = id.split(separator: ".")
         let tier = parts.count > 1 ? Int(parts[1]) ?? 1 : 1
         switch parts[0] {
@@ -104,7 +107,7 @@ extension Pen {
         case "bloom": bloomItem(tier)
         case "party": partyItem(tier)
         case "berry": berryItem(tier)
-        case "sew", "bench", "pot", "hutch", "oven", "can", "trunk", "fun": producer(String(parts[0]), tier)
+        case "sew", "bench", "pot", "hutch", "oven", "can", "trunk", "fun": producer(String(parts[0]), tier, rests: rests)
         case "coin", "sun", "gem", "star", "parcel", "joker", "scissors", "glass", "ladybug": special(String(parts[0]), tier)
         default: shape(box(20, 20, 60, 60, 8), Hue.oat)
         }
