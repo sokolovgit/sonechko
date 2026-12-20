@@ -188,7 +188,7 @@ struct NameCard: View {
             .padding(.horizontal, 14).frame(height: 52).paper(.linen, radius: 18, lift: 0)
             .onTapGesture { typing = true }
             HStack(spacing: 12) {
-                if let onSkip { InkButton(title: "Later", kind: .quiet, size: 17) { typing = false; onSkip() } }
+                if let onSkip { InkButton(title: "Later", kind: .quiet, size: 17) { leave(onSkip) } }
                 InkButton(title: "Put it up", icon: .check, size: 18, cue: .hammer, action: done).opacity(canFinish ? 1 : 0.4).disabled(!canFinish)
             }
         }
@@ -200,12 +200,15 @@ struct NameCard: View {
             text = store.house.front.name
             typing = true
             store.remoteControl = { words in
-                if words.first == "type" { text = words.dropFirst().joined(separator: " ") } else if words.first == "later", let onSkip { onSkip() } else { done() }
+                if words.first == "type" { text = words.dropFirst().joined(separator: " ") } else if words.first == "later", let onSkip { leave(onSkip) } else { done() }
             }
         }
         .onChange(of: text) {
             let fitting = Front.plate(text)
-            if fitting != text { text = fitting }
+            if fitting != text {
+                text = fitting
+                store.fire(.refuse)
+            }
             store.home.facade?.write(fitting)
         }
     }
@@ -215,8 +218,13 @@ struct NameCard: View {
 
     private func done() {
         guard canFinish else { return }
+        leave { onDone(Front.plate(text).trimmingCharacters(in: .whitespaces)) }
+    }
+
+    /// The keyboard goes first. A card that leaves in the same moment gets stuck halfway and can't be closed any more.
+    private func leave(_ then: @escaping () -> Void) {
         typing = false
-        onDone(Front.plate(text).trimmingCharacters(in: .whitespaces))
+        store.after(0.05, then)
     }
 }
 
