@@ -83,6 +83,7 @@ case "music":
     }
 case "diary": readDiary(Array(arguments.dropFirst()))
 case "replay": replay(arguments[1], at: arguments[2], to: arguments[3])
+case "figure": figure(Array(arguments.dropFirst()))
 case "trace":
     var player = Player(book: World.book, seed: 17)
     player.trace = true

@@ -1,0 +1,53 @@
+import CoreGraphics
+import Metal
+import SpriteKit
+
+/// Takes pictures of SpriteKit nodes without a view: for portraits, albums and films.
+public final class Camera {
+    private let device: MTLDevice, queue: MTLCommandQueue, renderer: SKRenderer
+    private var film: MTLTexture?
+
+    public init?() {
+        guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else { return nil }
+        self.device = device
+        self.queue = queue
+        renderer = SKRenderer(device: device)
+        renderer.ignoresSiblingOrder = true
+    }
+
+    /// What a view of this scene would show now, with a clear background.
+    public func photograph(_ scene: SKScene, at time: TimeInterval, width: Int, height: Int) -> CGImage? {
+        guard let film = expose(scene, at: time, width: width, height: height) else { return nil }
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        film.getBytes(&bytes, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+        let info = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        return CGContext(data: &bytes, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: info)?.makeImage()
+    }
+
+    /// Milliseconds the last picture took on the processor and on the graphics chip.
+    public private(set) var cost: (cpu: Double, gpu: Double) = (0, 0)
+
+    public func expose(_ scene: SKScene, at time: TimeInterval, width: Int, height: Int) -> MTLTexture? {
+        if film?.width != width || film?.height != height {
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+            d.usage = [.renderTarget, .shaderRead]
+            d.storageMode = .shared
+            film = device.makeTexture(descriptor: d)
+        }
+        guard let film, let buffer = queue.makeCommandBuffer() else { return nil }
+        if renderer.scene !== scene { renderer.scene = scene }
+        let start = DispatchTime.now().uptimeNanoseconds
+        renderer.update(atTime: time)
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = film
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+        pass.colorAttachments[0].storeAction = .store
+        renderer.render(withViewport: CGRect(x: 0, y: 0, width: width, height: height), commandBuffer: buffer, renderPassDescriptor: pass)
+        buffer.commit()
+        let ready = DispatchTime.now().uptimeNanoseconds
+        buffer.waitUntilCompleted()
+        cost = (Double(ready - start) / 1e6, (buffer.gpuEndTime - buffer.gpuStartTime) * 1000)
+        return film
+    }
+}
