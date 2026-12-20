@@ -34,7 +34,7 @@ struct PersonDrawing {
     init(_ figure: PersonFigure, _ pose: PersonPose, _ bones: PersonFigure.Skeleton, _ moment: PersonMoment, view: simd_float3x3) {
         func seen(_ rings: [Ring]) -> Volume { Volume(rings.map { Ring(view * $0.at, side: view * $0.side, front: view * $0.front) }) }
         (self.figure, paper, self.pose, self.bones, self.moment, self.view) = (figure, figure.papers, pose, bones, moment, view)
-        big = figure.build.head
+        big = figure.stature.head
         mass = Self.crown(figure.hair, figure, pose, bones, lag: moment.hair, loose: 1)
         skull = PersonFigure.skull.rings(bones.head, scale: big)
         face = seen(skull)
@@ -56,7 +56,7 @@ struct PersonDrawing {
         var s = solid
         s.shade = .init(paper.shade, depth: shade)
         // Small people are drawn with the same pen as big ones.
-        s.ink = .init(paper.ink, width: pen / figure.build.size, seed: s.id)
+        s.ink = .init(paper.ink, width: pen / figure.stature.size, seed: s.id)
         solids.append(s)
     }
 
@@ -183,7 +183,7 @@ struct PersonDrawing {
 
     /// Hair swings after the head, its tips most. What's below the chin hangs straight down, however the head is held.
     private static func crown(_ cap: PersonFigure.Cap, _ figure: PersonFigure, _ pose: PersonPose, _ bones: PersonFigure.Skeleton, lag: V3, loose: Float) -> [Ring] {
-        let big = figure.build.head, f = Frame(bones.head.at + lag * 0.25 * loose, axes: bones.head.axes), chin = f(0, -14 * big, 0)
+        let big = figure.stature.head, f = Frame(bones.head.at + lag * 0.25 * loose, axes: bones.head.axes), chin = f(0, -14 * big, 0)
         let plumb = PersonFigure.upright(bones.head), long = figure.hairdo.fall != nil && pose.lie < 0.5 && loose == 1
         return cap.mass.rows.enumerated().map { i, r in
             let low = Float(i) / Float(cap.mass.rows.count - 1), hang = long ? ramp(r.y, -14, -34) : 0

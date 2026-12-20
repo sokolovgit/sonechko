@@ -6,19 +6,19 @@ import HearthPuppet
 import simd
 
 /// The numbers that make a grown-up, a grandparent or a child out of one skeleton. Lengths are in units of their own size.
-public struct Build: Sendable {
+public struct Stature: Sendable {
     public var size: Float = 1, head: Float = 1
     /// A bent back, in degrees, and how far and fast the steps go.
     public var stoop: Float = 0, pace: Float = 84, stride: Float = 47
     /// How much they bounce when they walk.
     public var bounce: Float = 1
 
-    public static func of(_ build: PersonLook.Build) -> Build {
+    public static func of(_ build: PersonLook.Build) -> Stature {
         switch build {
-        case .adult: Build()
-        case .elder: Build(size: 0.95, stoop: 5, pace: 58, stride: 36, bounce: 0.8)
+        case .adult: Stature()
+        case .elder: Stature(size: 0.95, stoop: 5, pace: 58, stride: 36, bounce: 0.8)
         // Babies need poses of their own, for crawling. Until then they're small children.
-        case .child, .baby: Build(size: 0.72, head: 1.16, pace: 112, stride: 46, bounce: 1.6)
+        case .child, .baby: Stature(size: 0.72, head: 1.16, pace: 112, stride: 46, bounce: 1.6)
         }
     }
 }
@@ -67,7 +67,7 @@ struct Face: Equatable {
 
 /// What a person is made of: a build, a look and clothes. How they move is in `PersonLife`.
 public struct PersonFigure: Sendable {
-    public let look: PersonLook, build: Build, wearing: [Garment], hairdo: Hairdo
+    public let look: PersonLook, stature: Stature, wearing: [Garment], hairdo: Hairdo
     public let cutouts: [Cutout]
 
     /// A garment with its drawings.
@@ -102,7 +102,7 @@ public struct PersonFigure: Sendable {
 
     public init(_ look: PersonLook, wearing: [Garment]? = nil) {
         self.look = look
-        build = .of(look.build)
+        stature = .of(look.build)
         self.wearing = (wearing ?? Garment.outfit(look)).sorted { $0.slot.rawValue < $1.slot.rawValue }
         hairdo = .of(look)
         var list: [Cutout] = [], papers = Papers()
@@ -194,16 +194,16 @@ public struct PersonFigure: Sendable {
 
     func skeleton(_ p: PersonPose, _ root: Frame) -> Skeleton {
         let hips = root.moved(p.hips.v).turned(p.hipTurn, about: V3(0, 26, 0))
-        let chest = hips.turned(p.twist, nod: p.bend + build.stoop, tilt: p.lean, about: V3(0, 26, 0))
+        let chest = hips.turned(p.twist, nod: p.bend + stature.stoop, tilt: p.lean, about: V3(0, 26, 0))
         // A bent back doesn't mean hanging the head.
-        let neck = chest.moved(V3(0, 70.5, 1 + build.stoop * 0.3)).turned(p.turn, nod: p.nod - build.stoop, tilt: p.tilt)
-        return Skeleton(root: root, hips: hips, chest: chest, neck: neck, head: neck.moved(V3(0, 20.5 * build.head, 0)))
+        let neck = chest.moved(V3(0, 70.5, 1 + stature.stoop * 0.3)).turned(p.turn, nod: p.nod - stature.stoop, tilt: p.tilt)
+        return Skeleton(root: root, hips: hips, chest: chest, neck: neck, head: neck.moved(V3(0, 20.5 * stature.head, 0)))
     }
 
     /// Where everything soft would hang if nobody moved: straight down from where it's tied on.
     func hang(_ bones: Skeleton, lie: Float) -> [[V3]] {
         soft.map { s in
-            let from = s.onHead ? bones.head : bones.chest, big = s.onHead ? build.head : 1, start = from(s.strand.path[0] * big), down = lie > 0.5 ? from.axes : Self.upright(from)
+            let from = s.onHead ? bones.head : bones.chest, big = s.onHead ? stature.head : 1, start = from(s.strand.path[0] * big), down = lie > 0.5 ? from.axes : Self.upright(from)
             return s.strand.path.map { start + down * (($0 - s.strand.path[0]) * big) }
         }
     }
