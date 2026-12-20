@@ -154,6 +154,13 @@ final class GameStore: BoardHost {
         return turn
     }
 
+    /// Nobody can set the volume of a rest, so it ends and something plays.
+    func hearMusic() {
+        guard !sound.isPlaying else { return }
+        programme.endRest()
+        sound.skip()
+    }
+
     /// The music steps back for sheets and stories. Not for the title, and not where she sets its volume.
     private func hush() { sound.isHushed = ![nil, .settings].contains(sheet) || ![nil, .title].contains(moments.first) }
 
@@ -234,6 +241,10 @@ final class GameStore: BoardHost {
                 }
             case let .leveledUp(level, reward): enqueue(.levelUp(level, reward))
             case let .chapterFinished(i): enqueue(.finale(i))
+            // The fanfare comes first, then the new chapter's own theme.
+            case .chapterStarted:
+                programme.arrive()
+                sound.makeWay(for: 4)
             case let .bought(what): if what == "daily" { fire(.gift); home.postChanged() } else if what.hasPrefix("deal") { fire(.coin) } else { fire(.gift) }
             case .slotBought: fire(.gift)
             case let .refused(why, nil): refuse(why)

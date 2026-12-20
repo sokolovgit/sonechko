@@ -27,6 +27,8 @@ public final class SoundBox {
     private var gliding: Task<Void, Never>?
     private var wanted = false
     private var leftAt: Date?
+    /// She's listening to something of her own. Our music waits then, the sounds of the game don't.
+    private var hasCompany = false
 
     /// Asked whenever a piece or a stretch of quiet is over.
     public var programme: (() -> Turn)?
@@ -60,6 +62,13 @@ public final class SoundBox {
             let ended = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.ended.rawValue
             MainActor.assumeIsolated { if ended { self?.startAgain() } else { self?.hold() } }
         }
+        NotificationCenter.default.addObserver(forName: AVAudioSession.silenceSecondaryAudioHintNotification, object: nil, queue: .main) { [weak self] note in
+            let begins = (note.userInfo?[AVAudioSessionSilenceSecondaryAudioHintTypeKey] as? UInt) == AVAudioSession.SilenceSecondaryAudioHintType.begin.rawValue
+            MainActor.assumeIsolated {
+                self?.hasCompany = begins
+                if begins { self?.hold() } else { self?.goOn() }
+            }
+        }
     }
 
     /// Adds one take of a sound. With several takes, a random one plays each time.
@@ -77,6 +86,7 @@ public final class SoundBox {
         try? session.setCategory(.ambient, options: .mixWithOthers)
         try? session.setPreferredIOBufferDuration(0.005)
         try? session.setActive(true)
+        hasCompany = session.secondaryAudioShouldBeSilencedHint
         if !engine.isRunning {
             hold()
             engine.prepare()
@@ -117,7 +127,8 @@ public final class SoundBox {
 
     private func play(_ buffer: AVAudioPCMBuffer, _ volume: Double, pan: Float = 0) {
         guard volume > 0, !isSilent else { return }
-        if !engine.isRunning { start() }
+        // A coin may land after the app has gone. It mustn't bring everything back.
+        if !engine.isRunning, wanted { start() }
         guard engine.isRunning else { return }
         let voice = voices[nextVoice]
         nextVoice = (nextVoice + 1) % voices.count
@@ -130,16 +141,17 @@ public final class SoundBox {
     /// The chord that sounds right now. Nothing while the music rests.
     private var tones: [Int] { piece.map { $0.since == nil ? [] : $0.sheet.tones(at: $0.time) } ?? [] }
 
-    /// Several notes as one sound, bent where they'd rub against the chord.
+    /// Several notes as one sound, bent where they'd clash with the chord. The last one sparkles.
     private func phrase(_ notes: [LeadSheet.Note]) -> AVAudioPCMBuffer? {
         let tones = tones, parts = notes.compactMap { note in
-            buffers[Duet.sound(Duet.clashes(note.pitch, with: tones) ? note.pitch - 1 : note.pitch)]?.first.map { (start: Int(note.at * format.sampleRate), buffer: $0) }
+            buffers[Duet.sound(Duet.clashes(note.pitch, with: tones) ? note.pitch - 1 : note.pitch, sparkle: note == notes.last ? 1 : 0)]?.first.map { (start: Int(note.at * format.sampleRate), buffer: $0) }
         }
         guard let length = parts.map({ $0.start + Int($0.buffer.frameLength) }).max(), let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(length)) else { return nil }
         out.frameLength = out.frameCapacity
         let x = out.floatChannelData![0]
         x.update(repeating: 0, count: length)
-        for part in parts { for i in 0..<Int(part.buffer.frameLength) { x[part.start + i] += part.buffer.floatChannelData![0][i] * 0.65 } }
+        for part in parts { for i in 0..<Int(part.buffer.frameLength) { x[part.start + i] += part.buffer.floatChannelData![0][i] * 0.95 } }
+        for i in 0..<length { x[i] = Float(Synth.soft(Double(x[i]))) }
         return out
     }
 
@@ -148,6 +160,9 @@ public final class SoundBox {
     /// What's playing, for whoever is curious.
     public var nowPlaying: String { piece.flatMap { $0.since == nil ? nil : "\($0.name), \(Int($0.time)) s" } ?? (waiting == nil ? "nothing" : "resting") }
 
+    /// Whether a piece has begun and isn't over, even if it can't be heard right now.
+    public var isPlaying: Bool { piece?.isOver == false }
+
     /// On to the next turn right away.
     public func skip() {
         hold()
@@ -155,9 +170,22 @@ public final class SoundBox {
         goOn()
     }
 
+    /// Lets go of whatever was going on, and asks for the next turn after some seconds of quiet.
+    public func makeWay(for seconds: Double) {
+        let fading = piece?.since == nil ? 0 : 1.5
+        piece?.isOver = true
+        guard waiting != nil else { return }
+        waiting?.cancel()
+        glide(over: fading)
+        wait(fading) { [self] in
+            hold()
+            wait(seconds, then: advance)
+        }
+    }
+
     /// Continues whatever was going on. Does nothing while something is.
     private func goOn() {
-        guard musicVolume > 0, engine.isRunning, waiting == nil else { return }
+        guard musicVolume > 0, engine.isRunning, waiting == nil, !hasCompany else { return }
         if let piece, !piece.isOver { resume() } else { advance() }
     }
 
@@ -183,7 +211,7 @@ public final class SoundBox {
     }
 
     private func advance() {
-        guard let turn = programme?() else { return }
+        guard !hasCompany, let turn = programme?() else { return }
         switch turn {
         case let .play(name, volume):
             guard let url = Bundle.main.url(forResource: name, withExtension: "m4a"), let file = try? AVAudioFile(forReading: url),
@@ -205,6 +233,7 @@ public final class SoundBox {
         let rate = piece.file.processingFormat.sampleRate, from = min(piece.file.length - 1, AVAudioFramePosition(piece.heard * rate)), left = piece.file.length - from
         music.scheduleSegment(piece.file, startingFrame: from, frameCount: AVAudioFrameCount(left), at: nil)
         // A new piece fades in by itself, one that was cut off needs help.
+        gliding?.cancel()
         music.volume = from > 0 ? 0 : loudness
         if from > 0 { glide(over: 1.5) }
         music.play()
@@ -216,7 +245,7 @@ public final class SoundBox {
         }
     }
 
-    private var loudness: Float { Float(musicVolume * (piece?.volume ?? 1) * (isHushed ? 0.5 : 1)) }
+    private var loudness: Float { piece?.isOver == true ? 0 : Float(musicVolume * (piece?.volume ?? 1) * (isHushed ? 0.5 : 1)) }
 
     private func glide(over seconds: Double) {
         gliding?.cancel()
