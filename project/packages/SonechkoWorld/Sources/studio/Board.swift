@@ -76,7 +76,7 @@ func save(_ image: CGImage?, to path: String) {
 // MARK: The play diary
 
 /// Every screen and sheet that can be opened, so the report can say what was never found.
-private let features = ["legend", "wish", "project", "album", "shop", "market", "hugs", "decor", "energy", "settings", "family", "daily", "cupboard"]
+private let features = ["legend", "wish", "project", "album", "shop", "market", "hugs", "energy", "settings", "family", "road", "post", "person", "sewing", "brush", "pad", "front", "cupboard"]
 
 /// Reads sessions from files or folders.
 private func sessions(_ paths: [String]) -> [Session] {
