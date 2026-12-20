@@ -101,14 +101,24 @@ extension Furnishing {
     /// What can be changed about it. The panel shows only these.
     public var materials: [Material] {
         switch project {
-        case "pictures", "jar", "shelf", "gramophone", "dresser", "hearth": [.wood, .paint]
-        case "stove", "sink", "cooker", "pendant", "telescope", "birdbath", "gate", "swing": [.paint]
-        case "rug", "curtains", "windowseat", "attbed", "lanterns", "beds", "gbench", "wallpaper": [.paint, .cloth]
-        case "herbs", "larder", "clock": [.wood]
-        case "wingchair", "catbed", "playmat", "bookcase": [.cloth]
-        case "nightlight", "horse", "veg", "feast": []
-        case "table", "ktable", "changing", "cot", "desk": [.wood, .paint, .cloth]
+        case "pictures", "jar", "shelf", "gramophone", "dresser", "hearth", "gate": [.wood, .paint]
+        case "stove", "sink", "cooker", "pendant", "telescope", "birdbath", "swing": [.paint]
+        case "rug", "curtains", "windowseat", "attbed", "lanterns", "gbench", "wallpaper", "feast": [.paint, .cloth]
+        case "herbs", "larder": [.wood]
+        case "wingchair", "catbed", "playmat", "nightlight": [.cloth]
+        case "table", "ktable", "changing", "cot", "desk", "horse", "beds", "veg": [.wood, .paint, .cloth]
         default: [.wood, .cloth]
+        }
+    }
+
+    /// The same for one of its shapes. Some first shapes keep a few colours of their own.
+    public func materials(in shape: Int) -> [Material] {
+        switch (project, shape) {
+        case ("nightlight", 0), ("pendant", 1): []
+        case ("clock", 0): [.wood]
+        case ("bookcase", 0), ("armchair", 0): [.cloth]
+        case ("gate", 0), ("veg", 0): [.paint]
+        default: materials
         }
     }
 
@@ -129,6 +139,9 @@ extension Furnishing {
         case "birdbath": ["Pebble", "Sage", "Blush"]
         case "lanterns": ["Terracotta", "Sage", "Lilac"]
         case "beds": ["Rose", "Lilac", "Terracotta"]
+        case "horse": ["Terracotta", "Sage", "Rose"]
+        case "veg": ["Apricot", "Terracotta", "Mustard"]
+        case "feast": ["Teal", "Apricot", "Sky"]
         case "wallpaper": ["Milk", "Milk", "Milk"]
         default: nil
         }
@@ -138,6 +151,9 @@ extension Furnishing {
             f.shape = i % shapes
             if let paints { f.paint = Paint.index(paints[i]) }
             if project == "wallpaper" { f.cloth = papers[i] }
+            // These two keep the colours they had before they could be painted.
+            if project == "horse", i == 0 { (f.wood, f.cloth) = (4, Cloth(.gingham, "Sky")) }
+            if project == "feast", i == 0 { f.cloth = Cloth(.dots, "Rose") }
             return f
         }
     }

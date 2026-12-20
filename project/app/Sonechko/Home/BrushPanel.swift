@@ -64,7 +64,7 @@ struct BrushPanel: View {
         switch target {
         case let .piece(id):
             guard let f = Furnishing.byProject[id.rawValue] else { return [] }
-            return (f.shapes > 1 ? ["Shape"] : []) + f.materials.map { $0 == .wood ? "Wood" : $0 == .paint ? "Paint" : "Cloth" }
+            return (f.shapes > 1 ? ["Shape"] : []) + f.materials(in: store.finish(of: id)?.shape ?? 0).map { $0 == .wood ? "Wood" : $0 == .paint ? "Paint" : "Cloth" }
         case .wall: return ["Paper", "Boards", "Pictures"]
         case .floor: return ["Colour", "Kind"]
         case .basket: return []
