@@ -53,6 +53,8 @@ public struct Programme: Sendable {
         }
     }
 
+    private static let absence = 900.0
+
     public var pace = Pace.nowAndThen
     public private(set) var memory: Memory
     private var dice: Noise
@@ -68,6 +70,8 @@ public struct Programme: Sendable {
     private mutating func roll() -> Double { (dice.white() + 1) / 2 }
 
     public mutating func next(in scene: Scene) -> Turn {
+        // Whoever was away for a while is greeted with music, as if the game had just been opened.
+        if let last = memory.plays.last, scene.time.timeIntervalSince(last.at) > Self.absence { rest = nil }
         guard let now = rest else { return play(in: scene) }
         let range = pace.rest(atBoard: scene.isAtBoard), left = range.lowerBound + (range.upperBound - range.lowerBound) * now.length - now.passed
         guard left > 0.5 else { return play(in: scene) }
@@ -93,7 +97,7 @@ public struct Programme: Sendable {
         var best = others[0], most = -1.0
         for (one, wear) in zip(others, wear) {
             let sinceTheme = Double(heard.firstIndex { $0.hasPrefix(one.theme) } ?? 6), left = fresh.filter { $0.theme == one.theme }.count
-            var score = suits(one, scene) * pow(0.65, Double(wear - least)) * min(1, sinceTheme / 6) * (0.7 + 0.6 * roll())
+            var score = suits(one, scene) * pow(0.55, Double(wear - least)) * min(1, sinceTheme / 6) * (0.7 + 0.6 * roll())
             // The same recording comes back only when there's nothing else left, and then the oldest one first.
             score *= today.contains(one.name) ? 1e-6 * Double(heard.firstIndex(of: one.name)!) : Double(left)
             // If most of what's left is one theme, it has to start now, or it would have to follow itself later.

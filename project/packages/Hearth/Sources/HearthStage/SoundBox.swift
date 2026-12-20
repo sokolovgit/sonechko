@@ -84,7 +84,7 @@ public final class SoundBox {
         }
         voices.forEach { $0.play() }
         // After a long time away, half a piece would make no sense.
-        if let leftAt, leftAt.timeIntervalSinceNow < -600 { piece?.isOver = true }
+        if let leftAt, leftAt.timeIntervalSinceNow < -900 { piece?.isOver = true }
         leftAt = nil
         goOn()
     }

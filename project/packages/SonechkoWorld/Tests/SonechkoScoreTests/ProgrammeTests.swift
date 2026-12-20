@@ -119,6 +119,15 @@ import Testing
         #expect(left < 12)
     }
 
+    @Test func comingBackAfterHoursIsAWelcome() {
+        for minutes in [5, 60.0] {
+            var programme = Programme(seed: 1)
+            _ = programme.next(in: scene())
+            _ = programme.next(in: scene(after: 130))
+            if case .play = programme.next(in: scene(after: minutes * 60)) { #expect(minutes == 60) } else { #expect(minutes == 5) }
+        }
+    }
+
     @Test func nightsAreQuieter() {
         var day = Programme(seed: 1), night = Programme(seed: 1)
         guard case .play(_, 1) = day.next(in: scene()), case let .play(_, volume) = night.next(in: scene(23)) else { Issue.record("Music should start at once"); return }

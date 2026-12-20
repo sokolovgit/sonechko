@@ -268,6 +268,7 @@ struct SettingsSheet: View {
                 VStack(spacing: 8) {
                     slider(.note, "Music", $store.settings.music)
                     Tabs(titles: ["Now and then", "Often", "Always"], selection: pace).opacity(store.settings.music > 0 ? 1 : 0.4)
+                        .accessibilityElement(children: .contain).accessibilityLabel("How often there's music")
                 }
                 slider(.speaker, "Sounds", $store.settings.effects)
                 slider(.buzz, "Vibration", $store.settings.haptics)
