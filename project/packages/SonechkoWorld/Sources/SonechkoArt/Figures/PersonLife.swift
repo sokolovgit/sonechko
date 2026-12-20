@@ -65,6 +65,7 @@ public final class PersonLife: Puppet {
         carry = Carry()
         steps = Steps()
         grips = [Handover(), Handover()]
+        footprints = Footprints()
         settled = false
         chains = chains.map { _ in Chain(rate: (3.2, 1.9), damping: 0.38) }
         prop = Self.prop(act)

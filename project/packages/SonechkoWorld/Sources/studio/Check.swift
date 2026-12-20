@@ -19,16 +19,18 @@ import SpriteKit
     // Still means still
     for (name, puppet, unit) in [("Cat", CatLife(CatLook()) as Puppet, Scenes.catUnit), ("Adult", PersonLife(studioLook("robin")), Scenes.personUnit)] {
         let changes = flicker(FigureNode(puppet, unit: unit), seconds: 12)
-        row("\(name), still: pixels that change per frame", "at most 3%", String(format: "median %.2f%%, 95%% of frames below %.2f%%", share(changes, 0.5), share(changes, 0.95)), share(changes, 0.5) <= 3)
+        let mean = changes.reduce(0, +) / Float(changes.count), over = Float(changes.filter { $0 > 3 }.count) / Float(changes.count) * 100
+        row("\(name), still: pixels that change per frame", "at most 3%", String(format: "on average %.2f%%, median %.2f%%. Above 3%% in %.0f%% of frames, most %.1f%%", mean, share(changes, 0.5), over, share(changes, 1)), mean <= 3)
     }
 
     // No cuts
-    let cats = jumps(CatAct.allCases, names: ["rump", "loin", "back", "chest", "neck", "head", "front left paw", "front right paw", "hind left paw", "hind right paw", "tail", "tail", "tail", "tail tip"], seconds: 4.5) { a in
+    let parts = ["rump", "loin", "back", "chest", "neck", "head", "front left paw", "front right paw", "hind left paw", "hind right paw", "tail", "tail", "tail", "tail tip"], limbs = ["hips", "chest", "head", "left hand", "right hand", "left foot", "right foot"]
+    let cats = jumps(CatAct.allCases, names: parts, seconds: 4.5) { a in
         let cat = CatLife(CatLook(), seed: 2)
         cat.settle(at: .zero, heading: -40, a)
         return (cat, { b in if b == .walk { cat.go(to: V2(260, 60), then: .sit) } else { cat.begin(b) } }, { cat.slides })
     }
-    let people = jumps(PersonAct.allCases, names: ["hips", "chest", "head", "left hand", "right hand", "left foot", "right foot"], seconds: 3) { a in
+    let people = jumps(PersonAct.allCases, names: limbs, seconds: 3) { a in
         let one = PersonLife(studioLook("robin"), seed: 2)
         one.settle(at: .zero, a == .walk ? .idle : a)
         return (one, { b in if b == .walk { one.go(to: V2(200, 60)) } else { one.begin(b) } }, { one.slides })
@@ -37,7 +39,37 @@ import SpriteKit
         row("\(name): largest joint jump in a frame", "at most 8 units", String(format: "%.1f units, %@", all.jumps[0].0, all.jumps[0].1), all.jumps[0].0 <= 8)
         for (far, what) in all.jumps.dropFirst().prefix(loud ? 14 : 0) { print(String(format: "      %.1f %@", far, what)) }
     }
-    row("Feet on the floor: largest slide in a frame", "less than 1 unit", String(format: "%.3f units", max(cats.slide, people.slide)), max(cats.slide, people.slide) < 1)
+    var moves: [(Float, String)] = [], slide = max(cats.slide, people.slide)
+    func follow(_ name: String, _ puppets: [Puppet], seconds: Float, _ step: (Float) -> Void) {
+        var last: [[V3]] = [], worst: (Float, String) = (0, name)
+        for i in 1...Int(seconds * 60) {
+            step(Float(i) / 60)
+            let now = puppets.map(\.joints)
+            let names = puppets.flatMap { $0 is CatLife ? parts : limbs }
+            for (k, (x, y)) in zip(last.joined(), now.joined()).enumerated() where simd_distance(x, y) > worst.0 { worst = (simd_distance(x, y), String(format: "%@, %@ at %.2f s", name, names[k], Float(i) / 60)) }
+            last = now
+            slide = max(slide, puppets.flatMap { ($0 as? CatLife)?.slides ?? ($0 as? PersonLife)?.slides ?? [] }.max() ?? 0)
+        }
+        moves.append(worst)
+    }
+    for (who, names) in [("cat", Move.cats), ("robin", Move.people)] {
+        for name in names {
+            let actor = Actor(who), puppet = actor.node.puppet
+            var cues = actor.move(name).cues
+            follow("\(who) \(name)", [puppet], seconds: 5) { t in
+                while let cue = cues.first, cue.at <= t { cue.act(); cues.removeFirst() }
+                _ = puppet.live(1 / 60)
+            }
+        }
+    }
+    for name in ["first", "lap"] {
+        let (set, length) = Scenes.named(name)
+        follow("film \(name)", set.figures.map(\.node.puppet), seconds: length) { _ in set.step(1 / 60) }
+    }
+    moves.sort { $0.0 > $1.0 }
+    row("Moves and films: largest joint jump in a frame", "at most 8 units", String(format: "%.1f units, %@", moves[0].0, moves[0].1), moves[0].0 <= 8)
+    for (far, what) in moves.dropFirst().prefix(loud ? 14 : 0) { print(String(format: "      %.1f %@", far, what)) }
+    row("Feet on the floor: largest slide in a frame", "less than 1 unit", String(format: "%.3f units", slide), slide < 1)
 
     // The pen: as wide as in today's drawings, at three pixels a point
     for (name, puppet, unit) in [("Cat", CatLife(CatLook()) as Puppet, Scenes.catUnit), ("Adult", PersonLife(studioLook("robin")), Scenes.personUnit)] {

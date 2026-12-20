@@ -79,12 +79,13 @@ public struct Steps: Sendable {
             let land = goes ? rest[i] + along * min(left, reach + speed * air) : rest[i]
             // It goes on from where it is, so a change of plans can't make it jump.
             let go = (land - feet[i].at) * ((Self.course(on) - Self.course(t)) / max(0.0001, 1 - Self.course(t)))
-            let far = simd_length(go - way * dt), most = quick * dt, share = far > most ? most / far : 1
+            func high(_ t: Float) -> Float { gait.lift * feet[i].high * sin(.pi * t) }
+            let far = simd_length(V3(go - way * dt, high(on) - feet[i].lift)), most = quick * dt, share = far > most ? most / far : 1
             feet[i].at += (go - way * dt) * share + way * dt
             let now = t + (on - t) * share
             if now >= 0.999 { feet[i] = Foot(at: feet[i].at) } else {
                 feet[i].swing = now
-                feet[i].lift = gait.lift * feet[i].high * sin(.pi * now)
+                feet[i].lift = high(now)
             }
         }
     }

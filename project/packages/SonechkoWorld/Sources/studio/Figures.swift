@@ -173,28 +173,40 @@ private func paper(_ width: Int, _ height: Int) -> CGContext {
     }
 }
 
+/// Something that goes somewhere: the moments worth seeing, and the cues that start it.
+struct Move {
+    var from: Float, to: Float, roam = true, cues: [(at: Float, act: () -> Void)]
+    static let cats = ["run", "jump", "down", "sleep", "wake", "uturn", "pet"], people = ["sit", "up", "bed", "rise", "uturn"]
+}
+
+extension Actor {
+    /// Gets them ready for a move. The cues do the rest.
+    func move(_ name: String) -> Move {
+        if let cat {
+            switch name {
+            case "run": cat.settle(at: V2(-220, 0), heading: 90); return Move(from: 0.9, to: 1.35, roam: false, cues: [(0.1, { cat.go(to: V2(600, 0), run: true) })])
+            case "jump": cat.settle(at: V2(-50, 0), heading: 80); return Move(from: 0.1, to: 1.6, cues: [(0.1, { cat.jump(to: V2(50, 0), height: 55) })])
+            case "down": cat.settle(at: V2(-50, 0), height: 55, heading: 80); return Move(from: 0.1, to: 1.6, cues: [(0.1, { cat.jump(to: V2(50, 20), height: 0) })])
+            case "sleep": cat.settle(at: .zero, heading: -60); return Move(from: 0.1, to: 1.9, cues: [(0.1, { cat.begin(.sleep) })])
+            case "wake": cat.settle(at: .zero, heading: -80, .sleep); return Move(from: 0.1, to: 3.6, cues: [(0.1, { cat.begin(.sit) })])
+            case "uturn": cat.settle(at: V2(-20, 0), heading: 90, .walk); return Move(from: 0.8, to: 1.6, cues: [(0.05, { cat.go(to: V2(60, 0), then: .walk) }), (0.9, { cat.go(to: V2(-300, -60)) })])
+            default: cat.settle(at: .zero, heading: -20); return Move(from: 0.1, to: 3, cues: [(0.1, { cat.finger = V3(-12, 92, 14) }), (1.2, { cat.finger = V3(10, 92, 14) }), (2.2, { cat.finger = nil })])
+            }
+        }
+        let person = person!
+        switch name {
+        case "up": person.settle(at: .zero, height: 26, .read); return Move(from: 0.1, to: 1.6, cues: [(0.1, { person.go(to: V2(60, 40)) })])
+        case "bed": person.settle(at: V2(0, 20)); return Move(from: 0.1, to: 2.8, cues: [(0.1, { person.sit(at: V2(0, -14), height: 30, from: V2(0, 20), .sleep) })])
+        case "rise": person.settle(at: V2(0, -14), height: 30, .sleep); return Move(from: 0.1, to: 2.4, cues: [(0.1, { person.go(to: V2(60, 40), then: .wave) })])
+        case "uturn": person.settle(at: V2(-40, 0), heading: 90); return Move(from: 0.6, to: 1.6, cues: [(0.05, { person.go(to: V2(300, 0)) }), (0.8, { person.go(to: V2(-100, 20)) })])
+        default: person.settle(at: V2(-60, 20), heading: 60); return Move(from: 0.1, to: 2.6, cues: [(0.1, { person.sit(at: V2(0, -14), height: 26, from: V2(0, 20)) })])
+        }
+    }
+}
+
 @MainActor private func moves(_ who: String, _ name: String, to path: String) {
-    let actor = Actor(who), wide = CGSize(width: 200, height: 180)
-    func show(_ from: Float, _ to: Float, roam: Bool = true, _ cues: [(Float, () -> Void)]) {
-        moments(actor, columns: 6, times: (0..<18).map { from + (to - from) * Float($0) / 17 }, cell: wide, scale: 1.8, roam: roam, cues: cues.map { ($0.0, $0.1) }, to: path)
-    }
-    if let cat = actor.cat {
-        switch name {
-        case "run": cat.settle(at: V2(-220, 0), heading: 90); show(0.9, 1.35, roam: false, [(0.1, { cat.go(to: V2(600, 0), run: true) })])
-        case "jump": cat.settle(at: V2(-50, 0), heading: 80); show(0.1, 1.6, [(0.1, { cat.jump(to: V2(50, 0), height: 55) })])
-        case "down": cat.settle(at: V2(-50, 0), height: 55, heading: 80); show(0.1, 1.6, [(0.1, { cat.jump(to: V2(50, 20), height: 0) })])
-        case "sleep": cat.settle(at: .zero, heading: -60); show(0.1, 1.9, [(0.1, { cat.begin(.sleep) })])
-        case "wake": cat.settle(at: .zero, heading: -80, .sleep); show(0.1, 3.6, [(0.1, { cat.begin(.sit) })])
-        case "uturn": cat.settle(at: V2(-20, 0), heading: 90, .walk); show(0.8, 1.6, [(0.05, { cat.go(to: V2(60, 0), then: .walk) }), (0.9, { cat.go(to: V2(-300, -60)) })])
-        default: cat.settle(at: .zero, heading: -20); show(0.1, 3, [(0.1, { cat.finger = V3(-12, 92, 14) }), (1.2, { cat.finger = V3(10, 92, 14) }), (2.2, { cat.finger = nil })])
-        }
-    } else if let person = actor.person {
-        switch name {
-        case "up": person.settle(at: .zero, height: 26, .read); show(0.1, 1.6, [(0.1, { person.go(to: V2(60, 40)) })])
-        case "bed": person.settle(at: V2(0, 20)); show(0.1, 2.8, [(0.1, { person.sit(at: V2(0, -14), height: 30, from: V2(0, 20), .sleep) })])
-        default: person.settle(at: V2(-60, 20), heading: 60); show(0.1, 2.6, [(0.1, { person.sit(at: V2(0, -14), height: 26, from: V2(0, 20)) })])
-        }
-    }
+    let actor = Actor(who), move = actor.move(name)
+    moments(actor, columns: 6, times: (0..<18).map { move.from + (move.to - move.from) * Float($0) / 17 }, cell: CGSize(width: move.roam ? 290 : 200, height: 180), scale: 1.8, roam: move.roam, cues: move.cues, to: path)
 }
 
 /// Stills of everybody in different moods, and of the cat.

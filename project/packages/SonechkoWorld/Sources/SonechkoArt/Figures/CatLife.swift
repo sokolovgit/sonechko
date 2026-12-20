@@ -61,6 +61,8 @@ public final class CatLife: Puppet {
         carry = Carry()
         steps = Steps()
         grips = grips.map { _ in Handover() }
+        footprints = Footprints()
+        bend = 0
         tail = Chain()
         bounce = Spring(base.back.y)
     }
@@ -171,7 +173,7 @@ public final class CatLife: Puppet {
         if let p = plan.first { show(p.pose, p.halfLife) } else { show(posture(act), act == .sleep ? 0.2 : 0.13); actTime = act == .stretch ? actTime : 0 }
     }
 
-    private var footprints = Footprints()
+    private var footprints = Footprints(), bend: Float = 0, there = V3.zero
 
     // MARK: One moment
 
@@ -189,12 +191,13 @@ public final class CatLife: Puppet {
         var p = base
         if plan.isEmpty, jump == nil { perform(&p, &held) }
         let speed = walk.speed, gait = Self.gait(speed), running = ramp(speed, 190, 300), k = min(1, speed / 60)
+        bend = glide(bend, to: min(1, max(-1, walk.turning / 420)) * k, halfLife: 0.05, dt)
         if speed > 1 { stride(&p, k, running) }
         if let halfLife = cut { carry.change(to: p, halfLife: halfLife); cut = nil }
         p = carry.smooth(p, dt)
 
         rest(&p, dt, busy: k)
-        let root = Frame().turned(walk.heading).turned(nod: -p.pitch, tilt: -min(7, max(-7, walk.turning * 0.014 * k)), about: V3(0, 22, 0))
+        let root = Frame().turned(walk.heading).turned(nod: -p.pitch, tilt: -7 * bend, about: V3(0, 22, 0))
 
         // A sitting cat shows a hind paw at its side.
         let side = ramp(p.chest.y - p.rump.y, 12, 26) * pow(sin(walk.heading.radians), 2)
@@ -211,7 +214,8 @@ public final class CatLife: Puppet {
 
         // Tail
         let here = V3(walk.at.x, height, walk.at.y)
-        let line = tail.follow(wag(p, dt).map { root($0.v) + here }, dt).map { $0 - here }
+        let line = tail.follow(wag(p, dt).map { root($0.v) + here }, along: here - there, dt).map { $0 - here }
+        there = here
 
         joints = p.beads.map { root(p[keyPath: $0].x, p[keyPath: $0].y, p[keyPath: $0].z) } + [root(p.head.v)] + paws + line
         slides = footprints.slides(zip(paws, steps.feet).enumerated().map { i, paw in paw.1.swing == nil && hold[i].value < 0.01 ? walk.at + V2(paw.0.x, paw.0.z) : nil })
@@ -250,7 +254,6 @@ public final class CatLife: Puppet {
             let root = p.tail[0], leap = CatPose.leap.tail
             for i in 0..<4 { p.tail[i] = mix(p.tail[i], leap[i] - leap[0] + root, 0.75 * running) + Point3(0, -2, 7) * (f * (1 - Float(i) / 4)) }
         }
-        let bend = min(1, max(-1, walk.turning / 420)) * k
         p.rump.x -= 5 * bend
         p.chest.x += 2.5 * bend
         p.neck.x += 5 * bend
@@ -363,9 +366,10 @@ public final class CatLife: Puppet {
                 $0.nod -= 16 * ramp(t, 0, 0.15) * (leap.height > height ? 1 : -0.6)
             }
             if t + dt < 0.42 { self.jump = .gather(t + dt) } else {
+                // It leaves the floor in this very frame, so the blend begins with the pose it really has in the air.
                 self.jump = .fly(0, from: walk.at, low: height)
-                base = .leap
-                cut = 0.05
+                cut = 0.07
+                fly(dt, &held)
             }
         case let .fly(t, from, low):
             let far = simd_distance(from, leap.to), long = 0.34 + far * 0.0011, u = min(1, (t + dt) / long)
@@ -390,11 +394,10 @@ public final class CatLife: Puppet {
                 self.jump = .land(0)
                 squash.speed -= 1.7
                 bounce.speed -= 60
-                base = .crouch.with { $0.pitch = -7 }
+                base = .crouch
                 cut = 0.07
             }
         case let .land(t):
-            if t == 0 { base = .crouch }
             if t + dt < 0.26 { self.jump = .land(t + dt) } else {
                 self.jump = nil
                 self.leap = nil

@@ -19,6 +19,18 @@ private func follow(_ life: Puppet, slides: () -> [Float], seconds: Float = 4, c
     return (jump, slide)
 }
 
+/// Lives on for a while. Gives the furthest a joint goes in one frame.
+private func roll(_ life: Puppet, _ seconds: Float, each: () -> Void = {}) -> Float {
+    var last: [V3] = [], jump: Float = 0
+    for _ in 0..<Int(seconds * 60) {
+        _ = life.live(1 / 60)
+        for (a, b) in zip(last, life.joints) { jump = max(jump, simd_distance(a, b)) }
+        last = life.joints
+        each()
+    }
+    return jump
+}
+
 /// How many quads a moment takes, and whether every point of it is a number.
 private func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
     var tracer = Tracer(corner: .zero, size: V2(1, 1), tiles: life.cutouts.map { _ in Tile(corner: .zero, size: V2(1, 1)) })
@@ -41,17 +53,26 @@ private func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool)
     @Test func jumpsUpAndDown() {
         let cat = CatLife(CatLook())
         cat.settle(at: .zero, heading: 30)
+        _ = cat.live(1 / 60)
         cat.jump(to: V2(90, -20), height: 55, then: .loaf)
         var high: Float = 0
-        for _ in 0..<150 {
-            _ = cat.live(1 / 60)
-            high = max(high, cat.height)
-        }
+        #expect(roll(cat, 2.5) { high = max(high, cat.height) } < 8)
         #expect(high > 58 && cat.height == 55 && cat.act == .loaf)
         #expect(simd_distance(cat.place, V2(90, -20)) < 0.01)
         cat.jump(to: .zero, height: 0)
-        for _ in 0..<150 { _ = cat.live(1 / 60) }
+        #expect(roll(cat, 2.5) < 8)
         #expect(cat.height == 0 && cat.act == .sit)
+    }
+
+    @Test func runsTurnsBackAndStops() {
+        let cat = CatLife(CatLook())
+        cat.settle(at: .zero, heading: 90)
+        _ = cat.live(1 / 60)
+        cat.go(to: V2(900, 0), run: true)
+        #expect(roll(cat, 1.2) < 8)
+        cat.go(to: V2(0, 40), run: true)
+        #expect(roll(cat, 5) < 8)
+        #expect(cat.act == .sit && simd_distance(cat.place, V2(0, 40)) < 1)
     }
 
     @Test func leansIntoTheFingerAndClosesItsEyes() {
@@ -96,11 +117,11 @@ private func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool)
         let one = PersonLife(look)
         one.settle(at: V2(-100, 0))
         one.sit(at: V2(0, -50), height: 26, from: V2(0, 20), .read)
-        for _ in 0..<240 { _ = one.live(1 / 60) }
+        #expect(roll(one, 4) < 8)
         #expect(one.act == .read && one.height == 26 && one.isUp && one.lap != nil)
         #expect(simd_distance(one.place, V2(0, -50)) < 0.01)
         one.go(to: V2(80, 20), then: .wave)
-        for _ in 0..<240 { _ = one.live(1 / 60) }
+        #expect(roll(one, 4) < 8)
         #expect(one.act == .wave && one.height == 0 && !one.isUp && one.lap == nil)
         #expect(simd_distance(one.place, V2(80, 20)) < 1)
     }
@@ -109,10 +130,10 @@ private func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool)
         let one = PersonLife(look)
         one.settle(at: .zero)
         one.sit(at: V2(0, -40), height: 40, from: V2(0, 20), .sleep)
-        for _ in 0..<240 { _ = one.live(1 / 60) }
+        #expect(roll(one, 4) < 8)
         #expect(one.act == .sleep && one.lying > 0.97)
         one.go(to: V2(80, 20))
-        for _ in 0..<300 { _ = one.live(1 / 60) }
+        #expect(roll(one, 5) < 8)
         #expect(one.act == .idle && one.lying < 0.01 && one.height == 0)
     }
 
