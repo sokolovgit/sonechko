@@ -24,6 +24,7 @@ public final class BabyLife: Somebody {
     public var heading: Float { walk.heading }
     public private(set) var height: Float = 0
     public private(set) var act = PersonAct.idle
+    public var hurries = false { didSet { walk.pace = 56 * (hurries ? 1.5 : 1) } }
     public private(set) var joints: [V3] = []
     public private(set) var slides: [Float] = []
     /// There's no room on it for anybody yet.

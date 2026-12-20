@@ -284,7 +284,7 @@ final class GameStore: BoardHost {
             case let .recast(resting, back): if !state.placed.isEmpty { enqueue(.recast(resting, back)) }
             case let .served(dish, isNew, _): supper(dish, isNew)
             case let .merged(piece, _, _, _, _) where piece.item == Sewing.garment:
-                after(1) { if self.sheet == nil, self.moment == nil { self.sheet = .sewing } }
+                after(1) { if self.sheet == nil, self.moment == nil, self.engine.spots(holding: Sewing.garment).contains(where: self.engine.isLoose) { self.sheet = .sewing } }
             case let .wentHome(_, piece) where piece.item == Sewing.garment: break
             case let .wentHome(_, piece):
                 if AtHome.fate(piece.item) == .worn { knit(piece.item, for: nil) }

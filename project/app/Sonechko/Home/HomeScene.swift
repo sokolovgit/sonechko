@@ -746,6 +746,8 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
 
     func roomChanged(_ room: Int) {
         if room <= builtStage { buildRoom(room) }
+        // The dolls' house wears the walls.
+        refreshThings()
     }
 
     func restyled(_ id: ProjectID) {

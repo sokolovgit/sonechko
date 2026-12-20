@@ -168,8 +168,9 @@ extension GameStore {
     var wearers: [PersonID] { residents.filter { $0 != .cat && family[$0].look.build != .baby } }
 
     /// The new garment leaves the board and goes on at once. What's left of the cloth goes to the quilt.
-    func sew(_ clothes: Clothes, for who: PersonID) {
-        guard let spot = engine.spots(holding: Sewing.garment).first(where: engine.isLoose), let made = Garment.all[clothes.garment] else { return }
+    @discardableResult
+    func sew(_ clothes: Clothes, for who: PersonID) -> Bool {
+        guard let spot = engine.spots(holding: Sewing.garment).first(where: engine.isLoose), let made = Garment.all[clothes.garment] else { return false }
         send(.takeHome(spot))
         family.dress(who, in: clothes)
         house.scraps.append(Scrap(clothes.cloth, garment: clothes.garment, person: who, since: now))
@@ -181,6 +182,13 @@ extension GameStore {
         diary.event("sew", clothes.garment)
         let n = house.scraps.count
         toast(nil, n == Scrap.quilt ? "The quilt is finished. Every patch is from something you made." : n < Scrap.quilt ? "A scrap for the quilt. \(n) of \(Scrap.quilt)." : "One more patch for the quilt.", picture: .quilt(house.scraps.map(\.cloth)))
+        return true
+    }
+
+    /// The first of its kind, lying loose: it can go home without anybody asking for it.
+    func canTakeHome(_ spot: Spot) -> Bool {
+        guard let item = engine.item(at: spot), engine.isLoose(spot), engine.goesHome(item.id), item.id != Sewing.garment else { return false }
+        return AtHome.fate(item.id).movesIn && !house.things.contains { $0.item == item.id }
     }
 
     func moveQuilt(to hook: Hook) {

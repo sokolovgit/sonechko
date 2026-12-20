@@ -14,7 +14,7 @@ extension HomeScene {
     /// Everybody on two feet.
     private var folk: [FigureResident] { store.residents.compactMap { self.figure($0) }.filter { !$0.isCat && !$0.isBaby } }
     private var grownUps: [FigureResident] { [PersonID.a, .b, .gran].compactMap(figure) }
-    private var canPlay: Bool { store.moment == nil && !store.isOutside && store.brush == nil && store.sheet == nil && !store.isShowtime && store.screen == .home && pending == nil && builtStage >= 0 }
+    private var canPlay: Bool { !Task.isCancelled && store.moment == nil && !store.isOutside && store.brush == nil && store.sheet == nil && !store.isShowtime && store.screen == .home && pending == nil && builtStage >= 0 }
 
     // MARK: Coming home
 
@@ -75,7 +75,7 @@ extension HomeScene {
         let here = things[thing.item].map(\.position)
         who.watch(1.4) { here }
         try? await Task.sleep(for: .seconds(1.3))
-        guard canPlay else { return who.relax() }
+        guard canPlay else { return who.goal?.key == "play.carry" ? who.relax() : () }
         who.cheer()
         for other in people.values where other !== who && other.room == perch.room { (other as? FigureResident)?.watch(3) { here } }
         try? await Task.sleep(for: .seconds(1.9))
@@ -123,7 +123,7 @@ extension HomeScene {
         }
         let plate = CGPoint(x: point(table.room, at.x, 0).x, y: point(table.room, 0, at.y - 72).y)
         defer {
-            for (r, _) in guests { r.relax(after: .random(in: 6...14)) }
+            for (r, goal) in guests where !Task.isCancelled || r.goal?.key == goal.key { r.relax(after: .random(in: 6...14)) }
             for small in [PersonID.cat, .child] where !guests.contains(where: { $0.0.who == small }) { figure(small)?.relax(after: .random(in: 3...9)) }
             food.run(.sequence([.wait(forDuration: 5), .fadeOut(withDuration: 0.6), .removeFromParent()]))
         }
@@ -236,7 +236,8 @@ extension HomeScene {
             _ = await (x, y)
         }
         func love() { store.fx.hearts(store.art.texture(.icon(.heart), 22), at: onScreen(one.head)) }
-        defer { for r in cast { r.relax(after: .random(in: 5...14)) } }
+        // Called off, they go back to their own lives, unless somebody else has asked for them by now.
+        defer { for r in cast where !Task.isCancelled || r.goal?.key.hasPrefix("play.") ?? true { r.relax(after: .random(in: 5...14)) } }
 
         switch scene {
         case .lap:

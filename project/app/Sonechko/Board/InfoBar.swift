@@ -37,10 +37,12 @@ struct InfoBar: View {
     }
 
     private func details(_ spot: Spot, _ piece: Piece, _ item: Item) -> some View {
-        HStack(spacing: 6) {
+        // With two buttons there's no room for its picture. It lies right there on the board anyway.
+        let isCrowded = store.state.cells[spot].cover == .open && !piece.isBubble && store.canTakeHome(spot)
+        return HStack(spacing: 6) {
             Button { store.fire(.tap); store.sheet = .legend(item.id) } label: {
                 HStack(spacing: 6) {
-                    Art(item.id, 42).overlay(alignment: .bottomTrailing) { Art(.info, 17).offset(x: 3, y: 2) }
+                    if !isCrowded { Art(item.id, 42).overlay(alignment: .bottomTrailing) { Art(.info, 17).offset(x: 3, y: 2) } }
                     VStack(alignment: .leading, spacing: 1) {
                         Text(item.name).font(.ui(15, 800)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.7)
                         Text(hint(spot, piece, item)).font(.ui(11.5, 500)).foregroundStyle(Color.soft).lineLimit(3).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
@@ -105,6 +107,12 @@ struct InfoBar: View {
             } else if store.engine.canChoose(spot) {
                 FamilySwitch(spot: spot, piece: piece, item: item)
             } else if !item.isProducer, let coins = store.engine.sellPrice(item.id) {
+                if store.canTakeHome(spot) {
+                    SmallButton(icon: .house, title: "", caption: "Home", label: "Take it home") {
+                        store.send(.takeHome(spot))
+                        store.selected = nil
+                    }
+                }
                 SmallButton(icon: .coins, title: "+\(coins)", caption: "Sell") {
                     store.send(.sell(spot))
                     store.selected = nil

@@ -89,6 +89,8 @@ final class FigureResident: Resident {
     /// Set while they're on their way. Called once, when they've arrived and started.
     private var arrived: (() -> Void)?
     private var isOnTheWay = false
+    /// Arrived where the goal is. Until then they're drawn where they stand.
+    private var isThere = false
     private var wasUp = false, seatDepth: CGFloat = 0, isMirrored = false
     private var blanket: Blanket?, zees: SKNode?
     private var lastMoment = CACurrentMediaTime()
@@ -203,6 +205,7 @@ final class FigureResident: Resident {
         (wasUp, seatDepth) = (isUp, g.depth)
         mirror(g.isFlipped && g.act == .sleep)
         figure.live(0)
+        isThere = true
         begun()
     }
 
@@ -250,6 +253,7 @@ final class FigureResident: Resident {
     /// Goes there and comes back to the script when they've arrived. False if something else came up.
     @discardableResult
     func come(to next: Goal, carrying: Bool = false, running: Bool = false) async -> Bool {
+        guard !Task.isCancelled else { return false }
         isBusy = true
         return await withCheckedContinuation { c in
             go(to: next, carrying: carrying, running: running) { [weak self] in
@@ -269,21 +273,26 @@ final class FigureResident: Resident {
     }
 
     /// Does something on the spot, for a script.
-    func `do`(_ act: PersonAct) { if !isSeated || [.sit, .read, .tea, .knit].contains(act) { person?.begin(act) } }
-    func `do`(_ act: CatAct) { cat?.begin(act) }
+    func `do`(_ act: PersonAct) { if !Task.isCancelled, !isSeated || [.sit, .read, .tea, .knit].contains(act) { person?.begin(act) } }
+    func `do`(_ act: CatAct) { if !Task.isCancelled { cat?.begin(act) } }
     func face(_ p: CGPoint) {
+        guard !Task.isCancelled else { return }
         let turn: Float = p.x > ground.x ? 48 : -48
         if !isSeated { person?.turn(to: turn) }
         cat?.turn(to: turn)
     }
     func feel(_ mood: Mood?, _ seconds: TimeInterval = 4) {
+        guard !Task.isCancelled else { return }
         person?.mood = mood
         watchedUntil = max(watchedUntil, CACurrentMediaTime() + seconds)
     }
 
     func go(to next: Goal, carrying: Bool, running: Bool = false, then done: (() -> Void)? = nil) {
+        // A script that was called off has no say any more.
+        guard !Task.isCancelled else { return }
         giveUp()
         getUp()
+        isThere = false
         let before = goal
         goal = next
         host = nil
@@ -327,9 +336,11 @@ final class FigureResident: Resident {
     private func walk(to g: Goal, _ carrying: Bool, _ running: Bool, _ done: @escaping () -> Void) {
         let sits = [.sit, .read, .tea, .knit, .sleep].contains(g.act)
         arrived = { [weak self] in
+            self?.isThere = true
             self?.begun()
             done()
         }
+        person?.hurries = running
         if let person {
             if sits {
                 let at = front(g)
@@ -343,6 +354,7 @@ final class FigureResident: Resident {
             stroll(to: at, false, running) { [weak self] in
                 guard let self, goal?.key == g.key else { return }
                 arrived = { [weak self] in
+                    self?.isThere = true
                     self?.begun()
                     done()
                 }
@@ -402,7 +414,7 @@ final class FigureResident: Resident {
                 mirror(goal?.isFlipped == true && goal?.act == .sleep)
             } else if !up, wasUp { mirror(false) }
             wasUp = up
-            figure.zPosition = up ? seatDepth : !isOnTheWay ? goal?.depth ?? home.depth(room, ground.y) : home.depth(room, ground.y)
+            figure.zPosition = up ? seatDepth : isThere && !isOnTheWay ? goal?.depth ?? home.depth(room, ground.y) : home.depth(room, ground.y)
         }
         if let blanket {
             let covers = (person?.lying ?? 0) > 0.55
@@ -446,11 +458,13 @@ final class FigureResident: Resident {
 
     /// Follows something with the eyes for a while.
     func watch(_ seconds: TimeInterval, _ what: @escaping () -> CGPoint?) {
+        guard !Task.isCancelled else { return }
         watched = what
         watchedUntil = CACurrentMediaTime() + seconds
     }
 
     func lookAtUs(_ seconds: TimeInterval) {
+        guard !Task.isCancelled else { return }
         watched = nil
         watchedUntil = CACurrentMediaTime() + seconds
         person?.interest = .us
@@ -460,7 +474,9 @@ final class FigureResident: Resident {
     // MARK: Special moments
 
     override func hurry(to g: Goal) {
+        guard !Task.isCancelled else { return }
         isBusy = true
+        isThere = false
         drop()
         goal = g
         figure.fade(to: 0, duration: 0.12)
@@ -475,6 +491,7 @@ final class FigureResident: Resident {
     var isSeated: Bool { [.read, .tea, .knit, .sleep].contains(person?.act ?? .idle) || person?.act == .sit && !isBaby }
 
     override func cheer() {
+        guard !Task.isCancelled else { return }
         guard let person else { return greet() }
         person.mood = .love
         watchedUntil = CACurrentMediaTime() + 1.9
@@ -509,7 +526,7 @@ final class FigureResident: Resident {
 
     /// The cat jumps onto somebody's lap, kneads it and falls asleep.
     func curlUp(on person: FigureResident) {
-        guard let cat, person.person?.lap != nil, person.room == room else { return }
+        guard !Task.isCancelled, let cat, person.person?.lap != nil, person.room == room else { return }
         getUp()
         cat.jump(to: cat.place, height: 10, heading: -30, then: .knead)
         host = person

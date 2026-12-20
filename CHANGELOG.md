@@ -25,6 +25,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - Every piece in the nursery, the attic and the garden comes in at least three shapes, among them a bear that rocks, a moon in a nightcap, an owl to sit in, a stove of painted tiles and a tree house. The moon lamp, the rocking horse, the vegetable patch and the party table take her colours too.
 - Furniture can be moved. Hold it and slide it, turn it around, or drag it while the brush is out. Everything at home can be undone.
 - **Things move in.** The first of everything she gives to somebody stays in the house for good: on shelves, sills, tables, on the floor or hanging. The little props step aside, and she can put things anywhere or keep them in a basket.
+- Anything that isn't at home yet can be taken there straight from the board, the very top of every family too.
 - **Her own front door.** The game opens on her house from outside: closed, in the light of the real hour, with the family at the windows or their shadows on the curtains. A tap on the door, or a moment of waiting, swings the whole front open like a dollhouse, and the camera walks to the room she was in last.
 - A round button with her house on it takes her outside at any time. The brush works there too: roof, walls, door, shutters, flower boxes and lamps come in three to five shapes each and all 32 colours. Two shapes of everything are free, the others cost coins.
 - A name plate over the door, for up to 14 letters of any alphabet. At the end of a chapter somebody asks what the house is called. It can wait, and it can be changed whenever she likes.
@@ -96,13 +97,13 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - Things can be dropped right onto a card.
 - Far less wobbling. One pair hops after four quiet seconds, and nothing else moves while there's a pair to notice.
 - The music remembers what was heard, so no two sessions begin with the same recording. It steps back while somebody talks, waits while she listens to something of her own, and goes on where it was after a call.
-- Updates keep the game she already has. If a save ever can't be opened, it's put aside instead of being replaced.
+- If a save ever can't be opened, it's put aside instead of being replaced.
 
 ### Removed
 
 - The daily present. The postbox fills when something gets done, not when a day passes.
-- Dewdrops, the hourglass and everything they were for. Each dewdrop became ten coins.
-- Producer parts on the board. What was lying around became pieces.
+- Dewdrops, the hourglass and everything they were for.
+- Producer parts on the board.
 
 ## [0.0.1] - 2026-12-20
 

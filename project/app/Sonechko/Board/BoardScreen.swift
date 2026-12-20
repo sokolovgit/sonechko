@@ -308,14 +308,16 @@ struct SmallButton: View {
     @Environment(GameStore.self) private var store
     let icon: Icon, title: String
     var caption: String?
+    /// What VoiceOver says, if the caption and title don't say it.
+    var label: String?
     let action: () -> Void
     var body: some View {
         Button { store.fire(.tap); action() } label: {
             VStack(spacing: -1) {
                 if let caption { Text(caption).font(.ui(11, 600)).foregroundStyle(Color.ink) }
                 HStack(spacing: 3) {
-                    Art(icon, 18)
-                    Text(title).font(.ui(14, 800)).foregroundStyle(Color.ink)
+                    Art(icon, title.isEmpty ? 22 : 18)
+                    if !title.isEmpty { Text(title).font(.ui(14, 800)).foregroundStyle(Color.ink) }
                 }
             }
             .padding(.horizontal, 8).frame(minWidth: 52, minHeight: 46)
@@ -323,7 +325,7 @@ struct SmallButton: View {
         }
         .buttonStyle(Squish())
         .fixedSize()
-        .accessibilityLabel("\(caption ?? "") \(title) \(icon.rawValue)")
+        .accessibilityLabel(label ?? "\(caption ?? "") \(title) \(icon.rawValue)")
     }
 }
 
