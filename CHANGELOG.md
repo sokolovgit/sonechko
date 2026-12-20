@@ -28,6 +28,9 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - **Her own front door.** The game opens on her house from outside: closed, in the light of the real hour, with the family at the windows or their shadows on the curtains. A tap on the door, or a moment of waiting, swings the whole front open like a dollhouse, and the camera walks to the room she was in last.
 - A round button with her house on it takes her outside at any time. The brush works there too: roof, walls, door, shutters, flower boxes and lamps come in three to five shapes each and all 32 colours. Two shapes of everything are free, the others cost coins.
 - A name plate over the door, for up to 14 letters of any alphabet. At the end of a chapter somebody asks what the house is called. It can wait, and it can be changed whenever she likes.
+- Whoever stands at a window is really there, in their own clothes, and waves back when she taps it.
+- The lawn follows the year: tulips under the blossom, wildflowers and apples, leaves to rake, a snowman with a flowerpot for a hat.
+- The front door has a sound of its own.
 - **People and the cat move smoothly.** They turn, walk, sit down, get into bed and look at you when you touch them.
 - They do things together: dance, read to each other, play hide and seek, chase the cat, drink tea. The cat likes laps.
 - Stroke the cat with a finger.
@@ -59,6 +62,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - The postbox stands in front of the house instead of behind it. Its flag goes up when something has come, and tapping it opens the post.
 - The house stands between old trees now, with a path to the door and the sun or the moon beside the roof. Smoke comes out of the chimney once there's a stove.
 - The outlines of people and the cat no longer flicker.
+- The game opens on warm paper, or on a night sky in dark mode, instead of a white screen.
 - **Every family of things has a colour of its own,** on a calm sage green board: pink cloth, brown wood, yellow light, teal wool, red toys. All 133 things are drawn anew, with more to discover in them.
 - Producers have a mat that shows what they make, and three buttons on it for the pieces that are already in. Their eight looks go from a sewing basket to a little atelier.
 - Things that wait for their match lie in thin white paper tied with red thread. Parcels look like airmail, coins are copper and stars are white.
