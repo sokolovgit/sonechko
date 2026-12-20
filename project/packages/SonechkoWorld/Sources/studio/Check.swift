@@ -39,10 +39,10 @@ import SpriteKit
     }
     row("Feet on the floor: largest slide in a frame", "less than 1 unit", String(format: "%.3f units", max(cats.slide, people.slide)), max(cats.slide, people.slide) < 1)
 
-    // The pen
+    // The pen: as wide as in today's drawings, at three pixels a point
     for (name, puppet, unit) in [("Cat", CatLife(CatLook()) as Puppet, Scenes.catUnit), ("Adult", PersonLife(studioLook("robin")), Scenes.personUnit)] {
-        let widths = FigureNode(puppet, unit: unit).penWidths().map { Float($0) * 3 }.sorted(), m = widths[widths.count / 2]
-        row("\(name): ink at zoom 1", "4.3 px, 3.7 to 4.9", String(format: "median %.1f px, middle half %.1f to %.1f", m, widths[widths.count / 4], widths[widths.count * 3 / 4]), m > 3.65 && m < 4.95)
+        let widths = FigureNode(puppet, unit: unit).penWidths().map { Float($0) * 3 }.sorted(), m = widths[widths.count / 2], today = 1.9 * Float(unit) * 3
+        row("\(name): ink at zoom 1", String(format: "%.1f px, 15%% more or less", today), String(format: "median %.1f px, middle half %.1f to %.1f", m, widths[widths.count / 4], widths[widths.count * 3 / 4]), abs(m / today - 1) < 0.15)
     }
 
     six()

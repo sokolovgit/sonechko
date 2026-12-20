@@ -108,7 +108,9 @@ enum Scenes {
         set.at(10.4) { cat.go(to: cf(178, 356), via: [cf(196, 398)], then: .sit) }
         set.at(13.2) { cat.jump(to: cf(146, 340), height: lift(340, 298, catUnit), heading: -80, then: .sleep) }
 
-        set.at(15.2) { goal = bed; person.sit(at: pf(82, 342), height: lift(342, 308, personUnit), via: [pf(196, 380)], from: pf(84, 368), .sleep) }
+        // Only once they've left the armchair do they belong to the bed.
+        set.at(16.4) { goal = bed }
+        set.at(15.2) { person.sit(at: pf(82, 342), height: lift(342, 308, personUnit), via: [pf(196, 380)], from: pf(84, 368), .sleep) }
         let blanket = Blanket(set.piece("bed+")), stroke = set.each
         blanket.sprite.zPosition = set.depth(bed.y) + 0.4
         set.each = { dt in
