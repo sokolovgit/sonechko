@@ -107,6 +107,9 @@ public struct Cut: Sendable {
         let a = edge[low], b = high < n ? edge[high] : edge[0] + V3(2 * .pi, 0, 0), t = (p - a.x) / max(0.0001, b.x - a.x)
         return (a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t)
     }
+
+    /// How much smaller the shell is at a row, because its border lies close there. `high` is the height of the whole solid.
+    func squeeze(_ end: (row: Float, tight: Float), _ row: Float, _ high: Float) -> Float { 1 - (1 - hug) * end.tight * (1 - ramp((end.row - row) * high, 0, 14)) }
 }
 
 /// A lock or curl that sticks out of a shell.
@@ -191,6 +194,11 @@ public struct Profile: Sendable {
     ///   - depth: depth as a share of the width.
     ///   - ahead: how far each height sits in front of the axis.
     public init(_ points: [V2], rows n: Int = 12, depth: Float = 1, ahead: (Float) -> Float = { _ in 0 }) {
+        self.init(points, rows: n, depth: { _ in depth }, ahead: ahead)
+    }
+
+    /// The same with a depth that changes with the height.
+    public init(_ points: [V2], rows n: Int, depth: (Float) -> Float, ahead: (Float) -> Float) {
         let m = points.count
         // Past a closed end the curve goes on down the other side.
         func at(_ i: Int) -> V2 {
@@ -209,7 +217,7 @@ public struct Profile: Sendable {
         rows = (0..<n).map { i in
             let s = along.last! * Float(i) / Float(n - 1), k = min(fine.count - 2, max(0, along.lastIndex { $0 <= s } ?? 0))
             let p = mix(fine[k], fine[k + 1], (s - along[k]) / max(0.0001, along[k + 1] - along[k])), w = max(0, p.x)
-            return Row(y: p.y, wide: w, deep: w * depth, ahead: ahead(p.y))
+            return Row(y: p.y, wide: w, deep: w * depth(p.y), ahead: ahead(p.y))
         }
     }
 

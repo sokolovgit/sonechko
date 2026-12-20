@@ -47,14 +47,14 @@ import simd
     }
 }
 
-private struct Pair: Numbers { var a: Float = 1, b = Spot(2, 3, 4) }
+private struct Pair: Numbers { var a: Float = 1, b = Point3(2, 3, 4) }
 
 @Suite struct PoseTests {
     @Test func posesMixAsNumbers() {
         #expect(Pair.count == 4)
-        let p = mix(Pair(), Pair(a: 3, b: Spot(4, 5, 6)), 0.5)
-        #expect(p == Pair(a: 2, b: Spot(3, 4, 5)))
-        #expect(Pair.zero == Pair(a: 0, b: Spot(0, 0, 0)))
+        let p = mix(Pair(), Pair(a: 3, b: Point3(4, 5, 6)), 0.5)
+        #expect(p == Pair(a: 2, b: Point3(3, 4, 5)))
+        #expect(Pair.zero == Pair(a: 0, b: Point3(0, 0, 0)))
     }
 
     @Test func aChangeNeverJumps() {

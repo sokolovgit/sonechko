@@ -71,14 +71,16 @@ public final class FigureNode: SKNode {
         position = CGPoint(x: CGFloat(puppet.place.x) * unit, y: CGFloat(up) * unit)
     }
 
-    /// Lives by itself from now on, as long as it's in a scene that runs.
-    public func wakeUp() {
+    /// Lives by itself from now on, as long as it's in a scene that runs. `then` comes after every frame, to find its depth among the furniture.
+    public func wakeUp(_ then: @escaping (FigureNode) -> Void = { _ in }) {
         var last: CGFloat = 0
         run(.repeatForever(.customAction(withDuration: 3600) { node, time in
             // After a pause they go on where they were.
             let dt = min(0.05, max(0, Double(time - last)))
             last = time
-            (node as? FigureNode)?.live(dt)
+            guard let figure = node as? FigureNode else { return }
+            figure.live(dt)
+            then(figure)
         }), withKey: "life")
     }
 

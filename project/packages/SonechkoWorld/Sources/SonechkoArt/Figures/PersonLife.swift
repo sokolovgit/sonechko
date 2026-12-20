@@ -39,7 +39,7 @@ public final class PersonLife: Puppet {
 
     private var blink: Blink, glances: Glances, shift: Now, breath = Breath(3.8), aim = V3.zero
     private var weight = Spring<Float>(0), weightGoal: Float = 0, squash = Spring<Float>(0), bounce = Spring<Float>(0)
-    private var hands = (Spring(V3.zero), Spring(V3.zero)), settled = false, hair = Spring(V3.zero), hem = Spring(V3.zero)
+    private var hands = (Spring(V3.zero), Spring(V3.zero)), settled = false, hair = Spring(V3.zero), hem = Spring(V3.zero), chains: [Chain]
     private var face = Face(), faceGoal = Face(), swap: (eyes: Float, mouth: Float) = (1, 1), prop = Prop.none, propSize = Spring<Float>(0)
     private var sitting: Bool { posture != .stand }
 
@@ -48,6 +48,7 @@ public final class PersonLife: Puppet {
         blink = Blink(seed)
         glances = Glances(seed + 1, gaps: 1.1...3.8, range: V3(30, 7, 5))
         shift = Now(seed + 2, gaps: 2.6...6)
+        chains = Array(repeating: Chain(rate: (3.2, 1.9), damping: 0.38), count: figure.chains)
         walk = Walk(pace: figure.build.pace, nimble: 0.11, spin: 520)
     }
 
@@ -66,6 +67,7 @@ public final class PersonLife: Puppet {
         steps = Steps()
         grips = [Handover(), Handover()]
         settled = false
+        chains = chains.map { _ in Chain(rate: (3.2, 1.9), damping: 0.38) }
         prop = Self.prop(act)
         propSize = Spring(1)
         face = Face(mood ?? Self.mood(act))
@@ -110,14 +112,14 @@ public final class PersonLife: Puppet {
         switch posture {
         case .stand: PersonPose()
         case .sit: PersonPose().with {
-            $0.hips = Spot(0, -9, -1); $0.sit = 1
-            $0.footLeft = Spot(-12, 1, 10); $0.footRight = Spot(12, 1, 10)
-            $0.left = Spot(-14, 32, 19); $0.right = Spot(14, 32, 19); $0.tuckLeft = 0.3; $0.tuckRight = 0.3
+            $0.hips = Point3(0, -9, -1); $0.sit = 1
+            $0.footLeft = Point3(-12, 1, 10); $0.footRight = Point3(12, 1, 10)
+            $0.left = Point3(-14, 32, 19); $0.right = Point3(14, 32, 19); $0.tuckLeft = 0.3; $0.tuckRight = 0.3
         }
         case .lie: PersonPose().with {
             $0.lie = 1; $0.nod = -4; $0.tilt = 6
-            $0.footLeft = Spot(-8, 1, 2); $0.footRight = Spot(8, 1, 2)
-            $0.left = Spot(-13, 44, 13); $0.right = Spot(13, 41, 14); $0.tuckLeft = 1; $0.tuckRight = 1
+            $0.footLeft = Point3(-8, 1, 2); $0.footRight = Point3(8, 1, 2)
+            $0.left = Point3(-13, 44, 13); $0.right = Point3(13, 41, 14); $0.tuckLeft = 1; $0.tuckRight = 1
         }
         }
     }
@@ -138,19 +140,19 @@ public final class PersonLife: Puppet {
         switch (before, after) {
         case (.stand, .sit) where hop == nil:
             // Looks back, sticks the hips out, and lets go at the end.
-            way.append((stand.with { $0.hips = Spot(0, -4, -6); $0.bend = 20; $0.nod = 2; $0.left = Spot(-25, 37, 10); $0.right = Spot(25, 37, 10) }, 0.2, 0.09))
+            way.append((stand.with { $0.hips = Point3(0, -4, -6); $0.bend = 20; $0.nod = 2; $0.left = Point3(-25, 37, 10); $0.right = Point3(25, 37, 10) }, 0.2, 0.09))
             way.append((sit.with { $0.bend = 10; $0.hips.y -= 1.5 }, 0.2, 0.08))
         case (.sit, .stand):
-            way.append((sit.with { $0.bend = 22; $0.nod = 0; $0.left = Spot(-19, 32, 14); $0.right = Spot(19, 32, 14) }, 0.22, 0.09))
-            if let floor { hop = Hop(long: 0.3, from: walk.at, to: floor.at, low: height, high: floor.height, arc: 5); hopIn = 0.2 } else { way.append((stand.with { $0.bend = 8; $0.hips = Spot(0, 1.5, 1) }, 0.16, 0.08)) }
+            way.append((sit.with { $0.bend = 22; $0.nod = 0; $0.left = Point3(-19, 32, 14); $0.right = Point3(19, 32, 14) }, 0.22, 0.09))
+            if let floor { hop = Hop(long: 0.3, from: walk.at, to: floor.at, low: height, high: floor.height, arc: 5); hopIn = 0.2 } else { way.append((stand.with { $0.bend = 8; $0.hips = Point3(0, 1.5, 1) }, 0.16, 0.08)) }
         case (.sit, .lie):
-            way.append((sit.with { $0.lean = -14; $0.tilt = -10; $0.left = Spot(-30, 32, 6) }, 0.22, 0.1))
+            way.append((sit.with { $0.lean = -14; $0.tilt = -10; $0.left = Point3(-30, 32, 6) }, 0.22, 0.1))
         case (.lie, .sit), (.lie, .stand):
             way.append((sit.with { $0.lean = -8; $0.bend = 10 }, 0.5, 0.15))
             if after == .stand { posture = .sit; plan = []; show(way[0].0, 0.15); pending = act; pendingIn = 0.55; return }
         case (.stand, .lie):
             way.append((sit, 0.4, 0.1))
-            way.append((sit.with { $0.lean = -14; $0.tilt = -10; $0.left = Spot(-30, 32, 6) }, 0.22, 0.1))
+            way.append((sit.with { $0.lean = -14; $0.tilt = -10; $0.left = Point3(-30, 32, 6) }, 0.22, 0.1))
         default: break
         }
         plan = way
@@ -200,7 +202,7 @@ public final class PersonLife: Puppet {
         let root = stage(p), bones = figure.skeleton(p, root)
 
         // Feet
-        let turn = Frame().turned(walk.heading), size: [Spot] = [p.footLeft, p.footRight]
+        let turn = Frame().turned(walk.heading), size: [Point3] = [p.footLeft, p.footRight]
         let at = size.map { s -> V2 in let v = turn.axes * V3(s.x, 0, s.z); return walk.at + V2(v.x, v.z) }
         let gait = Gait(stride: figure.build.stride, stance: 0.58, lift: 5.5, beats: [0, 0.5], shuffle: 0.17)
         steps.move(at, way: walk.way, left: walk.left, gait: gait, held: [held, held], dt)
@@ -224,6 +226,12 @@ public final class PersonLife: Puppet {
         func most(_ v: V3, _ l: Float) -> V3 { let n = simd_length(v); return n > l ? v * (l / n) : v }
         let hairLag = most((hair.value - here - bones.head.at) * 0.8, 5), hemLag = most((hem.value - here - bones.hips(0, 15, 0)) * 0.7, 6)
 
+        var ends = figure.hang(bones, lie: p.lie)
+        for i in ends.indices {
+            ends[i] = chains[i].follow(ends[i].map { $0 + here }, dt).map { $0 - here }
+            ends[i] = figure.lay(ends[i], i, on: bones)
+        }
+
         joints = [bones.hips(0, 26, 0), bones.chest(0, 55, 0), bones.head.at, left, right, feet[0], feet[1]]
         let stood = standing
         standing = steps.feet.enumerated().map { i, f in f.swing == nil && !held ? walk.at + V2(feet[i].x, feet[i].z) : nil }
@@ -240,7 +248,7 @@ public final class PersonLife: Puppet {
             for i in things.indices { things[i].rings = things[i].rings.map { Ring(hold + ($0.at - hold) * s, side: $0.side * s, front: $0.front * s) } }
         }
 
-        var out = figure.solids(p, bones, hands: [left, right], feet: feet, toes: toes.map(\.value), hem: V2(hemLag.x, hemLag.z), hairLag: hairLag, face: face, held: things, view: Frame.rotation(0, nod: 12))
+        var out = figure.solids(p, bones, hands: [left, right], feet: feet, toes: toes.map(\.value), hem: V2(hemLag.x, hemLag.z), hairLag: hairLag, ends: ends, face: face, held: things, view: Frame.rotation(0, nod: 12))
         if abs(p.squash) > 0.002 {
             let s = simd_float3x3(diagonal: V3(1 - p.squash * 0.5, 1 + p.squash, 1 - p.squash * 0.5))
             for i in out.indices { out[i].rings = out[i].rings.map { Ring(s * $0.at, side: s * $0.side, front: s * $0.front) } }
@@ -271,8 +279,8 @@ public final class PersonLife: Puppet {
         actTime = 0
         hop = Hop(long: 0.34, from: walk.at, to: seat.at, low: height, high: seat.height, arc: 7)
         hopIn = 0.17
-        plan = [(PersonPose().with { $0.hips = Spot(0, -5.5, -4); $0.bend = 17; $0.nod = -2; $0.left = Spot(-28, 36, -4); $0.right = Spot(28, 36, -4) }, 0.17, 0.08),
-                (Self.pose(.sit).with { $0.bend = 6; $0.hips.y += 4; $0.left = Spot(-30, 46, 4); $0.right = Spot(30, 46, 4); $0.footLeft.z += 5; $0.footRight.z += 5 }, 0.34, 0.08)]
+        plan = [(PersonPose().with { $0.hips = Point3(0, -5.5, -4); $0.bend = 17; $0.nod = -2; $0.left = Point3(-28, 36, -4); $0.right = Point3(28, 36, -4) }, 0.17, 0.08),
+                (Self.pose(.sit).with { $0.bend = 6; $0.hips.y += 4; $0.left = Point3(-30, 46, 4); $0.right = Point3(30, 46, 4); $0.footLeft.z += 5; $0.footRight.z += 5 }, 0.34, 0.08)]
         if goal.act == .sleep { after = .sleep; act = .sit }
         planTime = 0
         show(plan[0].pose, 0.08)
@@ -311,8 +319,8 @@ public final class PersonLife: Puppet {
         p.nod += (1.2 * sin(2 * c) - 2) * k
         if act != .carry {
             let s = cos(c) * k
-            p.left = mix(p.left, Spot(-24.5, 37.5 + abs(s) * 1.5, 4 - 12 * s), k)
-            p.right = mix(p.right, Spot(24.5, 37.5 + abs(s) * 1.5, 4 + 12 * s), k)
+            p.left = mix(p.left, Point3(-24.5, 37.5 + abs(s) * 1.5, 4 - 12 * s), k)
+            p.right = mix(p.right, Point3(24.5, 37.5 + abs(s) * 1.5, 4 + 12 * s), k)
         }
         // Into the turn, the head first.
         let t = min(1, max(-1, walk.turning / 300)) * k
@@ -358,7 +366,7 @@ public final class PersonLife: Puppet {
         aim = glide(aim, to: wish, halfLife: 0.1, dt)
         p.turn += aim.x * 0.78; p.twist += aim.x * 0.22
         p.nod += aim.y; p.tilt += aim.z
-        p.look += Spot(min(1.9, max(-1.9, off.x * 0.06)), min(1.2, max(-1.2, -off.y * 0.07)), 0)
+        p.look += Point3(min(1.9, max(-1.9, off.x * 0.06)), min(1.2, max(-1.2, -off.y * 0.07)), 0)
 
         // The body swings a little past where it wants to be.
         bounce.swing(p.hips.y, rate: 3.2, damping: 0.5, dt)
@@ -394,61 +402,61 @@ public final class PersonLife: Puppet {
         case .sleep: break
         case .wave:
             let up = ramp(t, 0, 0.22), swing = wave(0.62) * ramp(t, 0.15, 0.4) * (0.65 + 0.35 * wave(3.1))
-            p.right = mix(p.right, Spot(42 + 6 * swing, 80 - abs(swing) * 2.5, 17), up)
+            p.right = mix(p.right, Point3(42 + 6 * swing, 80 - abs(swing) * 2.5, 17), up)
             p.tuckRight = 0.2
             p.lean -= 2.5 * up; p.tilt += 4 + 1.5 * swing; p.hips.x -= 1 * up
-            p.left = Spot(-25, 37, 7)
+            p.left = Point3(-25, 37, 7)
         case .cheer:
             let long: Float = 0.74, u = (t / long).truncatingRemainder(dividingBy: 1), air = u > 0.3 ? 4 * (u - 0.3) / 0.7 * (1 - (u - 0.3) / 0.7) : 0, dip = u < 0.3 ? sin(u / 0.3 * .pi) : 0
             p.hips.y += air * 11 - dip * 4.5
             p.footLeft.y += air * 10; p.footRight.y += air * 10
             p.squash += air * 0.05 - dip * 0.06
-            p.left = Spot(-39 - 2 * air, 82 + 13 * air - 6 * dip, 16); p.right = Spot(39 + 2 * air, 82 + 13 * air - 6 * dip, 16)
+            p.left = Point3(-39 - 2 * air, 82 + 13 * air - 6 * dip, 16); p.right = Point3(39 + 2 * air, 82 + 13 * air - 6 * dip, 16)
             p.tilt += 5 * wave(long * 2); p.bend += dip * 6 - 3
         case .sit:
             p.footLeft.z += 2.2 * wave(1.9) * ramp(t, 0.5, 1.5); p.footRight.z += 2.2 * wave(1.9, 0.45) * ramp(t, 0.5, 1.5)
             p.footLeft.y += 0.8 * wave(1.9, 0.2); p.footRight.y += 0.8 * wave(1.9, 0.65)
         case .read:
             let long: Float = 6, u = t.truncatingRemainder(dividingBy: long), line = (u / 1.5).truncatingRemainder(dividingBy: 1), flip = window(u, 5.2, 5.9, rise: 0.25, fall: 0.3)
-            p.left = Spot(-16, 42, 20); p.right = Spot(16 - 12 * flip, 42 + 8 * flip, 20 + 4 * flip); p.tuckLeft = 0.4; p.tuckRight = 0.4
+            p.left = Point3(-16, 42, 20); p.right = Point3(16 - 12 * flip, 42 + 8 * flip, 20 + 4 * flip); p.tuckLeft = 0.4; p.tuckRight = 0.4
             p.nod += 13; p.bend += 4
-            p.look += Spot((line < 0.85 ? line / 0.85 : (1 - line) / 0.15) * 2.4 - 1.2, -1, 0)
+            p.look += Point3((line < 0.85 ? line / 0.85 : (1 - line) / 0.15) * 2.4 - 1.2, -1, 0)
             p.turn += 4 * (line - 0.5)
         case .tea:
             let long: Float = 4.8, u = t.truncatingRemainder(dividingBy: long)
             sip = window(u, 0.5, 2.5, rise: 0.55, fall: 0.5)
             drink = window(u, 1.05, 2.1, rise: 0.25, fall: 0.25)
-            p.right = mix(Spot(15, 41, 20), Spot(9, 68, 28), sip)
-            p.left = mix(Spot(-13, 34, 19), Spot(-9, 66, 28), sip * 0.96)
+            p.right = mix(Point3(15, 41, 20), Point3(9, 68, 28), sip)
+            p.left = mix(Point3(-13, 34, 19), Point3(-9, 66, 28), sip * 0.96)
             p.nod += 5 * sip - 7 * drink; p.bend += 3 * sip - 3 * drink; p.shrug += 1.2 * sip
             p.tilt += 2.5 * window(u, 2.7, 4.2)
         case .knit:
-            p.left = Spot(-11.5 + 2 * wave(0.5), 43 + 1.6 * wave(1), 16); p.right = Spot(11.5 - 2 * wave(0.5), 43 - 1.6 * wave(1), 16)
+            p.left = Point3(-11.5 + 2 * wave(0.5), 43 + 1.6 * wave(1), 16); p.right = Point3(11.5 - 2 * wave(0.5), 43 - 1.6 * wave(1), 16)
             p.tuckLeft = 0.5; p.tuckRight = 0.5; p.nod += 12; p.tilt += 3 + wave(4); p.bend += 4; p.twist += 1.5 * wave(1)
         case .stir:
             let a = t * 2 * .pi / 1.5, r = ramp(t, 0.1, 0.6)
-            p.right = Spot(13 + 9 * sin(a) * r, 47 + 1.5 * cos(a), 17 + 5 * cos(a) * r); p.tuckRight = 0.4
-            p.left = Spot(-25, 40, 4); p.lean += 1.8 * sin(a - 0.3); p.twist += 5 * sin(a - 0.2); p.nod += 8; p.tilt += 2.5 * sin(a - 0.8)
+            p.right = Point3(13 + 9 * sin(a) * r, 47 + 1.5 * cos(a), 17 + 5 * cos(a) * r); p.tuckRight = 0.4
+            p.left = Point3(-25, 40, 4); p.lean += 1.8 * sin(a - 0.3); p.twist += 5 * sin(a - 0.2); p.nod += 8; p.tilt += 2.5 * sin(a - 0.8)
         case .sweep:
             // A push to the side, a lift, and back for the next one.
             let long: Float = 1.5, u = (t / long).truncatingRemainder(dividingBy: 1), push = u < 0.55 ? eased(u / 0.55) : 1 - eased((u - 0.55) / 0.45), lift = u < 0.55 ? 0 : sin((u - 0.55) / 0.45 * .pi), x = push * 2 - 1
-            p.left = Spot(-4 + 7 * x, 57 + 2 * lift, 14); p.right = Spot(11 + 10 * x, 40 + 4 * lift, 16); p.tuckLeft = 0.5; p.tuckRight = 0.3
+            p.left = Point3(-4 + 7 * x, 57 + 2 * lift, 14); p.right = Point3(11 + 10 * x, 40 + 4 * lift, 16); p.tuckLeft = 0.5; p.tuckRight = 0.3
             p.lean += 4.5 * x; p.twist += 13 * x; p.hipTurn += 5 * x; p.hips.x += 2 * x; p.bend += 8 - 3 * lift; p.nod += 9; p.turn -= 8 * x
         case .hammer:
             let long: Float = 0.86, u = (t / long).truncatingRemainder(dividingBy: 1), raise = window(u, 0.02, 0.64, rise: 0.4, fall: 0.13)
             let jolt = u > 0.6 ? exp(-(u - 0.6) * 22) * cos((u - 0.6) * 50) : 0
-            p.right = mix(Spot(29, 42, 17), Spot(31, 80, 0), raise) + Spot(0, 3 * jolt, 0); p.tuckRight = 0.1
-            p.left = Spot(-19, 42, 13); p.lean += 4 - 9 * raise; p.twist += -8 * raise + 5; p.bend += 8 - 8 * raise + 3 * jolt; p.nod += 5 - 7 * raise; p.squash -= 0.02 * max(0, jolt)
+            p.right = mix(Point3(29, 42, 17), Point3(31, 80, 0), raise) + Point3(0, 3 * jolt, 0); p.tuckRight = 0.1
+            p.left = Point3(-19, 42, 13); p.lean += 4 - 9 * raise; p.twist += -8 * raise + 5; p.bend += 8 - 8 * raise + 3 * jolt; p.nod += 5 - 7 * raise; p.squash -= 0.02 * max(0, jolt)
         case .water:
-            p.left = Spot(-20, 41, 8); p.right = Spot(28, 47 + 1.5 * wave(2.2), 12); p.tuckRight = 0.1
+            p.left = Point3(-20, 41, 8); p.right = Point3(28, 47 + 1.5 * wave(2.2), 12); p.tuckRight = 0.1
             p.lean += 3.5 + 1.2 * wave(2.2, 0.1); p.tilt += 4; p.twist += 8 + 5 * wave(4.4); p.turn += 10
         case .dance:
             let beat: Float = 0.96, w = wave(beat), two = abs(sin(t * 2 * .pi / beat))
             p.hips.x += 4.5 * w; p.hips.y += 2.2 * two - 2; p.hipTurn += 12 * w; p.lean += 6 * wave(beat, 0.06); p.twist -= 10 * w; p.tilt += 7 * wave(beat, 0.12)
-            p.left = Spot(-37, 59 - 20 * wave(beat, 0.04), 8); p.right = Spot(37, 59 + 20 * wave(beat, 0.04), 8)
+            p.left = Point3(-37, 59 - 20 * wave(beat, 0.04), 8); p.right = Point3(37, 59 + 20 * wave(beat, 0.04), 8)
             p.footLeft.y += 7 * max(0, w); p.footRight.y += 7 * max(0, -w)
         case .carry:
-            p.left = Spot(-18, 42, 16); p.right = Spot(18, 42, 16); p.tuckLeft = 0.35; p.tuckRight = 0.35; p.bend -= 5; p.nod -= 1
+            p.left = Point3(-18, 42, 16); p.right = Point3(18, 42, 16); p.tuckLeft = 0.35; p.tuckRight = 0.35; p.bend -= 5; p.nod -= 1
         }
     }
 }

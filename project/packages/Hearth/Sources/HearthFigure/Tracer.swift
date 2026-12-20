@@ -264,10 +264,7 @@ public struct Tracer: Sendable {
         guard cut.hug < 1 else { return whole }
         let middle = ((r[0].at + r[r.count - 1].at) / 2).xy, high = simd_distance(r[0].at, r[r.count - 1].at)
         var out = whole
-        for i in out.points.indices {
-            let end = cut.end(out.points[i].phi), near = 1 - ramp((end.row - out.points[i].row) * high, 0, 14)
-            out.points[i].at = middle + (out.points[i].at - middle) * (1 - (1 - cut.hug) * end.tight * near)
-        }
+        for i in out.points.indices { out.points[i].at = middle + (out.points[i].at - middle) * cut.squeeze(cut.end(out.points[i].phi), out.points[i].row, high) }
         return out
     }
 
@@ -402,14 +399,32 @@ public struct Tracer: Sendable {
         let wide = s.form == .egg ? 10 : simd_length(rings[rings.count / 2].side) < 8 ? 4 : 8
         let turn = 2 * Float.pi
         func u(_ phi: Float) -> Float { (0.5 + tile.spare + phi / turn) / (1 + 2 * tile.spare) }
+        let middle = (rings[0].at + rings[rings.count - 1].at) / 2, high = simd_distance(rings[0].at, rings[rings.count - 1].at)
         func spot(_ j: Int, _ phi: Float) -> (V2, Float) {
-            guard let end = s.cut?.end(phi).row, end < rows[j] else { return (all[j].point(phi).xy, rows[j]) }
-            return (Surface(all, end * Float(n - 1)).point(phi).at.xy, end)
+            guard let cut = s.cut else { return (all[j].point(phi).xy, rows[j]) }
+            let end = cut.end(phi), row = min(end.row, rows[j]), at = row < rows[j] ? Surface(all, row * Float(n - 1)).point(phi).at : all[j].point(phi)
+            return ((middle + (at - middle) * cut.squeeze(end, row, high)).xy, row)
+        }
+        /// One slice of a shell, cut wherever its border has a corner.
+        func shelled(_ cut: Cut, _ j: Int, _ one: (phi: Float, half: Float), _ two: (phi: Float, half: Float)) {
+            let low = min(one.phi - one.half, two.phi - two.half), high = max(one.phi + one.half, two.phi + two.half)
+            var angles = [low, high]
+            for p in cut.edge { for k in -1...1 { let a = p.x + turn * Float(k); if a > low, a < high { angles.append(a) } } }
+            angles.sort()
+            let covers = angles.map { cut.end($0).row > rows[j] + 0.0001 }
+            strips.begin()
+            for (i, a) in angles.enumerated() {
+                guard covers[i] || covers[max(0, i - 1)] || covers[min(angles.count - 1, i + 1)] else { strips.begin(); continue }
+                let p = spot(j, min(one.phi + one.half, max(one.phi - one.half, a))), q = spot(j + 1, min(two.phi + two.half, max(two.phi - two.half, a)))
+                let x = a - turn * (a / turn).rounded()
+                strips.row(p.0, tile.at(u(x), p.1), q.0, tile.at(u(x), q.1))
+            }
         }
         // Slice by slice, the nearest one last, so that it covers itself rightly when it bends or points at us.
         let slices = (0..<(n - 1)).filter { spans[$0].half > 0.001 || spans[$0 + 1].half > 0.001 }.sorted { all[$0].at.z + all[$0 + 1].at.z < all[$1].at.z + all[$1 + 1].at.z }
         for j in slices {
             let one = spans[j], two = (phi: spans[j + 1].phi + turn * ((spans[j].phi - spans[j + 1].phi) / turn).rounded(), half: spans[j + 1].half)
+            if let cut = s.cut { shelled(cut, j, one, two); continue }
             func shift(_ x: Float) -> Float { turn * (((one.phi + two.phi) / 2 + (one.half + two.half) / 2 * x) / turn).rounded() }
             var last = shift(-1)
             strips.begin()

@@ -5,7 +5,7 @@ import Foundation
 public protocol Numbers: Springy, Equatable { init() }
 
 /// A point made of plain `Float`s. `SIMD3` has a hidden fourth number, which would spoil a row of numbers.
-public struct Spot: Numbers {
+public struct Point3: Numbers {
     public var x: Float = 0, y: Float = 0, z: Float = 0
     public init() {}
     public init(_ x: Float, _ y: Float, _ z: Float) { (self.x, self.y, self.z) = (x, y, z) }

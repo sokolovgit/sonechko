@@ -301,7 +301,7 @@ public final class CatLife: Puppet {
         p.tilt += aim.z
         p.head.x += sin(aim.x.radians) * 3.5
         p.head.z += (cos(aim.x.radians) - 1) * 2.5
-        if p.lids > 0.4 { p.look += Spot(min(1.4, max(-1.4, off.x * 0.05)), min(1, max(-1, -off.y * 0.06)), 0) }
+        if p.lids > 0.4 { p.look += Point3(min(1.4, max(-1.4, off.x * 0.05)), min(1, max(-1, -off.y * 0.06)), 0) }
 
         // Leans into the finger and purrs.
         if petted > 0.01 {
@@ -336,7 +336,7 @@ public final class CatLife: Puppet {
     }
 
     /// The tail has a mood of its own.
-    private func wag(_ p: CatPose, _ dt: Float) -> [Spot] {
+    private func wag(_ p: CatPose, _ dt: Float) -> [Point3] {
         var line = p.tail
         let sitting = ramp(p.chest.y - p.rump.y, 12, 26), up = ramp(p.tail3.y, 40, 62) * (1 - sitting)
         // Beside a cat that faces us, behind one that looks to the side, so it can always be seen.
@@ -344,14 +344,14 @@ public final class CatLife: Puppet {
         tailTurn = glide(tailTurn, to: aside * 85, halfLife: 0.18, dt)
         if sitting > 0 {
             let f = Frame(V3(0, 0, -9)).turned(tailTurn * sitting)
-            for i in line.indices { line[i] = Spot(f(line[i].v - V3(0, 0, -9))) }
+            for i in line.indices { line[i] = Point3(f(line[i].v - V3(0, 0, -9))) }
         }
         if mood.comes(dt) { tailMood = mood.roll(0.4...1.8) }
         let asleep: Float = act == .sleep ? 0.12 : 1, beat = time * 2 * .pi / 2.5 + 1.6
         let side = V3(1, 0.1, 0) * (1 - sitting) + simd_normalize(V3(0.8, 0.35, 0.3)) * sitting
         for i in 1..<4 {
             let k = Float(i) / 3, wave = sin(beat - k * 1.5) + 0.35 * sin(beat * 2.3 - k * 2)
-            line[i] = line[i] + Spot(side * (wave * k * k * (4.2 + 2.5 * up) * tailMood * asleep))
+            line[i] = line[i] + Point3(side * (wave * k * k * (4.2 + 2.5 * up) * tailMood * asleep))
         }
         return line
     }
@@ -386,8 +386,8 @@ public final class CatLife: Puppet {
                 let tuck = window(u, 0.12, 0.72, rise: 0.25, fall: 0.3), reach = ramp(u, 0.55, 1)
                 $0.paws = $0.paws.enumerated().map { i, s in
                     let front = i < 2
-                    var q = mix(s, Spot(s.x, front ? 15 : 14, front ? 26 : -14), tuck)
-                    if front { q.y -= 10 * reach; q.z -= 8 * reach } else { q = mix(q, Spot(s.x * 1.4, 9, -10), reach) }
+                    var q = mix(s, Point3(s.x, front ? 15 : 14, front ? 26 : -14), tuck)
+                    if front { q.y -= 10 * reach; q.z -= 8 * reach } else { q = mix(q, Point3(s.x * 1.4, 9, -10), reach) }
                     return q
                 }
             }
@@ -433,7 +433,7 @@ public final class CatLife: Puppet {
             p.turn += s * (lick * 8 + rub * (2 + 10 * sin(round)))
             p.tilt += s * (lick * 4 + rub * (13 - 6 * cos(round)))
             p.chest.x += s * 1.2 * up
-            let mouth = Spot(s * 5, 45 + 1.6 * tongue, 30), ear = Spot(s * (17 - 5 * cos(round)), 58 - 11 * cos(round), 25 - 5 * sin(round))
+            let mouth = Point3(s * 5, 45 + 1.6 * tongue, 30), ear = Point3(s * (17 - 5 * cos(round)), 58 - 11 * cos(round), 25 - 5 * sin(round))
             let paw = mouth * (lick + (1 - lick) * (1 - rub)) + ear * rub * (1 - lick)
             let rest = p.paws[left ? 0 : 1]
             p.paws[left ? 0 : 1] = mix(rest, paw * (1 / max(0.001, lick + (1 - lick))), up)
@@ -462,7 +462,7 @@ public final class CatLife: Puppet {
                 let left = (k == 2) != (flip > 0), i = left ? 0 : 1, s: Float = left ? 1 : -1, v = u - start
                 guard v > -0.02, v < 0.62 else { continue }
                 let raise = window(v, 0, 0.62, rise: 0.18, fall: 0.3), hit = window(v, 0.17, 0.42, rise: 0.09, fall: 0.17)
-                p.paws[i] = mix(p.paws[i], Spot(s * 19, 47, 15) + Spot(s * 17, -9, 12) * hit, raise)
+                p.paws[i] = mix(p.paws[i], Point3(s * 19, 47, 15) + Point3(s * 17, -9, 12) * hit, raise)
                 p.chest.x -= s * 1.6 * raise; p.rump.x += s * 1 * raise; p.head.x += s * 2 * hit; p.turn += s * 12 * raise; p.tilt += s * 5 * hit
                 p.chest.z += 3 * hit; p.head.z += 2 * hit; p.nod += 5 * hit
                 held[i] = raise > 0.02

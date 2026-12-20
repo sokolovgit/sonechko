@@ -141,6 +141,28 @@ func studioLook(_ name: String) -> PersonLook {
         c.fill(CGRect(x: 0, y: 0, width: c.width, height: c.height))
         for (i, image) in all.enumerated() { if let image { c.draw(image, in: CGRect(x: i / 4 * 330, y: (3 - i % 4) * 330, width: 330, height: 330)) } }
         writePNG(c.makeImage(), to: words[1])
+    case "hair":
+        // studio figure hair OUT.png   every hairstyle from six sides
+        let turns: [Float] = [0, 45, 90, 135, 180, 270]
+        writeGrid(PersonLook.hairNames.count * turns.count, columns: turns.count * 2, cell: CGSize(width: 116, height: 150), scale: 1.45, to: words[1]) { k in
+            let i = k / turns.count, node = FigureNode(PersonLife(PersonLook(skin: i % 6, hair: i, hairColor: [0, 2, 3, 1, 1, 4, 2, 3, 0, 5][i], outfit: i % 6, color: i % 8)), sharpness: 4)
+            (node.puppet as? PersonLife)?.settle(at: .zero, heading: turns[k % turns.count])
+            for _ in 0..<30 { node.live(1 / 60) }
+            node.position = CGPoint(x: 56, y: 6)
+            return node
+        }
+    case "wardrobe":
+        // studio figure wardrobe OUT.png   clothes that no look has yet, from five sides and on the way
+        let sets: [[Garment]] = [[.raincoat], [.blouse, .pleatedSkirt], [.jumper, .scarf, .beanie]], looks = ["robin", "kim", "sam"], turns: [Float] = [0, 45, 90, 180, 300]
+        writeGrid(sets.count * (turns.count + 3), columns: turns.count + 3, cell: CGSize(width: 130, height: 150), scale: 1.9, to: words[1]) { k in
+            let i = k / (turns.count + 3), n = k % (turns.count + 3), life = PersonLife(studioLook(looks[i]), wearing: Garment.basics + sets[i]), node = FigureNode(life, sharpness: 4)
+            life.settle(at: .zero, heading: n < turns.count ? turns[n] : 90, n == turns.count ? .sit : .idle)
+            if n == turns.count { life.settle(at: .zero, .sit) }
+            if n > turns.count { life.go(to: V2(900, 200)) }
+            for _ in 0..<(40 + n * 7) { node.live(1 / 60) }
+            node.position = CGPoint(x: 65, y: 10)
+            return node
+        }
     case "check": checkFigures(loud: words.contains("loud"))
     case "six": six(words.dropFirst().first.flatMap { Int($0) } ?? 900)
     case "film": shoot(words.count > 2 ? words[2] : "first", to: words[1])
