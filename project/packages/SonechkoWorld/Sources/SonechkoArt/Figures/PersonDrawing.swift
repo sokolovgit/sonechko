@@ -18,7 +18,7 @@ struct PersonMoment {
 /// The body is 0 in the painter's order and the head 50. Everything else finds its place between them.
 struct PersonDrawing {
     private enum Part {
-        static let body = 0, trim = 10, leg = 20, shoe = 24, sleeve = 30, fist = 40, head = 50, ear = 51, hairBack = 55, hair = 56, knot = 60, strand = 80, hat = 100
+        static let body = 0, trim = 10, leg = 20, shoe = 24, sleeve = 30, fist = 40, head = 50, ear = 51, earring = 53, hairBack = 55, hair = 56, knot = 60, strand = 80, hat = 100
     }
     private static let top: Float = 50
     private static let fist = Profile([V2(0, 5.2), V2(4.4, 3), V2(5.3, -0.4), V2(4, -3.8), V2(0, -5.1)], rows: 7, depth: 0.95)
@@ -106,7 +106,9 @@ struct PersonDrawing {
             let hip = bones.hips(V3(s * 9, 26, 0)), ankle = moment.feet[i] + root.axes * V3(0, 6, -1)
             let knee = reach(from: hip, to: ankle, 10.5, 10.5, hint: root.axes * V3(s * 0.25, 0, 1), stretch: 1.5)
             let order = -20 + (view * ((hip + ankle) / 2 - root(0, 10, 0))).z * 0.5, sizes = [wide.x, (wide.x + wide.y) / 2, wide.y].map { V2($0, $0) }
-            add(Solid(Part.leg + i, .tube, .along([hip, knee.middle, knee.end], sizes, cuts: 3, side: root.axes.columns.0), order: order, fill: legs?.leg ?? paper.skin), shade: 3.4, pen: 1.75)
+            var leg = Solid(Part.leg + i, .tube, .along([hip, knee.middle, knee.end], sizes, cuts: 3, side: root.axes.columns.0), order: order, fill: legs?.leg ?? paper.skin)
+            leg.wrap = legs?.legWrap
+            add(leg, shade: 3.4, pen: 1.75)
             guard let shoes else { continue }
             let sole = Frame(moment.feet[i] + root.axes * V3(s, 3.2, 2.4), axes: root.axes).turned(s * 14, nod: moment.toes[i])
             add(Solid(Part.shoe + i, .egg, Self.shoe.rings(sole), order: order + 1, fill: shoes.shoe), shade: 1.4, pen: 1.75)
@@ -157,7 +159,20 @@ struct PersonDrawing {
             if mask.eyes == .oops, side < 0 { eye.wide *= -1 }
             let brow: Float = (mask.eyes == .wide ? 5 : mask.eyes == .aside && side > 0 ? 4.5 : 2) - (shut ? 0.6 : 0)
             s.patches += [feature(paper.cheek, side * 18, -13, 6, 3.5), eye, feature(paper.brow, side * 11.5, brow, 5, 2)]
+            if let freckles = paper.freckles { s.patches.append(feature(freckles, side * 15.5, -11, 7, 4)) }
+            if let lashes = paper.lashes {
+                var l = feature(lashes, side * 16.4 + look.x, -2.8 + look.y - (shut ? 2.6 : 0), 3.5, 3.5)
+                if side < 0 { l.wide *= -1 }
+                s.patches.append(l)
+            }
         }
+        if let beard = paper.beard {
+            var b = feature(beard, 0, -15, 24, 15)
+            b.wide = Float(100).radians
+            s.patches.append(b)
+        }
+        if let spot = paper.spot { s.patches.append(feature(spot, 9.4, -18.4, 2, 2)) }
+        if let moustache = paper.moustache { s.patches.append(feature(moustache, 0, -12, 12, 4.5)) }
         s.patches.append(feature(paper.mouths + mask.mouth.rawValue, 0, mask.mouth == .calm ? -15.3 : -15.8, 7, 4.5 * mask.lips))
         if figure.look.glasses { s.strokes = glasses(slide) }
         add(s, shade: 3.7)
@@ -167,6 +182,9 @@ struct PersonDrawing {
             var ear = Solid(side < 0 ? Part.ear : Part.ear + 1, .egg, Self.lobe.rings(head.moved(V3(side * 29, -6, -2.5) * big), scale: big), order: Self.top + (near > 0 ? 2 : -2), fill: paper.skin)
             ear.melts = [(Part.head, ramp(near, 0.02, 0.2) * 0.6)]
             add(ear, shade: 0.1, pen: 1.6)
+            guard let gold = paper.earring else { continue }
+            let drop = Frame(head(V3(side * 30.5, -12.4, -1.5) * big), axes: head.axes)
+            add(Solid(side < 0 ? Part.earring : Part.earring + 1, .egg, Self.ball.rings(drop, scale: 2.3 * big), order: ear.order + 0.5, fill: gold), shade: 0.5, pen: 1.2)
         }
     }
 

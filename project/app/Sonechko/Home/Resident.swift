@@ -173,6 +173,14 @@ final class FigureResident: Resident {
             cover.zPosition = goal.depth + 0.1
             blanket = Blanket(cover)
         }
+        // Nobody waves for a quarter of a minute.
+        if !isCat, [.wave, .cheer].contains(goal.act) {
+            let key = goal.key
+            figure.run(.sequence([.wait(forDuration: 2.6), .run { [weak self] in
+                guard let self, self.goal?.key == key, person?.act == goal.act else { return }
+                person?.begin(.idle)
+            }]), withKey: "enough")
+        }
         if goal.act == .sleep && !isCat || goal.catAct == .sleep && isCat { zees = zees ?? home.snooze(on: home.world, at: isCat ? CGPoint(x: head.x + 10, y: head.y - 16) : CGPoint(x: head.x - 30, y: head.y - 34)) }
     }
 
@@ -182,7 +190,13 @@ final class FigureResident: Resident {
         figure.removeAction(forKey: "plan")
     }
 
-    override func go(to next: Goal, then done: (() -> Void)? = nil) { go(to: next, carrying: false, running: false, then: done) }
+    override func go(to next: Goal, then done: (() -> Void)? = nil) {
+        // Carrying something is a way of walking, not something to do on the spot.
+        var next = next
+        let carrying = next.act == .carry
+        if carrying { next.act = .idle }
+        go(to: next, carrying: carrying, running: false, then: done)
+    }
 
     /// Goes there and comes back to the script when they've arrived. False if something else came up.
     @discardableResult
