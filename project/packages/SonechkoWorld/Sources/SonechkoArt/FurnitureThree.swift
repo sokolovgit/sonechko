@@ -32,11 +32,11 @@ extension Pen {
 
         case ("mobile", 1): // felt birds flying round a hoop
             line([(52, 0), (52, 16)], 0.9); for x in [13, 39, 65, 91] as [CGFloat] { line([(52, 15), (x, x > 30 && x < 70 ? 50 : 42)], 0.6) }
-            tube(ring(52, 43, 42, 8), 5, wd); wood(oval(52, 15, 5, 4.5), wd, grain: 0)
+            hoop(52, 43, 42, 8, 5, wd); wood(oval(52, 15, 5, 4.5), wd, grain: 0)
             line([(52, 51), (52 - sway, 66)], 0.6); moonShape(52 - sway, 77, 11); line([(52 - sway, 88), (52 + sway, 100)], 0.6); cloudlet(52 + sway, 108, 15)
             line([(15, 47), (17 + sway, 72)], 0.6); feltBird(17 + sway, 82, 1, fab, d.trim)
             line([(88, 47), (86 + sway, 86)], 0.6); feltBird(86 + sway, 96, -1, fab.insideOut, fab.base)
-            line([(40, 51), (32 - sway, 119)], 0.6); feltBird(32 - sway, 129, 1, fab.insideOut, fab.base)
+            line([(36, 51), (27 - sway, 119)], 0.6); feltBird(27 - sway, 129, 1, fab.insideOut, fab.base)
         case ("mobile", 2): // a bear in a balloon
             line([(52, 0), (52, 20)], 0.9); tube([(8, 42), (30, 26), (52, 20), (74, 26), (96, 42)], 4.5, wd)
             for (x, y) in [(11, 74), (93, 66)] as [(CGFloat, CGFloat)] { let dx = x + sway + (x < 50 ? 2 : -2); line([(x, 40), (dx, y - 13)], 0.6); airBalloon(dx, y, 0.46, fab.insideOut, wd) }
@@ -46,14 +46,24 @@ extension Pen {
             line([(w / 2, 0), (w / 2, 44)], 0.9); wood(box(12, 42, w - 24, 6, 3), wd, grain: 0); wood(oval(w / 2, 45, 8, 6), wd, grain: 0)
             for (i, x) in ([18, 40, 64, 86] as [CGFloat]).enumerated() { let y = 84 + CGFloat(i % 2) * 22, dx = x + sway * (i.isMultiple(of: 2) ? 1 : -1); line([(x, 48), (dx, y - 10)], 0.6); switch i { case 0: star(dx, y, 11, Hue.sunshine); case 1: shape(blob([(dx - 17, y + 6), (dx - 16, y - 2), (dx - 8, y - 5), (dx - 2, y - 11), (dx + 7, y - 7), (dx + 15, y - 2), (dx + 17, y + 6), (dx, y + 8)], tension: 0.95), Hue.white, shade: 0.1); case 2: moonShape(dx, y, 12); default: shape(oval(dx, y, 10, 9), fab.base); outline(oval(dx, y, 16, 4), 0.8) } }
 
+        case ("nightlight", 1): // a full moon, half behind its cloud
+            glow(37, 36, 54, Hue.sunshine, 0.75); line([(37, -4), (37, 10)], 0.8)
+            for (x, y) in [(18, 88), (38, 98), (57, 86)] as [(CGFloat, CGFloat)] { line([(x, 62), (x, y - 6)], 0.6); cloth(starPath(x, y, 7), fab, scale: 0.5, line: 0.8) }
+            shape(oval(37, 35, 27, 26), Hue.sunshine, shade: 0.1) { craters(37, 35) }; sleepyFace(37, 33)
+            cloudlet(39, 60, 31)
+        case ("nightlight", 2): // in its nightcap
+            glow(36, 48, 54, Hue.sunshine, 0.75); line([(44, -8), (44, 6)], 0.8)
+            shape(oval(35, 53, 28, 27), Hue.sunshine, shade: 0.1) { craters(35, 53) }; sleepyFace(35, 56)
+            cloth(blob([(8, 42), (13, 24), (27, 9), (44, 4), (59, 9), (70, 23), (76, 43), (70, 46), (64, 38), (34, 36)], tension: 0.5), fab, scale: 0.9)
+            tube([(8, 44), (20, 37), (40, 34), (62, 41)], 9, d.trim); star(74, 52, 8, Hue.white)
         case ("nightlight", 3): // the moon as a cradle, with a teddy in it
             glow(w / 2, 44, 50, Hue.sunshine, 0.75); line([(37, 0), (6, 36)], 0.6); line([(37, 0), (68, 36)], 0.6); dot(37, 1, 2.4, Hue.brass)
             for (x, y) in [(13, 86), (37, 96), (61, 84)] as [(CGFloat, CGFloat)] { line([(x, 58), (x, y - 5)], 0.6); star(x, y, 6, Hue.sunshine) }
             cloudlet(37, 44, 25); rotated(-74, 40, 46) { moved(23, 14, scale: 0.36) { toyItem(5) } }
+            cloth(blob([(32, 40), (46, 34), (62, 40), (66, 52), (48, 62), (30, 58)], tension: 0.6), fab, scale: 0.7)
             shape(blob([(3, 30), (2, 50), (14, 68), (37, 76), (60, 68), (72, 50), (71, 30), (62, 46), (50, 54), (37, 56), (24, 54), (12, 46)], tension: 0.75), Hue.sunshine, shade: 0.1)
-            for s in [-1, 1] as [CGFloat] { line([(37 + s * 12, 63), (37 + s * 8.5, 65.5), (37 + s * 5, 63)], 0.8); paint(oval(37 + s * 15, 66, 3.4, 2), Hue.rose.alpha(0.6)) }; line([(34, 68), (37, 70), (40, 68)], 0.8)
-        case ("nightlight", _):
-            glow(w / 2, 44, 46, Hue.sunshine, 0.75); line([(w / 2, 0), (w / 2, 14)], 0.8); moonShape(w / 2, 44, 29); if look == 2 { star(w / 2 + 16, 24, 7, Hue.white) }; if look == 1 { for (x, y) in [(60, 60), (14, 20)] as [(CGFloat, CGFloat)] { star(x, y, 5, Hue.sunshine) } }
+            sleepyFace(37, 63, 0.75)
+        case ("nightlight", _): glow(w / 2, 44, 46, Hue.sunshine, 0.75); line([(w / 2, 0), (w / 2, 14)], 0.8); moonShape(w / 2, 44, 29)
 
         case ("changing", 1): // a trolley with baskets
             for x in [14, w - 14] as [CGFloat] { tube([(x, 16), (x, 108)], 6, wd.shade); shape(oval(x, 110, 6.5, 6.5), d.paint); dot(x, 110, 2) }
@@ -82,9 +92,9 @@ extension Pen {
             toys([10, 44, 78])
         case ("toyshelf", 2): // a castle
             wood(box(8, 20, w - 18, h - 22, 2), wd, grain: 0); shape(hem(8, w - 10, 18, 23, 10, 2.5), wd.light, shade: 0, line: 0.8); wood(box(6, 12, w - 14, 7, 2), wd.light, grain: 0)
-            for x in [11.5, 44.5, 77.5] as [CGFloat] { niche(x, 35, 26, 34, wd) }; wood(box(6, 67, w - 14, 6, 2), wd.light, grain: 0)
+            for x in [13, 45.5, 78] as [CGFloat] { niche(x, 35, 23, 34, wd) }; wood(box(6, 67, w - 14, 6, 2), wd.light, grain: 0)
             let gate = archway(38, 80, 38, 54); shape(gate, wd.deep, shade: 0); for x in [40, 57] as [CGFloat] { wood(box(x, 100, 16, 33, 1), wd.light, grain: 2, vertical: true) }; outline(gate); heartCut(57, 91, 5, d.trim)
-            for x in [14, 81] as [CGFloat] { cloth(poly([(x, 80), (x + 20, 80), (x + 20, 122), (x + 10, 114), (x, 122)]), fab, scale: 0.8); wood(box(x - 2, 77, 24, 4, 2), wd.light, grain: 0); star(x + 10, 94, 6, d.trim) }
+            for x in [15.5, 80.5] as [CGFloat] { cloth(poly([(x, 80), (x + 18, 80), (x + 18, 121), (x + 9, 113), (x, 121)]), fab, scale: 0.8); wood(box(x - 2, 77, 22, 4, 2), wd.light, grain: 0); star(x + 9, 94, 6, d.trim) }
             for x in [-7, w - 15] as [CGFloat] { wood(box(x, 16, 17, h - 18, 2), wd, grain: 0); for y in [36, 86] as [CGFloat] { shape(archway(x + 5, y, 7, 13), Hue.sunshine, shade: 0, line: 0.7) }; cloth(blob([(x - 2, 18), (x + 4, 5), (x + 8.5, -8), (x + 13, 5), (x + 19, 18), (x + 8.5, 21)], tension: 0.25), fab, scale: 0.8) }
             toys([10.5, 43.5, 76])
         case ("toyshelf", _):
@@ -100,8 +110,7 @@ extension Pen {
         case ("playmat", 2): // a map, with a road for the red car
             let field = blob([(20, 4), (176, 4), (193, 57), (187, 63), (9, 63), (3, 57)], tension: 0.16)
             cloth(field, fab, scale: 1.1, shade: 0.04)
-            func road(_ pts: [(CGFloat, CGFloat)]) { shape(blob(pts, closed: false).copy(strokingWithWidth: 11, lineCap: .round, lineJoin: .round, miterLimit: 2).normalized(using: .winding), d.trim, shade: 0, line: 0.7) }
-            clipped(field) { road([(-8, 27), (14, 30), (34, 34)]); road([(162, 34), (184, 30), (206, 24)]) }; road(ring(98, 35, 66, 18))
+            clipped(field) { for pts in [[(-8, 27), (14, 30), (34, 34)], [(162, 34), (184, 30), (206, 24)]] as [[(CGFloat, CGFloat)]] { tube(pts, 11, d.trim, line: 0.7) } }; hoop(98, 35, 66, 18, 11, d.trim, line: 0.7)
             for (x, y) in [(33, 34), (163, 34)] as [(CGFloat, CGFloat)] { paint(box(x - 3, y - 4, 6, 8, 2), d.trim) }
             for k in 0..<18 { let a = CGFloat(k) * .pi / 9; line([(98 + cos(a) * 66, 35 + sin(a) * 18), (98 + cos(a + 0.16) * 66, 35 + sin(a + 0.16) * 18)], 0.9, fab.base.deep) }
             outline(blob([(23, 7), (173, 7), (188, 56), (183, 60), (13, 60), (8, 56)], tension: 0.16), 0.5, d.trim)
@@ -115,7 +124,7 @@ extension Pen {
         case ("cot", 1): // a sleigh that rocks
             tube([(2, 108), (20, 118), (73, 122), (126, 118), (w - 2, 108)], 7, wd.shade)
             wood(blob([(22, 74), (26, 52), (73, 41), (120, 52), (124, 74)], tension: 0.5), wd.light, grain: 0); for x in stride(from: CGFloat(38), to: 114, by: 12) { line([(x, 51), (x, 66)], 0.8, wd.deep) }
-            shape(box(24, 63, 98, 40, 4), Hue.cream, shade: 0.08); moved(82, 30, scale: 0.4) { toyItem(5) }
+            shape(box(14, 63, 110, 40, 4), Hue.cream, shade: 0.08); moved(82, 30, scale: 0.4) { toyItem(5) }
             shape(blob([(26, 64), (42, 56), (57, 62), (59, 79), (42, 85), (26, 81)]), Hue.white, shade: 0.1); cloth(blob([(56, 66), (90, 59), (124, 64), (124, 94), (54, 94)], tension: 0.35), fab, scale: 0.9)
             wood(blob([(16, 84), (73, 91), (130, 84), (126, 108), (73, 116), (20, 108)], tension: 0.4), wd, grain: 0); for (x, y) in [(46, 101), (73, 103.5), (100, 101)] as [(CGFloat, CGFloat)] { heartCut(x, y, 6.5, d.trim) }
             for (s, top) in [(false, 26), (true, 44)] as [(Bool, CGFloat)] { moved(s ? w : 0, 0, flip: s) { tube([(26, 109), (15, 96), (12, 78), (17, 60), (17, top + 8), (12, top)], 13, d.paint); shape(oval(8, top, 10, 10), d.paint); line(spiral(8, top, 7, 1.6), 0.8) } }
@@ -138,11 +147,11 @@ extension Pen {
             for x in [12, w - 12] as [CGFloat] { shape(oval(x, 28, 6.5, 6.5), d.paint) }
 
         case ("rocker", 1): // bent wood and cane
-            tube([(2, 110), (24, 121), (74, 121), (w - 2, 110)], 6, wd.shade); tube(ring(49, 102, 13, 11), 4, wd.shade)
+            tube([(2, 110), (24, 121), (74, 121), (w - 2, 110)], 6, wd.shade); hoop(49, 102, 13, 11, 4, wd.shade)
             mirrored(w) { tube([(30, 118), (34, 100), (28, 82)], 5, wd.shade); tube([(24, 120), (7, 106), (4, 90), (14, 78)], 5, wd); tube([(24, 50), (8, 48), (3, 60), (12, 74)], 5, wd) }
             let back = oval(49, 37, 26, 34); paint(back, wd.light)
             clipped(back) { for k in stride(from: CGFloat(-80), to: 120, by: 7) { line([(k, 0), (k + 76, 76)], 0.5, wd.deep.alpha(0.6), smooth: false); line([(k + 76, 0), (k, 76)], 0.5, wd.deep.alpha(0.6), smooth: false) } }
-            tube(ring(49, 37, 27, 35), 6, wd)
+            hoop(49, 37, 27, 35, 6, wd)
             cloth(blob([(14, 70), (49, 65), (w - 14, 70), (w - 10, 84), (10, 84)], tension: 0.5), fab, scale: 1); tube([(12, 86), (49, 89), (w - 12, 86)], 5, wd)
             cloth(blob([(34, 46), (63, 44), (66, 69), (49, 73), (32, 70)], tension: 0.5), fab.insideOut, scale: 0.8)
         case ("rocker", 2): // a bear that rocks you
@@ -150,8 +159,8 @@ extension Pen {
             for x in [18, w - 18] as [CGFloat] { cloth(oval(x, 14, 14, 14), fab); shape(oval(x, 15, 8, 8), d.trim, shade: 0.1, line: 0.7) }
             cloth(blob([(12, 90), (6, 52), (14, 22), (33, 8), (49, 5), (65, 8), (84, 22), (92, 52), (86, 90)], tension: 0.5), fab, scale: 1.2)
             paint(blob([(18, 32), (30, 22), (49, 25), (68, 22), (80, 32), (72, 48), (49, 54), (26, 48)], tension: 0.8), fab.base)
-            for s in [-1, 1] as [CGFloat] { line([(49 + s * 23, 31), (49 + s * 18, 35), (49 + s * 13, 31)], 1.2); paint(oval(49 + s * 24, 42, 5, 3.4), Hue.rose.alpha(0.7)) }
-            shape(oval(49, 43, 13, 9.5), d.trim, shade: 0.06, line: 0.8); shape(oval(49, 38.5, 4.5, 3), Hue.walnut, shade: 0, line: 0.5); line([(43.5, 44.5), (46.5, 47), (49, 44.5), (51.5, 47), (54.5, 44.5)], 0.8)
+            for s in [-1, 1] as [CGFloat] { line([(49 + s * 23, 31), (49 + s * 18, 35), (49 + s * 13, 31)], 1.2, inkOn(fab.base)); paint(oval(49 + s * 24, 42, 5, 3.4), Hue.rose.alpha(0.7)) }
+            shape(oval(49, 43, 13, 9.5), d.trim, shade: 0.06, line: 0.8); shape(oval(49, 38.5, 4.5, 3), Hue.walnut, shade: 0, line: 0.5); line([(43.5, 44.5), (46.5, 47), (49, 44.5), (51.5, 47), (54.5, 44.5)], 0.8, inkOn(d.trim))
             cloth(box(20, 66, 58, 24, 9), fab.insideOut, scale: 1); cloth(box(16, 84, 66, 22, 8), fab, scale: 1.2)
             mirrored(w) { cloth(blob([(1, 60), (12, 51), (23, 58), (26, 80), (23, 103), (4, 103)], tension: 0.5), fab, scale: 1.2); shape(oval(12, 64, 6, 5), d.trim, shade: 0, line: 0.7); for (x, y) in [(5, 57), (12, 55), (19, 57)] as [(CGFloat, CGFloat)] { dot(x, y, 1.7, d.trim) } }
         case ("rocker", _):
@@ -172,8 +181,15 @@ extension Pen {
     /// Draws the left half, then the same again as its mirror image.
     func mirrored(_ w: CGFloat, _ half: () -> Void) { half(); moved(w, 0, flip: true, half) }
 
-    /// Points all the way round, for a tube that closes.
-    func ring(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> [(CGFloat, CGFloat)] { (0...16).map { let a = CGFloat($0) * .pi / 8; return (x + cos(a) * rx, y + sin(a) * ry) } }
+    /// A ring of wood, brass or wire.
+    func hoop(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ width: CGFloat, _ t: Tone, line: CGFloat = 1) {
+        shape(oval(x, y, rx, ry).copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 2), t, shade: width * 0.3 / (min(rx, ry) * 2 + width), line: line)
+    }
+
+    /// Round puffs that grow together: clouds, wool and treetops.
+    func puffs(_ list: [(CGFloat, CGFloat, CGFloat)]) -> CGPath {
+        list.map { oval($0.0, $0.1, $0.2, $0.2 * 0.92) }.reduce(CGMutablePath() as CGPath) { $0.isEmpty ? $1 : $0.union($1) }
+    }
 
     /// From the rim to the middle: scrolls and snails.
     func spiral(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ turns: CGFloat) -> [(CGFloat, CGFloat)] { (0...24).map { let t = CGFloat($0) / 24, a = t * turns * 2 * .pi + 0.4; return (x + cos(a) * r * (1 - t * 0.94), y + sin(a) * r * (1 - t * 0.94)) } }
@@ -205,9 +221,18 @@ extension Pen {
     /// An opening in a piece of furniture, dark inside.
     func niche(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ t: Tone) { let p = archway(x, y, w, h); paint(p, t.deep.alpha(0.55)); outline(p, 0.7) }
 
-    /// A heart sawn out of a board or sewn on.
+    /// The usual ink, or cream where the colour is nearly as dark as the ink.
+    func inkOn(_ t: Tone) -> Tone { t.r + t.g + t.b < 1.4 ? Hue.cream : ink }
+
+    /// A heart sawn out of a board or sewn on. Drawn large and made small, so it stays round.
     func heartCut(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ t: Tone) {
-        shape(blob([(x, y + r), (x - r, y), (x - r * 0.9, y - r * 0.75), (x - r * 0.4, y - r * 0.88), (x, y - r * 0.42), (x + r * 0.4, y - r * 0.88), (x + r * 0.9, y - r * 0.75), (x + r, y)], tension: 0.7), t, shade: 0, line: 0.6)
+        moved(x, y, scale: r / 20) {
+            shape(path { p in
+                p.move(to: CGPoint(x: 0, y: 20))
+                for (x, y, ax, ay, bx, by) in [(-20, -6, -8, 13, -20, 6), (0, -8, -20, -22, -5, -21), (20, -6, 5, -21, 20, -22), (0, 20, 20, 6, 8, 13)] as [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] { p.addCurve(to: CGPoint(x: x, y: y), control1: CGPoint(x: ax, y: ay), control2: CGPoint(x: bx, y: by)) }
+                p.closeSubpath()
+            }, t, shade: 0, line: 0.6)
+        }
     }
 
     /// A gathered edge hanging from a line.
@@ -239,8 +264,18 @@ extension Pen {
     }
 
     private func cloudlet(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {
-        shape(blob([(x - r, y + r * 0.35), (x - r * 0.9, y - r * 0.12), (x - r * 0.45, y - r * 0.3), (x - r * 0.1, y - r * 0.65), (x + r * 0.42, y - r * 0.42), (x + r * 0.9, y - r * 0.1), (x + r, y + r * 0.35), (x, y + r * 0.48)], tension: 0.95), Hue.white, shade: 0.1)
+        shape(puffs([(x - r * 0.6, y + r * 0.1, r * 0.36), (x - r * 0.08, y - r * 0.18, r * 0.5), (x + r * 0.54, y + r * 0.02, r * 0.42)]).union(box(x - r, y + r * 0.02, r * 2, r * 0.46, r * 0.23)), Hue.white, shade: 0.1)
     }
+
+    /// Closed eyes, pink cheeks and a smile.
+    private func sleepyFace(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat = 1) {
+        for s in [-1, 1] as [CGFloat] { line([(x + s * 15 * k, y), (x + s * 10 * k, y + 3 * k), (x + s * 5 * k, y)], 0.9); paint(oval(x + s * 17 * k, y + 7 * k, 4.4 * k, 2.8 * k), Hue.rose.alpha(0.6)) }
+        line([(x - 4 * k, y + 7.5 * k), (x, y + 10 * k), (x + 4 * k, y + 7.5 * k)], 0.9)
+    }
+
+    private func craters(_ x: CGFloat, _ y: CGFloat) { for (dx, dy, r) in [(-15, -14, 4), (13, -17, 3), (21, -4, 2.2), (-5, -21, 2)] as [(CGFloat, CGFloat, CGFloat)] { paint(oval(x + dx, y + dy, r, r * 0.85), Hue.honey.alpha(0.7)) } }
+
+    private func starPath(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> CGPath { blob((0..<10).map { let a = CGFloat($0) * .pi / 5 - .pi / 2, d = $0.isMultiple(of: 2) ? r : r * 0.5; return (x + cos(a) * d, y + sin(a) * d) }, tension: 0.22) }
 
     private func feltBird(_ x: CGFloat, _ y: CGFloat, _ dir: CGFloat, _ f: Fabric, _ wing: Tone) {
         moved(x, y, flip: dir < 0) {
@@ -272,6 +307,9 @@ extension Pen {
         cloth(blob([(-8, -58), (12, -59), (14, -42), (-6, -41)], tension: 0.35), d.fabric, scale: 0.6); line([(-43, -74), (-42, -58)], 1.1, d.paint); line([(-42, -62), (-24, -56), (-6, -56)], 1, d.paint)
     }
 
+    /// An open eye, with a pale ring where the dot alone would get lost.
+    private func eye(_ x: CGFloat, _ y: CGFloat, on t: Tone) { if inkOn(t) != ink { paint(oval(x, y, 3.4, 3.6), Hue.cream) }; dot(x, y, 2.4, Hue.ink.deep) }
+
     private func rockingLamb(_ d: Finish.Dress) {
         tube([(8, 85), (28, 94), (54, 97), (80, 94), (98, 85)], 6, d.paint)
         for (a, b) in [(42, 38), (51, 50), (72, 74), (82, 87)] as [(CGFloat, CGFloat)] { tube([(a, 62), (b, 91)], 7, d.wood) }
@@ -279,19 +317,15 @@ extension Pen {
         cloth(blob([(47, 33), (69, 32), (73, 57), (44, 58)], tension: 0.3), d.fabric, scale: 0.7); line([(58, 58), (59, 72)], 1.4, d.paint)
         for (x, s) in [(35, 1), (13, -1)] as [(CGFloat, CGFloat)] { shape(blob([(x, 30), (x + s * 9, 28), (x + s * 14, 35), (x + s * 6, 38)], tension: 0.8), d.wood.shade, shade: 0.1) }
         shape(blob([(24, 22), (36, 29), (38, 44), (30, 56), (18, 57), (9, 49), (10, 33)]), d.wood, shade: 0.1); fleece(24, 22, 13, 8, 7, d.trim)
-        dot(16, 40, 2.4, Hue.ink.deep); dot(30, 40, 2.4, Hue.ink.deep); for x in [12.5, 33.5] as [CGFloat] { paint(oval(x, 47, 3.8, 2.6), Hue.rose.alpha(0.8)) }
-        paint(oval(22.5, 46.5, 3, 2.1), Hue.ink.deep); line([(17.5, 50), (20, 51.6), (22.5, 49.5), (25, 51.6), (27.5, 50)], 0.8)
+        for x in [15.5, 30.5] as [CGFloat] { eye(x, 39.5, on: d.wood) }; for x in [12, 34] as [CGFloat] { paint(oval(x, 46, 3.6, 2.5), Hue.rose.alpha(0.8)) }
+        paint(oval(23, 48.5, 8, 6.4), d.wood.light); paint(oval(23, 45.6, 3, 2.1), Hue.ink.deep); line([(18.5, 49), (20.8, 50.8), (23, 48.6), (25.2, 50.8), (27.5, 49)], 0.8)
         tube([(27, 60), (37, 58), (43, 51)], 4, d.paint, line: 0.7); shape(oval(32, 65, 4.5, 4.5), Hue.brass, line: 0.8)
     }
 
     /// Wool: round bumps all the way along the edge.
     private func fleece(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ n: Int, _ t: Tone) {
-        func at(_ k: CGFloat, _ r: CGFloat) -> CGPoint { let a = k * 2 * .pi / CGFloat(n); return CGPoint(x: x + cos(a) * rx * r, y: y + sin(a) * ry * r) }
-        shape(path { p in
-            p.move(to: at(0, 0.95))
-            for k in 0..<n { p.addCurve(to: at(CGFloat(k + 1), 0.95), control1: at(CGFloat(k) - 0.06, 1.28), control2: at(CGFloat(k) + 1.06, 1.28)) }
-            p.closeSubpath()
-        }, t, shade: 0.12) {
+        let bumps = puffs((0..<n).map { let a = (CGFloat($0) + 0.5) * 2 * .pi / CGFloat(n); return (x + cos(a) * rx * 0.8, y + sin(a) * ry * 0.74, (rx + ry) / CGFloat(n) * 2) })
+        shape(bumps.union(oval(x, y, rx * 0.85, ry * 0.85)), t, shade: 0.12) {
             guard rx > 20 else { return }
             for i in 0..<12 { let a = CGFloat(i) * 2.4, r = CGFloat(i % 5) * 6.5; line([(x + cos(a) * r - 4, y + sin(a) * r * 0.7), (x + cos(a) * r, y + sin(a) * r * 0.7 + 3), (x + cos(a) * r + 4, y + sin(a) * r * 0.7)], 0.5, t.deep.alpha(0.6)) }
         }
@@ -304,6 +338,6 @@ extension Pen {
         cloth(oval(64, 57, 28, 25), d.fabric, scale: 0.9)
         line(spiral(65, 57, 22, 2.1), 3.4, d.fabric.base); line(spiral(65, 57, 22, 2.1), 1.1)
         cloth(blob([(45, 41), (52, 33), (64, 30), (77, 33), (84, 41), (80, 48), (64, 42), (49, 48)], tension: 0.5), d.fabric.insideOut, scale: 0.7); for x in [49, 80] as [CGFloat] { shape(oval(x, 50, 2.8, 2.8), Hue.brass, shade: 0, line: 0.6) }
-        dot(13, 47, 2.4, Hue.ink.deep); dot(23, 47, 2.4, Hue.ink.deep); paint(oval(8.5, 53, 3, 2.2), Hue.rose.alpha(0.8)); paint(oval(27, 54, 3.4, 2.4), Hue.rose.alpha(0.8)); line([(13, 54), (18, 57), (23, 54)], 0.9)
+        eye(13, 46.5, on: d.wood); eye(23.5, 46.5, on: d.wood); paint(oval(8.5, 53.5, 3, 2.2), Hue.rose.alpha(0.8)); paint(oval(27.5, 54, 3.4, 2.4), Hue.rose.alpha(0.8)); line([(13, 54), (18, 57), (23, 54)], 0.9, inkOn(d.wood))
     }
 }

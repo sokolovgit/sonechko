@@ -105,10 +105,20 @@ extension Furnishing {
         case "stove", "sink", "cooker", "pendant", "telescope", "birdbath", "swing": [.paint]
         case "rug", "curtains", "windowseat", "attbed", "lanterns", "gbench", "wallpaper", "feast": [.paint, .cloth]
         case "herbs", "larder": [.wood]
-        case "armchair", "wingchair", "catbed", "playmat": [.cloth]
-        case "nightlight": []
+        case "armchair", "wingchair", "catbed", "playmat", "nightlight": [.cloth]
         case "table", "ktable", "changing", "cot", "desk", "horse", "beds", "veg": [.wood, .paint, .cloth]
         default: [.wood, .cloth]
+        }
+    }
+
+    /// The same for one of its shapes. Some first shapes keep a few colours of their own.
+    public func materials(in shape: Int) -> [Material] {
+        switch (project, shape) {
+        case ("nightlight", 0): []
+        case ("clock", 0): [.wood]
+        case ("bookcase", 0): [.cloth]
+        case ("gate", 0), ("veg", 0): [.paint]
+        default: materials
         }
     }
 
