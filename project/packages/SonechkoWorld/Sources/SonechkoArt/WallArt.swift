@@ -22,8 +22,8 @@ public enum WallArt: Hashable, Sendable {
 
     var canvas: CGSize {
         switch self {
-        case let .pit(c, r, _): CGSize(width: CGFloat(c) * 50 + Ground.rim * 2, height: CGFloat(r) * 50 + Ground.rim * 2)
-        case .earth: Ground.canvas
+        case let .pit(c, r, _): CGSize(width: CGFloat(c) * 50 + Soil.rim * 2, height: CGFloat(r) * 50 + Soil.rim * 2)
+        case .earth: Soil.canvas
         case let .find(id, _): Relic[id]?.size ?? CGSize(width: 100, height: 100)
         case .keepsake, .mark, .clod, .worm: CGSize(width: 100, height: 100)
         case .place: Place.wallSize
@@ -35,10 +35,13 @@ public enum WallArt: Hashable, Sendable {
     var isFlat: Bool { false }
 
     /// How wide the pit and a cell of earth are drawn when a cell is 1 wide, and how far the middle of the earth lies above the middle of its cell.
-    public static let pitMargin = Ground.rim / 50 * 2
-    public static let earthSize = CGSize(width: Ground.canvas.width / 100, height: Ground.canvas.height / 100)
-    public static let earthRise = (Ground.top - Ground.bottom) / 200
+    public static let pitMargin = Soil.rim / 50 * 2
+    public static let earthSize = CGSize(width: Soil.canvas.width / 100, height: Soil.canvas.height / 100)
+    public static let earthRise = (Soil.top - Soil.bottom) / 200
     public static let earthVariants = 24
+    public static var earthTones: [Tone] { Soil.tones }
+    /// Whether somebody lives on top of this earth.
+    public static func hasWorm(_ layers: Int, variant: Int) -> Bool { Soil.hasWorm(layers, variant) }
 }
 
 extension Pen {

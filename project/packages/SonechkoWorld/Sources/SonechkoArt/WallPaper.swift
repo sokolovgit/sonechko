@@ -31,8 +31,8 @@ extension Pen {
             shape(blob([(10, 70), (26, 60), (50, 57), (74, 60), (90, 70), (74, 80), (50, 83), (26, 80)], tension: 0.6), Hue.sage, shade: 0.1, line: 0.8)
             for x in [34, 50, 66] as [CGFloat] { for d in [-6, 0, 6] as [CGFloat] { line([(x + d * 0.5, 70), (x + d, 54)], 0.8, Hue.forest) } }
         case .now, .done:
-            shape(blob([(6, 68), (24, 54), (50, 50), (76, 54), (94, 68), (76, 84), (50, 88), (24, 84)], tension: 0.6), Ground.tone(2), shade: 0.08)
-            shape(oval(50, 68, 30, 11), Ground.tone(5), shade: 0, line: 0.8)
+            shape(blob([(6, 68), (24, 54), (50, 50), (76, 54), (94, 68), (76, 84), (50, 88), (24, 84)], tension: 0.6), Soil.tone(2), shade: 0.08)
+            shape(oval(50, 68, 30, 11), Soil.tone(5), shade: 0, line: 0.8)
             if state == .now { moved(26, 4, scale: 0.62) { toolItem(4) } } else { line([(50, 68), (50, 12)], 1.3, Hue.bark); shape(blob([(51, 12), (84, 20), (72, 29), (82, 38), (51, 38)], tension: 0.3), Hue.leaf, shade: 0.06, line: 0.9) }
         }
     }
@@ -85,7 +85,7 @@ extension Pen {
 
     /// A lump that flies off when earth comes loose.
     func clod(_ i: Int) {
-        let t = [Ground.tone(2), Ground.tone(3), Ground.tone(4)][i % 3]
+        let t = [Soil.tone(2), Soil.tone(3), Soil.tone(4)][i % 3]
         shape(blob((0..<7).map { k in let a = CGFloat(k) / 7 * 2 * .pi, d = 26 + chance(i, k) * 18; return (50 + cos(a) * d, 50 + sin(a) * d * 0.86) }, tension: 0.6), t, shade: 0.2, line: 1.5)
         dot(40, 42, 4, t.light)
     }

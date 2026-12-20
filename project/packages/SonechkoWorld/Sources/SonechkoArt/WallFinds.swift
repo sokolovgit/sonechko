@@ -179,20 +179,20 @@ extension Pen {
 
     /// Earth that has had a very long time to settle in. `thick` is how much of the thing it hides.
     private func caked(_ relic: Relic, thick: CGFloat, _ thing: () -> Void) {
-        let w = relic.size.width, h = relic.size.height, tones = [Ground.tone(2).mixed(Ground.tone(3), 0.15), Ground.tone(2).mixed(Ground.tone(3), 0.75), Ground.tone(2).mixed(Ground.tone(3), 0.45)]
+        let w = relic.size.width, h = relic.size.height, tones = [Soil.tone(2).mixed(Soil.tone(3), 0.15), Soil.tone(2).mixed(Soil.tone(3), 0.75), Soil.tone(2).mixed(Soil.tone(3), 0.45)]
         func r(_ k: Int, _ low: CGFloat, _ high: CGFloat) -> CGFloat { low + (high - low) * chance(relic.columns * 10 + relic.rows, k) }
         layer {
             thing()
             c.setBlendMode(.sourceAtop)
-            paint(box(-20, -20, w + 40, h + 40, 0), Ground.tone(2).alpha(0.3 + Double(thick) * 0.45))
+            paint(box(-20, -20, w + 40, h + 40, 0), Soil.tone(2).alpha(0.3 + Double(thick) * 0.45))
             let columns = relic.columns * 5, rows = relic.rows * 4
             for i in 0..<(columns * rows) where r(i + 500, 0, 1) < thick {
                 let x = (CGFloat(i % columns) + r(i, 0.1, 0.9)) * w / CGFloat(columns), y = (CGFloat(i / columns) + r(i + 100, 0.1, 0.9)) * h / CGFloat(rows), k = r(i + 200, 11, 19)
                 let edge = (0..<9).map { j -> (CGFloat, CGFloat) in let a = CGFloat(j) / 9 * 2 * .pi, d = k * r(i * 9 + j + 900, 0.72, 1.2); return (x + cos(a) * d * 1.25, y + sin(a) * d * 0.9) }
                 paint(blob(edge, tension: 0.8), tones[i % 3])
             }
-            for i in 0..<(columns * rows) { dot(r(i + 300, 0, w), r(i + 400, 0, h), r(i + 600, 0.8, 2.2), i.isMultiple(of: 2) ? Ground.tone(4) : Ground.tone(1)) }
-            for i in 0..<(columns + rows) where thick > 0.6 { let x = r(i + 700, 0, w), y = r(i + 800, 0, h); line([(x, y), (x + 7, y + 3), (x + 12, y - 2), (x + 20, y + 2)], 0.6, Ground.tone(4).alpha(0.7)) }
+            for i in 0..<(columns * rows) { dot(r(i + 300, 0, w), r(i + 400, 0, h), r(i + 600, 0.8, 2.2), i.isMultiple(of: 2) ? Soil.tone(4) : Soil.tone(1)) }
+            for i in 0..<(columns + rows) where thick > 0.6 { let x = r(i + 700, 0, w), y = r(i + 800, 0, h); line([(x, y), (x + 7, y + 3), (x + 12, y - 2), (x + 20, y + 2)], 0.6, Soil.tone(4).alpha(0.7)) }
             // Its own lines show through, or it would only be a flat brown shape.
             c.setBlendMode(.multiply)
             c.setAlpha(0.42)
@@ -204,7 +204,7 @@ extension Pen {
         }
         for (i, (x, y, d)) in relic.mud.enumerated() {
             shape(blob([(x - d, y + d * 0.2), (x - d * 0.5, y - d * 0.8), (x + d * 0.5, y - d * 0.7), (x + d, y + d * 0.1), (x + d * 0.4, y + d * 0.8), (x - d * 0.6, y + d * 0.8)], tension: 0.7), tones[i % 2], shade: 0.2, line: 0.6)
-            dot(x - d * 0.2, y - d * 0.2, 1.4, Ground.tone(1))
+            dot(x - d * 0.2, y - d * 0.2, 1.4, Soil.tone(1))
         }
     }
 
@@ -429,5 +429,5 @@ extension Pen {
 
 extension Hue {
     /// Lacquer with gold dust in it.
-    static let gold: Tone = 0xF2BE3E
+    public static let gold: Tone = 0xF2BE3E
 }

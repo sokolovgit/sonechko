@@ -27,6 +27,8 @@ public enum BoardPicture: Hashable, Sendable {
     case cat(BoardCat, Int)
     /// The front of the empty box, to put before the cat.
     case boxFront
+    /// For a board with earth on it.
+    case dig(DigPicture)
 }
 
 /// What the cat does on the board. Every act loops through `frames` pictures.

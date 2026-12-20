@@ -108,6 +108,9 @@ public final class Haptics {
         case .ladybug: return [tap(0, 0.4, 0.9), tap(0.09, 0.4, 0.9), tap(0.18, 0.55, 1)]
         case .freeTaps: return (0..<7).map { tap(Double($0) * 0.055, 0.35 + Double($0) * 0.1, 0.4 + Double($0) * 0.08) }
         case .freeTapsEnd: return [tap(0, 0.7, 0.3), tap(0.16, 0.45, 0.2)]
+        case .earth: return [tap(0, 0.5, 0.1), hum(0.01, 0.1, 0.32, 0.05), tap(0.06, 0.26, 0.35), tap(0.11, 0.18, 0.5)]
+        case .find: return [hum(0, 0.26, 0.4, 0.1), tap(0.26, 0.9, 0.35), tap(0.4, 0.45, 0.8), tap(0.52, 0.3, 0.9)]
+        case .rub: return [tap(0, 0.2, 0.4)]
         case .tap, .close: return [tap(0, 0.3, 0.5)]
         case .open: return [tap(0, 0.4, 0.4)]
         case .page: return [tap(0, 0.2, 0.8)]
