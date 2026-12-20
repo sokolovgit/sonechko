@@ -13,7 +13,7 @@ enum Screen: String { case home, board }
 
 /// Something she opened herself.
 enum Sheets: Equatable {
-    case legend(ItemID), wish(Int), album, shop, energy, settings, family, post, road, project(ProjectID), person(PersonID)
+    case legend(ItemID), wish(Int), album, shop, energy, settings, family, post, road, project(ProjectID), person(PersonID), sewing
 
     /// Without what's inside, for the play diary.
     var name: String { String("\(self)".prefix { $0 != "(" }) }
@@ -37,6 +37,7 @@ enum Moment: Equatable {
     case note(Int)
     /// Somebody asks what the house is called.
     case plate
+    case habit(PersonID)
 }
 
 enum AnchorID: Hashable { case coins, energy, xp, storage, doorstep, wish(Int), project(ProjectID), board, home, belt, table }
@@ -281,7 +282,12 @@ final class GameStore: BoardHost {
             case let .learned(trick): enqueue(.lesson(trick))
             case let .recast(resting, back): if !state.placed.isEmpty { enqueue(.recast(resting, back)) }
             case let .served(dish, isNew, _): supper(dish, isNew)
-            case let .wentHome(_, piece): toast(piece.item, moveIn(piece.item, for: nil) ? "It's home now." : "There's one at home already. This one goes next door.")
+            case let .merged(piece, _, _, _, _) where piece.item == Sewing.garment:
+                after(1) { if self.sheet == nil, self.moment == nil { self.sheet = .sewing } }
+            case let .wentHome(_, piece) where piece.item == Sewing.garment: break
+            case let .wentHome(_, piece):
+                if AtHome.fate(piece.item) == .worn { knit(piece.item, for: nil) }
+                toast(piece.item, moveIn(piece.item, for: nil) ? "It's home now." : "There's one at home already. This one goes next door.")
             case let .chapterFinished(i): finish(i)
             // The fanfare comes first, then the new chapter's own theme.
             case .chapterStarted:
@@ -312,7 +318,9 @@ final class GameStore: BoardHost {
         if moveIn(item, for: person) { return remember(.given, name, for: person) }
         switch AtHome.fate(item) {
         case .eaten: remember(.eaten, name, for: person)
-        case .worn: remember(.worn, name, for: person)
+        case .worn:
+            remember(.worn, name, for: person)
+            knit(item, for: person)
         case .nextDoor: remember(.nextDoor, name, for: person)
         case .used: break
         case .top, .floor, .hang: if Bool.random() { remember(.nextDoor, name, for: person) }
@@ -321,6 +329,7 @@ final class GameStore: BoardHost {
 
     private func supper(_ dish: Int, _ isNew: Bool) {
         remember(.cooked, World.dishes[dish])
+        progress.supper = dish
         after(0.36) { self.fire(.supper) }
         toast(nil, isNew ? "New on the table: \(World.dishes[dish])" : World.dishes[dish])
     }
@@ -412,8 +421,8 @@ final class GameStore: BoardHost {
         fx.fly(art.texture(booster.picture, 34), from: CGPoint(x: point.x, y: board.size.height - point.y), to: CGPoint(x: belt.midX, y: belt.midY), delay: 0) { [weak self] in self?.fire(.gift) }
     }
 
-    func toast(_ item: ItemID?, _ text: String) {
-        let t = Toast(item: item, text: text)
+    func toast(_ item: ItemID?, _ text: String, picture: Sprite? = nil) {
+        let t = Toast(item: item, picture: picture, text: text)
         withAnimation(.spring(duration: 0.4, bounce: 0.35)) { toasts = Array((toasts + [t]).suffix(2)) }
         if item != nil { after(0.3) { self.fire(.discover) } }
         after(max(2.2, Double(text.count) * 0.07)) { withAnimation(.easeIn(duration: 0.25)) { self.toasts.removeAll { $0.id == t.id } } }
@@ -555,6 +564,26 @@ final class GameStore: BoardHost {
         }
     }
 
+    // MARK: Habits
+
+    /// Somebody who has settled in by now and has no habit yet. One question on a quiet evening, and none after a note.
+    var habitDue: PersonID? {
+        guard moments.isEmpty, sheet == nil, brush == nil, !progress.notes.contains(state.chapter), now.timeIntervalSince(progress.habitPicked ?? .distantPast) > 2400 else { return nil }
+        return residents.first { who in
+            guard family.habit(who) == nil, who == .cat || family[who].look.build != .baby else { return false }
+            // The child has lived here for long, but hasn't been this big.
+            let since = who == .child ? 4 : Story.chapters.firstIndex { $0.arrives.contains(who) } ?? 0
+            return state.chapter > since || state.part > 0 && home.light != .day
+        }
+    }
+
+    func pick(_ habit: Habit, for who: PersonID) {
+        family.pick(habit, for: who)
+        progress.habitPicked = now
+        diary.event("habit", habit.id)
+        home.show(habit, who)
+    }
+
     // MARK: Memories
 
     func remember(_ kind: Memory.Kind, _ about: String = "", for person: PersonID? = nil) {
@@ -568,6 +597,7 @@ final class GameStore: BoardHost {
     /// What somebody says when they're tapped: something she did, or small talk.
     func chat(with who: PersonID) -> String? {
         let isBaby = who != .cat && family[who].look.build == .baby
+        if let habit = family.habit(who), Double.random(in: 0...1) < (home.isAtIt(who) ? 0.75 : 0.15) { return habit.lines.randomElement().map(family.fill) }
         if Double.random(in: 0...1) < 0.6, let i = Remembering.pick(progress.memories, for: who, isBaby: isBaby),
            let line = Remembering.line(progress.memories[i], for: who, isBaby: isBaby, names: family.names, roll: .random(in: 0..<100)) {
             progress.memories[i].told += 1

@@ -47,12 +47,12 @@ func book(_ start: [StartCell], teaches: [Trick] = [], tune: (inout Balance) -> 
             Chain("empty", "Empty box", [.init("Empty box")]),
             Chain("shopping", "Shopping", [.init("Shopping bag", "", .parcel(LootTable(sure: [.thing("yarn.2"), .thing("rose.1"), .thing("rose.2")]), count: 3, ring: 2))]),
             Chain("paper", "Paper", [.init("Pattern", "", .parcel(LootTable(sure: [.thing("sleeve.1"), .thing("sleeve.1")]), count: 2, ring: 1))]),
-            Chain("sleeve", "Sleeve", [.init("Piece"), .init("Shirt")]),
+            Chain("sleeve", "Sleeve", [.init("Piece", "", .keepsake), .init("Shirt", "", .keepsake)]),
         ],
         chapters: [
             Chapter("a", "A", reward: Reward(coins: 7), parts: [
                 Part(["yarn"], [Project("rug", "Rug", by: "x", needs: ["yarn.3"], reward: Reward(xp: 10))] + lessons),
-                Part(["yarn", "rose"], arrives: ["can.4"], [Project("vase", "Vase", by: "x", needs: ["rose.2"], reward: Reward())]),
+                Part(["yarn", "rose"], arrives: ["can.4"], brings: ["paper.1"], [Project("vase", "Vase", by: "x", needs: ["rose.2"], reward: Reward())]),
             ]),
             Chapter("b", "B", reward: Reward(), parts: [Part(["rose"], [Project("bed", "Bed", by: "x", needs: ["rose.4", "rose.2"], reward: Reward())])]),
         ],

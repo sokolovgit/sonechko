@@ -39,6 +39,10 @@ public struct StoryProgress: Codable, Equatable, Sendable {
     public var newsRead = 0
     /// The ladybug's notes she has read, by chapter.
     public var notes: Set<Int> = []
+    /// When she last picked a habit for somebody. One an evening is enough.
+    public var habitPicked: Date?
+    /// The dish that's on the table at home, until everybody has sat down to it.
+    public var supper: Int?
     /// How often each little scene at home has been played. New ones come first.
     public var scenes: [String: Int] = [:]
     /// The last things she did at home, oldest first.

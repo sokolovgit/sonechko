@@ -11,7 +11,7 @@ extension Pen {
     }
 
     func clayItem(_ tier: Int) {
-        let p = PaintBox.clay
+        let p = own(.clay)
         func steam(_ x: CGFloat, _ y: CGFloat) { line([(x, y), (x + 4, y - 7), (x - 1, y - 13), (x + 3, y - 20)], 1, Hue.white) }
         func sprig(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat, _ t: Tone) {
             for s in [-1, 1] as [CGFloat] { paint(oval(x + s * 6 * k, y + 2 * k, 3.4 * k, 1.8 * k), PaintBox.green.deep) }
@@ -113,7 +113,7 @@ extension Pen {
     }
 
     private func cakeStand() {
-        let p = PaintBox.clay
+        let p = own(.clay)
         func cherry(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat = 2.6) { shape(oval(x, y, r, r), PaintBox.berry.main, shade: 0.1, line: 0.7); dot(x - r * 0.3, y - r * 0.35, r * 0.25, Hue.white) }
         func cupcake(_ x: CGFloat, _ y: CGFloat, _ t: Tone) {
             shape(poly([(x - 6, y - 8), (x + 6, y - 8), (x + 4.4, y), (x - 4.4, y)]), PaintBox.bake.main, shade: 0.1, line: 0.8)
@@ -151,7 +151,7 @@ extension Pen {
 
     /// In the spirit of Petrykivka, but a design of our own.
     private func paintedVase() {
-        let p = PaintBox.clay, leaf = PaintBox.green, red = PaintBox.toy
+        let p = own(.clay), leaf = PaintBox.green, red = PaintBox.toy
         func comma(_ x: CGFloat, _ y: CGFloat, _ angle: CGFloat, _ long: CGFloat, _ t: Tone) { rotated(angle, x, y) { paint(blob([(x, y), (x + long * 0.35, y - long * 0.2), (x + long, y), (x + long * 0.4, y + long * 0.14)], tension: 0.8), t) } }
         func mallow(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ t: Tone) {
             for i in 0..<6 {
@@ -185,7 +185,7 @@ extension Pen {
     }
 
     private func dinnerService() {
-        let p = PaintBox.clay
+        let p = own(.clay)
         func sprig(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat) {
             for s in [-1, 1] as [CGFloat] { paint(oval(x + s * 5.6 * k, y + 1.4 * k, 3 * k, 1.6 * k), PaintBox.green.deep) }
             flower(x, y, 4.6 * k, PaintBox.toy.main, petals: 5, heart: Hue.brass)
@@ -224,7 +224,7 @@ extension Pen {
     }
 
     private func tiledStove() {
-        let p = PaintBox.clay, teal = PaintBox.wool
+        let p = own(.clay), teal = PaintBox.wool
         func tile(_ i: Int, _ x: CGFloat, _ y: CGFloat) {
             let pale = i.isMultiple(of: 2)
             shape(box(x - 6.2, y - 6.2, 12.4, 12.4, 1), pale ? p.pale : p.deep, shade: 0, line: 0.6)

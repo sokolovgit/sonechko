@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import HearthCore
 import SonechkoArt
@@ -20,6 +21,9 @@ public struct House: Codable, Equatable, Sendable {
     public var frontShapes: [Front.Part: Set<Int>] = [:]
     /// Her own drawings. They hang wherever she puts them.
     public var pictures: [Picture] = []
+    /// What was left of everything she sewed, for the quilt, and where that hangs.
+    public var scraps: [Scrap] = []
+    public var quilt: Hook?
     public init() {}
 
     public func finish(_ piece: Furnishing) -> Finish { finishes[ProjectID(piece.project)] ?? piece.offers[0] }
@@ -55,29 +59,34 @@ public struct House: Codable, Equatable, Sendable {
         (shapes, frontShapes) = bought
     }
 
-    /// The emptiest bit of wall in a room, at about the height of somebody's eyes.
-    public func freeWall(in room: Int, built: [ProjectID]) -> CGPoint {
-        let w = CGFloat(Picture.width), size = Place.size(room)
-        var taken: [CGRect] = pictures.filter { $0.room == room }.map { CGRect(x: $0.x - Picture.width / 2, y: $0.y - Picture.width / 2, width: Picture.width, height: Picture.width) }
-        taken += Place.gaps(room)
-        for f in Furnishing.all where f.room == room && f.project != "wallpaper" && built.contains(ProjectID(f.project)) {
-            let at: CGPoint = spot(f)
-            taken.append(CGRect(x: at.x - f.size.width / 2, y: at.y - f.size.height, width: f.size.width, height: f.size.height))
-        }
-        func cost(_ x: CGFloat, _ y: CGFloat) -> CGFloat {
-            let mine = CGRect(x: x - w / 2 - 4, y: y - w / 2 - 4, width: w + 8, height: w + 8)
-            var covered: CGFloat = 0
-            for r in taken {
-                let o = r.intersection(mine)
-                if !o.isNull { covered += o.width * o.height }
+    /// The emptiest bit of wall in these rooms, at about the height of somebody's eyes.
+    public func freeWall(in rooms: [Int], built: [ProjectID], size: CGSize = CGSize(width: Picture.width, height: Picture.width)) -> Hook {
+        var best = Hook(room: rooms.first ?? 0, x: 200, y: 110), least = CGFloat.infinity
+        for room in rooms {
+            let taken = hung(in: room) + Place.gaps(room) + Furnishing.all.filter { $0.room == room && $0.project != "wallpaper" && built.contains(ProjectID($0.project)) }.map { f in
+                let at: CGPoint = spot(f)
+                return CGRect(x: at.x - f.size.width / 2, y: at.y - f.size.height, width: f.size.width, height: f.size.height)
             }
-            return covered + abs(y - 112) * 2 + abs(x - size.width / 2) * 0.3
-        }
-        var best = CGPoint(x: size.width / 2, y: 110), least = cost(best.x, best.y)
-        for y in stride(from: CGFloat(62), through: 190, by: 16) {
-            for x in stride(from: CGFloat(44), through: size.width - 44, by: 14) where cost(x, y) < least { (best, least) = (CGPoint(x: x, y: y), cost(x, y)) }
+            let wide = Place.size(room).width, half = size.width / 2, tall = size.height / 2
+            for y in stride(from: tall + 26, through: 222 - tall, by: 12) {
+                for x in stride(from: half + 12, through: wide - half - 12, by: 12) {
+                    let mine = CGRect(x: x - half - 4, y: y - tall - 4, width: size.width + 8, height: size.height + 8)
+                    let covered = taken.map { $0.intersection(mine) }.reduce(0) { $0 + ($1.isNull ? 0 : $1.width * $1.height) }
+                    let cost = covered + abs(y - 112) * 2 + abs(x - wide / 2) * 0.3
+                    if cost < least { (best, least) = (Hook(room: room, x: x, y: y), cost) }
+                }
+            }
         }
         return best
+    }
+
+    /// Her pictures and the quilt.
+    private func hung(in room: Int) -> [CGRect] {
+        func frame(_ x: Double, _ y: Double, _ size: CGSize) -> CGRect { CGRect(x: x - size.width / 2, y: y - size.height / 2, width: size.width, height: size.height) }
+        let square = CGSize(width: Picture.width, height: Picture.width)
+        var all = pictures.filter { $0.room == room }.map { frame($0.x, $0.y, square) }
+        if let quilt, quilt.room == room { all.append(frame(quilt.x, quilt.y, Quilt.size(scraps.count))) }
+        return all
     }
 
     // MARK: Patterns
@@ -133,6 +142,22 @@ public struct Picture: Codable, Equatable, Identifiable, Sendable {
     public static let most = 24
 }
 
+/// A bit of cloth from something she sewed for somebody.
+public struct Scrap: Codable, Equatable, Sendable {
+    public var cloth: Cloth, garment: String, person: PersonID, since: Date
+    public init(_ cloth: Cloth, garment: String, person: PersonID, since: Date) {
+        (self.cloth, self.garment, self.person, self.since) = (cloth, garment, person, since)
+    }
+    /// From this many on it's a quilt. It grows by a row after that.
+    public static let quilt = 8
+}
+
+/// A place on a wall, in the coordinates of its room.
+public struct Hook: Codable, Equatable, Sendable {
+    public var room: Int, x: Double, y: Double
+    public init(room: Int, x: Double, y: Double) { (self.room, self.x, self.y) = (room, x, y) }
+}
+
 /// Something she made that lives in the house now. The first of its kind moves in for good; nobody moves it but her.
 public struct Thing: Codable, Equatable, Identifiable, Sendable {
     public let item: ItemID
@@ -145,6 +170,7 @@ public struct Thing: Codable, Equatable, Identifiable, Sendable {
     public var paint: Int?
     public var id: ItemID { item }
     public var perch: Perch? { place.flatMap { Perch.byID[$0] } }
+    public var sprite: Sprite { paint.map { .painted(item.rawValue, $0) } ?? .item(item.rawValue) }
 
     public init(_ item: ItemID, place: String?, person: PersonID?, since: Date, paint: Int? = nil) {
         self.item = item

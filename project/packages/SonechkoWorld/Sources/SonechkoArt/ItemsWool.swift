@@ -6,7 +6,7 @@ extension Pen {
     // MARK: Wool: knitted V marks and cream cuffs
 
     func woolItem(_ tier: Int) {
-        let p = PaintBox.wool
+        let p = own(.wool)
         func knitted(_ path: CGPath, _ t: Tone, shade: CGFloat = 0.13, _ inside: () -> Void = {}) {
             let b = path.boundingBoxOfPath
             shape(path, t, shade: shade) {

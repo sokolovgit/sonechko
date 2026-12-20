@@ -6,7 +6,7 @@ extension Pen {
     // MARK: Wood: straight edges, air between the legs
 
     func woodItem(_ tier: Int) {
-        let p = PaintBox.wood
+        let p = own(.wood)
         func leg(_ x: CGFloat, _ y: CGFloat, _ h: CGFloat, lean: CGFloat = 0, w: CGFloat = 7, _ t: Tone? = nil) {
             wood(poly([(x, y), (x + w, y), (x + w - 1 + lean, y + h), (x + 1 + lean, y + h)]), t ?? p.main, grain: 0)
         }
@@ -123,7 +123,7 @@ extension Pen {
     }
 
     private func fourPosterBed() {
-        let p = PaintBox.wood
+        let p = own(.wood)
         func post(_ x: CGFloat) {
             wood(blob([(x - 2.6, 22), (x + 2.6, 22), (x + 2.6, 50), (x + 5, 59), (x + 2.6, 66), (x + 5, 70), (x + 5, 94), (x - 5, 94), (x - 5, 70), (x - 2.6, 66), (x - 5, 59), (x - 2.6, 50)], tension: 0.3), p.main, grain: 0)
             line([(x - 4, 66), (x + 4, 66)], 0.8)
@@ -162,7 +162,7 @@ extension Pen {
     }
 
     private func windingStaircase() {
-        let p = PaintBox.wood, n = 9, high: CGFloat = 6.7, wide = 2 * CGFloat.pi / 10
+        let p = own(.wood), n = 9, high: CGFloat = 6.7, wide = 2 * CGFloat.pi / 10
         func turn(_ step: CGFloat) -> CGFloat { 2.1 - step * wide }
         /// On step `i`, `k` of the way along it and `out` of the way from the post to the rim.
         func on(_ i: Int, _ k: CGFloat, out: CGFloat = 1, down: CGFloat = 0) -> (CGFloat, CGFloat) {
@@ -205,7 +205,7 @@ extension Pen {
     }
 
     private func treeHouse() {
-        let p = PaintBox.wood
+        let p = own(.wood)
         let crown = ([(21, 39, 18), (30, 20, 15), (52, 15, 14), (72, 20, 15), (80, 39, 17), (11, 53, 8), (89, 53, 7), (50, 40, 26)] as [(CGFloat, CGFloat, CGFloat)]).map { wavy($0, $1, $2, $2 * 0.94, 8, dip: 0.88) }
         shape(crown.dropFirst().reduce(crown[0]) { $0.union($1) }, 0x97995A, shade: 0.06) {
             for (x, y, r, t) in [(84, 48, 15, 0x7F8A52), (15, 50, 13, 0x7F8A52), (24, 32, 12, 0xC8B95A), (35, 15, 10, 0xD9C56E), (56, 9, 10, 0xD9C56E), (77, 22, 11, 0xC8B95A), (86, 36, 8, 0xC98A3C), (10, 42, 6, 0xC98A3C), (67, 12, 6, 0xC98A3C)] as [(CGFloat, CGFloat, CGFloat, Tone)] { paint(wavy(x, y, r, r * 0.9, 7, dip: 0.86), t) }

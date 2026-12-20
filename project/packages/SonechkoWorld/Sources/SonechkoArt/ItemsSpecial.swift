@@ -5,7 +5,7 @@ import HearthInk
 extension Pen {
     /// Copper, so that it can't be taken for a sun or a star.
     func coin(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {
-        let p = PaintBox.copper, notches = r > 16 ? 26 : 14
+        let p = own(.copper), notches = r > 16 ? 26 : 14
         shape(oval(x, y, r, r), p.deep, shade: 0.1) {
             for k in 0..<notches { let a = CGFloat(k) * 2 * .pi / CGFloat(notches); line([(x + cos(a) * r * 0.85, y + sin(a) * r * 0.85), (x + cos(a) * r * 1.04, y + sin(a) * r * 1.04)], r * 0.032, p.main) }
         }
@@ -23,7 +23,7 @@ extension Pen {
 
     /// A coin lying flat, `w` from its middle to its edge.
     private func flatCoin(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat) {
-        let p = PaintBox.copper
+        let p = own(.copper)
         shape(oval(x, y, w, w * 0.34).union(box(x - w, y - w * 0.3, w * 2, w * 0.3, 0)), p.deep, shade: 0.06) { for d in stride(from: -w, through: w, by: w * 0.2) { line([(x + d, y - w * 0.2), (x + d, y + w * 0.5)], 0.7, p.main) } }
         shape(oval(x, y - w * 0.3, w, w * 0.34), p.main, shade: 0, line: 0.8) { paint(oval(x - w * 0.3, y - w * 0.36, w * 0.36, w * 0.1), p.pale) }
     }

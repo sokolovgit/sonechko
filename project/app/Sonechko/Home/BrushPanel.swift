@@ -56,7 +56,8 @@ struct BrushPanel: View {
         case let .piece(id): Story.pieceNames[id] ?? "This piece"
         case .wall: "The wall"
         case .floor: "The floor"
-        case .picture: "Your picture"
+        case let .picture(id): id == HomeScene.quilt ? "The quilt" : "Your picture"
+        case let .thing(id): store.book[id].name
         case .basket: "The basket"
         }
     }
@@ -68,7 +69,7 @@ struct BrushPanel: View {
             return (f.shapes > 1 ? ["Shape"] : []) + f.materials(in: store.finish(of: id)?.shape ?? 0).map { $0 == .wood ? "Wood" : $0 == .paint ? "Paint" : "Cloth" }
         case .wall: return ["Paper", "Boards", "Murals", "Drawings"]
         case .floor: return ["Colour", "Kind"]
-        case .basket, .picture: return []
+        case .basket, .picture, .thing: return []
         }
     }
 
@@ -79,15 +80,62 @@ struct BrushPanel: View {
         case let .wall(room): wall(room)
         case let .floor(room): floor(room)
         case let .picture(id): picture(id)
+        case let .thing(id): thing(id)
         case .basket: Basket()
+        }
+    }
+
+    // MARK: Things
+
+    @ViewBuilder private func thing(_ id: ItemID) -> some View {
+        if let now = store.house.things.first(where: { $0.item == id }) {
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    InkButton(title: "As it was made", kind: now.paint == nil ? .quiet : .warm, size: 15) { store.paint(id, nil) }.disabled(now.paint == nil)
+                    InkButton(title: "Put it away", kind: .quiet, size: 15) {
+                        store.place(id, at: nil)
+                        store.fire(.store)
+                        store.openBrush(.basket)
+                    }
+                }
+                Colours(selected: now.paint ?? -1, size: 34) { store.paint(id, $0) }
+            }
         }
     }
 
     // MARK: Her drawings
 
+    /// What every patch of the quilt is from.
+    private var patches: some View {
+        let scraps = store.house.scraps
+        return VStack(spacing: 8) {
+            Text(scraps.count < Scrap.quilt ? "\(scraps.count) of \(Scrap.quilt) patches. Every paper pattern leaves one." : "Every patch is from something you made.")
+                .font(.ui(14, 600)).foregroundStyle(Color.soft)
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
+                    ForEach(scraps.indices, id: \.self) { i in
+                        HStack(spacing: 8) {
+                            Art(.swatch(scraps[i].cloth), 40)
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(Garment.all[scraps[i].garment]?.name ?? "").font(.ui(14, 700)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.7)
+                                Text(store.family.name(scraps[i].person)).font(.ui(12, 500)).foregroundStyle(Color.soft).lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(6).paper(.linen, radius: 14, weight: 1.2, lift: 1)
+                    }
+                }
+                .padding(.horizontal, 16).padding(.bottom, 10)
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+
     /// The frame changes right on the wall, everything else on the pad.
     @ViewBuilder private func picture(_ id: Int) -> some View {
-        if let now = store.house.pictures.first(where: { $0.id == id }) {
+        if id == HomeScene.quilt {
+            patches
+        } else if let now = store.house.pictures.first(where: { $0.id == id }) {
             VStack(spacing: 12) {
                 HStack(spacing: 10) {
                     InkButton(title: "Draw on it", icon: .pencil, size: 16) { store.draw(on: id) }
@@ -450,7 +498,7 @@ private struct Basket: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
             ForEach(list) { thing in
                 Button { action(thing) } label: {
-                    Art(thing.item, 42).frame(maxWidth: .infinity).frame(height: 52).paper(.linen, radius: 14, weight: 1.3, lift: 2)
+                    Art(thing.sprite, 42).frame(maxWidth: .infinity).frame(height: 52).paper(.linen, radius: 14, weight: 1.3, lift: 2)
                 }
                 .buttonStyle(Squish())
                 .accessibilityLabel(store.book[thing.item].name)

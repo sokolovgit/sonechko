@@ -69,7 +69,10 @@ struct CreateView: View {
                     if isDressing {
                         WardrobeView(member: $draft, occasion: $occasion).id(who)
                     } else {
-                        VStack(spacing: 14) { if who == .cat { catOptions } else { personOptions } }
+                        VStack(spacing: 14) {
+                            if who == .cat { catOptions } else { personOptions }
+                            if page != .hair { habits }
+                        }
                             .padding(.horizontal, 16).padding(.vertical, 6)
                     }
                 }
@@ -235,6 +238,17 @@ struct CreateView: View {
             }
             Swatches(title: "Colour", tones: PersonLook.cloths, selection: $draft.look.color)
             if !isBaby { Text("There's more in the wardrobe at home.").font(.note(20)).foregroundStyle(Color.soft) }
+        }
+    }
+
+    /// Once a habit has been picked, it can change like everything else.
+    @ViewBuilder private var habits: some View {
+        if isEditing, let now = who == .cat ? cat.habit : draft.habit {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("When nobody's looking…").font(.ui(15, 700)).foregroundStyle(Color.soft)
+                HabitRows(who: who, picked: now) { if who == .cat { cat.habit = $0.id } else { draft.habit = $0.id } }
+            }
+            .padding(.bottom, 14)
         }
     }
 

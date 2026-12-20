@@ -6,7 +6,7 @@ extension Pen {
     // MARK: Flowers: lavender, with a scalloped edge
 
     func bloomItem(_ tier: Int) {
-        let p = PaintBox.bloom, green = PaintBox.green
+        let p = own(.bloom), green = PaintBox.green
         /// Bent like a spoon, with a notch at the tip. It starts at (x, y) and points to `angle`.
         func petal(_ x: CGFloat, _ y: CGFloat, _ long: CGFloat, _ angle: CGFloat, _ t: Tone) {
             func at(_ u: CGFloat, _ v: CGFloat) -> (CGFloat, CGFloat) { (x + u * long, y + (v + sin(u * .pi) * 0.14) * long) }
@@ -90,7 +90,7 @@ extension Pen {
     }
 
     private func flowerClock() {
-        let p = PaintBox.bloom, leaf = PaintBox.green, x: CGFloat = 50, y: CGFloat = 42
+        let p = own(.bloom), leaf = PaintBox.green, x: CGFloat = 50, y: CGFloat = 42
         func on(_ hour: CGFloat, _ r: CGFloat) -> (CGFloat, CGFloat) { let a = hour / 6 * .pi - .pi / 2; return (x + cos(a) * r, y + sin(a) * r) }
         for (a, b, turn) in [(36, 81, 206), (64, 81, -26)] as [(CGFloat, CGFloat, CGFloat)] { leafAt(a, b, turn, 14, leaf.main) }
         shape(oval(x, y, 33, 33), leaf.deep, shade: 0)
@@ -107,7 +107,7 @@ extension Pen {
     }
 
     private func rosePavilion() {
-        let p = PaintBox.bloom, leaf = PaintBox.green
+        let p = own(.bloom), leaf = PaintBox.green
         shape(oval(50, 91, 45, 5), p.pale, shade: 0.08); shape(oval(50, 86.5, 39, 4.6), p.pale, shade: 0)
         for x in [30, 70] as [CGFloat] { tube([(x, 46), (x, 82)], 4, Hue.cream.shade, line: 0.8) }
         line([(50, 76), (50, 87)], 2, PaintBox.wood.main)

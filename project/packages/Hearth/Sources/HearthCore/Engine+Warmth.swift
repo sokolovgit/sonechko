@@ -30,7 +30,7 @@ extension Engine {
         switch item.role {
         case let .parcel(_, _, ring): return piece.isOpen ? nil : ring
         case .producer: return piece.free < rules.mostFreeTaps ? rules.producerRing : nil
-        case .part: return nil
+        case .part, .keepsake: return nil
         case .plain, .bundle: break
         }
         if tricks.contains(.strikes(item.id)) { return Warmth.clock }

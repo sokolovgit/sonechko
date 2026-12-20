@@ -10,7 +10,7 @@ extension Engine {
         return switch item.role {
         case .producer, .parcel: true
         case .bundle: bears(item)
-        case .part: false
+        case .part, .keepsake: false
         case .plain: isTrain(item)
         }
     }
@@ -24,7 +24,7 @@ extension Engine {
         case let .bundle(drops, _, leaves): tapBundle(spot, drops, leaves)
         case let .parcel(loot, _, _): tapParcel(spot, piece, loot)
         case .plain: if tricks.contains(.train(piece.item)) { driveTrain(from: spot, now) }
-        case .part: break
+        case .part, .keepsake: break
         }
     }
 
@@ -328,10 +328,13 @@ extension Engine {
         log.append(.sold(spot, piece, coins: coins))
     }
 
+    /// Things do, and whatever was made for somebody as soon as it's finished.
+    public func goesHome(_ id: ItemID) -> Bool { book[id].isGood || book[id].role == .keepsake && book[id].next == nil }
+
     mutating func takeHome(_ spot: Spot) {
-        guard isLoose(spot), let piece = piece(at: spot), book[piece.item].isGood else { return refuse(.notPossible, spot) }
+        guard isLoose(spot), let piece = piece(at: spot), goesHome(piece.item) else { return refuse(.notPossible, spot) }
         state.cells[spot].piece = nil
-        state.given.insert(piece.item)
+        if book[piece.item].isGood { state.given.insert(piece.item) }
         log.append(.wentHome(spot, piece))
     }
 

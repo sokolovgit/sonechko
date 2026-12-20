@@ -241,7 +241,7 @@ final class FigureResident: Resident {
         var next = next
         let carrying = next.act == .carry
         if carrying { next.act = .idle }
-        go(to: next, carrying: carrying, running: false, then: done)
+        go(to: next, carrying: carrying, running: home.store.family.habit(who)?.acts.contains(Habit.runs) == true, then: done)
     }
 
     /// Goes there and comes back to the script when they've arrived. False if something else came up.
@@ -399,7 +399,7 @@ final class FigureResident: Resident {
                 mirror(goal?.isFlipped == true && goal?.act == .sleep)
             } else if !up, wasUp { mirror(false) }
             wasUp = up
-            figure.zPosition = up ? seatDepth : home.depth(room, ground.y)
+            figure.zPosition = up ? seatDepth : !isOnTheWay ? goal?.depth ?? home.depth(room, ground.y) : home.depth(room, ground.y)
         }
         if let blanket {
             let covers = (person?.lying ?? 0) > 0.55

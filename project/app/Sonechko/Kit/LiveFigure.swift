@@ -32,7 +32,8 @@ enum Crop {
     func box(_ model: Model) -> CGRect {
         switch (self, model) {
         case (.bust, .cat): CGRect(x: -55, y: -8, width: 110, height: 110)
-        case (.bust, .person): CGRect(x: -48, y: 34, width: 96, height: 96)
+        // High enough for a bun.
+        case (.bust, .person): CGRect(x: -54, y: 32, width: 108, height: 108)
         case (.whole, .cat): CGRect(x: -66, y: -14, width: 132, height: 130)
         case (.whole, .person): CGRect(x: -58, y: -14, width: 116, height: 164)
         }
@@ -45,6 +46,8 @@ struct LiveFigure: View {
     var crop = Crop.whole, mood: Mood?
     /// Waves, dances and looks about by themselves.
     var isPlayful = true
+    /// Something to keep doing instead: the name of a `PersonAct` or a `CatAct`.
+    var act: String?
     @StateObject private var holder = Holder()
     @State private var turned: CGFloat = 0
 
@@ -65,7 +68,11 @@ struct LiveFigure: View {
                     .onTapGesture { holder.scene.greet() }
                     .allowsHitTesting(crop == .whole)
             }
-            .onAppear { holder.scene.show(model, crop: crop, mood: mood, isPlayful: isPlayful) }
+            .onAppear {
+                holder.scene.show(model, crop: crop, mood: mood, isPlayful: isPlayful)
+                holder.scene.keep(act)
+            }
+            .onChange(of: act) { holder.scene.keep(act) }
             .onChange(of: model) { holder.scene.show(model, crop: crop, mood: mood, isPlayful: isPlayful) }
             .onChange(of: mood) { holder.scene.feel(mood) }
             .accessibilityHidden(true)
@@ -74,7 +81,7 @@ struct LiveFigure: View {
 
 final class FigureScene: SKScene {
     private var figure: FigureNode?, model: Model?, crop = Crop.whole, mood: Mood?, isPlayful = true
-    private var heading: Float = 0
+    private var heading: Float = 0, kept: String?
     private let stand = SKNode()
     private var person: PersonLife? { figure?.puppet as? PersonLife }
     private var cat: CatLife? { figure?.puppet as? CatLife }
@@ -127,9 +134,20 @@ final class FigureScene: SKScene {
         idle()
     }
 
+    func keep(_ act: String?) {
+        guard act != kept else { return }
+        kept = act
+        idle()
+    }
+
     /// Something to do now and then.
     private func idle() {
         removeAction(forKey: "idle")
+        if let kept {
+            person?.begin(PersonAct(rawValue: kept) ?? .walk)
+            cat?.begin(CatAct(rawValue: kept) ?? .sit)
+            return
+        }
         guard isPlayful else { return }
         run(.repeatForever(.sequence([.wait(forDuration: 3.4, withRange: 1.6), .run { [weak self] in
             guard let self, action(forKey: "dress") == nil else { return }
@@ -183,7 +201,7 @@ final class FigureScene: SKScene {
 /// A picture of somebody, or of clothes with nobody in them.
 struct Still: View {
     enum Subject: Hashable {
-        case somebody(Model, Mood?, heading: Int, Crop)
+        case somebody(Model, Mood?, heading: Int, Crop, act: PersonAct = .idle)
         case clothes(Clothes)
     }
     let subject: Subject, width: CGFloat

@@ -6,7 +6,7 @@ extension Pen {
     // MARK: Curiosities: dark, with one ring or dial of brass
 
     func curioItem(_ tier: Int) {
-        let p = PaintBox.curio
+        let p = own(.curio)
         func notes(_ spots: [(CGFloat, CGFloat)]) { for (x, y) in spots { paint(oval(x, y, 3.2, 2.5), Hue.ink); line([(x + 2.6, y), (x + 2.6, y - 12), (x + 8, y - 9)], 1, smooth: false) } }
 
         switch tier {
@@ -104,7 +104,7 @@ extension Pen {
     }
 
     private func globe() {
-        let p = PaintBox.curio, x: CGFloat = 46, y: CGFloat = 43
+        let p = own(.curio), x: CGFloat = 46, y: CGFloat = 43
         shape(blob([(22, 95), (28, 87), (42, 84), (50, 84), (64, 87), (70, 95)], tension: 0.5), p.deep)
         tube([(46, 79), (46, 86)], 6, Hue.brass)
         let arm = path { $0.addArc(center: CGPoint(x: x, y: y), radius: 36.5, startAngle: -1.15, endAngle: 1.99, clockwise: false) }
@@ -127,7 +127,7 @@ extension Pen {
     }
 
     private func orrery() {
-        let p = PaintBox.curio
+        let p = own(.curio)
         func track(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ width: CGFloat, tilt: CGFloat, front: Bool) {
             rotated(tilt, x, y) { clipped(box(-30, front ? y : y - 80, 160, 80, 0)) { shape(oval(x, y, rx, ry).copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 2), Hue.brass, shade: 0, line: 0.7) } }
         }

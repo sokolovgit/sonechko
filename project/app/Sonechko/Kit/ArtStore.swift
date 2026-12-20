@@ -67,18 +67,18 @@ final class ArtStore: BoardArt {
         switch subject {
         case let .clothes(c):
             image = Portrait.image(Mannequin([c]), box: Mannequin.box(c.slot ?? .top), width: points, scale: scale)
-        case let .somebody(model, mood, heading, crop):
+        case let .somebody(model, mood, heading, crop, act):
             let puppet = model.puppet()
             if let person = puppet as? PersonLife {
                 person.mood = mood
                 person.interest = .us
-                person.settle(at: .zero, heading: Float(heading))
+                person.settle(at: .zero, heading: Float(heading), act)
             }
             if let cat = puppet as? CatLife {
                 cat.interest = .us
                 cat.settle(at: .zero, heading: Float(heading) - 25)
             }
-            for _ in 0..<30 { _ = puppet.live(1 / 60) }
+            for _ in 0..<36 { _ = puppet.live(1 / 60) }
             image = Portrait.image(puppet, box: crop.box(model), width: points, scale: scale)
         }
         if let image { stills.put(image, for: key, pixels: image.width * image.height) }

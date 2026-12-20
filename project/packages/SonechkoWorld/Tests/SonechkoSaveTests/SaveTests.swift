@@ -68,6 +68,27 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
         #expect(!save.state.storage.isEmpty)
     }
 
+    /// Every evening in the album keeps a house and a family of its own, and those may be older than anything new.
+    @Test func anOldEveningGetsTheNewFieldsToo() throws {
+        var save = SaveFile.fresh()
+        save.progress.evenings[1] = Evening(house: save.house, family: save.family)
+        var json = try #require(JSONSerialization.jsonObject(with: save.data()) as? Upgrade.JSON)
+        var progress = try #require(json["progress"] as? Upgrade.JSON)
+        progress["evenings"] = ["1": ["house": Upgrade.JSON(), "family": ["a": ["name": "Robin"]]]]
+        json["progress"] = progress
+        #expect(try SaveFile(data: JSONSerialization.data(withJSONObject: json)).progress.evenings == save.progress.evenings)
+    }
+
+    /// Copies from real phones stay out of the repo. Where there are any, they have to open.
+    @Test func everyCopyFromAPhoneOpens() throws {
+        let root = (0..<6).reduce(URL(filePath: #filePath)) { url, _ in url.deletingLastPathComponent() }
+        let files = FileManager.default.enumerator(at: root.appending(path: "private/save-backups"), includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
+        for file in files where file.pathExtension == "json" {
+            let save = try SaveFile(data: Data(contentsOf: file))
+            #expect(save.version == SaveFile.version && !save.state.placed.isEmpty, "\(file.deletingLastPathComponent().lastPathComponent)")
+        }
+    }
+
     @Test func savingAndOpeningChangesNothing() throws {
         let save = try SaveFile(data: old(1))
         #expect(try SaveFile(data: save.data()) == save)
@@ -95,6 +116,51 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
         save.house.shifts["bed"] = Shift(x: 12, y: -4, flipped: true)
         save.house.things = [Thing("clay.6", place: "shelf.0", person: .a, since: Date(timeIntervalSince1970: 1_800_000_000))]
         #expect(try SaveFile(data: save.data()).house == save.house)
+    }
+}
+
+@Suite struct Habits {
+    @Test func everybodyHasThreeToPickFrom() {
+        let poses = Set(PersonAct.allCases.map(\.rawValue)), cat = Set(CatAct.allCases.map(\.rawValue))
+        #expect(Set(Habit.all.keys) == [.a, .b, .cat, .child, .gran])
+        for (who, habits) in Habit.all {
+            #expect(habits.count == 3 && Set(habits.map(\.id)).count == 3)
+            for habit in habits {
+                #expect(habit.lines.count >= 3 && habit.text.count < 48, "\(habit.id)")
+                #expect(habit.acts.allSatisfy { $0 == Habit.runs || (who == .cat ? cat : poses).contains($0) }, "\(habit.id)")
+            }
+        }
+    }
+
+    @Test func aHabitStaysAndBabiesHaveNone() throws {
+        var save = SaveFile.fresh()
+        save.family.pick(Habit.all[.b]![1], for: .b)
+        save.family.pick(Habit.all[.cat]![0], for: .cat)
+        save.family.pick(Habit.all[.child]![0], for: .child)
+        let opened = try SaveFile(data: save.data())
+        #expect(opened.family.habit(.b)?.id == "plants" && opened.family.habit(.cat)?.id == "loaf" && opened.family.habit(.a) == nil)
+        #expect(opened.family.habit(.child) == nil, "still a baby")
+    }
+}
+
+@Suite struct Sewn {
+    @Test func somethingNewGoesOnForTheRightOccasion() {
+        var family = Family()
+        family.dress(.a, in: Clothes("raincoat", Cloth(.dots, 10, 0)))
+        #expect(family.a.wardrobe.made == ["raincoat"])
+        #expect(family.a.clothes(.out).contains { $0.garment == "raincoat" } && !family.a.clothes(.home).contains { $0.garment == "raincoat" })
+    }
+
+    @Test func knittedGiftsBecomeClothesOnceTheyAreDrawn() {
+        for (item, garment) in Sewing.knitted { #expect(World.book.items[item] != nil && (Sewing.knitted(from: item) == nil || Garment.all[garment] != nil)) }
+    }
+
+    @Test func aPageShowsWhatSomebodyDoesNotHaveYet() {
+        var wardrobe = Wardrobe()
+        let all = Garment.sewn.map(\.id)
+        #expect(Set(Sewing.page(0, for: wardrobe)).count == min(3, all.count))
+        wardrobe.made = [all[0]]
+        if all.count > 3 { #expect(!(0..<9).flatMap { Sewing.page($0, for: wardrobe) }.contains(all[0])) }
     }
 }
 
@@ -146,7 +212,7 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
         var house = House()
         // The kitchen has cupboards everywhere, and room for two.
         for id in 1...(room == 1 ? 2 : 3) {
-            let spot = house.freeWall(in: room, built: World.book.chapters.flatMap(\.projects).map(\.id)), w = Picture.width
+            let spot = house.freeWall(in: [room], built: World.book.chapters.flatMap(\.projects).map(\.id)), w = Picture.width
             let frame = CGRect(x: spot.x - w / 2, y: spot.y - w / 2, width: w, height: w)
             for gap in Place.gaps(room) + house.pictures.map({ CGRect(x: $0.x - w / 2, y: $0.y - w / 2, width: w, height: w) }) {
                 let over = frame.intersection(gap)

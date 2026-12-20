@@ -6,7 +6,7 @@ extension Pen {
     // MARK: Toys: built from circles, painted red
 
     func toyItem(_ tier: Int) {
-        let p = PaintBox.toy
+        let p = own(.toy)
         func wheel(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {
             shape(oval(x, y, r, r), p.deep)
             shape(oval(x, y, r * 0.45, r * 0.45), Hue.brass, shade: 0, line: 0.7)
@@ -94,7 +94,7 @@ extension Pen {
     }
 
     private func puppetTheatre() {
-        let p = PaintBox.toy
+        let p = own(.toy)
         func sock(_ x: CGFloat, _ y: CGFloat) {
             tube([(x, y + 20), (x - 1, y + 8), (x + 1, y - 1)], 12, Hue.cream, line: 0.95)
             for d in [7, 13] as [CGFloat] { line([(x - 6.6, y + d + 0.6), (x + 5.6, y + d)], 2.6, PaintBox.wool.main) }
@@ -129,7 +129,7 @@ extension Pen {
     }
 
     private func toyVillage() {
-        let p = PaintBox.toy, leaf = PaintBox.green
+        let p = own(.toy), leaf = PaintBox.green
         func house(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ wall: Tone, _ roof: Tone, lit: Bool = true) {
             shape(box(x - w / 2, y - h, w, h, 1), wall, shade: 0.1, line: 0.95)
             shape(poly([(x - w / 2 - 3.6, y - h + 1.4), (x, y - h - w * 0.72), (x + w / 2 + 3.6, y - h + 1.4)]), roof, shade: 0.1, line: 0.95)

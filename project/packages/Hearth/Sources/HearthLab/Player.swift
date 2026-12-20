@@ -231,6 +231,8 @@ public struct Player {
             switch book[piece.item].role {
             case .parcel: if piece.isOpen, free > 4 { return act(.tap(s), 0.5) }
             case .plain: if engine.isTrain(book[piece.item]), engine.warmth(at: s) >= 25, act(.tap(s), 1.5) { return true }
+            // Choosing somebody, a garment and a cloth takes a while.
+            case .keepsake: if engine.goesHome(piece.item), engine.isLoose(s) { return act(.takeHome(s), 25) }
             case let .bundle(drops, _, _):
                 let item = book[piece.item], berries = book[drops[0]].chain
                 // Harvest, unless a project waits for this very family to grow further.
