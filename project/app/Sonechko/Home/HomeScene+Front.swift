@@ -51,6 +51,7 @@ extension HomeScene {
         guard builtStage >= 0 else { return }
         let isNew = facade == nil, facade = facade ?? Facade(home: self), moves = animated && !UIAccessibility.isReduceMotionEnabled
         if isNew {
+            play?.cancel()
             self.facade = facade
             world.addChild(facade.node)
             refreshProjects()
