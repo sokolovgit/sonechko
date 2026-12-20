@@ -3,6 +3,7 @@ import Foundation
 import HearthCore
 import HearthStage
 import SonechkoContent
+import SonechkoSave
 import SpriteKit
 import SwiftUI
 
@@ -139,7 +140,7 @@ enum Remote {
         state.gems = 25 + c * 10
         for id in book.items.keys where book[id].tier <= 4 + c { state.seen.insert(id) }
         engine = Engine(book: book, state: state)
-        var progress = Progress()
+        var progress = StoryProgress()
         progress.opened = c + 1
         progress.finales = c
         progress.created = Set(Story.chapters.prefix(c + 1).flatMap(\.arrives))

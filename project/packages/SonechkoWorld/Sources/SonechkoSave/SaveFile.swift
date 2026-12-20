@@ -1,0 +1,61 @@
+import Foundation
+import HearthCore
+import SonechkoContent
+
+public struct GameSettings: Codable, Equatable, Sendable {
+    public var effects = 0.8
+    public var music = 0.5
+    public var haptics = 1.0
+    /// Whether the play diary is kept.
+    public var diary = true
+    public init() {}
+}
+
+/// What the story has already shown.
+public struct StoryProgress: Codable, Equatable, Sendable {
+    /// Chapters whose opening and newcomers are done.
+    public var opened = 0
+    /// Chapters whose finale has been seen.
+    public var finales = 0
+    public var created: Set<PersonID> = []
+    /// Projects that are paid for but haven't had their moment at home yet.
+    public var unrevealed: [ProjectID] = []
+    public var coachDone = false
+    /// What was asked for at the hug counter and has been received in real life.
+    public var kept: [String: Int] = [:]
+    /// The day each album picture was taken.
+    public var pictures: [Int: Date] = [:]
+    public init() {}
+}
+
+/// Everything that's remembered between sessions.
+public struct SaveFile: Codable, Equatable, Sendable {
+    /// Raise it when old saves need more than missing fields filled in, and add the step to `Upgrade.steps`.
+    public static let version = 2
+
+    public var version = SaveFile.version
+    public var state: GameState
+    public var family: Family
+    public var settings: GameSettings
+    public var progress: StoryProgress
+
+    public init(state: GameState, family: Family = Family(), settings: GameSettings = GameSettings(), progress: StoryProgress = StoryProgress()) {
+        self.state = state
+        self.family = family
+        self.settings = settings
+        self.progress = progress
+    }
+
+    public static func fresh(seed: UInt64 = 1, now: Date = Date()) -> SaveFile {
+        SaveFile(state: Engine(book: World.book, seed: seed, now: now).state)
+    }
+
+    public func data() throws -> Data { try JSONEncoder().encode(self) }
+
+    /// Opens a save from any earlier version.
+    public init(data: Data) throws {
+        guard let old = try JSONSerialization.jsonObject(with: data) as? Upgrade.JSON else { throw Upgrade.Failure.notASave }
+        let fresh = try JSONSerialization.jsonObject(with: Self.fresh().data()) as? Upgrade.JSON ?? [:]
+        self = try JSONDecoder().decode(SaveFile.self, from: JSONSerialization.data(withJSONObject: Upgrade.run(old, fresh: fresh)))
+    }
+}

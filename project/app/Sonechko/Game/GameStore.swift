@@ -3,6 +3,7 @@ import HearthStage
 import Observation
 import SonechkoArt
 import SonechkoContent
+import SonechkoSave
 import SonechkoScore
 import SwiftUI
 
@@ -35,8 +36,8 @@ struct Toast: Identifiable, Equatable {
 final class GameStore: BoardHost {
     private(set) var engine: Engine
     var family: Family { didSet { if family != oldValue { scheduleSave(); home.familyChanged() } } }
-    var settings: Settings { didSet { applySettings() } }
-    var progress: Progress { didSet { if progress != oldValue { scheduleSave() } } }
+    var settings: GameSettings { didSet { applySettings() } }
+    var progress: StoryProgress { didSet { if progress != oldValue { scheduleSave() } } }
 
     var screen: Screen = .home
     var selected: Spot?
@@ -75,19 +76,23 @@ final class GameStore: BoardHost {
     var moment: Moment? { held > 0 ? nil : moments.first }
     /// Finished projects whose things are still flying away. The story waits for them.
     private var held = 0
+    @ObservationIgnored private let saves = SaveFolder(URL.applicationSupportDirectory.appending(path: "Sonechko"))
+    /// Something went wrong with the save while starting, and she should hear about it once.
+    @ObservationIgnored private var trouble: String?
 
     init() {
-        if let save = SaveFile.load() {
-            engine = Engine(book: World.book, state: save.state)
-            family = save.family
-            settings = save.settings
-            progress = save.progress
-        } else {
-            engine = Engine(book: World.book, seed: UInt64.random(in: 1...UInt64.max), now: Date())
-            family = Family()
-            settings = Settings()
-            progress = Progress()
+        let save: SaveFile
+        switch saves.load() {
+        case let .save(found): save = found
+        case .nothing: save = .fresh(seed: .random(in: 1...UInt64.max))
+        case .putAside:
+            save = .fresh(seed: .random(in: 1...UInt64.max))
+            trouble = "The old game couldn't be opened. It's kept safe on this phone."
         }
+        engine = Engine(book: World.book, state: save.state)
+        family = save.family
+        settings = save.settings
+        progress = save.progress
         moments = [.title]
     }
 
@@ -281,7 +286,7 @@ final class GameStore: BoardHost {
         let t = Toast(item: item, text: text)
         withAnimation(.spring(duration: 0.4, bounce: 0.35)) { toasts = Array((toasts + [t]).suffix(2)) }
         if item != nil { after(0.3) { self.fire(.discover) } }
-        after(2.2) { withAnimation(.easeIn(duration: 0.25)) { self.toasts.removeAll { $0.id == t.id } } }
+        after(max(2.2, Double(text.count) * 0.07)) { withAnimation(.easeIn(duration: 0.25)) { self.toasts.removeAll { $0.id == t.id } } }
     }
 
     func after(_ seconds: TimeInterval, _ work: @escaping () -> Void) {
@@ -327,7 +332,10 @@ final class GameStore: BoardHost {
         guard !moments.isEmpty else { return }
         let done = moments.removeFirst()
         switch done {
-        case .title: if moments.isEmpty { catchUp() }
+        case .title:
+            if let trouble { toast(nil, trouble) }
+            trouble = nil
+            if moments.isEmpty { catchUp() }
         case let .create(who):
             progress.created.insert(who)
             home.familyChanged()
@@ -420,13 +428,13 @@ final class GameStore: BoardHost {
         }
     }
 
-    func save() { SaveFile(state: state, family: family, settings: settings, progress: progress).write() }
+    func save() { saves.write(SaveFile(state: state, family: family, settings: settings, progress: progress)) }
 
     func startOver() {
-        SaveFile.erase()
+        saves.erase()
         engine = Engine(book: World.book, seed: UInt64.random(in: 1...UInt64.max), now: now)
         family = Family()
-        progress = Progress()
+        progress = StoryProgress()
         inFlight = [:]
         selected = nil
         sheet = nil

@@ -2,6 +2,7 @@ import HearthCore
 import HearthStage
 import SonechkoArt
 import SonechkoContent
+import SonechkoSave
 import SpriteKit
 
 /// Someone living in the house. They pick something to do, go there, do it for a while, and pick again.

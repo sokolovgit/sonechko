@@ -3,6 +3,7 @@ import HearthInk
 import HearthStage
 import SonechkoArt
 import SonechkoContent
+import SonechkoSave
 import SwiftUI
 
 struct HomeScreen: View {

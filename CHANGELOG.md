@@ -4,6 +4,10 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 
 ## [Unreleased]
 
+### Changed
+
+- Updates keep the game she already has. If a save ever can't be opened, it's put aside instead of being replaced.
+
 ## [0.0.1] - 2026-12-20
 
 The first playable version, from the first empty room to the last party. Not yet playtested.
