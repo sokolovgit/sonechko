@@ -14,5 +14,6 @@ Sonechko's game design, One topic per file. Update the status column whenever a 
 | `art-direction.md` | Visual style, palette, references, asset pipeline | built, to be reviewed |
 | `ui-ux.md` | Screens, HUD, flows, accessibility | built, to be reviewed |
 | `audio-and-feel.md` | Haptics, sounds, music, celebrations | built, to be reviewed |
+| `play-diary.md` | What's recorded while playing, the note button, how it leaves the phone, what it answers | agreed, not built yet |
 
 *Built, to be reviewed* means the doc describes what's in the app now, and it hasn't been approved yet.

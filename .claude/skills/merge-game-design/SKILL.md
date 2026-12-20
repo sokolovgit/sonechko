@@ -55,7 +55,7 @@ Change one lever at a time and write the reason in `docs/design/economy.md`.
 - **No pressure.** No expiring events with penalties, no streaks that punish missed days, no "last chance" timers. Seasonal surprises are fine when they never expire harshly.
 - **Room for personal touches.** Orders and characters can echo things the player loves. Some rewards can unlock small messages or memories (content in `private/`).
 - **Cozy over grindy.** Clear goals, gentle feedback, satisfying sound and haptics (see the `game-feel` skill).
-- **Offline and private.** No network, no analytics, no accounts.
+- **Offline and private.** No network, no accounts. Play is recorded only in the play diary, which stays on the device until someone takes it (`docs/design/play-diary.md`).
 
 ## The fake shop
 
