@@ -1,8 +1,8 @@
-import AVFoundation
 import CoreGraphics
 import Foundation
 import HearthCore
 import HearthLab
+import ImageIO
 import SonechkoArt
 import SonechkoContent
 import SonechkoScore
@@ -68,19 +68,17 @@ case "sounds":
     }
     print("\(all.count) sounds, \(Set(all.map(\.0)).count) names")
 case "music":
-    // studio music FOLDER   writes every piece as .m4a
-    for name in Music.names {
-        let mix = Music.render(name), url = URL(fileURLWithPath: arguments[1]).appending(path: "\(name).m4a")
-        try? FileManager.default.removeItem(at: url)
-        let settings: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44100, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 112_000]
-        let file = try AVAudioFile(forWriting: url, settings: settings)
-        let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(mix.left.count))!
-        buffer.frameLength = buffer.frameCapacity
-        for i in mix.left.indices { buffer.floatChannelData![0][i] = mix.left[i]; buffer.floatChannelData![1][i] = mix.right[i] }
-        try file.write(from: buffer)
-        let rms = sqrt(mix.left.reduce(0) { $0 + $1 * $1 } / Float(mix.left.count))
-        print("\(name): \(mix.left.count / 44100) s, average level \(String(format: "%.3f", rms))")
-    }
+    // studio music FOLDER [NAME...]   writes every recording as .m4a, or only those whose names start like this
+    renderMusic(to: arguments[1], only: Array(arguments.dropFirst(2)))
+case "roll":
+    // studio roll OUT.png THEME   the tunes of a theme as pictures, or with a number behind the name one whole recording
+    let what = arguments.dropFirst(2).first ?? ""
+    if let theme = Theme.all.first(where: { what.hasPrefix($0.name) }) {
+        if let form = Int(what.dropFirst(theme.name.count + 1)) { writeRoll(theme, form: form, to: arguments[1]) } else { writeRoll(theme, to: arguments[1]) }
+    } else { print("themes: " + Theme.all.map(\.name).joined(separator: ", ")) }
+case "music-check":
+    // studio music-check FOLDER   listens to the recordings and fails if something's wrong
+    exit(checkMusic(in: arguments[1]) == 0 ? 0 : 1)
 case "diary": readDiary(Array(arguments.dropFirst()))
 case "replay": replay(arguments[1], at: arguments[2], to: arguments[3])
 case "trace":
