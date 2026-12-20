@@ -1,8 +1,33 @@
 import Foundation
 import HearthSound
 
-/// Everything the game can play: eight themes in four forms each.
+/// One of the files the game plays: a theme in one of its forms.
+public struct Recording: Equatable, Sendable {
+    public let name: String
+    public let theme: String
+    let place: Place
+    /// The tunes in it, in order.
+    package let tunes: [String]
+    /// Slower than the first form, or without a tune.
+    let isSlow: Bool
+    /// Its tune stays below the notes that merges play.
+    package let staysLow: Bool
+
+    fileprivate init(_ theme: Theme, _ number: Int) {
+        let form = theme.forms[number - 1]
+        name = "\(theme.name)-\(number)"
+        self.theme = theme.name
+        place = theme.place
+        tunes = form.parts.compactMap(\.tune)
+        isSlow = form.tempo < theme.forms[0].tempo
+        let pitches = form.parts.flatMap { part in part.tune.map { Notation.tune(theme.tunes[$0]!).notes.map { $0.pitch + (part.lead?.octave ?? 0) * 12 } } ?? [] }
+        staysLow = pitches.filter { $0 >= Duet.ladder[0] }.count * 5 <= pitches.count
+    }
+}
+
 public enum Music {
+    public static let recordings = Theme.all.flatMap { theme in theme.forms.indices.map { Recording(theme, $0 + 1) } }
+
     public static func render(_ piece: Arrangement) -> Mix {
         let mix = Mix(seconds: piece.length)
         for (i, s) in piece.sounds.enumerated() {

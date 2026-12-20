@@ -93,7 +93,9 @@ default:
       chains          every chain with costs
       art OUT WHAT    contact sheet: chain ids, cat, people, baby, looks, icons, board, room0 to room4
       home OUT ROOM   a furnished room, or all, or stage0 to stage4
-      music FOLDER    render the music
+      music FOLDER    render the music, or with names behind it only some of it
+      music-check FOLDER   listen to it and say what's wrong
+      roll OUT THEME  the tunes of a theme as a picture, or a whole recording like kitchen-1
       icon OUT        the app icon
       sounds          length and loudness of every sound effect
       speed           how long drawing takes

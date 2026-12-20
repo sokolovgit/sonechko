@@ -1,4 +1,5 @@
 import Foundation
+import HearthSound
 
 /// Finds what makes music tiresome or wrong as far as it can be seen on paper: copies, siblings, clashes and pieces without air.
 public struct ScoreCheck {
@@ -9,6 +10,8 @@ public struct ScoreCheck {
     public init(_ themes: [Theme] = Theme.all) {
         for theme in themes { check(theme) }
         compare(themes)
+        rehearse()
+        accompany()
     }
 
     private static func percent(_ x: Double) -> String { "\(Int((x * 100).rounded()))%" }
@@ -89,6 +92,60 @@ public struct ScoreCheck {
                 for x in a.forms { for y in b.forms where x.shape == y.shape && a.metre.beats == b.metre.beats { expect(abs(x.tempo / y.tempo - 1) > 0.05, "\(a.name) and \(b.name) share a form and a tempo") } }
             }
         }
+    }
+}
+
+extension ScoreCheck {
+    // MARK: Hours of play
+
+    /// What she'd hear in one long session, and in the whole story, if she played at all kinds of hours.
+    private mutating func rehearse() {
+        var often = 0, repeats = 0, share = (1.0, 0.0), long = 0
+        for seed in 1...6 as ClosedRange<UInt64> {
+            for chapter in 0..<5 {
+                for hour in [9, 19, 23] {
+                    var her = Rehearsal(seed: seed)
+                    her.play(minutes: 45, day: 0, hour: hour, chapter: chapter)
+                    often = max(often, her.tunes.values.max() ?? 0)
+                    repeats += her.repeats
+                    share = (min(share.0, her.share), max(share.1, her.share))
+                }
+            }
+            for hours in [[10, 20, 15, 21, 12, 19], [9, 12, 16], [19, 20, 21], [22, 23]] { long = max(long, Rehearsal.tenHours(seed: seed, hours: hours).tunes.values.max() ?? 0) }
+        }
+        notes.append("45 minutes: the same tune at most \(often) times, the same recording twice \(repeats) times, music \(Self.percent(share.0)) to \(Self.percent(share.1)) of the time")
+        notes.append("ten hours: the same tune at most \(long) times")
+        expect(often <= 3, "45 minutes: the same tune \(often) times")
+        expect(repeats == 0, "45 minutes: a recording comes back")
+        expect(share.0 >= 0.45 && share.1 <= 0.65, "45 minutes: music \(Self.percent(share.0)) to \(Self.percent(share.1)) of the time")
+        expect(long <= 12, "ten hours: the same tune \(long) times")
+    }
+
+    /// Merges over every recording and the quiet after it, as fast as she plays.
+    private mutating func accompany() {
+        var duet = Duet(seed: 3), dice = Noise(4), counts: [Int: Int] = [:], rubs = 0, falls = 0
+        for theme in Theme.all {
+            for form in theme.forms.indices {
+                let piece = Arrangement(theme, form: form + 1)
+                var t = 0.0, run = 0, last = 0
+                while t < piece.length + 115 {
+                    // One every 2.9 seconds, and a run goes on if the next one comes within 2.2.
+                    let gap = -2.9 * log((dice.white() + 1) / 2 + 1e-9), tones = t + gap < piece.length ? piece.sheet.tones(at: t + gap) : []
+                    run = gap < 2.2 ? run + 1 : 1
+                    t += gap
+                    let note = duet.note(run: run, over: tones, tune: piece.sheet.tune)
+                    if Duet.clashes(note, with: tones) { rubs += 1 }
+                    if run > 2, note <= last, note < Duet.ladder.dropLast().last! { falls += 1 }
+                    counts[note, default: 0] += 1
+                    last = note
+                }
+            }
+        }
+        let all = counts.values.reduce(0, +), most = Double(counts.values.max() ?? 0) / Double(all)
+        notes.append("merges: the commonest note is \(Self.percent(most)) of \(all), \(rubs) rub against the chord")
+        expect(rubs == 0, "\(rubs) of \(all) merges rub against the chord")
+        expect(falls == 0, "a run of merges goes down \(falls) times")
+        expect(most <= 0.25, "one note is \(Self.percent(most)) of all merges")
     }
 }
 

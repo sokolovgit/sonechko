@@ -14,7 +14,7 @@ public enum Synth {
     }
 
     /// Leaves quiet sound alone and rounds off anything close to the limit, so loud moments stay warm.
-    private static func soft(_ x: Double) -> Double {
+    public static func soft(_ x: Double) -> Double {
         let size = abs(x)
         return size <= 0.7 ? x : (0.7 + 0.28 * tanh((size - 0.7) / 0.28)) * (x < 0 ? -1 : 1)
     }

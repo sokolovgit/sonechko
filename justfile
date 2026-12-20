@@ -38,10 +38,14 @@ room out which="all" done="9" style="0": studio
 studio:
     @cd {{packages}}/SonechkoWorld && swift build -c release --product studio 2>&1 | grep -E "error|warning: unused" || true
 
-# Render the music into the app
+# Render the music into the app and listen to it. Fails if something is loud, harsh, worn out or wrong
 music: studio
-    mkdir -p {{resources}}/Music
     {{studio}} music {{resources}}/Music
+    {{studio}} music-check {{resources}}/Music
+
+# Draw the tunes of a theme, or a whole recording: just roll /tmp/r.png kitchen, just roll /tmp/r.png kitchen-1
+roll out what="": studio
+    {{studio}} roll {{out}} {{what}}
 
 # Copy the private notes into the app
 notes:
@@ -51,7 +55,7 @@ notes:
 
 [private]
 assets: notes
-    @[ -f {{resources}}/Music/home.m4a ] || just music
+    @[ -f {{resources}}/Music/small-hours-4.m4a ] || just music
 
 # Build for the simulator
 build: assets

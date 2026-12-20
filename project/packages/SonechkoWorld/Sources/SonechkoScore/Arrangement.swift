@@ -95,6 +95,9 @@ public struct Arrangement {
         return notes.map { Note(at: $0.at, length: $0.length, pitch: $0.pitch + up) }
     }
 
+    /// Everything merges may need to play a theme.
+    static func pitches(of theme: Theme) -> [Int] { theme.tunes.values.flatMap { forMerges(Notation.tune($0).notes).map(\.pitch) } }
+
     static func hook(of theme: Theme) -> [LeadSheet.Note] {
         let notes = forMerges(Notation.tune(theme.tunes["hook"]!).notes), first = notes[0].at, span = max(1, notes.last!.at - first)
         let pace = min(0.17 * Double(notes.count - 1), 1.05) / span

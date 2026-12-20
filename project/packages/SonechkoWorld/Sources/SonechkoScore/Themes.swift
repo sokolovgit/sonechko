@@ -6,7 +6,7 @@ public extension Theme {
 
     /// Two people, a few boxes and a very good window. The tune opens like a door, three steps and a look around.
     internal static let firstRoom = Theme(
-        name: "first-room", metre: .four, centre: 6,
+        name: "first-room", place: .house, metre: .four, centre: 6,
         chords: [
             "I": "Fadd9 | Bbadd9 | Fadd9 | Bb/C",
             "A": "Fadd9 | C/E | Dm7 | Bbadd9 | F/A | Gm7 | Bb/C | Fadd9",
@@ -32,14 +32,14 @@ public extension Theme {
         forms: [
             Form(72, [.bed("I", "few pad"), .sing("A", Lead(.felt), "strum bass"), .bed("I", "strum bass birds"), .sing("A2", Lead(.felt), "strum bass pad"), .rest(2), .bed("B", "few bass pad"), .bed("I", "strum bass")]),
             Form(69, [.bed("I", "keys pad"), .sing("hook", Lead(.string, -1), "keys pad"), .bed("A", "strum bass"), .rest(2), .sing("B", Lead(.string, -1), "keys bass pad"), .bed("I", "strum bass drops"), .sing("hook", Lead(.string, -1), "keys bass pad"), .bed("I", "few pad")]),
-            Form(75, [.bed("A", "few bass pad"), .sing("A", Lead(.felt, -1, below: .string), "few bass"), .bed("I", "strum bass pad"), .rest(2), .bed("I", "keys bass drops"), .sing("B", Lead(.felt, -1), "strum bass pad"), .bed("I", "strum bass")]),
+            Form(75, [.bed("A", "few bass pad"), .sing("A2", Lead(.felt, -1, below: .string), "few bass"), .bed("I", "strum bass pad"), .rest(2), .sing("A", Lead(.string, -1), "keys bass pad"), .bed("I", "strum bass drops"), .bed("I", "keys bass")]),
             Form(66, [.bed("I", "few pad"), .bed("A", "keys bass pad"), .rest(2), .bed("B", "few bass pad drops"), .bed("A2", "strum bass"), .bed("I", "keys pad drops")]),
         ]
     )
 
     /// Humming over something half made: a hop up, a step back, and a little further each time.
     internal static let worktable = Theme(
-        name: "worktable", metre: .four, centre: 6,
+        name: "worktable", place: .board, metre: .four, centre: 6,
         chords: [
             "I": "Cadd9 | Fmaj7 | Cadd9 | Fmaj7",
             "A": "Cadd9 | Am7 | Fmaj7 | Gsus | Cadd9 | Em7 | Fmaj7 Gsus | Cadd9",
@@ -64,14 +64,14 @@ public extension Theme {
         forms: [
             Form(82, [.bed("I", "bounce bass"), .sing("A", Lead(.string), "chords bass"), .bed("I", "bounce bass shaker"), .sing("A2", Lead(.string), "chords bass shaker"), .rest(2), .bed("B", "bounce bass"), .bed("I", "few bass"), .bed("I", "few pad")]),
             Form(79, [.bed("B", "few bass pad"), .sing("hook", Lead(.felt), "few bass"), .bed("I", "bounce bass"), .sing("B", Lead(.felt), "bounce bass"), .rest(2), .bed("A", "chords bass shaker"), .bed("I", "bounce bass"), .sing("hook", Lead(.felt), "bounce bass"), .bed("I", "few bass")]),
-            Form(85, [.bed("I", "chords bass"), .bed("A2", "bounce bass"), .sing("A", Lead(.bandura, below: .felt, airy: true), "few bass"), .rest(2), .bed("I", "chords bass shaker"), .sing("B", Lead(.string), "chords bass pad"), .bed("A", "few bass"), .bed("I", "bounce bass")]),
+            Form(85, [.bed("I", "chords bass"), .bed("B", "bounce bass"), .sing("A2", Lead(.bandura, below: .felt, airy: true), "few bass"), .rest(2), .bed("I", "chords bass shaker"), .sing("A", Lead(.felt), "bounce bass"), .bed("A2", "few bass"), .bed("I", "bounce bass")]),
             Form(76, [.bed("I", "few bass"), .bed("A2", "bounce bass"), .bed("B", "few bass pad"), .rest(2), .bed("A", "chords bass"), .bed("I", "bounce bass"), .bed("B", "few bass pad")]),
         ]
     )
 
     /// The lamps are on and somebody has found the squeeze box. A slow waltz that sighs a little.
     internal static let lamplight = Theme(
-        name: "lamplight", metre: .three, centre: 6,
+        name: "lamplight", place: .evening, metre: .three, centre: 6,
         chords: [
             "I": "Gadd9 | Cadd9 | Gadd9 | Cadd9",
             "A": "Gadd9 | D/F# | Em7 | Cadd9 | G/B | Am7 | Dsus | D7",
@@ -95,15 +95,15 @@ public extension Theme {
         ],
         forms: [
             Form(76, [.bed("I", "few bass"), .sing("A", Lead(.reed), "waltz bass"), .sing("A2", Lead(.reed), "waltz bass"), .rest(3), .bed("B", "pluck bass pad"), .bed("I", "waltz bass"), .bed("A", "few bass pad"), .bed("A2", "pluck bass"), .bed("I", "few bass")]),
-            Form(73, [.bed("A", "pluck bass"), .sing("B", Lead(.bandura, -1), "waltz bass"), .bed("I", "few bass drops"), .rest(3), .bed("A", "waltz bass pad"), .sing("A2", Lead(.bandura, -1), "few bass"), .bed("B", "pluck bass"), .bed("I", "few bass pad")]),
-            Form(79, [.bed("I", "waltz bass"), .bed("B", "pluck bass"), .sing("A", Lead(.felt, below: .felt), "pluck bass"), .bed("I", "few bass"), .rest(3), .sing("B", Lead(.reed, -1), "waltz bass"), .bed("A2", "pluck bass pad"), .bed("I", "waltz bass"), .bed("I", "few bass drops")]),
+            Form(73, [.bed("A", "pluck bass"), .sing("B", Lead(.bandura, -1), "waltz bass"), .bed("I", "few bass drops"), .rest(3), .sing("hook", Lead(.bandura, -1), "waltz bass pad"), .bed("A2", "waltz bass pad"), .bed("I", "pluck bass"), .sing("hook", Lead(.bandura, -1), "few bass pad"), .bed("B", "few bass pad")]),
+            Form(79, [.bed("I", "waltz bass"), .bed("B", "pluck bass"), .sing("A2", Lead(.reed, -1), "waltz bass"), .bed("I", "few bass"), .rest(3), .sing("A", Lead(.felt, below: .felt), "pluck bass"), .bed("B", "waltz bass pad"), .bed("I", "pluck bass"), .bed("I", "few bass drops")]),
             Form(70, [.bed("I", "few pad"), .bed("A", "few bass pad"), .bed("B", "pluck bass"), .rest(3), .bed("A2", "waltz bass drops"), .bed("I", "pluck bass"), .bed("B", "few bass pad"), .bed("I", "pluck bass")]),
         ]
     )
 
     /// Soup on the stove, the radio on, and a cat who was never on the table. Swung, with a tune that always comes in late.
     internal static let kitchen = Theme(
-        name: "kitchen", metre: .four, swing: 0.62, centre: 6,
+        name: "kitchen", place: .chapter(1), metre: .four, swing: 0.62, centre: 6,
         chords: [
             "I": "C6 | Am7 | Dm7 | G7",
             "A": "C6 | A7 | Dm7 | G7 | C6 | F6 | Dm7 G7 | C6",
@@ -127,14 +127,14 @@ public extension Theme {
         forms: [
             Form(96, [.bed("I", "comp walk"), .sing("A", Lead(.bandura, 1), "comp walk shaker"), .bed("I", "comp walk"), .sing("A2", Lead(.bandura, 1), "keys walk shaker"), .rest(3), .bed("B", "keys walk"), .bed("I", "comp walk"), .bed("A", "comp walk shaker"), .bed("I", "keys walk")]),
             Form(92, [.bed("B", "keys walk"), .sing("hook", Lead(.felt), "comp walk"), .bed("I", "comp walk shaker"), .sing("B", Lead(.reed), "comp walk"), .rest(3), .bed("A2", "comp walk shaker"), .bed("I", "keys walk"), .sing("hook", Lead(.felt), "comp walk"), .bed("I", "comp walk"), .bed("I", "keys walk")]),
-            Form(99, [.bed("A", "comp walk shaker"), .bed("I", "keys walk"), .sing("A", Lead(.felt, airy: true), "comp walk"), .rest(3), .bed("B", "keys walk reeds"), .bed("I", "comp walk shaker"), .sing("B", Lead(.string, below: .string), "keys walk shaker"), .bed("I", "comp walk"), .bed("A2", "keys walk")]),
+            Form(99, [.bed("A", "comp walk shaker"), .bed("I", "keys walk"), .sing("A2", Lead(.felt), "comp walk"), .rest(3), .bed("B", "keys walk reeds"), .bed("I", "comp walk shaker"), .sing("A", Lead(.string, below: .string, airy: true), "keys walk shaker"), .bed("I", "comp walk"), .bed("A2", "keys walk")]),
             Form(90, [.bed("I", "keys walk"), .bed("B", "comp walk reeds"), .bed("A", "comp walk shaker"), .rest(3), .bed("I", "keys walk"), .bed("A2", "comp walk shaker"), .bed("B", "keys walk"), .bed("I", "comp walk")]),
         ]
     )
 
     /// Two notes rocking, the way one rocks a cradle, and never more than a hand's width between the highest and the lowest.
     internal static let nursery = Theme(
-        name: "nursery", metre: .three, centre: 6,
+        name: "nursery", place: .chapter(2), metre: .three, centre: 6,
         chords: [
             "I": "F | Bb/F | F | C7sus",
             "A": "F | F/A | Bbadd9 | F/C | Dm7 | Gm7 | C7sus | F",
@@ -158,14 +158,14 @@ public extension Theme {
         forms: [
             Form(60, [.bed("I", "cradle pad"), .sing("A", Lead(.mutedBox, 1), "cradle bass"), .bed("I", "few bass"), .rest(2), .sing("A2", Lead(.mutedBox, 1), "cradle bass"), .bed("B", "few bass pad"), .bed("I", "cradle bass"), .bed("I", "few pad")]),
             Form(57, [.bed("I", "few pad"), .sing("B", Lead(.felt), "box bass pad"), .bed("A", "cradle bass"), .rest(2), .sing("hook", Lead(.felt), "few bass"), .bed("I", "box bass"), .sing("hook", Lead(.felt), "few bass"), .bed("A2", "cradle bass pad")]),
-            Form(63, [.bed("B", "cradle bass"), .sing("A", Lead(.string, below: .string), "box bass"), .bed("I", "cradle bass"), .bed("I", "box bass pad"), .rest(2), .sing("B", Lead(.reed), "cradle bass"), .bed("A", "few bass"), .bed("I", "box pad")]),
+            Form(63, [.bed("B", "cradle bass"), .sing("A2", Lead(.reed), "cradle bass"), .bed("I", "box bass"), .bed("I", "few bass pad"), .rest(2), .sing("A", Lead(.string, below: .string), "box bass"), .bed("B", "few bass"), .bed("I", "box pad")]),
             Form(56, [.bed("I", "few pad"), .bed("A", "box bass pad"), .rest(2), .bed("B", "cradle bass"), .bed("I", "box bass"), .bed("A2", "few bass pad"), .bed("I", "cradle pad")]),
         ]
     )
 
     /// Snow on the roof and forty boxes with a story each. Dorian, with the raised fourth of an old bandura song in passing.
     internal static let attic = Theme(
-        name: "attic", metre: .four, centre: 5,
+        name: "attic", place: .chapter(3), metre: .four, centre: 5,
         chords: [
             "I": "Dm | G/D | Dm | Am7",
             "A": "Dm7 | Dm7/C | G7/B | Am7 | G | Fmaj7 | C | Dm7",
@@ -189,14 +189,14 @@ public extension Theme {
         forms: [
             Form(66, [.bed("I", "roll pad"), .sing("A", Lead(.lowFelt), "roll bass"), .bed("I", "run bass"), .sing("A2", Lead(.lowFelt), "roll bass pad"), .rest(2), .bed("B", "few pad bass"), .bed("I", "roll pad")]),
             Form(63, [.bed("B", "run bass"), .sing("hook", Lead(.lowFelt), "roll pad"), .bed("I", "roll bass pad"), .sing("B", Lead(.lowFelt), "run bass"), .rest(2), .bed("A", "few bass pad"), .bed("I", "roll pad")]),
-            Form(69, [.bed("I", "few bass pad"), .bed("A2", "roll bass"), .sing("A", Lead(.bandura, below: .lowFelt), "few bass pad"), .rest(2), .bed("I", "run bass"), .sing("B", Lead(.strings), "roll bass"), .bed("I", "roll pad")]),
+            Form(69, [.bed("I", "few bass pad"), .bed("B", "roll bass"), .sing("A2", Lead(.bandura, below: .lowFelt), "few bass pad"), .rest(2), .bed("I", "run bass"), .sing("A", Lead(.strings), "roll bass"), .bed("I", "roll pad")]),
             Form(61, [.bed("I", "roll pad"), .bed("B", "few bass pad"), .bed("A", "roll bass pad"), .rest(2), .bed("I", "run bass"), .bed("A2", "few bass pad"), .bed("I", "roll pad")]),
         ]
     )
 
     /// Lanterns in the trees and the whole street at one table. It skips on one note before it goes anywhere.
     internal static let garden = Theme(
-        name: "garden", metre: .sixEight, centre: 6,
+        name: "garden", place: .chapter(4), metre: .sixEight, centre: 6,
         chords: [
             "I": "G | F/G | C/G | G | Em7 | C | G/D | D7sus",
             "A": "G | G | Am7 | D | G | Em7 | C | D7sus | G | G/B | C | Am7 | G/D | D7 | G | G",
@@ -228,7 +228,7 @@ public extension Theme {
 
     /// Everybody's asleep. A note, and a long time later another one.
     internal static let smallHours = Theme(
-        name: "small-hours", metre: .four, centre: 7,
+        name: "small-hours", place: .night, metre: .four, centre: 7,
         chords: [
             "I": "Am9 | Fmaj7 | Am9 | Fmaj7",
             "A": "Am9 | Am9/G | Fmaj7 | C/E | Dm9 | Fmaj7 | Am9 | Am9",

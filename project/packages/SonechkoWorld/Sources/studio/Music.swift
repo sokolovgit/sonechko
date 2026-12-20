@@ -8,6 +8,7 @@ import SonechkoScore
 /// Renders recordings side by side and writes each as .m4a with its lead sheet next to it.
 func renderMusic(to path: String, only names: [String]) {
     let folder = URL(fileURLWithPath: path), start = Date()
+    if names.isEmpty { try? FileManager.default.removeItem(at: folder) }
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let jobs = Theme.all.flatMap { theme in theme.forms.indices.map { (theme, $0 + 1) } }.filter { theme, form in names.isEmpty || names.contains { "\(theme.name)-\(form)".hasPrefix($0) } }
     let lock = NSLock()
@@ -139,8 +140,7 @@ func writeRoll(_ theme: Theme, form: Int, to path: String) {
 
 /// Listens to every recording in a folder and says what's wrong. Returns how many problems there are.
 func checkMusic(in path: String) -> Int {
-    let folder = URL(fileURLWithPath: path), names = Theme.all.flatMap { theme in theme.forms.indices.map { "\(theme.name)-\($0 + 1)" } }
-    let score = ScoreCheck()
+    let folder = URL(fileURLWithPath: path), names = Music.recordings.map(\.name), score = ScoreCheck()
     score.notes.forEach { print($0) }
     let lock = NSLock()
     nonisolated(unsafe) var lines = [String](repeating: "", count: names.count), found: [String] = []
