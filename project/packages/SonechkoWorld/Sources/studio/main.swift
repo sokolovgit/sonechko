@@ -5,6 +5,7 @@ import HearthCore
 import HearthLab
 import SonechkoArt
 import SonechkoContent
+import SonechkoSave
 import SonechkoScore
 
 setvbuf(stdout, nil, _IOLBF, 0)
@@ -31,7 +32,7 @@ case "art":
         if what == "icons" { list += Icon.allCases.map { sheetEntry(.icon($0)) } + ([.shadow, .spark, .petal, .ring, .selection, .tick, .sleep, .dial(7), .dial(20), .sunBadge, .growBadge, .halo, .postbox(mail: true), .postbox(mail: false)] as [Ornament]).map { sheetEntry(.ornament($0)) } }
         if what == "extras" {
             let warm: [Extra] = [0, 1, 8, 16, 24].map { .warmth($0) }, boxes: [Extra] = (1...5).flatMap { [.box(4, chapter: $0), .box(5, chapter: $0)] }
-            list += (warm + [.lamplight, .butterfly(0), .butterfly(1), .butterfly(2), .doubleBadge, .freeBadge, .paws] + boxes).map { sheetEntry(.extra($0)) }
+            list += (warm + [.lamplight, .pieces(0), .pieces(1), .pieces(5), .pieces(7), .boxFront, .doubleBadge, .freeBadge, .paws] + boxes).map { sheetEntry(.extra($0)) }
         }
         if what == "tray" { list.append(sheetEntry(.ornament(.tray(columns: 7, rows: 9)))) }
         if what == "cat" { for act in CatAct.allCases { list += stride(from: 0, to: act.frames, by: max(1, act.frames / 4)).prefix(4).map { sheetEntry(.cat(CatLook(), act, $0)) } } }
@@ -87,6 +88,20 @@ case "music":
     }
 case "diary": readDiary(Array(arguments.dropFirst()))
 case "replay": replay(arguments[1], at: arguments[2], to: arguments[3])
+case "play":
+    // studio play CHAPTER PART OUT.json [SEED]   a game as the bot would have it at the start of that part, both counted from 1
+    let chapter = (arguments.dropFirst(1).first.flatMap { Int($0) } ?? 1) - 1, part = (arguments.dropFirst(2).first.flatMap { Int($0) } ?? 1) - 1
+    var player = Player(book: World.book, seed: arguments.dropFirst(4).first.flatMap { UInt64($0) } ?? 5)
+    player.goal = (chapter, part)
+    _ = player.playThrough()
+    var progress = StoryProgress(), house = House(), family = Family()
+    progress.opened = chapter + 1
+    progress.finales = chapter
+    progress.created = Set(Story.chapters.prefix(chapter + 1).flatMap(\.arrives))
+    progress.coachDone = true
+    family.child.look.build = chapter >= 4 ? .child : .baby
+    for (i, id) in player.engine.state.placed.enumerated() { house.styles[id] = i % 3 }
+    try SaveFile(state: player.engine.state, family: family, house: house, progress: progress).data().write(to: URL(filePath: arguments[3]))
 case "trace":
     // studio trace [SEED] [DAYS]   one bot game: every day, then the last moves and the board
     var habits = Player.Habits()
@@ -109,6 +124,7 @@ default:
       icon OUT        the app icon
       sounds          length and loudness of every sound effect
       speed           how long drawing takes
+      play CHAPTER PART OUT    a save file from a game the bot played up to there
       trace [SEED] [DAYS]      one bot game, day by day, with its last moves
       diary FILES     what happened in recorded sessions; takes files or folders
       replay FILE MINUTES:SECONDS OUT   the board as it was at that moment

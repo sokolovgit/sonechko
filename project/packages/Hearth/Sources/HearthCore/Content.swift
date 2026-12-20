@@ -38,6 +38,8 @@ public struct LootTable: Sendable, Equatable {
     }
     public static func == (a: Self, b: Self) -> Bool { a.sure == b.sure && a.entries.elementsEqual(b.entries) { $0.loot == $1.loot && $0.weight == $1.weight } }
 
+    public var isEmpty: Bool { sure.isEmpty && entries.isEmpty }
+
     /// The thing that comes after `taken` others.
     public func pick(_ random: inout SeededRandom, after taken: Int = .max) -> Loot {
         sure.indices.contains(taken) || entries.isEmpty ? sure[taken % sure.count] : entries[random.index(entries.map(\.weight))].loot
@@ -49,13 +51,12 @@ public struct Workshop: Sendable, Equatable {
     public let makes: [ChainID]
     /// Weight of each level that can fall out, from level 1 up.
     public let odds: [Double]
-    /// Pieces it takes to grow from here, counted in the smallest size.
-    public let growsAt: Int
+    /// A look is finished with this many different pieces.
+    public static let pieces = 3
 
-    public init(makes: [ChainID], odds: [Double], growsAt: Int) {
+    public init(makes: [ChainID], odds: [Double]) {
         self.makes = makes
         self.odds = odds
-        self.growsAt = growsAt
     }
 
     /// What a tap is worth on average, in things of level 1.
@@ -64,14 +65,14 @@ public struct Workshop: Sendable, Equatable {
 
 public enum Role: Sendable, Equatable {
     case plain
-    /// Tapped for new things. There's one of each kind, and it grows with its pieces.
+    /// Tapped for new things. There's one of each kind, and it gets its next look when all three pieces are in.
     case producer(Workshop)
-    /// Makes its producer grow when it's dropped in.
-    case part(worth: Int)
+    /// One of the three different pieces a producer needs, counted from 0.
+    case part(Int)
     /// Tapped a limited number of times without sunshine, then it turns into `leaves`.
     case bundle(drops: [ItemID], count: Int, leaves: ItemID)
-    /// Opens once it's warm, then gives `count` things. A paper pattern leaves its paper.
-    case parcel(LootTable, count: Int, ring: Int, leaves: ItemID? = nil)
+    /// Opens once it's warm, then gives `count` things.
+    case parcel(LootTable, count: Int, ring: Int)
 }
 
 public final class Item: Sendable, Equatable, Identifiable {
@@ -229,15 +230,23 @@ public struct Kitchen: Sendable {
     public let vessels: [[ItemID]], tastes: [[ItemID]]
     /// The piece of furniture everybody sits down at.
     public let table: ProjectID
+    /// Comes to the door when it's time, with everything for one supper.
+    public let bag: ItemID
     /// Merges until the next supper.
     public let pause: Int
-    public init(vessels: [[ItemID]], tastes: [[ItemID]], table: ProjectID, pause: Int) {
+    /// Sunshine from a supper, and a little more from one that was never cooked before.
+    public let sunshine: Int, sunshineForNew: Int
+    public init(vessels: [[ItemID]], tastes: [[ItemID]], table: ProjectID, bag: ItemID, pause: Int, sunshine: Int, sunshineForNew: Int) {
         self.vessels = vessels
         self.tastes = tastes
         self.table = table
+        self.bag = bag
         self.pause = pause
+        self.sunshine = sunshine
+        self.sunshineForNew = sunshineForNew
     }
     public var dishes: Int { vessels.count * tastes.count }
+    public func uses(_ item: Item) -> Bool { (vessels + tastes).contains { $0.contains { $0.rawValue.hasPrefix(item.chain.rawValue + ".") } } }
 }
 
 /// Paid for with a promise to a real person, never with money.
@@ -262,8 +271,11 @@ public struct Offer: Sendable, Identifiable {
 public struct Balance: Sendable {
     public var columns = 7
     public var rows = 9
-    /// How many rows are open for unpacking in each chapter, counted from the bottom. After the story all of them are.
+    /// How many rows are open for unpacking in each chapter, counted from the bottom.
     public var rowsByChapter = [9]
+    /// The van fills the board up to this many boxes when a part of a later chapter starts, and leaves at least `roomKept` cells free.
+    public var boxesByPart = [0]
+    public var roomKept = 16
 
     public var energyCap = 150
     public var energyEvery: TimeInterval = 60
@@ -290,8 +302,9 @@ public struct Balance: Sendable {
     public var switchFrom = 3
     /// Free taps right after a producer has grown.
     public var tapsAfterGrowing = 10
-    /// The level from which a tap can cost double and give one level more.
+    /// The level from which a tap can cost double and give one level more. It switches itself off when the jar gets low.
     public var doubleFrom = 5
+    public var doubleUntil = 40
     /// Merges the cat makes with one pair of helping paws.
     public var pawsMerges = 40
 
@@ -301,9 +314,6 @@ public struct Balance: Sendable {
     public var mostFreeTaps = 10
     /// Warmth that opens a box in each chapter. A box with none opens at the first merge beside it.
     public var boxRings = [0]
-    /// Every ring also fills by itself, a little at a time.
-    public var warmsEvery: TimeInterval = 60
-
     public var freeSlots = 5
     /// Coins for each further shelf in the cupboard.
     public var slotPrices: [Int] = []
@@ -326,8 +336,6 @@ public struct Balance: Sendable {
     public var marketSlots = 6
     /// Wishes until there are new things at the market.
     public var marketEvery = 10
-    /// Coins for a producer piece of her choice, per look it leads to.
-    public var piecePrice = 100
     public init() {}
 }
 
@@ -353,7 +361,10 @@ public final class Rulebook: Sendable {
     public let start: [StartCell]
     public let balance: Balance
     public let runGifts: LootTable
-    public let dailyGift: Reward
+    /// What the van brings in its boxes.
+    public let boxes: LootTable
+    /// Something comes by post for every finished project, in this order and then from the start again.
+    public let post: [Reward]
     public let kitchen: Kitchen?
     /// The chain of the producer that makes each family.
     public let makerOf: [ChainID: ChainID]
@@ -367,7 +378,7 @@ public final class Rulebook: Sendable {
 
     public init(
         chains list: [Chain], chapters: [Chapter], tastes: [Taste], offers: [Offer] = [], start: [StartCell],
-        balance: Balance, runGifts: LootTable, dailyGift: Reward = Reward(), kitchen: Kitchen? = nil
+        balance: Balance, runGifts: LootTable, boxes: LootTable = LootTable(), post: [Reward] = [], kitchen: Kitchen? = nil
     ) {
         var makers: [ChainID: ChainID] = [:], bundles: [ChainID: ItemID] = [:]
         for chain in list {
@@ -394,7 +405,8 @@ public final class Rulebook: Sendable {
                 let next = i + 1 < chain.steps.count ? chain.steps[i + 1] : nil
                 var isProducer = false, leadsToProducer = false
                 if case .producer = step.role { isProducer = true }
-                if case .producer = next?.role { leadsToProducer = true }
+                // Pieces aren't merged either: each one has its own place.
+                if case .part = step.role { leadsToProducer = true }
                 items[chain.items[i]] = Item(
                     id: chain.items[i], chain: chain.id, tier: i + 1, step: step, cost: (unit[chain.id] ?? 1) * pow(2, Double(i)),
                     next: isProducer || leadsToProducer ? nil : after, grown: isProducer ? after : nil, rank: items.count
@@ -411,7 +423,8 @@ public final class Rulebook: Sendable {
         self.start = start
         self.balance = balance
         self.runGifts = runGifts
-        self.dailyGift = dailyGift
+        self.boxes = boxes
+        self.post = post
         self.kitchen = kitchen
         makerOf = makers
         bundleOf = bundles

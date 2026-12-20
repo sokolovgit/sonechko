@@ -44,7 +44,7 @@ extension BoardScene {
             case let .split(spot, into): split(spot, into)
             case let .raised(spot, piece):
                 change(spot, to: piece, after: 0, cue: .ready)
-            case let .fed(spot, from, progress, needed): feed(spot, from, progress, needed)
+            case let .fed(spot, from): feed(spot, from)
             case let .grew(spot, from, piece): grow(spot, from, piece)
             case let .appeared(piece, spot): appear(piece, spot, after: landing + 0.12)
             case let .bubbled(piece, spot): appear(piece, spot, after: landing + 0.2, cue: .bubble)
@@ -60,11 +60,11 @@ extension BoardScene {
             case let .warmedUp(spot):
                 wake(spot, after: warmed, cue: .ready)
                 puff("Free taps!", at: spot, .good, cue: nil)
-            case let .rose(spot, piece): change(spot, to: piece, after: warmed, cue: .ready)
             case let .clockStruck(spot): strike(spot, after: warmed)
-            case let .butterfly(from, to, piece): flutter(from, to, piece, after: warmed)
             case .napStarted: run(.sequence([.wait(forDuration: warmed), .run { [weak self] in self?.catComes() }]))
-            case .napEnded: catLeaves()
+            case let .napEnded(spot):
+                if let spot, let box = shown.removeValue(forKey: spot) { box.run(.sequence([.group([.scaleX(to: 1.2, y: 0.1, duration: 0.18), .fadeOut(withDuration: 0.18)]), .removeFromParent()])) }
+                catLeaves()
             case let .trainLeft(spot, row):
                 train = (row, 0.2)
                 sendTrain(from: spot, along: row)
@@ -273,11 +273,11 @@ extension BoardScene {
         }]))
     }
 
-    private func feed(_ spot: Spot, _ from: Spot, _ progress: Int, _ needed: Int) {
+    private func feed(_ spot: Spot, _ from: Spot) {
         swallow(from, into: spot)
         host?.fire(.feed)
         shown[spot]?.squash()
-        say("\(progress) of \(needed)", at: CGPoint(x: point(spot).x, y: point(spot).y + cell * 0.55), size: 16, .good)
+        burst(at: CGPoint(x: point(spot).x, y: point(spot).y - cell * 0.36), count: 10, reach: 0.9, tones: [gold, .white])
     }
 
     private func grow(_ spot: Spot, _ from: Spot, _ piece: Piece) {

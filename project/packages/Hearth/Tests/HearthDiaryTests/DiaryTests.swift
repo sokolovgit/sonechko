@@ -14,7 +14,7 @@ private let book: Rulebook = {
     return Rulebook(
         chains: [
             Chain("yarn", "Yarn", [.init("Fluff"), .init("Ball"), .init("Scarf"), .init("Jumper")]),
-            Chain("bag", "Bag", [.init("Bag", "", .producer(Workshop(makes: ["yarn"], odds: [3, 1], growsAt: 0)))]),
+            Chain("bag", "Bag", [.init("Bag", "", .producer(Workshop(makes: ["yarn"], odds: [3, 1])))]),
         ],
         chapters: [Chapter("a", "A", reward: Reward(), parts: [Part(["yarn"], [Project("rug", "Rug", by: "x", needs: ["yarn.4"], reward: Reward(xp: 10))])])],
         tastes: [Taste("x", from: 0, likes: ["yarn"], lines: ["Hi"])], start: cells, balance: b, runGifts: LootTable([(.give(.coins, 2), 1)])

@@ -22,10 +22,7 @@ public final class BoardScene: SKScene {
     var covers: [Spot: BoxNode] = [:]
     var bug: SKSpriteNode?
     var glow: SKSpriteNode?
-    var daylight: SKSpriteNode?
-    var night: SKSpriteNode?
     var lamps: [Spot: SKSpriteNode] = [:]
-    var sunColumn: Int?
     var cat: BoardCatNode?
     private let selection = SKSpriteNode()
     var drag: Drag?
@@ -96,9 +93,6 @@ public final class BoardScene: SKScene {
         bug = nil
         glow = nil
         cat = nil
-        daylight = nil
-        night = nil
-        sunColumn = nil
         lamps = [:]
         aimedAt = nil
         warming = []
@@ -166,14 +160,14 @@ public final class BoardScene: SKScene {
     private func look(at spot: Spot, _ piece: Piece) -> PieceNode.Look {
         guard let host else { return .init() }
         let engine = host.engine, isFree = engine.state.freeTaps > 0 || piece.free > 0
-        return PieceNode.Look(ring: engine.ring(at: spot, host.now), price: isFree ? 0 : engine.state.isDouble ? 2 : 1)
+        return PieceNode.Look(ring: engine.ring(at: spot), price: isFree ? 0 : engine.state.isDouble ? 2 : 1)
     }
 
     private func refreshAll() {
         guard let host else { return }
         for (spot, cell) in host.engine.state.cells.enumerated() {
             if let piece = cell.piece, let node = shown[spot], cell.cover == .open { node.refresh(piece, look(at: spot, piece), delay: warming.contains(spot) ? 0.2 : 0) }
-            if cell.cover == .covered { covers[spot]?.show(cell.warmth, of: host.engine.ring(at: spot, host.now), after: warming.contains(spot) ? 0.2 : 0) }
+            if cell.cover == .covered { covers[spot]?.show(cell.warmth, of: host.engine.ring(at: spot), after: warming.contains(spot) ? 0.2 : 0) }
         }
         updateLight()
     }
@@ -252,7 +246,7 @@ public final class BoardScene: SKScene {
     /// Twins light up the moment something is touched. With nothing to show, nothing changes.
     private func showTwins(of spot: Spot) {
         guard let host else { return }
-        let engine = host.engine, now = host.now, twins = Set(shown.keys.filter { engine.canMerge(spot, $0) || engine.canUse(spot, on: $0, at: now) })
+        let engine = host.engine, twins = Set(shown.keys.filter { engine.canMerge(spot, $0) || engine.canUse(spot, on: $0) })
         guard !twins.isEmpty else { return }
         for (s, node) in shown where s != spot { node.stand(out: twins.contains(s)) }
     }
@@ -288,7 +282,7 @@ public final class BoardScene: SKScene {
             guard d < cell * magnet, d < best?.1 ?? .infinity else { continue }
             let merges = engine.canMerge(from, spot)
             // Merging wins over feeding when both are close.
-            guard merges || (d < cell * magnet * 0.8 && engine.canUse(from, on: spot, at: now)) else { continue }
+            guard merges || (d < cell * magnet * 0.8 && engine.canUse(from, on: spot)) else { continue }
             best = (spot, d)
         }
         return best?.0

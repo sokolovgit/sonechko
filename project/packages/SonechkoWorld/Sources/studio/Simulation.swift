@@ -38,7 +38,7 @@ func simulate(games: Int, habits: Player.Habits) {
     print("  longest in the making: " + waits.sorted { $0.value > $1.value }.prefix(10).map { "\($0.key) \(Int($0.value))" }.joined(separator: ", "))
     let sessions = reports.flatMap(\.sessionLengths)
     print(String(format: "  sittings: middle %.1f min, longest %.0f | ends: ", median(sessions) ?? 0, sessions.max() ?? 0) + tally(reports.map(\.endings), games))
-    print("  in a game, on average: " + tally(reports.map(\.happened), games) + ", best run \(median(reports.map(\.bestRun)) ?? 0)")
+    print("  in a game, on average: " + tally(reports.map(\.happened), games) + ", hugs \(reports.flatMap(\.stretches).map(\.refuelled).reduce(0, +) / games), best run \(median(reports.map(\.bestRun)) ?? 0)")
     let looks = reports.map(\.looks), producers = book.chainOrder.filter(book.producers.contains)
     print("  looks at the end: " + producers.map { p in "\(p) \(median(looks.compactMap { $0[p] }) ?? 0)" }.joined(separator: ", "))
     let r = reports[0]

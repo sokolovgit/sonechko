@@ -8,7 +8,7 @@ public struct Piece: Sendable, Equatable, Identifiable {
     public var item: ItemID
     /// Things left in a bundle or an open parcel.
     public var charges: Int
-    /// What a producer has swallowed towards its next look.
+    /// The pieces a producer already has for its next look, one bit for each.
     public var fed = 0
     /// Taps that cost nothing, after growing or getting warm.
     public var free = 0
@@ -132,8 +132,6 @@ public struct GameState: Codable, Sendable, Equatable {
 
     public var energy: Int
     public var energyDate: Date
-    /// Up to when rings have filled by themselves.
-    public var warmDate: Date
     public var coins: Int
     public var xp = 0
     public var level = 1
@@ -166,17 +164,20 @@ public struct GameState: Codable, Sendable, Equatable {
     public var mergesToLadybug: Int
     public var pawsLeft = 0
     public var nap: Nap?
-    public var mergesToNap = 0
     /// Every dish that was served, in order.
     public var dishes: [Int] = []
     public var mergesToSupper = 0
+    /// The shopping bag for the next supper has come.
+    public var hasShopped = false
 
     public var market: [MarketDeal] = []
     public var wishesToMarket = 0
     /// When today ends and daily things come back.
     public var dayEnds = Date.distantPast
     public var boughtToday: [String: Int] = [:]
-    public var dailyClaimedToday = false
+    /// Cards in the postbox, each about a finished project, and how many have been opened so far.
+    public var post: [ProjectID] = []
+    public var postOpened = 0
     /// What has been promised at the hug counter and how often.
     public var promises: [String: Int] = [:]
     public var stats = Stats()
@@ -216,10 +217,9 @@ public enum Action: Codable, Sendable, Equatable {
     case giveProject(ProjectID)
     case startNextChapter
     case setFavourites([ChainID])
-    case claimDaily
+    case openPost
     case buyOffer(String)
     case buyDeal(Int)
-    case buyPiece(ChainID)
     /// Coins for something the rules don't know about, like a new shape for a chair.
     case pay(Int, String)
     case catchLadybug
@@ -241,16 +241,13 @@ public enum Happening: Sendable, Equatable {
     case swapped(Spot, Spot)
     case split(Spot, into: Spot)
     case raised(Spot, Piece)
-    case fed(Spot, from: Spot, progress: Int, needed: Int)
+    case fed(Spot, from: Spot)
     case grew(Spot, from: Spot, Piece)
     case appeared(Piece, at: Spot)
     /// Warmth arrived. `total` is what the ring holds now.
     case warmed(Spot, total: Int, ring: Int, from: Spot)
     case parcelOpened(Spot)
-    /// Something got a level by itself because it was warm.
-    case rose(Spot, Piece)
     case clockStruck(Spot)
-    case butterfly(from: Spot, to: Spot, Piece)
     case napStarted(Spot)
     case napEnded(Spot?)
     case trainLeft(Spot, row: Int)
@@ -288,5 +285,7 @@ public enum Happening: Sendable, Equatable {
     case freeTapsStarted(Int)
     case freeTapsEnded
     case marketChanged
+    case postArrived
+    case postOpened(ProjectID)
     case bought(String)
 }

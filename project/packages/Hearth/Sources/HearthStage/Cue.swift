@@ -5,7 +5,7 @@ public enum Cue: Hashable, Sendable {
     case pickUp, hover, drop, swap, refuse, spawn, uncover, unwrap
     case merge(run: Int, tier: Int)
     case feed, grow, ready, snip, bubble, pop, star, store, sell, parcel, undo, warm
-    case nap, strike, flutter, train, learn
+    case nap, strike, train, learn
     case ladybug, freeTaps, freeTapsEnd
     // Rewards
     case coin, energy, xp, gift, wish, supper, levelUp, discover
@@ -38,7 +38,6 @@ public enum Cue: Hashable, Sendable {
         case .warm: "warm"
         case .nap: "purr"
         case .strike: "strike"
-        case .flutter: "flutter"
         case .train: "train"
         case .learn: "learn"
         case .ladybug: "ladybug"

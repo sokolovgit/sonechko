@@ -22,7 +22,7 @@ public struct Engine: Sendable {
         let b = book.balance
         var state = GameState(
             random: SeededRandom(seed: seed), cells: [], storage: Array(repeating: nil, count: b.freeSlots),
-            energy: b.energyCap, energyDate: now, warmDate: now, coins: b.startCoins, mergesToLadybug: b.ladybugEvery
+            energy: b.energyCap, energyDate: now, coins: b.startCoins, mergesToLadybug: b.ladybugEvery
         )
         state.cells = book.start.map { _ in CellState(cover: .open) }
         self.init(book: book, state: state)
@@ -57,7 +57,7 @@ public struct Engine: Sendable {
         case let .tap(spot): tap(spot, now)
         case let .merge(from, to): merge(from, to, now)
         case let .move(from, to): move(from, to)
-        case let .use(from, on): use(from, on, now)
+        case let .use(from, on): use(from, on)
         case let .useBooster(booster, spot): useBooster(booster, spot, now)
         case .pawsStep: pawsStep(now)
         case .stopPaws: stopPaws()
@@ -77,15 +77,15 @@ public struct Engine: Sendable {
         case let .giveProject(id): giveProject(id)
         case .startNextChapter: startNextChapter()
         case let .setFavourites(families): setFavourites(families)
-        case .claimDaily: claimDaily()
+        case .openPost: openPost()
         case let .buyOffer(id): buyOffer(id)
         case let .buyDeal(i): buyDeal(i)
-        case let .buyPiece(producer): buyPiece(producer)
         case let .pay(coins, what): if pay(coins) { log.append(.bought(what)) }
         case .catchLadybug: catchLadybug()
         case .tick, .undo: break
         }
-        wakeAll(now)
+        wakeAll()
+        goShopping()
         remember(before, action)
         return log
     }
@@ -114,7 +114,7 @@ public struct Engine: Sendable {
         guard let before = past.popLast() else { return refuse(.notPossible) }
         state = before
         pass(now)
-        wakeAll(now)
+        wakeAll()
         log.append(.undone)
     }
 
@@ -172,13 +172,13 @@ public struct Engine: Sendable {
     }
 
     /// Whether dropping the piece at `from` onto `on` does something special.
-    public func canUse(_ from: Spot, on: Spot, at now: Date) -> Bool {
-        guard from != on, isLoose(from), let tool = item(at: from), state.cells.indices.contains(on) else { return false }
-        if let target = item(at: on), isLoose(on), canFeed(tool, target) { return true }
-        return tool.isGood && tricks.contains(.fuel(tool.chain)) && ring(at: on, now) != nil
+    public func canUse(_ from: Spot, on: Spot) -> Bool {
+        guard from != on, isLoose(from), isLoose(on), let piece = item(at: from), let target = item(at: on), case let .part(slot) = piece.role else { return false }
+        return target.chain == piece.chain && target.grown != nil && !has(slot, self.piece(at: on)!)
     }
 
-    func canFeed(_ food: Item, _ target: Item) -> Bool { food.isPart && target.isProducer && target.grown != nil && food.chain == target.chain }
+    /// Whether a producer already has this piece for its next look.
+    public func has(_ slot: Int, _ producer: Piece) -> Bool { producer.fed & (1 << slot) != 0 }
 
     /// Whether a booster from the belt does anything here. Without a spot: whether it can be used at all.
     public func canUse(_ booster: Booster, on spot: Spot?) -> Bool {
@@ -259,7 +259,7 @@ public struct Engine: Sendable {
         let item = book[id]
         return switch item.role {
         case .producer, .parcel: nil
-        case let .part(worth): worth * 4
+        case .part: nil
         case .plain, .bundle: max(1, Int((item.cost * 0.22).rounded()))
         }
     }
@@ -270,16 +270,12 @@ public struct Engine: Sendable {
     }
     public func swapPrice(_ wish: Wish) -> Int { max(5, wish.reward.coins / 2) }
 
-    /// Coins for a piece for this producer, or nil if it has its last look.
-    public func piecePrice(_ producer: ChainID) -> Int? {
-        guard let look = look(of: producer), look.grown != nil, let first = book.firstLook(of: producer) else { return nil }
-        return rules.piecePrice * (look.tier - first.tier + 2)
-    }
-
     /// The producer as it is now, wherever it stands.
-    public func look(of producer: ChainID) -> Item? {
+    public func look(of producer: ChainID) -> Item? { standing(producer).map { book[$0.item] } }
+
+    public func standing(_ producer: ChainID) -> Piece? {
         let everywhere = state.cells.compactMap(\.piece) + state.storage.compactMap { $0 } + state.doorstep + state.shelf
-        return everywhere.map { book[$0.item] }.filter { $0.chain == producer && $0.isProducer }.max { $0.tier < $1.tier }
+        return everywhere.filter { book[$0.item].chain == producer && book[$0.item].isProducer }.max { book[$0.item].tier < book[$1.item].tier }
     }
 
     /// Taps it takes to make one of these with the producer she has.
@@ -306,15 +302,31 @@ public struct Engine: Sendable {
     }
 
     /// Turns a wildcard into a real item that's useful right now.
-    /// `?good.3` is a level 3 thing from a family in play, `?part.2` a middling piece for a producer that's out, `?part` one that suits her level.
+    /// `?good.3` is a level 3 thing from a family in play, `?part` a piece that a producer still needs.
     mutating func resolve(_ id: ItemID) -> ItemID {
         if book.items[id] != nil { return id }
-        let words = id.rawValue.dropFirst().split(separator: "."), tier = words.count > 1 ? Int(words[1]) ?? 1 : sizeOfPiece()
-        if words.first == "part", let producer = nextForPiece() { return book.chains[producer]!.item(tier) }
+        let words = id.rawValue.dropFirst().split(separator: ".")
+        if words.first == "part", let piece = nextPiece() { return piece }
+        let tier = words.count > 1 ? Int(words[1]) ?? 4 : 4
         let families = book.ordered(cast.filter { book.makerOf[$0] != nil }), useful = families.filter(missing.contains)
         let pool = !useful.isEmpty && state.random.chance(0.66) ? useful : families
         guard let family = state.random.pick(pool.isEmpty ? book.goods : pool) else { return book.items.keys.first! }
-        return book.chains[family]!.item(words.first == "part" ? tier + 2 : tier)
+        return book.chains[family]!.item(tier)
+    }
+
+    /// Pieces go round: every producer that's out gets one before any gets a second. And there's never a copy.
+    private mutating func nextPiece() -> ItemID? {
+        let loose = Set((state.cells.compactMap { $0.cover == .shut ? nil : $0.piece } + state.storage.compactMap { $0 } + state.doorstep).map(\.item))
+        func missing(_ producer: ChainID) -> ItemID? {
+            guard let mine = standing(producer), book[mine.item].grown != nil else { return nil }
+            return book.chains[producer]!.items.first { if case let .part(slot) = book[$0].role { !has(slot, mine) && !loose.contains($0) } else { false } }
+        }
+        let out = Set((state.cells.compactMap { $0.cover == .open ? $0.piece : nil } + state.storage.compactMap { $0 }).map { book[$0.item] }.filter(\.isProducer).map(\.chain))
+        let hungry = book.ordered(out).filter { missing($0) != nil }
+        guard !hungry.isEmpty else { return nil }
+        state.pieceBag.removeAll { !hungry.contains($0) }
+        if state.pieceBag.isEmpty { state.pieceBag = hungry.shuffled(using: &state.random) }
+        return missing(state.pieceBag.removeFirst())
     }
 
     /// What somebody says with a wish.
@@ -340,7 +352,7 @@ public struct Engine: Sendable {
 
     public func maxCharges(_ id: ItemID) -> Int {
         switch book[id].role {
-        case let .bundle(_, count, _), let .parcel(_, count, _, _): count
+        case let .bundle(_, count, _), let .parcel(_, count, _): count
         default: 0
         }
     }

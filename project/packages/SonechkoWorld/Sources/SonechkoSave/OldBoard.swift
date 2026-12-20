@@ -7,7 +7,7 @@ struct OldBoard {
     private var state: Upgrade.JSON
     private var coins = 0, sunshine = 0, stars = 0
     private var belt: [Booster: Int] = [:]
-    /// Loose parts of each producer, counted in the smallest size, and the best look of each producer.
+    /// Loose parts of each producer, counted in the smallest old size, and the best look of each producer.
     private var parts: [ChainID: Int] = [:], best: [ChainID: Int] = [:]
     private var nextID: Int
     private let book = World.book
@@ -56,9 +56,10 @@ struct OldBoard {
         state["storage"] = cupboard.map { piece -> Any in piece.flatMap { keep($0, isHidden: false, now, &seen) } ?? NSNull() }
         var arriving = doorstep.compactMap { keep($0, isHidden: false, now, &seen) }
         for (chain, count) in parts.sorted(by: { $0.key < $1.key }) {
-            arriving += (0..<min(3, max(1, count / 4))).map { _ in
+            // Never two of the same: a producer needs each of its three pieces once.
+            arriving += (1...min(3, max(1, count / 4))).map { piece in
                 defer { nextID += 1 }
-                return ["id": nextID, "item": "\(chain).1", "charges": 0]
+                return ["id": nextID, "item": "\(chain).\(piece)", "charges": 0]
             }
         }
         state["doorstep"] = arriving
@@ -72,12 +73,11 @@ struct OldBoard {
         let placed = state["placed"] as? [String: Int] ?? [:]
         state["placed"] = book.chapters.flatMap(\.projects).map(\.id.rawValue).filter { placed[$0] != nil }
         state["seen"] = (state["seen"] as? [String] ?? []).filter { book.items[ItemID($0)] != nil }
-        state["warmDate"] = now
         if var stats = state["stats"] as? Upgrade.JSON {
             stats["ladybugs"] = stats["luckyMinutes"]
             state["stats"] = stats
         }
-        for gone in ["wishes", "market", "gems", "claimed", "ownedDecor", "shownDecor", "luckyUntil", "luckyPaused", "marketDate", "refillsToday", "dailyClaims", "lastSold", "version"] { state[gone] = nil }
+        for gone in ["wishes", "market", "gems", "claimed", "ownedDecor", "shownDecor", "luckyUntil", "luckyPaused", "marketDate", "refillsToday", "dailyClaims", "dailyClaimedToday", "lastSold", "version"] { state[gone] = nil }
         state["wishes"] = [Any]()
         state["market"] = [Any]()
     }

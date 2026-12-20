@@ -81,7 +81,7 @@ public final class Haptics {
         case .star, .xp: return [tap(0, 0.3, 0.9), tap(0.06, 0.3, 1)]
         case .sell, .coin: return [tap(0, 0.35, 1), tap(0.05, 0.3, 1)]
         case .energy: return [tap(0, 0.4, 0.8)]
-        case .warm, .flutter: return [tap(0, 0.22, 0.5)]
+        case .warm: return [tap(0, 0.22, 0.5)]
         case .nap: return (0..<20).map { tap(Double($0) * 0.038, 0.2 + 0.12 * sin(Double($0) * 0.17), 0.05) }
         case .strike: return (0..<3).flatMap { i in [tap(Double(i) * 0.34, 0.8, 0.25), hum(Double(i) * 0.34 + 0.02, 0.22, 0.35, 0.1)] }
         case .train: return (0..<8).map { tap(Double($0) * 0.11, $0.isMultiple(of: 2) ? 0.5 : 0.3, 0.3) }

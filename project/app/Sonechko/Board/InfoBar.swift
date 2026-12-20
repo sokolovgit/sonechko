@@ -26,7 +26,7 @@ struct InfoBar: View {
     private func boxed(_ spot: Spot) -> String {
         let chapter = store.engine.chapterOpening(spot)
         guard store.state.cells[spot].cover == .shut else {
-            guard let ring = store.engine.ring(at: spot, store.now) else { return "Still packed. Merge something next to it to open it." }
+            guard let ring = store.engine.ring(at: spot) else { return "Still packed. Merge something next to it to open it." }
             return "Still packed. Merge beside it: \(store.engine.warmth(at: spot)) of \(ring) warm."
         }
         return store.book.chapters.indices.contains(chapter) ? "Packed for later. The label says: \(Story.boxLabels[chapter])." : "Packed for much later. The label only has a heart on it."
@@ -56,25 +56,25 @@ struct InfoBar: View {
     }
 
     private func hint(_ spot: Spot, _ piece: Piece, _ item: Item) -> String {
-        let engine = store.engine, warmth = engine.ring(at: spot, store.now).map { "\(piece.warmth) of \($0) warm" }
+        let engine = store.engine, warmth = engine.ring(at: spot).map { "\(piece.warmth) of \($0) warm" }
         if store.state.cells[spot].cover == .wrapped { return "Wrapped. Drag another \(item.name.lowercased()) here." }
         if let left = piece.bubble { return "A second one, in a bubble! Keep it, or pop it for coins. It drifts off in \(left) merges." }
-        if let nap = store.state.nap, nap.on == piece.id { return store.family.fill("{cat} is asleep on it. \(nap.mergesLeft) merges to go.") }
+        if let nap = store.state.nap, nap.on == piece.id { return store.family.fill("{cat} is asleep in it. \(nap.mergesLeft) merges to go.") }
         switch item.role {
         case let .producer(shop):
             if piece.free > 0 { return "Warm! The next \(piece.free) taps are free." }
-            let grows = item.grown == nil ? "It can't get any better." : "\(piece.fed) of \(shop.growsAt) pieces to its next look."
-            return "Tap it. \(grows)"
+            let left = Workshop.pieces - piece.fed.nonzeroBitCount
+            let grows = item.grown == nil ? "It can't get any better." : left == 1 ? "One more piece, and it gets its next look." : "\(left) more pieces to its next look."
+            return "Tap for \(shop.makes.filter(engine.cast.contains).map { store.book.chains[$0]!.name.lowercased() }.joined(separator: " and ")). \(grows)"
         case .parcel: return piece.isOpen ? "Tap! \(piece.charges) things inside." : "Merge beside it to open it: \(warmth ?? "")."
         case .bundle: return engine.bears(item) ? "Tap it for berries. \(piece.charges) left." : "No berries right now. Merge it instead."
-        case .part: return "Drop it on your \(engine.look(of: item.chain)?.name.lowercased() ?? "producer"), or find its twin first."
+        case .part: return "A piece for your \(engine.look(of: item.chain)?.name.lowercased() ?? "producer"). Drop it there."
         case .plain: break
         }
         if engine.wanted.contains(item.id) { return "Somebody's waiting for this one!" }
         if store.book.isHeirloom(item.id) { return "An heirloom. Nobody will ever ask for it, it's yours." }
         if let warmth, let does = does(item) { return "\(does) \(warmth.prefix(1).uppercased() + warmth.dropFirst())." }
         if engine.isLamp(spot) { return "Hands the warmth it gets to its other neighbours." }
-        if engine.isTrain(item) { return "Tap it twice: it merges every pair in its row." }
         return item.next == nil ? "The very best of its kind." : "Level \(item.tier). \(item.note)"
     }
 
@@ -83,10 +83,8 @@ struct InfoBar: View {
         for trick in store.engine.tricks {
             switch trick {
             case .strikes(item.id): return "When it strikes, everything gets warmer."
-            case .butterflies(item.chain, _): return "Warm flowers call a butterfly."
-            case .rises(item.chain, _): return "It's rising beside the oven."
-            case .growsInLight(item.chain): return "It's growing in the light."
-            case .catNap(item.chain, _): return store.family.fill("{cat} likes the look of it.")
+            case .train(item.id): return store.state.cells.contains { $0.piece?.item == item.id && ($0.piece?.warmth ?? 0) >= 25 } ? "All aboard! Tap it to drive along its row." : "Warm it up, and it drives."
+            case .catBox(item.id): return store.family.fill("{cat} is watching it. Keep a cell free beside it.")
             default: continue
             }
         }

@@ -102,21 +102,28 @@ struct LegendSheet: View {
         }
     }
 
+    private func hasPiece(_ piece: ItemID) -> Bool {
+        guard case let .part(slot) = store.book[piece].role, let producer = store.engine.standing(chain.id), producer.item == item.id else { return false }
+        return store.engine.has(slot, producer)
+    }
+
     private func makes(_ shop: Workshop) -> some View {
         VStack(spacing: 14) {
             if item.grown != nil {
-                section("To grow") {
-                    HStack(spacing: 8) {
+                section("For its next look") {
+                    HStack(spacing: 10) {
                         ForEach(chain.items.filter { store.book[$0].isPart }, id: \.self) { piece in
-                            if case let .part(worth) = store.book[piece].role {
-                                HStack(spacing: 3) {
-                                    Art(piece, 38)
-                                    Text("\(worth)").font(.ui(14, 800)).foregroundStyle(Color.ink)
-                                }
-                                .padding(.horizontal, 8).padding(.vertical, 3).background(RoundedRectangle(cornerRadius: 12).fill(Color.linen))
+                            let isIn = hasPiece(piece)
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 14).fill(isIn ? Color(0xFFE7A8 as Tone) : .linen).frame(width: 62, height: 62)
+                                if !isIn { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.soft.opacity(0.6), style: StrokeStyle(lineWidth: 1.6, dash: [5, 4])).frame(width: 62, height: 62) }
+                                Silhouette(id: piece, seen: isIn, size: 46)
                             }
+                            .overlay(alignment: .topTrailing) { if isIn { Art(.ornament(.tick), 22).offset(x: 6, y: -6) } }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("\(store.book[piece].name)\(isIn ? ", already in" : "")")
                         }
-                        Text("\(shop.growsAt) together bring the next look.").font(.ui(13, 500)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
+                        Text("One of each. They come in big parcels, on the lane home and with ribbons.").font(.ui(13, 500)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }

@@ -12,7 +12,7 @@ enum Screen: String { case home, board }
 
 /// Something she opened herself.
 enum Sheets: Equatable {
-    case legend(ItemID), wish(Int), album, shop, energy, settings, family, daily, road, project(ProjectID)
+    case legend(ItemID), wish(Int), album, shop, energy, settings, family, post, road, project(ProjectID)
 
     /// Without what's inside, for the play diary.
     var name: String { String("\(self)".prefix { $0 != "(" }) }
@@ -233,8 +233,9 @@ final class GameStore: BoardHost {
             case let .recast(resting, back): if !state.placed.isEmpty { enqueue(.recast(resting, back)) }
             case let .served(dish, isNew, _): supper(dish, isNew)
             case let .chapterFinished(i): enqueue(.finale(i))
-            case let .bought(what): if what == "daily" { fire(.gift); home.postChanged() } else if what.hasPrefix("deal") { fire(.coin) } else { fire(.gift) }
+            case let .bought(what): if what.hasPrefix("deal") { fire(.coin) } else { fire(.gift) }
             case .slotBought: fire(.gift)
+            case .postArrived, .postOpened: home.postChanged()
             case let .refused(why, nil): refuse(why)
             case .refused(.noEnergy, _): after(0.6) { if self.sheet == nil, self.moment == nil { self.sheet = .energy } }
             default: break
@@ -466,10 +467,10 @@ final class GameStore: BoardHost {
 
     // MARK: Post
 
-    var hasPost: Bool { !state.dailyClaimedToday }
+    var hasPost: Bool { !state.post.isEmpty }
 
     func openPost() {
-        if hasPost { sheet = .daily } else { toast(nil, "Nothing new in the postbox.") }
+        if hasPost { sheet = .post } else { toast(nil, "Nothing new in the postbox.") }
     }
 
     /// Family members who live here by now.

@@ -47,71 +47,20 @@ extension BoardScene {
         }]))
     }
 
-    func flutter(_ from: Spot, _ to: Spot, _ piece: Piece, after delay: TimeInterval) {
-        let s = cell * 0.5, b = SKSpriteNode(texture: art.texture(.butterfly(0), s), size: CGSize(width: s, height: s)), flight = 0.95
-        b.position = point(from)
-        b.zPosition = 85
-        b.setScale(0)
-        board.addChild(b)
-        b.run(.repeatForever(.animate(with: [0, 1, 2, 1].map { art.texture(.butterfly($0), s) }, timePerFrame: 0.06)))
-        let path = CGMutablePath(), a = point(from), c = point(to)
-        path.move(to: a)
-        path.addCurve(to: CGPoint(x: c.x, y: c.y + cell * 0.2), control1: CGPoint(x: a.x - cell, y: a.y + cell * 1.5), control2: CGPoint(x: c.x + cell, y: c.y + cell * 1.4))
-        b.run(.sequence([
-            .wait(forDuration: delay), .run { [weak self] in self?.host?.fire(.flutter) }, .scale(to: 1, duration: 0.15),
-            .follow(path, asOffset: false, orientToPath: false, duration: flight - 0.15).eased(), .wait(forDuration: 0.25),
-            .group([.moveBy(x: cell * 2, y: cell * 5, duration: 1).eased(.easeIn), .sequence([.wait(forDuration: 0.6), .fadeOut(withDuration: 0.4)])]), .removeFromParent(),
-        ]))
-        change(to, to: piece, after: delay + flight, cue: .ready)
-    }
-
-    /// The strip of sun by day, a blue hour and bright lamps after dark.
+    /// A pool of light around everything that hands warmth on.
     func updateLight() {
         guard let host, area != .zero else { return }
-        let engine = host.engine, now = host.now, column = engine.sunnyColumn(at: now), hasNight = engine.tricks.contains(.sunnyColumn) && column == nil
-        let height = cell * CGFloat(rows), middle = origin.y - height / 2
-        if column != sunColumn || (column != nil && daylight == nil) {
-            sunColumn = column
-            daylight?.run(.sequence([.fadeOut(withDuration: 0.8), .removeFromParent()]))
-            daylight = nil
-            if let column {
-                let beam = SKSpriteNode(texture: art.texture(.sunlight(rows: rows), cell), size: CGSize(width: cell * 1.16, height: height + cell * 0.2))
-                beam.position = CGPoint(x: origin.x + (CGFloat(column) + 0.5) * cell, y: middle)
-                beam.zPosition = -10
-                beam.alpha = 0
-                beam.run(.sequence([.fadeIn(withDuration: 0.8), .repeatForever(.sequence([.fadeAlpha(to: 0.8, duration: 2.6).eased(), .fadeAlpha(to: 1, duration: 2.6).eased()]))]))
-                board.addChild(beam)
-                daylight = beam
-            }
-        }
-        if hasNight, night == nil {
-            let shade = SKSpriteNode(color: UIColor(red: 0.16, green: 0.2, blue: 0.42, alpha: 1), size: CGSize(width: cell * CGFloat(columns), height: height))
-            shade.position = CGPoint(x: area.midX, y: middle)
-            shade.zPosition = -15
-            shade.alpha = 0.2
-            board.addChild(shade)
-            night = shade
-        } else if !hasNight {
-            night?.removeFromParent()
-            night = nil
-        }
-        let lit = Set(shown.keys.filter { engine.isLamp($0) && shown[$0] !== drag?.node })
+        let engine = host.engine, lit = Set(shown.keys.filter { engine.isLamp($0) && shown[$0] !== drag?.node }), reach = cell * 2.7
         for (spot, glow) in lamps where !lit.contains(spot) {
             glow.run(.sequence([.fadeOut(withDuration: 0.2), .removeFromParent()]))
             lamps[spot] = nil
         }
-        for spot in lit {
-            let reach = cell * (hasNight ? 3.5 : 2.7)
-            if let glow = lamps[spot] {
-                glow.size = CGSize(width: reach, height: reach)
-                continue
-            }
+        for spot in lit where lamps[spot] == nil {
             let glow = SKSpriteNode(texture: art.texture(.lamplight, cell), size: CGSize(width: reach, height: reach))
             glow.position = point(spot)
             glow.zPosition = -9
             glow.alpha = 0
-            let full: CGFloat = hasNight ? 0.95 : 0.55
-            glow.run(.sequence([.fadeAlpha(to: full, duration: 0.3), .repeatForever(.sequence([.fadeAlpha(to: full * 0.8, duration: 1.4).eased(), .fadeAlpha(to: full, duration: 1.4).eased()]))]))
+            glow.run(.sequence([.fadeAlpha(to: 0.6, duration: 0.3), .repeatForever(.sequence([.fadeAlpha(to: 0.48, duration: 1.4).eased(), .fadeAlpha(to: 0.6, duration: 1.4).eased()]))]))
             board.addChild(glow)
             lamps[spot] = glow
         }
@@ -120,7 +69,7 @@ extension BoardScene {
 
 // MARK: The cat
 
-/// The family's cat on the board: asleep on something soft, or walking about with things to merge.
+/// The family's cat on the board: asleep in an empty box, or walking about with things to merge.
 final class BoardCatNode: SKSpriteNode {
     private let art: BoardArt
     private var act: BoardCat?
@@ -150,7 +99,18 @@ final class BoardCatNode: SKSpriteNode {
 extension BoardScene {
     private var bed: CGPoint? {
         guard let nap = host?.engine.state.nap, let spot = host?.engine.state.cells.firstIndex(where: { $0.piece?.id == nap.on }) else { return nil }
-        return CGPoint(x: point(spot).x, y: point(spot).y + cell * 0.2)
+        return CGPoint(x: point(spot).x, y: point(spot).y + cell * 0.1)
+    }
+
+    /// The front of the box hides the cat's lower half.
+    private func climbIn(_ c: BoardCatNode) {
+        c.play(.sleep)
+        c.setScale(0.86)
+        let front = SKSpriteNode(texture: art.texture(.boxFront, cell), size: CGSize(width: cell * 0.88 / 0.86, height: cell * 0.88 / 0.86))
+        front.name = "front"
+        front.position.y = -cell * 0.1 / 0.86
+        front.zPosition = 1
+        c.addChild(front)
     }
 
     /// After a restart or an undo the cat is simply where it should be.
@@ -161,7 +121,7 @@ extension BoardScene {
         if let bed {
             let c = BoardCatNode(art: art, width: cell * 1.15)
             c.position = bed
-            c.play(.sleep)
+            climbIn(c)
             board.addChild(c)
             cat = c
         } else if host.engine.state.pawsLeft > 0 {
@@ -183,8 +143,9 @@ extension BoardScene {
         let c = cat(from: CGPoint(x: bed.x < size.width / 2 ? -cell : size.width + cell, y: bed.y))
         c.face(bed)
         c.play(.walk)
-        c.run(.sequence([.move(to: bed, duration: 1.1), .run { [weak self, weak c] in
-            c?.play(.sleep)
+        let edge = CGPoint(x: bed.x + (c.position.x < bed.x ? -cell : cell) * 0.75, y: bed.y)
+        c.run(.sequence([.move(to: edge, duration: 1), .group([.moveBy(x: (bed.x - edge.x) / 2, y: cell * 0.5, duration: 0.16).eased(.easeOut)]), .move(to: bed, duration: 0.16).eased(.easeIn), .run { [weak self, weak c] in
+            if let c { self?.climbIn(c) }
             self?.host?.fire(.nap)
         }]))
     }
@@ -192,6 +153,8 @@ extension BoardScene {
     func catLeaves() {
         guard let c = cat else { return }
         cat = nil
+        c.childNode(withName: "front")?.removeFromParent()
+        c.setScale(1)
         let out = CGPoint(x: c.position.x < size.width / 2 ? -cell * 1.5 : size.width + cell * 1.5, y: c.position.y - cell * 0.4)
         c.face(out)
         c.play(.walk)
@@ -246,15 +209,17 @@ extension BoardScene {
 
     func trainReaches(_ spot: Spot, after start: TimeInterval) -> TimeInterval { start + trainTime * (Double(spot % columns) + 1) / Double(columns + 1) }
 
+    /// Once along the row and back to its place from the other side.
     func sendTrain(from spot: Spot, along row: Int) {
-        guard let node = shown.removeValue(forKey: spot) else { return }
+        guard let node = shown[spot] else { return }
         host?.fire(.train)
-        let y = point(row * columns).y, w = cell * CGFloat(columns)
+        let home = point(spot), y = home.y, w = cell * CGFloat(columns)
         node.zPosition = 58
         node.calm()
         node.run(.sequence([
             .group([.scale(to: 1.2, duration: 0.1), .move(to: CGPoint(x: origin.x - cell * 0.5, y: y), duration: 0.2).eased(.easeIn)]),
-            .move(to: CGPoint(x: origin.x + w + cell * 0.5, y: y), duration: trainTime), .fadeOut(withDuration: 0.1), .removeFromParent(),
+            .move(to: CGPoint(x: origin.x + w + cell * 0.7, y: y), duration: trainTime), .move(to: CGPoint(x: origin.x - cell * 0.7, y: y), duration: 0),
+            .group([.move(to: home, duration: 0.35).eased(.easeOut), .scale(to: 1, duration: 0.35)]), .run { [weak node] in node?.zPosition = 5 },
         ]))
         for i in 0..<9 {
             let puff = SKSpriteNode(texture: art.texture(.petal, 24), size: CGSize(width: cell * 0.3, height: cell * 0.3))

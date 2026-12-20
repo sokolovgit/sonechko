@@ -63,6 +63,7 @@ public struct SaveFile: Codable, Equatable, Sendable {
         // Recipes and families can change between versions too.
         var engine = Engine(book: World.book, state: state)
         engine.catchUp()
+        if old["version"] as? Int ?? 1 < 3 { engine.packLaterRows() }
         state = engine.state
     }
 }

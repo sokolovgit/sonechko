@@ -11,14 +11,16 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - Undo, ten steps back and always free. The same tap gives the same thing again, so it can't be used to fish for better drops.
 - A counter that says how many pairs can be merged. Tapping it shows one, and when there's nothing left it says so.
 - **Warmth.** Every merge warms whatever lies beside it. Parcels open, producers give free taps and later boxes unpack when they're warm enough, so it matters where things are merged.
-- Nine tricks the board learns from new furniture: a strip of sun, lamps that hand warmth on, a cat that naps on cushions, dough that rises, plants that grow, a toy train, warm wool, a clock that strikes, and butterflies.
-- Producers grow through eight looks, with pieces from parcels, big wishes and the market. Grown ones have a switch for what they make.
+- Four tricks the board learns from new furniture, about one in a chapter: a cat that moves into empty parcels and leaves a twin, a toy train that merges its whole row, lamps that hand warmth on, and a clock that warms everything when it strikes.
+- Producers grow through eight looks. Each new look needs three different pieces, which come in parcels, on the lane home and as prizes. Grown producers have a switch for what they make.
 - A switch for double sunshine: two for a tap, everything one level better.
 - Helping paws: the cat walks over the board and merges up to 40 pairs.
 - A belt for boosters under the board. Tap one or drag it to where it's needed.
 - Longer families: up to 12 levels, with an heirloom at the top that nobody ever asks for.
 - The big wish wears a ribbon that shows its prize.
-- Supper: a cup or a bowl and something to eat make one of 25 dishes, and give sunshine.
+- Supper: now and then a shopping bag arrives with crockery and food. Something to drink or eat from and something to put into it make one of 25 dishes, for sunshine.
+- The van brings new boxes with every part of the story.
+- Cards from town. Somebody there has something to say about every new piece of furniture, and sends a little present along.
 - The lane home: a road of levels that shows what's coming.
 
 ### Changed
@@ -27,7 +29,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - Bubbles can be kept for coins or popped for a few. One that nobody touches pays the same and leaves nothing on the board.
 - The postbox stands in front of the house instead of behind it. Its flag goes up when something has come, and tapping it opens the post.
 - The outlines of people and the cat no longer flicker.
-- **A calmer board.** Every part of the story has its own few families. All others rest on the shelf with everything that belongs to them and come back later.
+- **A calmer board.** Every chapter has its own few families. All others rest on the shelf with everything that belongs to them and come back later.
 - The board grows with the house. It starts with four rows, and each new room unpacks another.
 - Only things lie on the board. Coins, stars and sunshine fly straight to their counters.
 - Producers never rest and prefer what somebody is waiting for. There's one of each kind.
@@ -41,6 +43,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 
 ### Removed
 
+- The daily present. The postbox fills when something gets done, not when a day passes.
 - Dewdrops, the hourglass and everything they were for. Each dewdrop became ten coins.
 - Producer parts on the board. What was lying around became pieces.
 

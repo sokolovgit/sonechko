@@ -70,6 +70,11 @@ run how="": build
 do *commands:
     @project/scripts/remote.sh "{{sim}}" "$@"
 
+# Let the bot play up to a part of a chapter and open that game in the running app: just play 3 2
+play chapter part seed="5": studio
+    {{studio}} play {{chapter}} {{part}} {{build}}/played.json {{seed}}
+    @project/scripts/remote.sh "{{sim}}" skip "load {{build}}/played.json"
+
 # Copy the play diary from the connected iPhone into private/diaries and print what it says. `just diary sim` takes it from the simulator
 diary from="phone": studio
     project/scripts/diary.sh {{from}} "{{sim}}"

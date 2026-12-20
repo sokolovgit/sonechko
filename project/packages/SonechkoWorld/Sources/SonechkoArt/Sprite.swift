@@ -114,7 +114,8 @@ extension Pen {
         case "fun": funProducer(tier)
         case "pattern": patternItem()
         case "cut": cutItem(tier)
-        case "patch": patchItem(tier)
+        case "box": emptyBox()
+        case "bag": shoppingBag()
         case "coin", "sun", "gem", "star", "parcel", "joker", "scissors", "glass", "ladybug": special(String(parts[0]), tier)
         default: shape(box(20, 20, 60, 60, 8), Hue.oat)
         }

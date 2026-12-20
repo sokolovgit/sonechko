@@ -46,14 +46,13 @@ private struct TrickPicture: View {
     let trick: Trick
     @State private var warm = 0
 
-    private struct Cell { var sprite: Sprite?, warms = false, isSunny = false, isLit = false, isMerge = false }
+    private struct Cell { var sprite: Sprite?, warms = false, isLit = false, isMerge = false }
 
     var body: some View {
         HStack(spacing: 5) {
             ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
                 ZStack {
                     RoundedRectangle(cornerRadius: 15).fill(Color(0xCBD3B4 as Tone))
-                    if cell.isSunny { RoundedRectangle(cornerRadius: 15).fill(Color(0xFFE59A as Tone).opacity(0.75)) }
                     if cell.isLit { Art(.extra(.lamplight), 108).frame(width: 70, height: 70) }
                     if let sprite = cell.sprite { Art(sprite, 56) }
                     if cell.warms { Art(.extra(.warmth(warm)), 70) }
@@ -75,15 +74,10 @@ private struct TrickPicture: View {
 
     private var cells: [Cell] {
         switch trick {
-        case .sunnyColumn: [Cell(sprite: .item("parcel.1"), warms: true), Cell(sprite: .item("cloth.4"), isSunny: true, isMerge: true), Cell(sprite: .item("parcel.2"), warms: true)]
+        case .catBox: [Cell(sprite: .item("wood.3"), isMerge: true), Cell(sprite: .item("box.1"), warms: true), Cell(sprite: .cat(ArtStore.shared.cat, .walk, 1))]
         case .passesOn: [Cell(sprite: .item("wood.4"), isMerge: true), Cell(sprite: .item("light.4"), isLit: true), Cell(sprite: .item("parcel.2"), warms: true)]
-        case .catNap: [Cell(sprite: .item("wood.3"), isMerge: true), Cell(sprite: .item("cloth.5"), warms: true), Cell(sprite: .cat(ArtStore.shared.cat, .sleep, 0))]
-        case .rises: [Cell(sprite: .item("oven.4")), Cell(sprite: .item("bake.3"), warms: true), Cell(sprite: .item("bake.4"))]
-        case .growsInLight: [Cell(sprite: .item("light.5"), isLit: true), Cell(sprite: .item("green.3"), warms: true), Cell(sprite: .item("green.4"))]
-        case .train: [Cell(sprite: .item("toy.6")), Cell(sprite: .item("wood.3")), Cell(sprite: .item("wood.3"))]
-        case .fuel: [Cell(sprite: .item("wool.4")), Cell(sprite: .icon(.next)), Cell(sprite: .item("parcel.3"), warms: true)]
+        case .train: [Cell(sprite: .item("toy.6"), warms: true), Cell(sprite: .item("wood.3")), Cell(sprite: .item("wood.3"))]
         case .strikes: [Cell(sprite: .item("parcel.2"), warms: true), Cell(sprite: .item("curio.7")), Cell(sprite: .item("parcel.1"), warms: true)]
-        case .butterflies: [Cell(sprite: .item("bloom.5"), warms: true), Cell(sprite: .extra(.butterfly(0))), Cell(sprite: .item("wood.5"))]
         }
     }
 }

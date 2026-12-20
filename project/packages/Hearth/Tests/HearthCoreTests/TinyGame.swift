@@ -22,15 +22,16 @@ func book(_ start: [StartCell], teaches: [Trick] = [], tune: (inout Balance) -> 
     b.levels = [10, 20]
     b.levelRewards = [Reward(coins: 5, items: ["box.1"]), Reward()]
     b.wishTaps = [2, 6]
-    b.ribbons = [.thing("?part.1"), .booster(.joker)]
+    b.ribbons = [.thing("?part"), .booster(.joker)]
+    b.doubleUntil = 2
     tune(&b)
     let cells = start + Array(repeating: StartCell.empty, count: 12 - start.count)
     func growing(_ what: ChainID, _ name: String) -> [Chain.Step] {
         [
-            .init("String", "", .part(worth: 1)), .init("Pouch", "", .part(worth: 3)),
-            .init(name, "", .producer(Workshop(makes: [what], odds: [1], growsAt: 2))),
-            .init("Good \(name)", "", .producer(Workshop(makes: [what], odds: [0, 1], growsAt: 3))),
-            .init("Best \(name)", "", .producer(Workshop(makes: [what], odds: [0, 0, 1], growsAt: 0))),
+            .init("String", "", .part(0)), .init("Button", "", .part(1)), .init("Clasp", "", .part(2)),
+            .init(name, "", .producer(Workshop(makes: [what], odds: [1]))),
+            .init("Good \(name)", "", .producer(Workshop(makes: [what], odds: [0, 1]))),
+            .init("Best \(name)", "", .producer(Workshop(makes: [what], odds: [0, 0, 1]))),
         ]
     }
     // The teaching projects are already finished when a test needs a trick.
@@ -42,21 +43,23 @@ func book(_ start: [StartCell], teaches: [Trick] = [], tune: (inout Balance) -> 
             Chain("bag", "Bag", growing("yarn", "Bag")),
             Chain("can", "Can", growing("rose", "Can")),
             Chain("box", "Box", [.init("Box", "", .parcel(LootTable([(.thing("yarn.1"), 1)]), count: 2, ring: 8))]),
-            Chain("paper", "Paper", [.init("Pattern", "", .parcel(LootTable(sure: [.thing("sleeve.1"), .thing("sleeve.1")]), count: 2, ring: 1, leaves: "scrap.1"))]),
+            Chain("parcel", "Parcels", [.init("Small", "", .parcel(LootTable(sure: [.thing("yarn.1")]), count: 1, ring: 2)), .init("Big", "", .parcel(LootTable(sure: [.thing("yarn.2")]), count: 1, ring: 2))]),
+            Chain("empty", "Empty box", [.init("Empty box")]),
+            Chain("shopping", "Shopping", [.init("Shopping bag", "", .parcel(LootTable(sure: [.thing("yarn.2"), .thing("rose.1"), .thing("rose.2")]), count: 3, ring: 2))]),
+            Chain("paper", "Paper", [.init("Pattern", "", .parcel(LootTable(sure: [.thing("sleeve.1"), .thing("sleeve.1")]), count: 2, ring: 1))]),
             Chain("sleeve", "Sleeve", [.init("Piece"), .init("Shirt")]),
-            Chain("scrap", "Scrap", [.init("Scrap"), .init("Quilt")]),
         ],
         chapters: [
             Chapter("a", "A", reward: Reward(coins: 7), parts: [
                 Part(["yarn"], [Project("rug", "Rug", by: "x", needs: ["yarn.3"], reward: Reward(xp: 10))] + lessons),
-                Part(["yarn", "rose"], arrives: ["can.3"], [Project("vase", "Vase", by: "x", needs: ["rose.2"], reward: Reward())]),
+                Part(["yarn", "rose"], arrives: ["can.4"], [Project("vase", "Vase", by: "x", needs: ["rose.2"], reward: Reward())]),
             ]),
             Chapter("b", "B", reward: Reward(), parts: [Part(["rose"], [Project("bed", "Bed", by: "x", needs: ["rose.4"], reward: Reward())])]),
         ],
         tastes: [Taste("x", from: 0, likes: ["yarn", "rose"], lines: ["Hi"])],
         offers: [Offer("hug", "Hug", "", for: "hug", gives: Reward(energy: 5), perDay: 1)],
-        start: cells, balance: b, runGifts: LootTable([(.give(.coins, 3), 1)]), dailyGift: Reward(coins: 1),
-        kitchen: Kitchen(vessels: [["yarn.2"], ["yarn.3", "yarn.4"]], tastes: [["rose.1"], ["rose.2"]], table: "rug", pause: 2)
+        start: cells, balance: b, runGifts: LootTable([(.give(.coins, 3), 1)]), boxes: LootTable([(.thing("?good.2"), 1)]), post: [Reward(coins: 1), Reward(coins: 2)],
+        kitchen: Kitchen(vessels: [["yarn.2"], ["yarn.3", "yarn.4"]], tastes: [["rose.1"], ["rose.2"]], table: "rug", bag: "shopping.1", pause: 2, sunshine: 5, sunshineForNew: 8)
     )
 }
 

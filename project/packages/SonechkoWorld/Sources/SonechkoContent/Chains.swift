@@ -168,17 +168,16 @@ enum Chains {
         ]),
     ]
 
-    // MARK: Producers. Three pieces, then eight looks that work.
+    // MARK: Producers. Three different pieces, then eight looks that work. Each look needs all three pieces again.
 
     /// Chance of each level, from 1 up, that a tap gives. Every look is worth about a third more than the one before.
     private static let odds: [[Double]] = [
         [90, 10], [66, 26, 8], [48, 34, 18], [0, 62, 30, 8], [0, 40, 38, 22], [0, 0, 76, 20, 4], [0, 0, 45, 38, 17], [0, 0, 0, 80, 20],
     ]
-    private static let growsAt = [2, 3, 5, 9, 15, 24, 36, 0]
 
     private static func producer(_ id: ChainID, _ name: String, makes: [ChainID], pieces: [(String, String)], looks: [(String, String)]) -> Chain {
-        Chain(id, name, zip(pieces, [1, 3, 8]).map { .init($0.0, $0.1, .part(worth: $1)) } + looks.enumerated().map { i, look in
-            .init(look.0, look.1, .producer(Workshop(makes: makes, odds: odds[i], growsAt: growsAt[i])))
+        Chain(id, name, pieces.enumerated().map { .init($1.0, $1.1, .part($0)) } + looks.enumerated().map { i, look in
+            .init(look.0, look.1, .producer(Workshop(makes: makes, odds: odds[i])))
         })
     }
 
@@ -209,30 +208,38 @@ enum Chains {
                  looks: [("Party box", "Something inside is jingling."), ("Striped party box", "Definitely jingling."), ("Party trunk", "Ready for anything."), ("Party cart", "Rolls up to the gate."), ("Festival wagon", "The whole street heard it."), ("Party tent", "The band is tuning."), ("Little fair", "One more round."), ("Grand fair", "Lights as far as the bridge.")]),
     ]
 
-    // MARK: Parcels, and paper patterns with what comes out of them
+    // MARK: Parcels, and what's sewn from a paper pattern
 
     private static let small = LootTable([
-        (.thing("?good.2"), 34), (.thing("?good.3"), 22), (.thing("?part.1"), 8), (.give(.coins, 4), 14), (.give(.energy, 5), 12), (.give(.xp, 4), 8),
+        (.thing("?good.2"), 34), (.thing("?good.3"), 24), (.give(.coins, 4), 16), (.give(.energy, 5), 14), (.give(.xp, 4), 12),
     ])
-    private static let medium = LootTable(sure: [.thing("?part.1")], [
-        (.thing("?good.3"), 36), (.thing("?good.4"), 20), (.give(.coins, 10), 16), (.give(.energy, 8), 16), (.give(.xp, 8), 12),
+    private static let medium = LootTable([
+        (.thing("?good.3"), 34), (.thing("?good.4"), 18), (.thing("?part"), 7), (.give(.coins, 10), 16), (.give(.energy, 8), 15), (.give(.xp, 8), 10),
     ])
-    private static let big = LootTable(sure: [.thing("?part.1"), .thing("?part.1")], [
+    private static let big = LootTable(sure: [.thing("?part")], [
         (.thing("?good.4"), 34), (.thing("?good.5"), 16), (.give(.coins, 22), 15), (.give(.energy, 14), 16), (.give(.xp, 16), 12), (.booster(.joker), 3), (.booster(.scissors), 2), (.booster(.paws), 2),
     ])
-    private static let grand = LootTable(sure: [.thing("?part.2"), .thing("?part.1")], [
+    private static let grand = LootTable(sure: [.thing("?part"), .thing("?part")], [
         (.thing("?good.5"), 32), (.thing("?good.6"), 14), (.give(.coins, 45), 14), (.give(.energy, 25), 16), (.give(.xp, 32), 12), (.booster(.joker), 4), (.booster(.scissors), 2), (.booster(.paws), 4), (.booster(.jar), 2),
     ])
 
     static let special: [Chain] = [
         Chain("parcel", "Parcels", [
-            .init("Small parcel", "Merge beside it. It likes company.", .parcel(small, count: 5, ring: 8)),
-            .init("Parcel", "String first, then paper.", .parcel(medium, count: 7, ring: 20)),
-            .init("Big parcel", "It didn't fit through the door.", .parcel(big, count: 9, ring: 40)),
-            .init("Grand parcel", "The postman stayed to watch.", .parcel(grand, count: 12, ring: 60)),
+            .init("Small parcel", "It likes company.", .parcel(small, count: 5, ring: 8)),
+            .init("Parcel", "String first, then paper.", .parcel(medium, count: 7, ring: 14)),
+            .init("Big parcel", "It didn't fit through the door.", .parcel(big, count: 9, ring: 24)),
+            .init("Grand parcel", "The postman stayed to watch.", .parcel(grand, count: 12, ring: 40)),
         ]),
+        // Crockery for any vessel, depending on where she stops, and three things to put into it.
+        Chain("bag", "Shopping", [
+            .init("Shopping bag", "Leeks sticking out of the top, as they should.", .parcel(LootTable(
+                sure: [.thing("clay.2"), .thing("clay.3"), .thing("clay.2"), .thing("clay.4"), .thing("clay.5")],
+                [(.thing("bake.3"), 22), (.thing("bake.4"), 12), (.thing("berry.2"), 22), (.thing("green.3"), 18), (.thing("green.8"), 14), (.thing("bloom.3"), 18)]
+            ), count: 8, ring: 6)),
+        ]),
+        Chain("box", "Empty box", [.init("Empty box", "Somebody is already measuring it with whiskers.")]),
         Chain("pattern", "Paper pattern", [
-            .init("Paper pattern", "Thin as a whisper. Somebody's next favourite.", .parcel(LootTable(sure: Array(repeating: .thing("cut.1"), count: 8)), count: 8, ring: 10, leaves: "patch.1")),
+            .init("Paper pattern", "Thin as a whisper. Somebody's next favourite.", .parcel(LootTable(sure: Array(repeating: .thing("cut.1"), count: 8)), count: 8, ring: 10)),
         ]),
         Chain("cut", "Cut pieces", [
             .init("Cut piece", "Mind the pins."),
@@ -240,11 +247,10 @@ enum Chains {
             .init("Half a garment", "One sleeve ahead."),
             .init("New garment", "Who is it for?"),
         ]),
-        Chain("patch", "Patches", [
-            .init("Pattern paper", "With one square of the cloth still pinned on."),
-            .init("Pair of squares", "They get along."),
-            .init("Patchwork strip", "Long enough for a cat."),
-            .init("Remembering quilt", "Made of everything you ever sewed."),
-        ]),
     ]
+
+    /// What the van brings for each part of a later chapter.
+    static let boxes = LootTable([
+        (.thing("?good.3"), 20), (.thing("?good.4"), 24), (.thing("?good.5"), 20), (.thing("?good.6"), 12), (.thing("?good.7"), 4), (.thing("parcel.1"), 7), (.thing("parcel.2"), 5), (.give(.coins, 0), 8),
+    ])
 }

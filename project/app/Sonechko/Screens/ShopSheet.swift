@@ -55,40 +55,7 @@ private struct MarketTab: View {
                     .accessibilityLabel("\(store.book[deal.item].name), \(deal.coins) coins")
                 }
             }
-            Pieces()
             Text("Bought things wait on the doorstep.").font(.note(19)).foregroundStyle(Color.soft)
-        }
-    }
-}
-
-/// A piece for the producer of her choice. This is what slow growth can be hurried with.
-private struct Pieces: View {
-    @Environment(GameStore.self) private var store
-    var body: some View {
-        let out = store.book.chainOrder.filter { p in store.state.cells.contains { $0.cover == .open && $0.piece?.item == store.engine.look(of: p)?.id } && store.engine.piecePrice(p) != nil }
-        if !out.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Made to order").font(.ui(17, 800)).foregroundStyle(Color.ink)
-                Text("A piece for one of your producers. Enough pieces, and it changes its look.").font(.ui(13, 500)).foregroundStyle(Color.soft)
-                ForEach(out, id: \.self) { producer in
-                    let look = store.engine.look(of: producer)!, fed = store.state.cells.compactMap(\.piece).first { $0.item == look.id }?.fed ?? 0
-                    Button { store.send(.buyPiece(producer)) } label: {
-                        HStack(spacing: 10) {
-                            Art(look.id, 48)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(look.name).font(.ui(15, 700)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.75)
-                                Text("\(fed) of \(look.workshop!.growsAt) pieces").font(.ui(12.5, 500)).foregroundStyle(Color.soft)
-                            }
-                            Spacer(minLength: 0)
-                            Art(store.book.chains[producer]!.item(1), 30)
-                            PriceTag(coins: store.engine.piecePrice(producer)!, size: 15)
-                        }
-                        .padding(.horizontal, 12).padding(.vertical, 7).paper(.paper, radius: 17, weight: 1.4, lift: 2)
-                    }
-                    .buttonStyle(Squish(depth: 0.98))
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
         }
     }
 }
@@ -196,28 +163,6 @@ struct EnergySheet: View {
                 if store.engine.canServe { Text("And supper is ready when you are.").font(.note(20)).foregroundStyle(Color.ink) }
             }
             .padding(.horizontal, 20).padding(.bottom, 26)
-        }
-    }
-}
-
-// MARK: Today's present
-
-struct DailySheet: View {
-    @Environment(GameStore.self) private var store
-    let onClose: () -> Void
-    var body: some View {
-        Sheet(title: "In the postbox", icon: .gift, tall: false, onClose: onClose) {
-            VStack(spacing: 16) {
-                Art(.item("parcel.2"), 120)
-                RewardStrip(reward: store.book.dailyGift, size: 26)
-                Text("One every day. If you're away, nobody counts.").font(.note(21)).foregroundStyle(Color.ink).multilineTextAlignment(.center)
-                InkButton(title: "Take it in", icon: .gift, size: 20, cue: .gift) {
-                    store.send(.claimDaily)
-                    onClose()
-                }
-                .modifier(Bob(on: true))
-            }
-            .padding(.horizontal, 18).padding(.bottom, 26)
         }
     }
 }

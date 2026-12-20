@@ -77,9 +77,9 @@ final class ArtStore: BoardArt {
         case .doubleBadge: texture(Sprite.extra(.doubleBadge), points)
         case .freeBadge: texture(Sprite.extra(.freeBadge), points)
         case let .warmth(step): texture(Sprite.extra(.warmth(step)), points)
-        case let .sunlight(rows): texture(Sprite.extra(.sunlight(rows: rows)), points)
         case .lamplight: texture(Sprite.extra(.lamplight), points)
-        case let .butterfly(frame): texture(Sprite.extra(.butterfly(frame)), points)
+        case let .pieces(bits): texture(Sprite.extra(.pieces(bits)), points)
+        case .boxFront: texture(Sprite.extra(.boxFront), points)
         case let .cat(act, frame): texture(Sprite.cat(cat, act == .walk ? .walk : .sleep, frame), points)
         }
     }

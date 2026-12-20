@@ -4,18 +4,20 @@ import HearthCore
 public enum World {
     public static let book = Rulebook(
         chains: Chains.all, chapters: Chapters.all, tastes: tastes, offers: offers, start: start, balance: balance,
-        runGifts: LootTable([(.give(.coins, 6), 30), (.give(.energy, 5), 34), (.give(.xp, 8), 22), (.thing("?part.1"), 8)]),
-        dailyGift: Reward(coins: 30, items: ["parcel.2"]), kitchen: kitchen
+        runGifts: LootTable([(.give(.coins, 6), 34), (.give(.energy, 5), 38), (.give(.xp, 8), 24)]),
+        boxes: Chains.boxes, post: post, kitchen: kitchen
     )
 
     static let balance: Balance = {
         var b = Balance()
-        b.rowsByChapter = [4, 5, 6, 7, 8]
-        b.boxRings = [0, 6, 8, 10, 12]
+        b.rowsByChapter = [5, 6, 7, 8, 9]
+        b.boxRings = [0, 4, 9, 15, 22]
+        b.boxesByPart = [18, 16, 16]
+        b.roomKept = 14
         b.energyCap = 300
         b.wishSunshine = [2, 4, 4, 8]
         b.slotPrices = [40, 60, 90, 130, 190, 270, 380, 530, 700, 900]
-        b.ribbons = [.thing("?part.1"), .thing("?part.1"), .booster(.joker), .thing("?part.1"), .thing("?part.2"), .booster(.paws)]
+        b.ribbons = [.thing("?part"), .booster(.joker), .thing("parcel.3"), .thing("?part"), .booster(.paws), .thing("parcel.3"), .thing("?part"), .booster(.scissors)]
         // Quick first levels, then about 8% more for each.
         b.levels = [10, 20, 40, 70, 110, 160, 220, 290, 370] + (0..<41).map { Int(450 * pow(1.075, Double($0))) }
         b.levelRewards = b.levels.indices.map { reward(for: $0 + 2) }
@@ -77,6 +79,12 @@ public enum World {
         Offer("breakfast", "Absolutely Everything", "Limited edition. Comes back tomorrow.", for: "breakfast in bed", gives: Reward(coins: 200, energy: 100, items: ["parcel.4"], boosters: [.jar, .paws, .scissors]), perDay: 1),
     ]
 
+    /// A neighbour sends something for every finished piece of furniture.
+    static let post: [Reward] = [
+        Reward(coins: 20, items: ["parcel.1"]), Reward(energy: 30), Reward(coins: 40), Reward(items: ["parcel.2"]), Reward(energy: 20, boosters: [.scissors]),
+        Reward(coins: 60), Reward(items: ["parcel.2"]), Reward(boosters: [.joker]), Reward(coins: 30, energy: 30),
+    ]
+
     // MARK: Supper
 
     static let kitchen = Kitchen(
@@ -88,7 +96,7 @@ public enum World {
             (8...12).map { ItemID("green.\($0)") },
             (1...6).map { ItemID("bloom.\($0)") },
         ],
-        table: "ktable", pause: 80
+        table: "ktable", bag: "bag.1", pause: 300, sunshine: 30, sunshineForNew: 40
     )
 
     /// Cup, bowl, plates, jug and teapot with bread, berries, herbs, lemon and flowers.
@@ -110,14 +118,14 @@ public enum World {
     /// `.` free, `name` a free item, `(name)` wrapped, `[name]` in a box, `[]` an empty box. The upper rows belong to rooms that come later.
     static let start: [StartCell] = layout("""
     [wood.8]  [bloom.6] []        [green.7] [parcel.3] [bloom.5] [party.5]
-    [bloom.5] []        [wood.7]  [party.4] []        [green.6] [wood.7]
     [paper.5] [wool.6]  [curio.5] []        [cloth.7] [parcel.2] [wood.7]
     [toy.5]   []        [wool.5]  [parcel.2] [light.6] [toy.4]  [cloth.6]
     [clay.4]  [wood.6]  [parcel.1] [clay.5] [light.5] []        [clay.3]
+    [wood.4]  [cloth.5] [parcel.1] [cloth.4] [wood.5] []        [cloth.4]
     [cloth.4] (wood.3)  (cloth.2) cloth.1   (wood.2)  (cloth.3) [wood.4]
     [wood.4]  (wood.1)  sew.4     .         bench.4   (cloth.1) [parcel.1]
-    [bench.1] (cloth.2) .         .         .         (wood.2)  [cloth.4]
-    [parcel.1] [wood.3] (wood.2)  wood.1    (cloth.2) [cloth.3] [sew.1]
+    []        (cloth.2) .         .         .         (wood.2)  [cloth.4]
+    [parcel.1] [wood.3] (wood.2)  wood.1    (cloth.2) [cloth.3] []
     """)
 
     static func layout(_ text: String) -> [StartCell] {

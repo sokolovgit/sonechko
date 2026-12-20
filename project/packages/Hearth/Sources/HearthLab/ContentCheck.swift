@@ -8,7 +8,7 @@ public struct ContentCheck {
     let book: Rulebook
 
     /// What fits on a board without turning into a search.
-    private static let mostFamilies = 6, mostProducers = 5
+    private static let mostFamilies = 6, mostProducers = 6
 
     public init(_ book: Rulebook) {
         self.book = book
@@ -29,11 +29,9 @@ public struct ContentCheck {
             switch item.role {
             case let .producer(shop):
                 for family in shop.makes where book.chains[family] == nil { problem("\(item.id) makes unknown family \(family)") }
-                if item.grown != nil, shop.growsAt <= 0 { problem("\(item.id) never grows") }
             case let .bundle(drops, _, leaves): check(drops + [leaves], "\(item.id)")
-            case let .parcel(loot, count, _, leaves):
+            case let .parcel(loot, count, _):
                 check(loot, "\(item.id)")
-                check([leaves].compactMap(\.self), "\(item.id)")
                 if loot.entries.isEmpty, loot.sure.count != count { problem("\(item.id) promises \(count) things and holds \(loot.sure.count)") }
             case .plain, .part: break
             }
@@ -45,7 +43,9 @@ public struct ContentCheck {
         }
         for (i, r) in book.balance.levelRewards.enumerated() { check(r.items, "level \(i + 2)") }
         for o in book.offers { check(o.reward.items, "offer \(o.id)") }
-        check(book.dailyGift.items, "daily gift")
+        check(book.post.flatMap(\.items), "post")
+        check(book.boxes, "boxes")
+        if let kitchen = book.kitchen { check([kitchen.bag] + (kitchen.vessels + kitchen.tastes).flatMap(\.self), "supper") }
         check(book.runGifts, "run gifts")
         if let kitchen = book.kitchen {
             check((kitchen.vessels + kitchen.tastes).flatMap(\.self), "the kitchen")
@@ -74,6 +74,7 @@ public struct ContentCheck {
         for (c, chapter) in book.chapters.enumerated() {
             for (n, part) in chapter.parts.enumerated() {
                 let place = "chapter \(chapter.id), part \(n + 1)", cast = Set(part.families)
+                if n > 0, !cast.isSuperset(of: chapter.parts[n - 1].families) { problem("\(place) puts families away in the middle of a chapter") }
                 producers.formUnion(part.arrives.compactMap { book.items[$0]?.chain })
                 for family in part.families {
                     let comesOut = book.bundleOf[family].map { cast.contains(book[$0].chain) } ?? false

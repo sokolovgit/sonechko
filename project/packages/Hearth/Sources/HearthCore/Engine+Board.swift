@@ -15,15 +15,15 @@ extension Engine {
         }
     }
 
-    public func isTrain(_ item: Item) -> Bool { tricks.contains { if case .train(item.id, _) = $0 { true } else { false } } }
+    public func isTrain(_ item: Item) -> Bool { tricks.contains(.train(item.id)) }
 
     mutating func tap(_ spot: Spot, _ now: Date) {
         guard let piece = piece(at: spot), !piece.isBubble else { return }
         switch book[piece.item].role {
         case let .producer(shop): tapProducer(spot, piece, shop)
         case let .bundle(drops, _, leaves): tapBundle(spot, drops, leaves)
-        case let .parcel(loot, _, _, leaves): tapParcel(spot, piece, loot, leaves)
-        case .plain: if let becomes = tricks.firstResult({ if case .train(piece.item, let after) = $0 { after } else { nil } }) { driveTrain(from: spot, becomes: becomes, now) }
+        case let .parcel(loot, _, _): tapParcel(spot, piece, loot)
+        case .plain: if tricks.contains(.train(piece.item)) { driveTrain(from: spot, now) }
         case .part: break
         }
     }
@@ -50,7 +50,7 @@ extension Engine {
         log.append(.spawned(new, from: spot, to: target))
         place(new, at: target)
         if gift, state.freeTaps == 0 { log.append(.freeTapsEnded) }
-        if state.isDouble, state.energy < 2 { state.isDouble = false }
+        if state.isDouble, state.energy < max(2, rules.doubleUntil) { state.isDouble = false }
     }
 
     /// A berry bush bears nothing while berries rest.
@@ -70,23 +70,31 @@ extension Engine {
         log.append(.appeared(rest, at: spot))
     }
 
-    private mutating func tapParcel(_ spot: Spot, _ piece: Piece, _ loot: LootTable, _ leaves: ItemID?) {
+    private mutating func tapParcel(_ spot: Spot, _ piece: Piece, _ loot: LootTable) {
         guard piece.isOpen else { return refuse(.stillClosed, spot) }
         let taken = maxCharges(piece.item) - piece.charges, gift = loot.pick(&state.random, after: taken), last = piece.charges <= 1
-        // The last thing may take the parcel's own place, if the parcel leaves nothing behind.
-        if case .thing = gift, !last || leaves != nil, freeSpots.isEmpty { return refuse(.noRoom, spot) }
+        // The last thing may take the parcel's own place, if it leaves no box.
+        let box = last ? emptyBox(of: book[piece.item]) : nil
+        if case .thing = gift, !last || box != nil, freeSpots.isEmpty { return refuse(.noRoom, spot) }
         if taken == 0 { state.stats.parcels += 1 }
         state.cells[spot].piece!.charges -= 1
         if last {
             state.cells[spot].piece = nil
             log.append(.vanished(spot, piece))
-            if let leaves {
-                let rest = make(leaves)
+            if let box {
+                let rest = make(box)
                 place(rest, at: spot)
                 log.append(.appeared(rest, at: spot))
             }
         }
         receive(gift, from: spot)
+    }
+
+    /// What a big enough parcel leaves behind, one box at a time.
+    private func emptyBox(of parcel: Item) -> ItemID? {
+        guard let box = tricks.firstResult({ if case let .catBox(id) = $0 { id } else { nil } }), parcel.tier >= Warmth.boxFrom, book.chains[parcel.chain]!.top > 1, state.nap == nil,
+              !(state.cells.compactMap(\.piece) + state.storage.compactMap { $0 }).contains(where: { $0.item == box }) else { return nil }
+        return box
     }
 
     /// Things go to the nearest free cell, everything else to its counter or the belt.
@@ -127,8 +135,8 @@ extension Engine {
         discover(piece.item)
 
         let item = book[piece.item]
-        for n in neighbours(spot) where state.cells[n].cover == .covered && boxRing(n) == 0 { openBox(n) }
-        warm(around: spot, by: item.tier, now)
+        for n in neighbours(spot) where state.cells[n].cover == .covered && boxRing == 0 { openBox(n) }
+        warm(around: spot, by: item.tier)
         if item.isGood, item.tier >= rules.starMinTier, !rules.stars.isEmpty { earn(.xp, rules.stars[min((item.tier - rules.starMinTier) / 2, rules.stars.count - 1)], from: spot) }
         if state.run >= rules.runGiftAt, (state.run - rules.runGiftAt).isMultiple(of: rules.runGiftStep) { receive(book.runGifts.pick(&state.random), from: spot) }
         blowBubble(of: piece, near: spot)
@@ -145,12 +153,9 @@ extension Engine {
         if state.nap != nil {
             state.nap!.mergesLeft -= 1
             if state.nap!.mergesLeft <= 0 { endNap() }
-        } else if state.mergesToNap > 0 {
-            state.mergesToNap -= 1
         }
         if state.mergesToSupper > 0 {
             state.mergesToSupper -= 1
-            if state.mergesToSupper == 0 { log.append(.supperReady) }
         }
         guard !state.ladybugWaiting, state.freeTaps == 0 else { return }
         state.mergesToLadybug -= 1
@@ -180,35 +185,22 @@ extension Engine {
         log.append(other == nil ? .moved(from: from, to: to) : .swapped(from, to))
     }
 
-    mutating func use(_ from: Spot, _ on: Spot, _ now: Date) {
-        guard canUse(from, on: on, at: now), let tool = piece(at: from) else { return refuse(.notPossible, from) }
-        let item = book[tool.item]
+    /// A piece goes into its producer. The third one brings the next look.
+    mutating func use(_ from: Spot, _ on: Spot) {
+        guard canUse(from, on: on), case let .part(slot) = item(at: from)!.role, var producer = piece(at: on) else { return refuse(.notPossible, from) }
         state.cells[from].piece = nil
-        if case let .part(worth) = item.role, let target = piece(at: on) {
-            feed(on, target, worth, from: from)
-        } else {
-            log.append(.vanished(from, tool))
-            give(item.tier * Warmth.perLevel, to: on, from: from, now)
+        producer.fed |= 1 << slot
+        guard producer.fed == (1 << Workshop.pieces) - 1, let next = book[producer.item].grown else {
+            state.cells[on].piece = producer
+            return log.append(.fed(on, from: from))
         }
-    }
-
-    private mutating func feed(_ spot: Spot, _ target: Piece, _ worth: Int, from: Spot) {
-        var fed = target.fed + worth, look = book[target.item], piece = target
-        while let next = look.grown, let needed = look.workshop?.growsAt, fed >= needed {
-            fed -= needed
-            look = book[next]
-        }
-        guard look.id != target.item else {
-            state.cells[spot].piece!.fed = fed
-            return log.append(.fed(spot, from: from, progress: fed, needed: look.workshop!.growsAt))
-        }
-        piece.item = look.id
-        piece.fed = look.grown == nil ? 0 : fed
-        piece.free = rules.tapsAfterGrowing
-        piece.warmth = 0
-        state.cells[spot].piece = piece
-        state.seen.insert(look.id)
-        log.append(.grew(spot, from: from, piece))
+        producer.item = next
+        producer.fed = 0
+        producer.free = min(rules.mostFreeTaps, producer.free + rules.tapsAfterGrowing)
+        producer.warmth = 0
+        state.cells[on].piece = producer
+        state.seen.insert(next)
+        log.append(.grew(on, from: from, producer))
     }
 
     /// Whether this producer has a switch: two families to make right now, and grown enough.
@@ -223,7 +215,7 @@ extension Engine {
     }
 
     mutating func setDouble(_ on: Bool) {
-        guard !on || (state.level >= rules.doubleFrom && state.energy >= 2) else { return refuse(.notPossible) }
+        guard !on || (state.level >= rules.doubleFrom && state.energy >= max(2, rules.doubleUntil)) else { return refuse(.notPossible) }
         state.isDouble = on
     }
 
@@ -242,7 +234,7 @@ extension Engine {
             let better = make(next)
             place(better, at: spot)
             log.append(.raised(spot, better))
-            warm(around: spot, by: book[next].tier, now)
+            warm(around: spot, by: book[next].tier)
         case .scissors:
             guard let spot, let item = item(at: spot) else { return refuse(.notPossible, spot) }
             guard let free = nearestFree(to: spot) else { return refuse(.noRoom, spot) }
@@ -273,14 +265,11 @@ extension Engine {
         startFreeTaps()
     }
 
-    /// Small things first. What someone is waiting for stays, unless there are two to spare.
+    /// Small things first. What somebody is waiting for is none of the cat's business.
     public var nextPawsMerge: (from: Spot, to: Spot)? {
-        var needed: [ItemID: Int] = [:]
-        for id in state.wishes.flatMap(\.needs) + openProjects.flatMap(\.needs) { needed[id, default: 0] += 1 }
-        return pairs.filter { pair in
-            let item = item(at: pair.from)!, loose = spots(holding: item.id).count, taken = state.cells[pair.to].cover == .wrapped ? 1 : 2
-            return item.isGood && item.tier < 9 && loose - taken >= needed[item.id, default: 0]
-        }.min { (item(at: $0.from)!.tier, $0.from) < (item(at: $1.from)!.tier, $1.from) }
+        let wanted = wanted
+        return pairs.filter { let item = item(at: $0.from)!; return item.isGood && item.tier < 9 && !wanted.contains(item.id) && !isForSupper(item) }
+            .min { (item(at: $0.from)!.tier, $0.from) < (item(at: $1.from)!.tier, $1.from) }
     }
 
     mutating func pawsStep(_ now: Date) {
@@ -306,17 +295,28 @@ extension Engine {
     }
     public var hasKitchen: Bool { book.kitchen.map { isPlaced($0.table) } ?? false }
     public var canServe: Bool { hasKitchen && state.mergesToSupper == 0 }
-    public func supperSunshine(_ vessel: ItemID, _ taste: ItemID) -> Int { (book[vessel].tier + book[taste].tier) * 2 }
+    /// Came in the shopping bag, and nobody needs it for anything but supper.
+    public func isForSupper(_ item: Item) -> Bool { canServe && !cast.contains(item.chain) && book.kitchen!.uses(item) }
+    public func supperSunshine(_ dish: Int) -> Int { state.dishes.contains(dish) ? book.kitchen!.sunshine : book.kitchen!.sunshineForNew }
 
     mutating func serve(_ vessel: Spot, _ taste: Spot) {
         guard canServe, isLoose(vessel), isLoose(taste), let a = piece(at: vessel), let b = piece(at: taste), let dish = dish(a.item, b.item) else { return refuse(.notPossible, taste) }
-        state.cells[vessel].piece = nil
-        state.cells[taste].piece = nil
+        let leftovers = state.cells.indices.filter { $0 != vessel && $0 != taste && isLoose($0) && isForSupper(item(at: $0)!) }
+        for spot in [vessel, taste] + leftovers { state.cells[spot].piece = nil }
         state.mergesToSupper = book.kitchen!.pause
-        let isNew = !state.dishes.contains(dish), sunshine = supperSunshine(a.item, b.item)
+        state.hasShopped = false
+        let isNew = !state.dishes.contains(dish), sunshine = supperSunshine(dish)
         state.dishes.append(dish)
-        log.append(.served(dish: dish, isNew: isNew, from: [vessel, taste]))
+        log.append(.served(dish: dish, isNew: isNew, from: [vessel, taste] + leftovers))
         earn(.energy, sunshine, from: vessel)
+    }
+
+    /// The bag comes once for every supper.
+    mutating func goShopping() {
+        guard canServe, !state.hasShopped else { return }
+        state.hasShopped = true
+        log.append(.supperReady)
+        deliver([make(book.kitchen!.bag)])
     }
 
     // MARK: Leaving the board

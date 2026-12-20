@@ -41,7 +41,7 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
         #expect(save.state.doorstep.map(\.item) == ["bench.1", "hutch.1", "pot.1"])
         #expect(save.state.wishes.count == 4)
         #expect(save.house.styles["curtains"] == 2 && save.house.styles.count == 10)
-        #expect(engine.freeSpots.count > 20)
+        #expect(engine.freeSpots.count >= book.balance.roomKept)
     }
 
     @Test func missingFieldsGetTheirDefaults() throws {

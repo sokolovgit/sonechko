@@ -20,10 +20,13 @@ public enum BoardPicture: Hashable, Sendable {
     /// Warmth around a thing, 0 to 24 filled.
     case warmth(Int)
     case sunBadge, doubleBadge, freeBadge
-    /// Light that falls on the tray: over a column, and around a lamp.
-    case sunlight(rows: Int), lamplight
-    case butterfly(Int)
+    /// Light that falls on the tray around a lamp.
+    case lamplight
+    /// Three places for a producer's pieces. Every bit is a piece that's in.
+    case pieces(Int)
     case cat(BoardCat, Int)
+    /// The front of the empty box, to put before the cat.
+    case boxFront
 }
 
 /// What the cat does on the board. Every act loops through `frames` pictures.

@@ -58,6 +58,9 @@ public struct Player {
     /// Every move with its time, if `keepsDiary` is on.
     public private(set) var diary: [Entry] = []
     public var keepsDiary = false
+    /// Where to stop: a chapter and a part, both counted from 0.
+    public var goal: (chapter: Int, part: Int)?
+    private var isThere: Bool { goal.map { (engine.state.chapter, engine.state.part) >= ($0.chapter, $0.part) } ?? false }
 
     public init(book: Rulebook, seed: UInt64, habits: Habits = Habits()) {
         self.habits = habits
@@ -96,7 +99,7 @@ public struct Player {
             if isFirstSitting { report.firstSession.append("\(clock) project \(p.id)") }
         case let .leveledUp(n, _): if isFirstSitting { report.firstSession.append("\(clock) level \(n)") }
         case .wishGranted: if isFirstSitting, engine.state.stats.wishes <= 3 { report.firstSession.append("\(clock) wish \(engine.state.stats.wishes)") }
-        case .grew, .parcelOpened, .warmedUp, .uncovered, .rose, .clockStruck, .butterfly, .napEnded, .trainLeft, .ladybugArrived, .bubbled, .bubbleKept, .marketChanged, .gotBooster, .served:
+        case .grew, .parcelOpened, .warmedUp, .uncovered, .clockStruck, .napEnded, .trainLeft, .ladybugArrived, .bubbled, .bubbleKept, .marketChanged, .gotBooster, .served:
             report.happened[String(describing: happening).prefix { $0 != "(" }.description, default: 0] += 1
         default: break
         }
@@ -112,7 +115,7 @@ public struct Player {
                 report.endings[why, default: 0] += 1
                 report.sessionLengths.append((played - before) / 60)
                 report.days[day].minutes += (played - before) / 60
-                if why == "finished" { report.finished = true; break }
+                if why == "finished" || isThere { report.finished = true; break }
             }
             let s = engine.state
             report.days[day].chapter = s.chapter
@@ -153,9 +156,9 @@ public struct Player {
 
     private mutating func session() -> String {
         let end = played + habits.sessionMinutes * 60
-        act(.claimDaily, 2)
+        act(.tick, 2)
         var idle = 0
-        while played < end {
+        while played < end, !isThere {
             if engine.chapterDone {
                 guard engine.state.chapter + 1 < book.chapters.count else { return "finished" }
                 act(.startNextChapter, 60)
@@ -183,17 +186,19 @@ public struct Player {
         if engine.state.ladybugWaiting { return act(.catchLadybug, 1) }
         for p in projects where engine.spots(for: p.needs) != nil { return act(.giveProject(p.id), 25) }
         for w in engine.state.wishes where engine.spots(for: w.needs) != nil && w.needs.allSatisfy(isSpare) { return act(.giveWish(w.id), 3) }
+        if !engine.state.post.isEmpty { return act(.openPost, 4) }
         if engine.state.pawsLeft > 0 { return act(.pawsStep, 0.35) }
         if useBelt(free) { return true }
 
         for s in spots where engine.item(at: s)?.isPart == true {
-            if let target = spots.first(where: { engine.canUse(s, on: $0, at: now) }) { return act(.use(from: s, on: target), habits.tap) }
+            if let target = spots.first(where: { engine.canUse(s, on: $0) }) { return act(.use(from: s, on: target), habits.tap) }
         }
         if merge() { return true }
         for s in spots {
             guard let piece = engine.piece(at: s), !piece.isBubble else { continue }
             switch book[piece.item].role {
             case .parcel: if piece.isOpen, free > 4 { return act(.tap(s), 0.5) }
+            case .plain: if engine.isTrain(book[piece.item]), engine.warmth(at: s) >= 25, act(.tap(s), 1.5) { return true }
             case let .bundle(drops, _, _): if free > 8, stillMissing.contains(book[drops[0]].chain) { return act(.tap(s), 0.5) }
             default: break
             }
@@ -201,7 +206,6 @@ public struct Player {
         if engine.canServe, let (vessel, taste) = supper { return act(.serve(vessel: vessel, taste: taste), 4) }
         if !engine.state.doorstep.isEmpty, free > 5 { return act(.takeFromDoorstep, 0.8) }
         if let price = engine.nextSlotPrice, engine.state.coins > price * 2 { return act(.buySlot, 2) }
-        if let (producer, price) = cheapestPiece, engine.state.coins > price * 2 { return act(.buyPiece(producer), 3) }
         return free <= 2 ? makeRoom() : tapProducer()
     }
 
@@ -227,11 +231,6 @@ public struct Player {
         return (vessel, taste)
     }
 
-    private var cheapestPiece: (ChainID, Int)? {
-        let out = Set(spots.compactMap { engine.item(at: $0) }.filter { $0.grown != nil }.map(\.chain))
-        return book.ordered(out).compactMap { p in engine.piecePrice(p).map { (p, $0) } }.min { $0.1 < $1.1 }
-    }
-
     private mutating func useBelt(_ free: Int) -> Bool {
         let needed = Set(engine.openProjects.flatMap(\.needs).map { book[$0].chain })
         if engine.state.belt[.joker] != nil, let best = spots.filter({ engine.canUse(.joker, on: $0) && needed.contains(engine.item(at: $0)!.chain) }).max(by: { engine.item(at: $0)!.tier < engine.item(at: $1)!.tier }), engine.item(at: best)!.tier >= 5 {
@@ -244,7 +243,7 @@ public struct Player {
 
     // MARK: Merging
 
-    private func thirst(around spot: Spot) -> Int { engine.neighbours(spot).count { engine.ring(at: $0, now) != nil } }
+    private func thirst(around spot: Spot) -> Int { engine.neighbours(spot).count { engine.ring(at: $0) != nil } }
 
     /// Merges everything that isn't waiting to be handed over, beside something that wants warmth if that's easy.
     private mutating func merge() -> Bool {

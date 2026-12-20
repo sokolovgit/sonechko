@@ -3,7 +3,7 @@ import Foundation
 extension Engine {
     // MARK: Time
 
-    /// Brings the world up to `now`: sunshine, slow warmth, a new day. Nothing else waits for a clock.
+    /// Brings the world up to `now`: sunshine and a new day. Nothing else waits for a clock.
     mutating func pass(_ now: Date) {
         if state.energy >= rules.energyCap {
             state.energyDate = now
@@ -14,8 +14,6 @@ extension Engine {
                 state.energyDate = state.energyDate.addingTimeInterval(Double(gained) * rules.energyEvery)
             }
         }
-        passWarmth(now)
-        wakeAll(now)
         newDayIfNeeded(now)
     }
 
@@ -24,7 +22,6 @@ extension Engine {
         let calendar = Calendar.current
         state.dayEnds = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now.addingTimeInterval(86400)
         state.boughtToday = [:]
-        state.dailyClaimedToday = false
     }
 
     // MARK: Coins, stars and levels
@@ -91,19 +88,12 @@ extension Engine {
         grant(offer.reward)
     }
 
-    mutating func claimDaily() {
-        guard !state.dailyClaimedToday else { return refuse(.soldOut) }
-        state.dailyClaimedToday = true
-        log.append(.bought("daily"))
-        grant(book.dailyGift)
-    }
-
-    /// A piece for the producer of her choice.
-    mutating func buyPiece(_ producer: ChainID) {
-        guard let price = piecePrice(producer) else { return refuse(.soldOut) }
-        guard pay(price) else { return }
-        log.append(.bought("piece.\(producer)"))
-        deliver([make(book.chains[producer]!.item(1))])
+    /// Somebody in town heard about the new furniture.
+    mutating func openPost() {
+        guard !state.post.isEmpty, !book.post.isEmpty else { return refuse(.notPossible) }
+        log.append(.postOpened(state.post.removeFirst()))
+        grant(book.post[state.postOpened % book.post.count])
+        state.postOpened += 1
     }
 
     // MARK: Market
@@ -240,6 +230,10 @@ extension Engine {
             log.append(.learned(trick))
         }
         grant(project.reward)
+        if !book.post.isEmpty {
+            state.post.append(id)
+            log.append(.postArrived)
+        }
         let chapter = book.chapters[state.chapter]
         guard let part, part.projects.allSatisfy({ isPlaced($0.id) }) else { return }
         if state.part + 1 < chapter.parts.count {
@@ -249,7 +243,6 @@ extension Engine {
             state.chaptersFinished += 1
             log.append(.chapterFinished(state.chapter))
             grant(chapter.reward)
-            if storyDone { unpack(.max) }
         }
     }
 
@@ -258,8 +251,16 @@ extension Engine {
         state.chapter += 1
         state.part = 0
         log.append(.chapterStarted(state.chapter))
-        unpack(rules.rowsByChapter[min(state.chapter, rules.rowsByChapter.count - 1)])
+        unpack(rowsOpen)
         beginPart()
+    }
+
+    private var rowsOpen: Int { rules.rowsByChapter[min(state.chapter, rules.rowsByChapter.count - 1)] }
+
+    /// For a game from before the board grew with the house: boxes in rows nobody has reached yet wait for their rooms, and the van comes by.
+    public mutating func packLaterRows() {
+        for spot in state.cells.indices where state.cells[spot].cover == .covered && spot / rules.columns < rules.rows - rowsOpen { state.cells[spot].cover = .shut }
+        bringBoxes()
     }
 
     private mutating func unpack(_ rows: Int) {
@@ -270,7 +271,23 @@ extension Engine {
         log.append(.partStarted(chapter: state.chapter, part: state.part))
         for id in part?.arrives ?? [] { welcome(id) }
         recast()
+        bringBoxes()
         refreshMarket()
+    }
+
+    /// The van brings boxes. They land on the outermost free cells, and enough room stays to play.
+    public mutating func bringBoxes() {
+        guard state.chapter > 0, !book.boxes.isEmpty else { return }
+        let there = state.cells.count { $0.cover == .covered }, most = rules.boxesByPart[min(state.part, rules.boxesByPart.count - 1)]
+        let count = min(most - there, freeSpots.count - rules.roomKept)
+        guard count > 0 else { return }
+        let middle = (Double(rules.rows - 1) / 2, Double(rules.columns - 1) / 2)
+        func fromTheMiddle(_ s: Spot) -> Double { max(abs(Double(s / rules.columns) - middle.0) / middle.0, abs(Double(s % rules.columns) - middle.1) / middle.1) }
+        let order = freeSpots.shuffled(using: &state.random).sorted { fromTheMiddle($0) > fromTheMiddle($1) }
+        for spot in order.prefix(count) {
+            let inside: Piece? = if case let .thing(id) = book.boxes.pick(&state.random) { make(id) } else { nil }
+            state.cells[spot] = CellState(cover: .covered, piece: inside)
+        }
     }
 
     /// A producer comes to the house. If it's here already, it grows at least as far.
@@ -310,9 +327,7 @@ extension Engine {
         for (c, chapter) in book.chapters.enumerated() {
             for (n, part) in chapter.parts.enumerated() where (c, n) <= (state.chapter, state.part) { part.arrives.forEach { welcome($0) } }
         }
-        let open = storyDone ? rules.rows : rules.rowsByChapter[min(state.chapter, rules.rowsByChapter.count - 1)]
-        for spot in state.cells.indices where state.cells[spot].cover == .covered && spot / rules.columns < rules.rows - open { state.cells[spot].cover = .shut }
-        unpack(open)
+        unpack(rowsOpen)
         recast()
         if state.market.isEmpty || state.market.contains(where: { !cast.contains(book[$0.item].chain) }) { refreshMarket() }
     }
@@ -343,6 +358,7 @@ extension Engine {
             let item = book[piece.item]
             switch state.cells[spot].cover {
             case .open:
+                if isForSupper(item) { state.hasShopped = false }
                 if item.isProducer, !needed(item.chain) {
                     state.shelf.append(piece)
                     state.cells[spot].piece = nil

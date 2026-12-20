@@ -262,15 +262,10 @@ public enum Story {
 
     public static func lesson(_ trick: Trick) -> Lesson {
         switch trick {
-        case .sunnyColumn: Lesson(title: "A strip of sun", line: b("love", "Look, the sun comes in! Whatever we merge in the light warms its neighbours twice as much. It moves with the day."))
-        case .passesOn: Lesson(title: "Light travels", line: b("happy", "Put a light between two things and it hands the warmth on. After dark it reaches even further."))
-        case .catNap: Lesson(title: "Somebody soft-hearted", line: a("happy", "{cat} likes a warm cushion with a bit of room beside it. And {cat} never leaves without a thank you."))
-        case .rises: Lesson(title: "Dough by the oven", line: b("proud", "Anything we bake rises by itself if it stands beside the oven and is kept warm."))
-        case .growsInLight: Lesson(title: "Green thumbs", line: b("happy", "Plants grow on their own in the sun, or beside a lamp. Merge next to them, they like it warm."))
-        case .train: Lesson(title: "All aboard", line: a("proud", "Tap a toy train twice. It drives along its row and puts every pair together, a little better than we would."))
-        case .fuel: Lesson(title: "Wool keeps things warm", line: gran("calm", "Put something woollen on whatever feels cold, darling. A parcel, a box, anything. The wool won't mind."))
-        case .strikes: Lesson(title: "It strikes!", line: gran("surprised", "Keep the tall clock warm. When it strikes, everything in the house hears it and warms up a little."))
-        case .butterflies: Lesson(title: "Guests in the flowers", line: child("love", "If the flowers are warm enough, a butterfly comes! And then whatever is next to them gets better. I saw it."))
+        case .catBox: Lesson(title: "Never mind the new bed", line: a("happy", "An empty parcel leaves its box behind. Merge beside it, keep a cell free next to it, and see who moves in."))
+        case .train: Lesson(title: "All aboard", line: a("proud", "Warm up the toy train, then tap it. It drives along its row and puts every pair together, a level better than we would."))
+        case .passesOn: Lesson(title: "Light travels", line: b("happy", "Put a light between two things. Whatever warmth it gets, it hands on to the others."))
+        case .strikes: Lesson(title: "It strikes!", line: gran("surprised", "Keep the tall clock warm, darling. When it strikes, everything on the board hears it and warms up."))
         }
     }
 

@@ -58,7 +58,7 @@ private struct SheetLayer: View {
             case .energy: EnergySheet(onClose: close)
             case .settings: SettingsSheet(onClose: close)
             case .family: FamilySheet(onClose: close)
-            case .daily: DailySheet(onClose: close)
+            case .post: PostSheet(onClose: close)
             case .road: RoadSheet(onClose: close)
             case let .project(id): ProjectSheet(id: id, onClose: close).id(id)
             case nil: EmptyView()

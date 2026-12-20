@@ -17,6 +17,8 @@ final class PieceNode: SKNode {
     private var tissue: SKSpriteNode?
     private var bubble: SKSpriteNode?
     private var tick: SKSpriteNode?
+    private var places: SKSpriteNode?
+    private var shownPieces = -1
     private var halo: SKSpriteNode?
     private var ring: WarmRing?
     private var dialStep = -1
@@ -90,6 +92,24 @@ final class PieceNode: SKNode {
         showWarmth(piece.warmth, of: look.ring, always: item.isParcel, delay)
         showBubbleTime()
         showBadge(look.price)
+        if item.grown != nil { showPieces(piece.fed) }
+    }
+
+    /// The three places for its next look, at the edge of the mat.
+    private func showPieces(_ bits: Int) {
+        guard bits != shownPieces else { return }
+        let isNew = shownPieces >= 0
+        shownPieces = bits
+        let w = cell * 0.5, texture = art.texture(.pieces(bits), w)
+        if places == nil {
+            let p = SKSpriteNode(texture: texture, size: CGSize(width: w, height: w * 0.3))
+            p.position = CGPoint(x: -cell * 0.12, y: -cell * 0.41)
+            p.zPosition = 0.9
+            addChild(p)
+            places = p
+        }
+        guard isNew else { return }
+        places?.run(.sequence([.wait(forDuration: 0.16), .setTexture(texture), .scale(to: 1.5, duration: 0.1).eased(.easeOut), .scale(to: 1, duration: 0.22).eased()]))
     }
 
     private func showWarmth(_ warmth: Int, of needed: Int?, always: Bool, _ delay: TimeInterval) {

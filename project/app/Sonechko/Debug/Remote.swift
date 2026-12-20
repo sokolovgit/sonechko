@@ -98,13 +98,15 @@ enum Remote {
             case "energy": .energy
             case "settings": .settings
             case "family": .family
-            case "daily": .daily
+            case "post": .post
             case "road": .road
             case "project": .project(ProjectID(word(2)))
             default: nil
             }
         case "auto": await autoplay(store, steps: Int(word(1)) ?? 20)
         case "scene": scene(store, word(1), Int(word(2)) ?? 9)
+        case "load": // load PATH: a save file from `studio play`
+            if let data = try? Data(contentsOf: URL(filePath: word(1))), let save = try? SaveFile(data: data) { store.load(save) }
         case "style", "build", "open": store.remoteControl?(words)
         case "moment":
             let i = Int(word(2)) ?? 0
@@ -157,8 +159,10 @@ enum Remote {
         state.level = 1 + c * 8 + done
         state.coins = 340 + c * 400
         for id in book.items.keys where book[id].tier <= 4 + c { state.seen.insert(id) }
+        state.post = Array(state.placed.suffix(2))
         engine = Engine(book: book, state: state)
         engine.catchUp()
+        engine.bringBoxes()
         var progress = StoryProgress()
         progress.opened = c + 1
         progress.finales = c
