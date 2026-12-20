@@ -73,10 +73,7 @@ public struct Front: Codable, Hashable, Sendable {
     }
 }
 
-// MARK: Who and what can be seen through the windows
-
-/// Somebody at a window.
-public enum Homebody: Hashable, Sendable { case person(PersonLook, PersonAct), cat(CatLook, CatAct) }
+// MARK: What can be seen through the windows
 
 /// What can be seen of a room from outside.
 public struct Inside: Hashable, Sendable {
@@ -96,6 +93,8 @@ public struct FrontPlan: Sendable {
         /// The room behind it.
         public let room: Int
         public let glass: CGRect
+        /// The canvas of its pane, with space for the lines around the glass.
+        public var pane: CGRect { glass.insetBy(dx: -4, dy: -4) }
     }
 
     public let stage: Int
@@ -141,6 +140,20 @@ public struct FrontPlan: Sendable {
     /// The door with its little roof, the lamps and the pots beside it.
     public var entrance: CGRect { CGRect(x: door.x - porch - 10, y: 88, width: porch * 2 + 20, height: 396) }
     public var doorFrame: CGRect { CGRect(x: door.x - Self.doorSize.width / 2, y: door.y - Self.doorSize.height, width: Self.doorSize.width, height: Self.doorSize.height) }
+
+    /// Where somebody stands behind a window that `n` of them share: how far from its left edge, and the size of one unit of their figure.
+    /// Alone they stand beside the bar in the middle.
+    public static func stand(_ i: Int, of n: Int, in glass: CGRect) -> (x: CGFloat, unit: CGFloat) {
+        let isWide = glass.width > 110, places: [CGFloat] = n == 1 ? [isWide ? 0.34 : 0.5] : n == 2 ? [0.27, 0.73] : [0.22, 0.78, 0.5]
+        return (glass.width * places[i % places.count], min(glass.height / 134, glass.width / (n == 1 ? 84 : glass.width < 130 ? 152 : 128)))
+    }
+
+    /// So much of a grown-up is below the glass, because the floor is. Cats and babies sit on the sill.
+    public static let sill: CGFloat = 25
+    /// A cat beside a person.
+    public static let cat: CGFloat = 0.8
+    /// Somebody behind curtains when the lamps are on. No two are the same, so two heads stay two heads.
+    public static func shadow(_ i: Int) -> Tone { Tone(0xF9D595).mixed(0x87492B, 0.5 + 0.09 * Double(i % 3)) }
 
     /// Something that hangs on the wall, with its place.
     public struct Piece: Sendable {
@@ -223,15 +236,15 @@ public struct FrontPlan: Sendable {
 
 /// What the closed front is put together from. The pieces are separate, so that the door can open and a new colour is there at once.
 public enum FrontArt: Hashable, Sendable {
-    /// The wall with its windows and the porch. `inside` is what's behind each room's windows.
-    case wall(Front, stage: Int, Season, Daylight, inside: [Inside])
+    /// The wall with the porch. Its windows are holes.
+    case wall(Front, stage: Int, Season, Daylight)
     case door(Front.Look, Daylight)
     case shutter(Front.Look, width: Int, height: Int, left: Bool, Daylight)
     case box(Front.Look, width: Int, Season, Daylight)
     case lamp(Front.Look, Season, Daylight)
     case plate(String, width: Int, Season, Daylight)
-    /// The glass of one window with somebody behind it, frame 0 ..< 10.
-    case pane(width: Int, height: Int, Inside, [Homebody], Daylight, Int)
+    /// What shows in a window with a glass of this size, or only one side of whoever stands there.
+    case pane(width: Int, height: Int, Inside, Daylight, Layer)
     /// Trees behind the house and the path to its door.
     case yard(stage: Int, Season, Daylight)
     /// The sun or the moon.
@@ -244,17 +257,17 @@ public enum FrontArt: Hashable, Sendable {
     case sample(Front.Part, Front.Look)
     case icon(Front)
 
-    public static let frames = 10
+    public enum Layer: Hashable, Sendable { case whole, room, curtains }
 
     var canvas: CGSize {
         switch self {
-        case let .wall(_, stage, _, _, _): FrontPlan(stage: stage).frame.size
+        case let .wall(_, stage, _, _): FrontPlan(stage: stage).frame.size
         case .door: CGSize(width: FrontPlan.doorSize.width + 16, height: FrontPlan.doorSize.height + 16)
         case let .shutter(_, w, h, _, _): CGSize(width: w, height: h)
         case let .box(_, w, _, _): CGSize(width: w, height: 84)
         case .lamp: CGSize(width: 68, height: 88)
         case let .plate(_, w, _, _): CGSize(width: w, height: 48)
-        case let .pane(w, h, _, _, _, _): CGSize(width: w, height: h)
+        case let .pane(w, h, _, _, _): CGSize(width: w + 8, height: h + 8)
         case let .yard(stage, _, _): FrontPlan(stage: stage).yard.size
         case .sky: CGSize(width: 400, height: 400)
         case .spill: CGSize(width: 200, height: 150)

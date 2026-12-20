@@ -38,8 +38,8 @@ final class PaintedResident: Resident {
         }
     }
 
-    override func settle(in startRoom: Int) {
-        let first = home.pickGoal(for: self, near: startRoom)
+    override func settle(in startRoom: Int, stays: Bool = false) {
+        let first = home.pickGoal(for: self, near: startRoom, stays: stays)
         (goal, room) = (first, first.room)
         sprite.position = home.point(first.room, first.x, first.y)
         sprite.zPosition = first.depth

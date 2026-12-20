@@ -48,8 +48,11 @@ class Resident {
     static func make(_ who: PersonID, home: HomeScene) -> Resident { needsPaint(who, home) ? PaintedResident(who, home: home) : FigureResident(who, home: home) }
     static func needsPaint(_ who: PersonID, _ home: HomeScene) -> Bool { who != .cat && home.store.family[who].look.build == .baby }
 
-    /// Puts them somewhere at once, without walking.
-    func settle(in startRoom: Int) {}
+    /// Not drawn and not alive for now, because nobody can see them.
+    var isAway = false { didSet { (node.isHidden, node.isPaused) = (isAway, isAway) } }
+
+    /// Puts them somewhere at once, without walking: in this room if they can, or in any case if they have to stay there.
+    func settle(in startRoom: Int, stays: Bool = false) {}
     func go(to next: Goal, then done: (() -> Void)? = nil) {}
     /// Jumps straight to a spot, for when nobody should wait for walking.
     func hurry(to g: Goal) {}
@@ -171,8 +174,8 @@ final class FigureResident: Resident {
 
     // MARK: Living
 
-    override func settle(in startRoom: Int) {
-        appear(at: home.pickGoal(for: self, near: startRoom))
+    override func settle(in startRoom: Int, stays: Bool = false) {
+        appear(at: home.pickGoal(for: self, near: startRoom, stays: stays))
         relax(after: .random(in: 9...24))
     }
 

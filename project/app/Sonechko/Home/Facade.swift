@@ -1,4 +1,5 @@
 import HearthCore
+import HearthPuppet
 import HearthStage
 import SonechkoArt
 import SonechkoContent
@@ -8,9 +9,18 @@ import SpriteKit
 /// The closed front of the house. It hangs on hinges at its left edge, like the front of a dollhouse.
 final class Facade {
     /// Somebody who keeps to a window while the front is shut.
-    private struct Post {
+    private final class Guest {
         let who: PersonID, window: Int
+        /// Their seat at the window, and how many share it.
+        let seat: Int, of: Int
         var act = PersonAct.idle, catAct = CatAct.sit
+        /// Behind the glass they have a second body, because they're closer there than in the room.
+        var body: SKNode?
+        var floor: SKNode? { body?.parent }
+        /// Where the floor is when they've ducked.
+        var low: CGFloat = 0
+
+        init(_ who: PersonID, window: Int, seat: Int, of: Int) { (self.who, self.window, self.seat, self.of) = (who, window, seat, of) }
     }
 
     let node = SKNode()
@@ -19,10 +29,12 @@ final class Facade {
     private(set) var greeter: PersonID?
     private unowned let home: HomeScene
     private let wall = SKSpriteNode(), plate = SKSpriteNode(), door = SKSpriteNode(), spill: SKSpriteNode
-    private var pieces: [Front.Part: [SKSpriteNode]] = [:], panes: [Int: SKSpriteNode] = [:], lights: [SKSpriteNode] = [], edges: [SKSpriteNode] = [], eaves: [SKSpriteNode] = [], empties: [SKSpriteNode] = []
+    private var pieces: [Front.Part: [SKSpriteNode]] = [:], lights: [SKSpriteNode] = [], edges: [SKSpriteNode] = [], eaves: [SKSpriteNode] = []
     /// What's falling, between her and the house.
     private var weather: SKNode?
-    private var posts: [Post] = []
+    private var guests: [Guest] = []
+    /// Windows with nobody in them, and what takes their place when somebody comes. Those two stay behind and in front of whoever it is.
+    private var panes: [SKSpriteNode] = [], lookouts: [Int: [SKSpriteNode]] = [:]
     /// Points drawn for each unit. A bit more than the first view needs, because she comes closer with the brush.
     private let density: CGFloat
     private var ticket = 0
@@ -41,6 +53,7 @@ final class Facade {
         put(plate, in: plan.plate, z: 61)
         wall.texture = draw(wallArt, plan.frame.width)
         write(front.name)
+        panes = plan.windows.map { glaze($0, .whole, z: 0.5) }
         for part in [Front.Part.door, .shutters, .boxes, .lamp] { hang(part) }
         spill.anchorPoint = CGPoint(x: 0.5, y: 1)
         spill.position = CGPoint(x: plan.door.x, y: -plan.door.y - 14)
@@ -78,10 +91,15 @@ final class Facade {
 
     private func draw(_ art: FrontArt, _ width: CGFloat) -> SKTexture { store.art.cgImage(.front(art), width * density, keep: false).map { SKTexture(cgImage: $0) } ?? SKTexture() }
 
-    private var wallArt: FrontArt { .wall(front, stage: plan.stage, home.season, home.light, inside: (0...min(3, plan.stage)).map(inside)) }
+    private var wallArt: FrontArt { .wall(front, stage: plan.stage, home.season, home.light) }
 
     /// The curtains of the first room are the ones she made. Until then everybody can look in.
-    private func inside(_ room: Int) -> Inside { Inside(wall: store.wall(room).paper.fabric.base, curtains: room == 0 ? store.finish(of: "curtains")?.cloth : Cloth(.plain, 0)) }
+    private func glaze(_ window: FrontPlan.Window, _ layer: FrontArt.Layer, z: CGFloat) -> SKSpriteNode {
+        let inside = Inside(wall: store.wall(window.room).paper.fabric.base, curtains: window.room == 0 ? store.finish(of: "curtains")?.cloth : Cloth(.plain, 0))
+        let pane = SKSpriteNode(texture: draw(.pane(width: Int(window.glass.width), height: Int(window.glass.height), inside, home.light, layer), window.pane.width))
+        put(pane, in: window.pane, z: z)
+        return pane
+    }
 
     private func hang(_ part: Front.Part) {
         pieces[part]?.forEach { $0.removeFromParent() }
@@ -139,96 +157,147 @@ final class Facade {
 
     // MARK: The family
 
-    /// Everybody goes to a window, and really stands there in the room behind it. So the right people are in the right places when the front opens.
     private func takePlaces() {
         var random = SystemRandomNumberGenerator()
         let indoors = store.residents.filter { home.light != .day || home.people[$0]?.goal?.room != 4 }
         greeter = indoors.filter { $0 != .cat || home.light != .day }.randomElement() ?? indoors.first
         for (window, seats) in store.family.windows(plan, indoors, using: &random).enumerated() {
             for (i, who) in seats.enumerated() {
-                let post = busy(Post(who: who, window: window), isNew: true)
-                posts.append(post)
-                let room = plan.windows[window].room, x = plan.windows[window].glass.midX - Place.origin(room).x + CGFloat(i) * 46 - CGFloat(seats.count - 1) * 23
-                home.people[who]?.hurry(to: .init(room: room, x: x, y: 396, act: post.act, catAct: post.catAct, depth: home.depth(room, 396), key: "window\(window).\(i)"), post.act, post.catAct)
+                let guest = Guest(who, window: window, seat: i, of: seats.count)
+                choose(for: guest)
+                if home.light == .day, who == greeter { guest.act = who == .b ? .cheer : .wave }
+                guests.append(guest)
             }
         }
-        for window in Set(posts.map(\.window)) { show(window) }
-        node.run(.repeatForever(.sequence([.wait(forDuration: 6, withRange: 4), .run { [weak self] in self?.somebodyMoves() }])), withKey: "life")
+    }
+
+    /// Once the front is shut, they come to the glass. One after another, because dressing all of them takes longer than one picture may.
+    func gather() {
+        let come = guests.filter { $0.body == nil }.flatMap { guest in [SKAction.wait(forDuration: 0.05), .run { [weak self] in self?.come(guest) }] }
+        node.run(.sequence(come + [.repeatForever(.sequence([.wait(forDuration: 6, withRange: 4), .run { [weak self] in self?.somebodyMoves() }]))]), withKey: "life")
+    }
+
+    private func come(_ guest: Guest) {
+        let window = plan.windows[guest.window], g = window.glass, (x, unit) = FrontPlan.stand(guest.seat, of: guest.of, in: g), isSmall = guest.who == .cat || isBaby(guest.who)
+        let floor = SKNode(), body = body(of: guest, unit), y = -g.maxY - (isSmall ? 2 : FrontPlan.sill * unit)
+        if lookouts[guest.window] == nil {
+            lookouts[guest.window] = [glaze(window, .room, z: -0.9), glaze(window, .curtains, z: 0.5)]
+            panes[guest.window].isHidden = true
+        }
+        guest.body = body
+        guest.low = y - 90 * unit
+        floor.addChild(body)
+        floor.zPosition = -0.8 + CGFloat(isSmall ? 3 : guest.seat) * 0.1
+        floor.position = CGPoint(x: g.minX + x, y: guest.low)
+        floor.yScale = Self.crouched
+        // Up from below the sill. The wall hides the rest of them.
+        floor.run(.group([.scaleY(to: 1, duration: 0.24), .sequence([.moveTo(y: y + 4, duration: 0.24).eased(.easeOut), .moveTo(y: y, duration: 0.12).eased()])]))
+        node.addChild(floor)
+        perform(guest)
+        // When the front opens, they're in the room behind their window. Until then one body is enough: SpriteKit drops what's on top when there are too many figures.
+        home.people[guest.who]?.settle(in: window.room, stays: true)
+        home.people[guest.who]?.isAway = true
+    }
+
+    /// Babies are painted frame by frame. Everybody else is alive, like in the rooms.
+    private func body(of guest: Guest, _ unit: CGFloat) -> SKNode {
+        let shader = home.light == .day ? nil : Self.shadows[guest.seat % 3]
+        guard !isBaby(guest.who) else {
+            let sprite = SKSpriteNode(color: .clear, size: CGSize(width: 150 * unit, height: 190 * unit))
+            sprite.anchorPoint = CGPoint(x: 0.5, y: 10 / 190)
+            sprite.shader = shader
+            return sprite
+        }
+        let figure = FigureNode(store.family.model(guest.who).puppet(seed: guest.window * 5 + guest.seat + 2), unit: guest.who == .cat ? unit * FrontPlan.cat : unit)
+        (figure.puppet as? PersonLife)?.settle(at: .zero, heading: .random(in: -16...16), guest.act)
+        (figure.puppet as? CatLife)?.settle(at: .zero, heading: -25, guest.catAct)
+        figure.sprite.shader = shader
+        figure.live(0)
+        figure.wakeUp()
+        return figure
+    }
+
+    /// Standing straight they're taller than the wall below a window, and their shoes would come out under it.
+    private static let crouched: CGFloat = 0.82
+
+    /// Silhouettes in one colour.
+    private static let shadows = (0..<3).map { i in
+        let t = FrontPlan.shadow(i)
+        return SKShader(source: "void main() { gl_FragColor = vec4(\(t.r), \(t.g), \(t.b), 1.0) * texture2D(u_texture, v_tex_coord).a; }")
     }
 
     private func isBaby(_ who: PersonID) -> Bool { who != .cat && store.family[who].look.build == .baby }
 
-    private func busy(_ post: Post, isNew: Bool) -> Post {
-        var post = post
+    private func choose(for guest: Guest) {
         let day = home.light == .day
-        let acts: [PersonAct] = isBaby(post.who) ? [.idle, .cheer] : day ? [.tea, .idle, .read, .stir, .dance] : [.tea, .idle, .dance, .read, .knit]
-        post.act = isNew && day && post.who == greeter ? (post.who == .b ? .cheer : .wave) : acts.filter { $0 != post.act }.randomElement()!
-        post.catAct = (day ? [.sit, .wash, .bat] : [.sit, .loaf, .wash]).randomElement()!
-        return post
+        let acts: [PersonAct] = isBaby(guest.who) ? [.idle, .cheer] : day ? [.tea, .idle, .read, .stir, .dance] : [.tea, .idle, .dance, .read, .knit]
+        guest.act = acts.filter { $0 != guest.act }.randomElement()!
+        guest.catAct = (day ? [.sit, .wash, .bat] : [.sit, .loaf, .wash]).randomElement()!
     }
 
     private func somebodyMoves() {
-        guard let i = posts.indices.randomElement() else { return }
-        posts[i] = busy(posts[i], isNew: false)
-        show(posts[i].window)
+        guard let guest = guests.randomElement() else { return }
+        choose(for: guest)
+        perform(guest)
+    }
+
+    private func perform(_ guest: Guest, isGreeting: Bool = false) {
+        let puppet = (guest.body as? FigureNode)?.puppet
+        if let person = puppet as? PersonLife {
+            person.begin(guest.act)
+            person.interest = isGreeting || [.wave, .cheer].contains(guest.act) ? .us : .nothing
+        }
+        if let cat = puppet as? CatLife {
+            cat.begin(guest.catAct)
+            cat.interest = isGreeting ? .us : .nothing
+            if isGreeting { cat.blinkSlowly() }
+        }
+        guard let baby = guest.body as? SKSpriteNode else { return }
+        let act = guest.act, look = store.family[guest.who].look
+        Task {
+            let frames = await store.art.frames((0..<act.frames).map { .person(look, act, $0) }, baby.size.width * density)
+            if guest.act == act, !frames.isEmpty { baby.run(.repeatForever(.animate(with: frames, timePerFrame: 1 / 9)), withKey: "act") }
+        }
     }
 
     /// A finger on a window: whoever stands there is glad to see her. Answers who that was.
     func greet(at p: CGPoint) -> [PersonID] {
         guard let window = plan.windows.firstIndex(where: { $0.glass.contains(p) }) else { return [] }
-        let there = posts.indices.filter { posts[$0].window == window }
-        for i in there {
-            posts[i].act = isBaby(posts[i].who) || posts[i].act == .wave ? .cheer : .wave
-            posts[i].catAct = posts[i].catAct == .knead ? .bat : .knead
+        let there = guests.filter { $0.window == window && $0.body != nil }
+        for guest in there {
+            guest.act = isBaby(guest.who) || guest.act == .wave ? .cheer : .wave
+            guest.catAct = guest.catAct == .knead ? .bat : .knead
+            perform(guest, isGreeting: true)
         }
-        if !there.isEmpty { show(window) }
-        return there.map { posts[$0].who }
+        return there.map(\.who)
     }
 
-    private func company(_ window: Int) -> [Homebody] {
-        posts.filter { $0.window == window }.map { $0.who == .cat ? .cat(store.family.cat.look, $0.catAct) : .person(store.family[$0.who].look, $0.act) }
-    }
-
-    private func show(_ window: Int) {
-        let g = plan.windows[window].glass, room = plan.windows[window].room, who = company(window)
-        let arts = (0..<FrontArt.frames).map { FrontArt.pane(width: Int(g.width), height: Int(g.height), inside(room), who, home.light, $0) }
-        let pane = panes[window] ?? SKSpriteNode()
-        if panes[window] == nil {
-            pane.texture = draw(arts[0], g.width)
-            put(pane, in: g, z: 1)
-            panes[window] = pane
+    /// They duck away before the wall moves, and the windows are empty again.
+    private func disperse() {
+        for guest in guests {
+            guest.floor?.removeAllActions()
+            guest.floor?.run(.sequence([.group([.scaleY(to: Self.crouched, duration: 0.26), .moveTo(y: guest.low, duration: 0.26).eased(.easeIn)]), .removeFromParent()]))
         }
-        Task {
-            let frames = await store.art.fresh(arts.map { .front($0) }, g.width * density)
-            // Somebody may have moved on while this was being drawn.
-            guard !frames.isEmpty, who == company(window) else { return }
-            pane.run(.repeatForever(.animate(with: frames, timePerFrame: 0.12)), withKey: "act")
-        }
-    }
-
-    /// They leave the window when the wall starts to move. A moment later they're seen in the room behind it.
-    private func leave(_ window: Int) {
-        let g = plan.windows[window].glass, empty = SKSpriteNode(texture: draw(.pane(width: Int(g.width), height: Int(g.height), inside(plan.windows[window].room), [], home.light, 0), g.width))
-        empty.alpha = 0
-        empty.run(.sequence([.wait(forDuration: 0.25), .fadeIn(withDuration: 0.25)]))
-        put(empty, in: g, z: 1.1)
-        empties.append(empty)
+        node.run(.sequence([.wait(forDuration: 0.3), .run { [weak self] in
+            guard let self else { return }
+            lookouts.values.joined().forEach { $0.removeFromParent() }
+            lookouts = [:]
+            panes.forEach { $0.isHidden = false }
+            letGo()
+        }]))
     }
 
     /// Back to their own lives.
     func letGo() {
-        for post in posts {
-            home.people[post.who]?.isBusy = false
-            home.people[post.who]?.relaxLater()
-        }
-        posts = []
+        for guest in guests { home.people[guest.who]?.isAway = false }
+        guests = []
     }
 
     // MARK: Opening
 
     private(set) var isOpening = false
     private var angle: CGFloat = 0, ajar: CGFloat = 0
-    private var sprites: [SKSpriteNode] { [wall, plate] + panes.values + empties + pieces.values.joined() }
+    private var sprites: [SKSpriteNode] { [wall, plate] + panes + pieces.values.joined() }
 
     static let opening = 1.4, shutting = 0.95
 
@@ -242,7 +311,7 @@ final class Facade {
         }
         for strip in eaves { strip.run(.sequence([.wait(forDuration: 0.36), .fadeOut(withDuration: 0.3)])) }
         weather?.run(.fadeOut(withDuration: 0.6))
-        for window in Set(posts.map(\.window)) { leave(window) }
+        disperse()
         // Snow is bright enough already.
         spill.run(.sequence([.fadeAlpha(to: home.light == .day || home.season == .winter ? 0.5 : 0.8, duration: 0.34).eased(.easeOut), .wait(forDuration: 0.24), .fadeOut(withDuration: 0.4)]))
         // She can turn around while the front is still on its way.
@@ -274,6 +343,7 @@ final class Facade {
             },
             .run { [weak self] in
                 for glow in self?.lights ?? [] { glow.isHidden = false }
+                self?.gather()
                 done()
             },
         ]), withKey: "hinges")

@@ -465,12 +465,12 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         return z
     }
 
-    /// Somewhere free to be: a place by finished furniture, or a spot on the floor.
-    func pickGoal(for who: Resident, near room: Int) -> Resident.Goal {
+    /// Somewhere free to be: a place by finished furniture, or a spot on the floor. Whoever `stays` finds it in this very room, and not in bed.
+    func pickGoal(for who: Resident, near room: Int, stays: Bool = false) -> Resident.Goal {
         let isCat = who.who == .cat, baby = store.family[who.who].look.build == .baby && !isCat
         let taken = Set(people.values.filter { $0 !== who }.compactMap { $0.goal?.key })
         var choices: [(Resident.Goal, Double)] = []
-        for f in Furnishing.all where f.room <= builtStage && store.engine.isPlaced(ProjectID(f.project)) && f.project != pending {
+        for f in Furnishing.all where f.room <= builtStage && (f.room == room || !stays) && store.engine.isPlaced(ProjectID(f.project)) && f.project != pending {
             for (i, seat) in f.seats.enumerated() {
                 let key = "\(f.project).\(i)"
                 guard !taken.contains(key), !taken.contains("\(f.project).\(1 - i)") || i > 1 || f.seats.count < 2 else { continue }
@@ -481,7 +481,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
                 } else {
                     guard let act = seat.act else { continue }
                     if baby { guard ["playmat", "cot"].contains(f.project), act == .sleep || f.project == "playmat" else { continue } }
-                    if act == .sleep, light == .day, !baby, Double.random(in: 0...1) < 0.7 { continue }
+                    if act == .sleep, stays || light == .day && !baby && Double.random(in: 0...1) < 0.7 { continue }
                     g.act = act
                 }
                 choices.append((g, f.room == room ? 3 : 1))
@@ -489,7 +489,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         }
         // The floor is always an option, less so in a furnished home.
         for _ in 0..<2 {
-            let r = Bool.random() ? room : Int.random(in: 0...min(builtStage, 4))
+            let r = stays || Bool.random() ? room : Int.random(in: 0...min(builtStage, 4))
             let x = CGFloat.random(in: r == 4 ? 60...740 : 50...350), y = CGFloat.random(in: r == 4 ? 120...400 : 352...404)
             let acts: [PersonAct] = baby ? [.idle, .idle, .cheer] : doneCount(min(r, 4)) < 9 ? [.idle, .sweep, .carry, .wave, .idle] : [.idle, .wave, .dance, .sweep]
             choices.append((Resident.Goal(room: r, x: x, y: y, act: acts.randomElement()!, catAct: [.sit, .wash, .stretch, .loaf, .knead, .bat].randomElement()!, depth: depth(r, y), key: "floor\(Int(x))"), choices.count > 4 ? 0.8 : 2))

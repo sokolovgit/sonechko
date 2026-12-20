@@ -59,6 +59,7 @@ extension HomeScene {
         moveEye(to: CGPoint(x: view.centre.x, y: -view.centre.y), scale: view.scale, duration: moves ? 0.9 : 0)
         beams?.removeAllActions()
         guard moves else {
+            facade.gather()
             beams?.alpha = 0
             if animated {
                 facade.node.alpha = 0
@@ -89,6 +90,7 @@ extension HomeScene {
         beams?.run(.sequence([.wait(forDuration: 0.36), .fadeIn(withDuration: 0.3)]))
         facade.open { [self] in
             takeDown(facade)
+            if let who = facade.greeter { people[who]?.greet() }
             done()
         }
         store.after(0.5) { [self] in if self.facade === facade { focus(on: lastRoom, over: 1.0) } }
@@ -115,6 +117,7 @@ extension HomeScene {
     /// The light has changed, or the whole game has. The front stays shut.
     func rebuildFront() {
         guard facade != nil || store.isOutside, facade?.isOpening != true else { return }
+        facade?.letGo()
         facade?.node.removeFromParent()
         facade = nil
         stepOutside(animated: false)

@@ -6,13 +6,13 @@ import HearthInk
 extension Pen {
     func front(_ art: FrontArt) {
         switch art {
-        case let .wall(front, stage, season, light, inside): weight = 2.4; frontWall(front, FrontPlan(stage: stage), season, light, inside)
+        case let .wall(front, stage, season, light): weight = 2.4; frontWall(front, FrontPlan(stage: stage), season, light)
         case let .door(look, light): weight = 2.2; moved(8, 8) { frontDoor(look, light) }
         case let .shutter(look, w, h, left, light): weight = 2; moved(left ? 0 : CGFloat(w), 0, flip: !left) { shutter(look, CGRect(x: 6, y: 6, width: CGFloat(w) - 12, height: CGFloat(h) - 12)) }; dusk(light, CGFloat(h))
         case let .box(look, w, season, light): weight = 1.8; flowerBox(look, CGFloat(w), season); dusk(light, 84, 0.75)
         case let .lamp(look, season, light): weight = 2; frontLamp(look, season, light)
         case let .plate(name, w, season, light): weight = 2; namePlate(name, CGFloat(w), season, light)
-        case let .pane(w, h, inside, who, light, frame): weight = 2.2; pane(CGFloat(w), CGFloat(h), inside, who, light, CGFloat(frame) / CGFloat(FrontArt.frames))
+        case let .pane(w, h, inside, light, layer): weight = 2.2; moved(4, 4) { pane(CGFloat(w), CGFloat(h), inside, light, layer) }
         case let .yard(stage, season, light): weight = 2.6; yard(stage, season, light)
         case let .sky(light): weight = 2.6; heavens(light)
         case .spill: spill()
@@ -32,19 +32,6 @@ extension Pen {
         c.setBlendMode(.sourceAtop)
         let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [top.cg, bottom.cg] as CFArray, locations: [0, 1])!
         c.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: height), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-        c.restoreGState()
-    }
-
-    /// Only the outline of a drawing, filled with one colour.
-    private func shadowed(_ tone: Tone, _ draw: () -> Void) {
-        c.saveGState()
-        c.setAlpha(tone.a)
-        c.beginTransparencyLayer(auxiliaryInfo: nil)
-        draw()
-        c.setBlendMode(.sourceIn)
-        c.setFillColor(tone.alpha(1).cg)
-        c.fill(c.boundingBoxOfClipPath)
-        c.endTransparencyLayer()
         c.restoreGState()
     }
 
@@ -197,7 +184,7 @@ extension Pen {
 
     // MARK: The wall
 
-    private func frontWall(_ front: Front, _ plan: FrontPlan, _ season: Season, _ light: Daylight, _ inside: [Inside]) {
+    private func frontWall(_ front: Front, _ plan: FrontPlan, _ season: Season, _ light: Daylight) {
         let wall = front[.walls], f = plan.frame, x = plan.door.x, hw = plan.porch, winter = season == .winter, lit = light != .day
         let opening = doorPath(front[.door].shape, plan.doorFrame.minX, plan.doorFrame.minY), eaves = plan.eaves
         moved(-f.minX, -f.minY) {
@@ -237,10 +224,8 @@ extension Pen {
                 for w in plan.windows { glow(w.glass.midX, w.glass.midY, 60 + w.glass.width * 0.8, 0xFFC66B, 0.5) }
                 for at in plan.lamps { glow(at.x, at.y, 104, 0xFFD27A, 0.62) }
             }
-            for w in plan.windows {
-                let g = w.glass
-                moved(g.minX, g.minY) { pane(g.width, g.height, inside.indices.contains(w.room) ? inside[w.room] : Inside(), [], light, 0) }
-            }
+            // Holes, so that somebody can stand behind them.
+            for w in plan.windows { c.clear(w.glass.insetBy(dx: 1, dy: 1)) }
             // The hall behind the door: a lamp somewhere, a floor, somebody's coat.
             clipped(opening) {
                 wash(opening, lit ? 0xFFEDB8 : 0xF8E6C4, lit ? 0xF1B564 : 0xDDB585)
@@ -356,41 +341,25 @@ extension Pen {
 
     // MARK: Windows
 
-    /// What shows in a window: the room, whoever stands there, curtains, glass and bars. At night there are only shadows.
-    private func pane(_ w: CGFloat, _ h: CGFloat, _ room: Inside, _ who: [Homebody], _ light: Daylight, _ t: CGFloat) {
+    /// What shows in a window: the room, curtains, glass and bars. Whoever stands there comes between the room and the curtains, and at night only their shadow does.
+    private func pane(_ w: CGFloat, _ h: CGFloat, _ room: Inside, _ light: Daylight, _ layer: FrontArt.Layer) {
         let lit = light != .day, glass = box(0, 0, w, h, 2)
-        clipped(glass) {
+        if layer != .curtains {
             if lit { wash(glass, Tone(0xFFEFBE).mixed(room.wall, 0.14), Tone(0xF7BF6E).mixed(room.wall, 0.12)) } else { wash(glass, room.wall.mixed(0x5E6F7C, 0.46), room.wall.mixed(0x75706A, 0.28)) }
-            crowd(who, w, h, t, shadows: lit)
-            // Another pen from here on, or the lines would jump whenever the family moves.
-            let still = Pen(c, ink: ink, weight: weight, wander: wander, seed: 31)
-            if let cloth = room.curtains { still.curtains(cloth.fabric, w, h, lit: lit) }
+        }
+        guard layer != .room else { return }
+        clipped(glass) {
+            if let cloth = room.curtains { curtains(cloth.fabric, w, h, lit: lit) }
             if !lit {
-                still.wash(glass, Tone(0xD5EBF1, 0.36), Tone(0xD5EBF1, 0.02))
-                for (x, d) in [(0.1, 0.16), (0.32, 0.06)] as [(CGFloat, CGFloat)] { still.paint(still.poly([(w * x, h), (w * (x + d), h), (w * (x + d) + h * 0.5, 0), (w * x + h * 0.5, 0)]), Hue.white.alpha(0.16)) }
+                wash(glass, Tone(0xD5EBF1, 0.36), Tone(0xD5EBF1, 0.02))
+                for (x, d) in [(0.1, 0.16), (0.32, 0.06)] as [(CGFloat, CGFloat)] { paint(poly([(w * x, h), (w * (x + d), h), (w * (x + d) + h * 0.5, 0), (w * x + h * 0.5, 0)]), Hue.white.alpha(0.16)) }
             }
-            still.wash(still.box(0, 0, w, 12, 0), Hue.walnut.alpha(lit ? 0.16 : 0.34), Hue.walnut.alpha(0))
+            wash(box(0, 0, w, 12, 0), Hue.walnut.alpha(lit ? 0.16 : 0.34), Hue.walnut.alpha(0))
         }
-        let still = Pen(c, ink: ink, weight: weight, wander: wander, seed: 32), bar = light == .night ? Hue.white.mixed(0x36428A, 0.42) : light == .evening ? Hue.white.mixed(0xE8946A, 0.2) : Hue.white
-        if w > 110 { still.tube([(w / 2, -2), (w / 2, h + 2)], 6.5, bar, line: 0.6) }
-        still.tube([(-2, h * 0.27), (w + 2, h * 0.27)], 5, bar, line: 0.6)
-        still.outline(glass, 0.9)
-    }
-
-    /// Grown-ups stand on the floor behind the sill. Cats and babies sit on it.
-    private func crowd(_ who: [Homebody], _ w: CGFloat, _ h: CGFloat, _ t: CGFloat, shadows: Bool) {
-        let s = min(h / 134, w / (who.count == 1 ? 84 : w < 130 ? 152 : 128)), places: [CGFloat] = who.count == 1 ? [w > 110 ? 0.34 : 0.5] : who.count == 2 ? [0.27, 0.73] : [0.22, 0.78, 0.5]
-        for (i, body) in who.prefix(3).enumerated() {
-            let x = w * places[i], at = (t + CGFloat(i) * 0.37).truncatingRemainder(dividingBy: 1)
-            func draw() {
-                switch body {
-                case let .person(look, act): moved(x - 75 * s, h + (look.build == .baby ? 4 : 25 * s) - 180 * s, scale: s) { person(look, act, at) }
-                case let .cat(look, act): moved(x - 60 * s * 0.92, h + 2 - 100 * s * 0.92, scale: s * 0.92) { cat(look, act, at) }
-                }
-            }
-            // Shadows that overlap get darker, so two heads stay two heads.
-            if shadows { shadowed(Tone(0x87492B, 0.56), draw) } else { draw() }
-        }
+        let bar = light == .night ? Hue.white.mixed(0x36428A, 0.42) : light == .evening ? Hue.white.mixed(0xE8946A, 0.2) : Hue.white
+        if w > 110 { tube([(w / 2, -2), (w / 2, h + 2)], 6.5, bar, line: 0.6) }
+        tube([(-2, h * 0.27), (w + 2, h * 0.27)], 5, bar, line: 0.6)
+        outline(glass, 0.9)
     }
 
     /// Tied back by day, drawn when the lamps are on.

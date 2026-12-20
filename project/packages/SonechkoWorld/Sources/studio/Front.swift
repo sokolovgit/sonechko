@@ -2,11 +2,12 @@ import CoreGraphics
 import CoreText
 import Foundation
 import HearthInk
+import HearthPuppet
 import SonechkoArt
 
 /// The closed house as a phone shows it.
 /// `words`: day, evening or night, a season, `roof=2.10` (shape and paint) for every part, `name=The_Lemon_House`, `screen=375x667`, `open` for a wide open door.
-func writeFront(stage: Int, _ words: [String], to path: String) {
+@MainActor func writeFront(stage: Int, _ words: [String], to path: String) {
     useGameLetters()
     var front = Front(), light = Daylight.day, season = [Season.spring, .summer, .autumn, .winter, .spring][stage], screen = CGSize(width: 402, height: 874)
     for word in words {
@@ -34,9 +35,10 @@ func writeFront(stage: Int, _ words: [String], to path: String) {
 }
 
 /// Puts the pieces together the way the app does.
-private func drawFront(_ c: CGContext, _ plan: FrontPlan, _ front: Front, _ season: Season, _ light: Daylight, isOpen: Bool, unit: CGFloat) {
-    func put(_ s: Sprite, _ r: CGRect) {
-        guard let image = s.image(width: r.width, scale: unit) else { return }
+@MainActor private func drawFront(_ c: CGContext, _ plan: FrontPlan, _ front: Front, _ season: Season, _ light: Daylight, isOpen: Bool, unit: CGFloat) {
+    func put(_ s: Sprite, _ r: CGRect) { put(s.image(width: r.width, scale: unit), r) }
+    func put(_ image: CGImage?, _ r: CGRect) {
+        guard let image else { return }
         c.saveGState()
         c.translateBy(x: r.minX, y: r.maxY)
         c.scaleBy(x: 1, y: -1)
@@ -53,10 +55,23 @@ private func drawFront(_ c: CGContext, _ plan: FrontPlan, _ front: Front, _ seas
         for f in Furnishing.all.filter({ $0.room == 4 }).sorted(by: { $0.y < $1.y }) { put(.furniture(f.project, f.offers[0], 0), CGRect(x: f.x - f.canvas.width / 2, y: 452 + f.y - f.canvas.height + f.bleed, width: f.canvas.width, height: f.canvas.height)) }
     }
     let inside = [Inside(wall: Wall.first(in: 0).paper.fabric.base, curtains: Cloth(.dots, 10)), Inside(wall: 0xE2E6C6), Inside(wall: 0xF6D5C8), Inside(wall: 0xDFD6DF)]
-    put(.front(.wall(front, stage: plan.stage, season, light, inside: inside)), plan.frame)
-    for (i, w) in plan.windows.enumerated() {
-        let who = company(plan.stage)[i]
-        if !who.isEmpty { put(.front(.pane(width: Int(w.glass.width), height: Int(w.glass.height), inside[w.room], who, light, 2)), w.glass) }
+    put(.front(.wall(front, stage: plan.stage, season, light)), plan.frame)
+    for (w, who) in zip(plan.windows, company(plan.stage)) {
+        let g = w.glass
+        func pane(_ layer: FrontArt.Layer) { put(.front(.pane(width: Int(g.width), height: Int(g.height), inside[w.room], light, layer)), w.pane) }
+        pane(.room)
+        for (i, one) in who.enumerated() {
+            let seat = FrontPlan.stand(i, of: who.count, in: g), isCat = one is CatLife, u = seat.unit * (isCat ? FrontPlan.cat : 1)
+            c.beginTransparencyLayer(auxiliaryInfo: nil)
+            put(Portrait.image(one, box: CGRect(x: -seat.x / u, y: isCat ? 2 : FrontPlan.sill, width: g.width / u, height: g.height / u), width: g.width, scale: unit), g)
+            if light != .day {
+                c.setBlendMode(.sourceIn)
+                c.setFillColor(FrontPlan.shadow(i).cg)
+                c.fill(g)
+            }
+            c.endTransparencyLayer()
+        }
+        pane(.curtains)
     }
     for p in plan.pieces(front, season, light) where !(isOpen && p.part == .door) { put(.front(p.art), p.frame) }
     put(.front(.plate(front.name, width: Int(plan.plate.width), season, light)), plan.plate)
@@ -65,13 +80,20 @@ private func drawFront(_ c: CGContext, _ plan: FrontPlan, _ front: Front, _ seas
 }
 
 /// Who lives there by then, one window after another.
-private func company(_ stage: Int) -> [[Homebody]] {
-    let a = Homebody.person(family[0].0, .wave), b = Homebody.person(family[1].0, .tea), gran = Homebody.person(family[2].0, .idle), baby = Homebody.person(family[3].0, .idle), cat = Homebody.cat(CatLook(), .sit)
+private func company(_ stage: Int) -> [[Puppet]] {
+    func person(_ look: PersonLook, _ act: PersonAct, _ heading: Float = 0) -> Puppet {
+        let one = PersonLife(look)
+        one.settle(at: .zero, heading: heading, act)
+        for _ in 0..<40 { _ = one.live(1 / 60) }
+        return one
+    }
+    let a = person(family[0].0, .wave), b = person(family[1].0, .tea, 14), gran = person(family[2].0, .idle, -12), child = person(PersonLook(build: .child, skin: 2, hair: 5, hairColor: 3, outfit: 2, color: 5), .cheer), cat = CatLife(CatLook())
+    cat.settle(at: .zero, heading: -25)
     return switch stage {
     case 0: [[a, b]]
     case 1: [[a, b], [cat]]
-    case 2: [[b, baby], [cat], [a]]
-    default: [[b], [cat], [a, baby], [], [gran]]
+    case 2: [[b, cat], [gran], [a]]
+    default: [[b], [cat], [a, child], [], [gran]]
     }
 }
 

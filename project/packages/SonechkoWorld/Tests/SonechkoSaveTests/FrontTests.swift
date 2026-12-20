@@ -169,19 +169,27 @@ import Testing
                 var front = Front()
                 front[part] = Front.Look(shape, shape * 5)
                 for piece in FrontPlan(stage: 1).pieces(front, .winter, .night) where piece.part == part { #expect(Sprite.front(piece.art).image(width: 40, scale: 1) != nil) }
-                #expect(Sprite.front(.wall(front, stage: 2, .autumn, .evening, inside: [])).image(width: 60, scale: 1) != nil)
+                #expect(Sprite.front(.wall(front, stage: 2, .autumn, .evening)).image(width: 60, scale: 1) != nil)
                 #expect(Sprite.house(front, stage: 2, .winter, .night).image(width: 60, scale: 1) != nil)
                 #expect(Sprite.front(.sample(part, front[part])).image(width: 40, scale: 1) != nil)
             }
         }
     }
 
+    @Test func nobodyStandsBesideTheGlass() {
+        for w in (0...4).flatMap({ FrontPlan(stage: $0).windows }) {
+            for n in 1...3 {
+                let places = (0..<n).map { FrontPlan.stand($0, of: n, in: w.glass).x }
+                #expect(Set(places).count == n && places.allSatisfy { 0 < $0 && $0 < w.glass.width })
+            }
+        }
+    }
+
     @Test func everyStageSeasonAndHourDraws() {
-        let who: [Homebody] = [.person(PersonLook(), .wave), .cat(CatLook(), .sit)]
         for stage in 0...4 {
             for season in Season.allCases {
                 for light in Daylight.allCases {
-                    for art in [FrontArt.wall(Front(), stage: stage, season, light, inside: [Inside()]), .yard(stage: stage, season, light), .plate("Тиха хата", width: 200, season, light), .pane(width: 160, height: 172, Inside(), who, light, 3)] { #expect(Sprite.front(art).image(width: 40, scale: 1) != nil) }
+                    for art in [FrontArt.wall(Front(), stage: stage, season, light), .yard(stage: stage, season, light), .plate("Тиха хата", width: 200, season, light), .pane(width: 160, height: 172, Inside(), light, .curtains)] { #expect(Sprite.front(art).image(width: 40, scale: 1) != nil) }
                 }
             }
         }
