@@ -46,14 +46,14 @@ func boardPicture(_ engine: Engine, at now: Date, scale: CGFloat = 2) -> CGImage
 func randomBoard(_ seed: UInt64) -> CGImage? {
     let book = World.book, now = Date(timeIntervalSince1970: 0)
     var dice = SeededRandom(seed: seed), state = Engine(book: book, seed: seed, now: now).state, pieces: [(ItemID, CellState.Cover)] = []
-    /// Lower levels lie around more often.
+    /// Lower levels lie around more often. Those that aren't in play yet join in.
     func pick(_ chain: ChainID, _ tiers: ClosedRange<Int>) -> ItemID {
         let tier = min(Int.random(in: tiers, using: &dice), Int.random(in: tiers, using: &dice))
-        return book.chains[chain]!.item(min(tier, book.chains[chain]!.top))
+        return book.chains[chain]!.item(min(tier, book.chains[chain]!.items.count))
     }
     let makers = Array(book.families).sorted { $0.rawValue < $1.rawValue }, goods = book.chainOrder.filter { !book.families.contains($0) && !book.specialChains.contains($0) }
     let seven = goods.shuffled(using: &dice).prefix(7)
-    for chain in seven { for _ in 0..<4 { pieces.append((pick(chain, 1...9), .open)) } }
+    for chain in seven { for _ in 0..<4 { pieces.append((pick(chain, 1...12), .open)) } }
     for chain in makers.shuffled(using: &dice).prefix(5) { pieces += [(pick(chain, 4...8), .open), (pick(chain, 1...3), .open)] }
     for chain in ["coin", "coin", "sun", "star", "gem", "parcel", "joker"] as [ChainID] { pieces.append((pick(chain, 1...5), .open)) }
     for _ in 0..<6 { pieces.append((pick(goods.randomElement(using: &dice)!, 1...6), .wrapped)) }

@@ -15,10 +15,15 @@ case "check": exit(check())
 case "sim": simulate(games: arguments.dropFirst().first.flatMap { Int($0) } ?? 12)
 case "chains": listChains()
 case "art":
-    // studio art OUT.png WHAT...   where WHAT is a chain id, or cat
-    var list: [(String, CGSize, (CGContext) -> Void)] = []
+    // studio art OUT.png WHAT...   where WHAT is a chain id, or cat. Every chain gets a row of its own. A number is the size of a cell.
+    var list: [(String, CGSize, (CGContext) -> Void)] = [], cell: CGFloat = 190
+    let columns = arguments.compactMap { World.book.chains[ChainID($0)]?.items.count }.max().map { max(8, $0) } ?? 8
     for what in arguments.dropFirst(2) {
-        if let chain = World.book.chains[ChainID(what)] { list += chain.items.map { sheetEntry(.item($0.rawValue)) } }
+        if let size = Double(what) { cell = size }
+        if let chain = World.book.chains[ChainID(what)] {
+            while !list.count.isMultiple(of: columns) { list.append(("", CGSize(width: 1, height: 1), { _ in })) }
+            list += chain.items.map { sheetEntry(.item($0.rawValue)) }
+        }
         if what == "people" {
             let robin = PersonLook(skin: 1, hair: 1, hairColor: 2, outfit: 1, color: 1), sam = PersonLook(skin: 3, hair: 0, hairColor: 0, outfit: 0, color: 2)
             for (i, act) in PersonAct.allCases.enumerated() { for f in [1, 3] { list.append(sheetEntry(.person(i.isMultiple(of: 2) ? robin : sam, act, f))) } }
@@ -33,7 +38,7 @@ case "art":
         if what == "tray" { list.append(sheetEntry(.ornament(.tray(columns: 7, rows: 9)))) }
         if what == "cat" { for act in CatAct.allCases { list += stride(from: 0, to: act.frames, by: max(1, act.frames / 4)).prefix(4).map { sheetEntry(.cat(CatLook(), act, $0)) } } }
     }
-    writeSheet(list, cell: 190, columns: 8, to: arguments[1])
+    writeSheet(list, cell: cell, columns: columns, to: arguments[1])
 case "board": save(randomBoard(arguments.dropFirst(2).first.flatMap { UInt64($0) } ?? 1), to: arguments[1])
 case "home":
     // studio home OUT.png ROOM [done] [style]   a furnished room with people, or `all` for the whole house
@@ -95,7 +100,7 @@ default:
       check           find mistakes in the content
       sim [games]     a bot plays the whole game; prints pacing
       chains          every chain with costs
-      art OUT WHAT    contact sheet: chain ids, cat, people, baby, looks, icons, board, mats, room0 to room4
+      art OUT WHAT    contact sheet: chain ids, cat, people, baby, looks, icons, board, mats, room0 to room4; 48 for phone size
       board OUT [N]   a full random board; another N, another board
       home OUT ROOM   a furnished room, or all, or stage0 to stage4
       music FOLDER    render the music
@@ -119,7 +124,8 @@ func check() -> Int32 {
 func listChains() {
     for id in World.book.chainOrder {
         let chain = World.book.chains[id]!
-        print("\(id): " + chain.items.map { "\(World.book[$0].name) (\(Int(World.book[$0].cost.rounded())))" }.joined(separator: " → "))
+        func list(_ ids: ArraySlice<ItemID>) -> String { ids.map { "\(World.book[$0].name) (\(Int(World.book[$0].cost.rounded())))" }.joined(separator: " → ") }
+        print("\(id): " + list(chain.inPlay) + (chain.top < chain.items.count ? " | not in play yet: " + list(chain.items.dropFirst(chain.top)) : ""))
     }
 }
 
