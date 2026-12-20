@@ -235,12 +235,46 @@ public struct Engine: Sendable {
         return storyDone && !chosen.isEmpty ? chosen : Set(part?.families ?? []).union(chosen)
     }
 
+    // MARK: Projects take things one at a time
+
+    public enum Need: Sendable, Equatable { case given, here, missing }
+
+    /// What a project is still waiting for.
+    public func needs(of project: Project) -> [ItemID] { zip(project.needs, split(project)).filter { !$0.1 }.map(\.0) }
+
+    /// Everything open projects still wait for.
+    public var openNeeds: [ItemID] { openProjects.flatMap(needs) }
+
+    /// How far along each of its needs is, in order.
+    public func progress(of project: Project) -> [Need] {
+        var waiting = readiness(needs(of: project))[...]
+        return split(project).map { $0 ? .given : waiting.removeFirst() ? .here : .missing }
+    }
+
+    /// Where the things lie that it could take right now.
+    public func ready(for project: Project) -> [Spot] {
+        let missing = needs(of: project)
+        return spots(for: zip(missing, readiness(missing)).filter(\.1).map(\.0)) ?? []
+    }
+
+    public func canFinish(_ project: Project) -> Bool { !progress(of: project).contains(.missing) }
+
+    /// Which of its needs it has been given already.
+    private func split(_ project: Project) -> [Bool] {
+        var given = state.handed[project.id] ?? []
+        return project.needs.map { need in
+            guard let i = given.firstIndex(of: need) else { return false }
+            given.remove(at: i)
+            return true
+        }
+    }
+
     /// Items some open wish or project needs right now.
-    public var wanted: Set<ItemID> { Set(state.wishes.flatMap(\.needs) + openProjects.flatMap(\.needs)) }
+    public var wanted: Set<ItemID> { Set(state.wishes.flatMap(\.needs) + openNeeds) }
 
     /// Families somebody still waits for, because the thing isn't on the board yet. Berries count as green things, because that's where they come from.
     public var missing: Set<ChainID> {
-        let asked = state.wishes.map(\.needs) + openProjects.map(\.needs)
+        let asked = state.wishes.map(\.needs) + openProjects.map(needs)
         return Set(asked.flatMap { needs in zip(needs, readiness(needs)).filter { !$0.1 }.map { id, _ in book.bundleOf[book[id].chain].map { book[$0].chain } ?? book[id].chain } })
     }
 

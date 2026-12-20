@@ -20,6 +20,10 @@ struct OldBoard {
         guard let state = save["state"] as? Upgrade.JSON else { return }
         var board = OldBoard(state)
         save["house"] = board.house()
+        if var progress = save["progress"] as? Upgrade.JSON {
+            progress["notes"] = Array(0..<(progress["finales"] as? Int ?? 0))
+            save["progress"] = progress
+        }
         board.clear()
         save["state"] = board.state
     }
@@ -37,17 +41,18 @@ struct OldBoard {
 
     private func house() -> Upgrade.JSON {
         let shown = state["shownDecor"] as? [String: String] ?? [:], styles = state["placed"] as? [String: Int] ?? [:]
-        func decor<T>(_ kind: String, _ list: [T]) -> [ChapterID: T] {
+        let rooms = Dictionary(uniqueKeysWithValues: book.chapters.enumerated().map { ($1.id.rawValue, $0) })
+        func decor<T>(_ kind: String, _ list: [T]) -> [Int: T] {
             Dictionary(uniqueKeysWithValues: shown.compactMap { slot, id in
-                guard slot.hasPrefix(kind), let i = Int(id.split(separator: ".").last ?? ""), list.indices.contains(i) else { return nil }
-                return (ChapterID(String(slot.dropFirst(kind.count))), list[i])
+                guard slot.hasPrefix(kind), let room = rooms[String(slot.dropFirst(kind.count))], let i = Int(id.split(separator: ".").last ?? ""), list.indices.contains(i) else { return nil }
+                return (room, list[i])
             })
         }
         var house = House()
         for (id, style) in styles { if let piece = Furnishing.byProject[id] { house.finishes[ProjectID(id)] = piece.offers[style % 3] } }
         house.walls = decor("wall.", Self.walls)
         house.floors = decor("floor.", Self.floors)
-        if let paper = house.finishes["wallpaper"], house.walls["three"] == nil { house.walls["three"] = Wall(paper) }
+        if let paper = house.finishes["wallpaper"], house.walls[2] == nil { house.walls[2] = Wall(paper) }
         let json = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(house))
         return json as? Upgrade.JSON ?? [:]
     }

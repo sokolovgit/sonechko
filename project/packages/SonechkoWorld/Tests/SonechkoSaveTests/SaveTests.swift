@@ -43,6 +43,9 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
         #expect(save.state.wishes.count == 4)
         #expect(save.house.finishes["curtains"] == Furnishing.byProject["curtains"]!.offers[2] && save.house.finishes.count == 10)
         #expect(engine.freeSpots.count >= book.balance.roomKept)
+        // Rows of later rooms are closed, and what lay there was carried down.
+        let later = book.balance.columns * (book.balance.rows - book.balance.rowsByChapter[1])
+        #expect(save.state.cells.prefix(later).allSatisfy { $0.cover == .shut } && save.state.cells.dropFirst(later).allSatisfy { $0.cover != .shut })
     }
 
     @Test func missingFieldsGetTheirDefaults() throws {
@@ -82,8 +85,8 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
     @Test func aHouseSurvivesSaving() throws {
         var save = SaveFile.fresh()
         save.house.finishes["bed"] = Finish(shape: 2, wood: 9, paint: 4, cloth: Cloth(.keys, 3, 7, size: 2))
-        save.house.walls["one"] = Wall(Cloth(.stars, 1, 2), mural: .night, panel: 5)
-        save.house.floors["one"] = Floor(.tiles, 3, 8)
+        save.house.walls[0] = Wall(Cloth(.stars, 1, 2), mural: .night, panel: 5)
+        save.house.floors[0] = Floor(.tiles, 3, 8)
         save.house.shifts["bed"] = Shift(x: 12, y: -4, flipped: true)
         save.house.things = [Thing("clay.6", place: "shelf.0", person: .a, since: Date(timeIntervalSince1970: 1_800_000_000))]
         #expect(try SaveFile(data: save.data()).house == save.house)

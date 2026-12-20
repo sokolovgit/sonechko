@@ -8,9 +8,9 @@ public struct House: Codable, Equatable, Sendable {
     public var finishes: [ProjectID: Finish] = [:]
     /// Shapes she has bought, by piece. The first two are always hers.
     public var shapes: [ProjectID: Set<Int>] = [:]
-    /// Walls and floors of each room, by the chapter that built it.
-    public var walls: [ChapterID: Wall] = [:]
-    public var floors: [ChapterID: Floor] = [:]
+    /// Walls and floors by room. Rooms are numbered in the order they were built, and a later chapter can come back to one.
+    public var walls: [Int: Wall] = [:]
+    public var floors: [Int: Floor] = [:]
     /// How far she slid each piece from its first place.
     public var shifts: [ProjectID: Shift] = [:]
     /// Everything that has moved in, in the order it came.
@@ -21,13 +21,23 @@ public struct House: Codable, Equatable, Sendable {
     public init() {}
 
     public func finish(_ piece: Furnishing) -> Finish { finishes[ProjectID(piece.project)] ?? piece.offers[0] }
-    public func wall(_ chapter: ChapterID, room: Int) -> Wall { walls[chapter] ?? .first(in: room) }
-    public func floor(_ chapter: ChapterID) -> Floor { floors[chapter] ?? .first }
+    public func wall(_ room: Int) -> Wall { walls[room] ?? .first(in: room) }
+    public func floor(_ room: Int) -> Floor { floors[room] ?? .first }
     /// Where a piece stands now, in the coordinates of its room.
     public func spot(_ piece: Furnishing) -> CGPoint {
         let s = shifts[ProjectID(piece.project)] ?? Shift()
         return CGPoint(x: piece.x + s.x, y: piece.y + s.y)
     }
+
+    /// Where a place is now that its piece may have been moved or turned around.
+    public func spot(_ perch: Perch) -> CGPoint {
+        guard let f = perch.project.flatMap({ Furnishing.byProject[$0] }) else { return CGPoint(x: perch.x, y: perch.y) }
+        let at = spot(f), flipped = shifts[ProjectID(f.project)]?.flipped == true
+        return CGPoint(x: at.x + (flipped ? f.x - perch.x : perch.x - f.x), y: at.y + perch.y - f.y)
+    }
+
+    /// Props of this piece that have stepped aside for her own things.
+    public func bare(_ f: Furnishing) -> Int { things.compactMap(\.perch).filter { $0.project == f.project }.compactMap(\.prop).reduce(0) { $0 | 1 << $1 } }
 
     public static let freeShapes = 2
     public func owns(_ shape: Int, of piece: Furnishing) -> Bool { shape < Self.freeShapes || shapes[ProjectID(piece.project)]?.contains(shape) == true }
@@ -78,6 +88,7 @@ public struct Thing: Codable, Equatable, Identifiable, Sendable {
     /// Her own colour for it. Without one it keeps the colours it was made in.
     public var paint: Int?
     public var id: ItemID { item }
+    public var perch: Perch? { place.flatMap { Perch.byID[$0] } }
 
     public init(_ item: ItemID, place: String?, person: PersonID?, since: Date, paint: Int? = nil) {
         self.item = item

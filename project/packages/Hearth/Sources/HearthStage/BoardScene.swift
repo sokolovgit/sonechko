@@ -41,8 +41,6 @@ public final class BoardScene: SKScene {
     /// Warmth that's still on its way to these cells.
     var warming: Set<Spot> = []
 
-    /// A booster from the belt is looking for its target.
-    public var aiming: Booster? { didSet { if aiming != oldValue { showTargets() } } }
     private var aimedAt: Spot?
 
     /// How far above the finger a held piece floats.
@@ -212,8 +210,8 @@ public final class BoardScene: SKScene {
         calmHints()
         if let bug, hypot(bug.position.x - p.x, bug.position.y - p.y) < cell * 0.85 { return host.send(.catchLadybug) }
         guard let spot = spot(at: p) else { return }
-        if let booster = aiming {
-            aiming = nil
+        if let booster = host.aiming {
+            host.aiming = nil
             if host.engine.canUse(booster, on: spot) { return host.send(.useBooster(booster, on: spot)) }
         }
         if let cover = covers[spot] {
@@ -341,16 +339,16 @@ public final class BoardScene: SKScene {
 
     // MARK: Boosters from the belt
 
-    private func showTargets() {
+    public func showTargets() {
         guard let host else { return }
         if let old = aimedAt { highlight(old, false) }
         aimedAt = nil
-        for (spot, node) in shown { node.stand(out: aiming.map { host.engine.canUse($0, on: spot) }) }
+        for (spot, node) in shown { node.stand(out: host.aiming.map { host.engine.canUse($0, on: spot) }) }
     }
 
     /// Follows a booster that's dragged over the board, in view points with the origin at the top left. Says what it would land on.
     public func aim(at p: CGPoint) -> Spot? {
-        guard let host, let aiming else { return nil }
+        guard let host, let aiming = host.aiming else { return nil }
         let q = CGPoint(x: p.x, y: size.height - p.y + lift), found = spot(at: q).flatMap { host.engine.canUse(aiming, on: $0) ? $0 : nil }
         if found != aimedAt {
             if let aimedAt { highlight(aimedAt, false) }

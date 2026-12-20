@@ -2,9 +2,19 @@ import Foundation
 import HearthCore
 import HearthDiary
 
-/// Plays like a sensible person: goes for projects first, merges beside whatever wants warmth, keeps the board tidy.
+/// Plays the whole game: merges beside whatever wants warmth, keeps the board tidy, and looks after projects and wishes in its own manner.
 public struct Player {
+    public enum Manner: String, Sendable, CaseIterable {
+        /// Keeps what a project needs, and what a wish asks for.
+        case careful
+        /// Projects first. What's left over goes to whoever wants it.
+        case practical
+        /// Gives everybody everything the moment it lights up.
+        case generous
+    }
+
     public struct Habits: Sendable {
+        public var manner = Manner.careful
         /// Hours of the day at which a sitting starts.
         public var sessions: [Double] = [8, 13, 18.5, 22]
         public var sessionMinutes = 15.0
@@ -33,6 +43,8 @@ public struct Player {
         /// Finished projects, each with the minutes since the one before.
         public var projects: [(id: ProjectID, minutes: Double)] = []
         public var refuelled = 0
+        /// Sunshine left in the jar whenever a sitting ended here.
+        public var jar: [Int] = []
     }
 
     public struct Report: Sendable {
@@ -44,6 +56,8 @@ public struct Player {
         public var sessionLengths: [Double] = []
         public var firstSession: [String] = []
         public var happened: [String: Int] = [:]
+        /// Sunshine by where it came from, and how much was spent.
+        public var sunshine: [String: Int] = [:]
         public var looks: [ChainID: Int] = [:]
         public var minutes = 0.0
     }
@@ -52,7 +66,7 @@ public struct Player {
     public private(set) var now: Date
     private let habits: Habits
     private var report = Report()
-    private var played = 0.0, lastProject = 0.0, taps = 0
+    private var played = 0.0, lastProject = 0.0, lastTrace = 0.0, taps = 0
     public private(set) var counts: [String: Int] = [:]
     public var trace = false
     /// Every move with its time, if `keepsDiary` is on.
@@ -80,7 +94,8 @@ public struct Player {
         if keepsDiary { diary.append(Entry(now, .move(action))) }
         if report.stretches.last.map({ $0.chapter != engine.state.chapter || $0.part != engine.state.part }) ?? true { report.stretches.append(Stretch(chapter: engine.state.chapter, part: engine.state.part)) }
         let i = report.stretches.count - 1, before = engine.state.stats
-        let log = engine.perform(action, at: now)
+        let full = engine.state.energy, log = engine.perform(action, at: now)
+        count(log, action, full)
         report.stretches[i].minutes += seconds / 60
         report.stretches[i].taps += engine.state.stats.taps - before.taps
         report.stretches[i].merges += engine.state.stats.merges - before.merges
@@ -88,6 +103,18 @@ public struct Player {
         report.stretches[i].level = engine.state.level
         for h in log { note(h, i) }
         return !log.contains { if case .refused = $0 { true } else { false } }
+    }
+
+    private mutating func count(_ log: [Happening], _ action: Action, _ before: Int) {
+        var left = log.reduce(0) { if case let .earned(.energy, n, _) = $1 { $0 + n } else { $0 } }
+        for case let .leveledUp(_, reward) in log {
+            report.sunshine["levels", default: 0] += reward.energy
+            left -= reward.energy
+        }
+        let name = String(describing: action).prefix { $0 != "(" }.description
+        if left > 0 { report.sunshine[name, default: 0] += left }
+        let spent = before + left + log.reduce(0) { if case let .leveledUp(_, r) = $1 { $0 + r.energy } else { $0 } } - engine.state.energy
+        if spent > 0 { report.sunshine["spent", default: 0] += spent } else if spent < 0 { report.sunshine["time", default: 0] -= spent }
     }
 
     private mutating func note(_ happening: Happening, _ i: Int) {
@@ -99,7 +126,7 @@ public struct Player {
             if isFirstSitting { report.firstSession.append("\(clock) project \(p.id)") }
         case let .leveledUp(n, _): if isFirstSitting { report.firstSession.append("\(clock) level \(n)") }
         case .wishGranted: if isFirstSitting, engine.state.stats.wishes <= 3 { report.firstSession.append("\(clock) wish \(engine.state.stats.wishes)") }
-        case .grew, .parcelOpened, .warmedUp, .uncovered, .clockStruck, .napEnded, .trainLeft, .ladybugArrived, .bubbled, .bubbleKept, .marketChanged, .gotBooster, .served:
+        case .thanked, .grew, .parcelOpened, .warmedUp, .uncovered, .clockStruck, .napEnded, .trainLeft, .ladybugArrived, .bubbled, .bubbleKept, .marketChanged, .gotBooster, .served:
             report.happened[String(describing: happening).prefix { $0 != "(" }.description, default: 0] += 1
         default: break
         }
@@ -113,6 +140,7 @@ public struct Player {
                 now = max(now, start.addingTimeInterval((Double(day) * 24 + hour) * 3600))
                 let before = played, why = session()
                 report.endings[why, default: 0] += 1
+                if !report.stretches.isEmpty { report.stretches[report.stretches.count - 1].jar.append(engine.state.energy) }
                 report.sessionLengths.append((played - before) / 60)
                 report.days[day].minutes += (played - before) / 60
                 if why == "finished" || isThere { report.finished = true; break }
@@ -148,7 +176,7 @@ public struct Player {
             lines.append(grid[r..<(r + b.columns)].map { $0.padding(toLength: 10, withPad: " ", startingAt: 0) }.joined())
         }
         lines.append("cupboard: " + s.storage.map { $0?.item.rawValue ?? "-" }.joined(separator: " "))
-        lines.append("at the door \(s.doorstep.count), projects: " + engine.openProjects.map { "\($0.id)\($0.needs)" }.joined(separator: " "))
+        lines.append("at the door \(s.doorstep.count), projects: " + engine.openProjects.map { "\($0.id)\(engine.needs(of: $0))" }.joined(separator: " "))
         lines.append("wishes: " + s.wishes.map { "\($0.person)\($0.needs)" }.joined(separator: " "))
         lines.append("sunshine \(s.energy) coins \(s.coins) level \(s.level) belt \(s.belt)")
         return lines.joined(separator: "\n")
@@ -163,6 +191,10 @@ public struct Player {
                 guard engine.state.chapter + 1 < book.chapters.count else { return "finished" }
                 act(.startNextChapter, 60)
                 continue
+            }
+            if trace, played - lastTrace > 300 {
+                lastTrace = played
+                print("  \(clock) ch\(engine.state.chapter + 1).\(engine.state.part + 1) jar \(engine.state.energy) short of \(engine.openProjects.map { "\($0.id)\(engine.needs(of: $0).map(\.rawValue))" }) wishes \(engine.state.wishes.map { $0.needs.map(\.rawValue) })")
             }
             let i = report.stretches.count - 1
             report.stretches[i].free.append(engine.freeSpots.count)
@@ -184,7 +216,7 @@ public struct Player {
     private mutating func step() -> Bool {
         let free = engine.freeSpots.count, projects = engine.openProjects
         if engine.state.ladybugWaiting { return act(.catchLadybug, 1) }
-        for p in projects where engine.spots(for: p.needs) != nil { return act(.giveProject(p.id), 25) }
+        for p in projects where !engine.ready(for: p).isEmpty { return act(.giveProject(p.id), engine.canFinish(p) ? 25 : 2) }
         for w in engine.state.wishes where engine.spots(for: w.needs) != nil && w.needs.allSatisfy(isSpare) { return act(.giveWish(w.id), 3) }
         if !engine.state.post.isEmpty { return act(.openPost, 4) }
         if engine.state.pawsLeft > 0 { return act(.pawsStep, 0.35) }
@@ -199,7 +231,11 @@ public struct Player {
             switch book[piece.item].role {
             case .parcel: if piece.isOpen, free > 4 { return act(.tap(s), 0.5) }
             case .plain: if engine.isTrain(book[piece.item]), engine.warmth(at: s) >= 25, act(.tap(s), 1.5) { return true }
-            case let .bundle(drops, _, _): if free > 8, stillMissing.contains(book[drops[0]].chain) { return act(.tap(s), 0.5) }
+            case let .bundle(drops, _, _):
+                let item = book[piece.item], berries = book[drops[0]].chain
+                // Harvest, unless a project waits for this very family to grow further.
+                let isGrowing = engine.openNeeds.contains { book[$0].chain == item.chain && book[$0].tier > item.tier }, isNeeded = engine.openNeeds.contains { book[$0].chain == berries }
+                if free > 8, stillMissing.contains(berries), isNeeded || !isGrowing { return act(.tap(s), 0.5) }
             default: break
             }
         }
@@ -210,12 +246,13 @@ public struct Player {
     }
 
     private var stillMissing: Set<ChainID> {
-        Set((engine.openProjects.map(\.needs) + engine.state.wishes.map(\.needs)).flatMap { needs in zip(needs, engine.readiness(needs)).filter { !$0.1 }.map { book[$0.0].chain } })
+        Set((engine.openProjects.map(engine.needs) + engine.state.wishes.map(\.needs)).flatMap { needs in zip(needs, engine.readiness(needs)).filter { !$0.1 }.map { book[$0.0].chain } })
     }
 
     /// Not a step on the way to something bigger that a project waits for.
     private func isSpare(_ id: ItemID) -> Bool {
-        let item = book[id], higher = engine.openProjects.flatMap(\.needs).map { book[$0] }.filter { $0.chain == item.chain && (item.tier..<item.tier + 4).contains($0.tier) }
+        if habits.manner == .generous { return engine.spots(holding: id).count > engine.openNeeds.count { $0 == id } }
+        let item = book[id], higher = engine.openNeeds.map { book[$0] }.filter { $0.chain == item.chain && (item.tier..<item.tier + 4).contains($0.tier) }
         return higher.isEmpty || engine.spots(holding: id).count > 2
     }
 
@@ -232,7 +269,7 @@ public struct Player {
     }
 
     private mutating func useBelt(_ free: Int) -> Bool {
-        let needed = Set(engine.openProjects.flatMap(\.needs).map { book[$0].chain })
+        let needed = Set(engine.openNeeds.map { book[$0].chain })
         if engine.state.belt[.joker] != nil, let best = spots.filter({ engine.canUse(.joker, on: $0) && needed.contains(engine.item(at: $0)!.chain) }).max(by: { engine.item(at: $0)!.tier < engine.item(at: $1)!.tier }), engine.item(at: best)!.tier >= 5 {
             return act(.useBooster(.joker, on: best), 2)
         }
@@ -248,7 +285,10 @@ public struct Player {
     /// Merges everything that isn't waiting to be handed over, beside something that wants warmth if that's easy.
     private mutating func merge() -> Bool {
         var keep: [ItemID: Int] = [:]
-        for need in engine.state.wishes.flatMap(\.needs) + engine.openProjects.flatMap(\.needs) { keep[need, default: 0] += 1 }
+        let steps = engine.openNeeds.map { book[$0] }
+        func isStep(_ id: ItemID) -> Bool { steps.contains { $0.chain == book[id].chain && $0.tier > book[id].tier } }
+        let asked = engine.state.wishes.flatMap(\.needs)
+        for need in (habits.manner == .practical ? asked.filter { !isStep($0) } : asked) + engine.openNeeds { keep[need, default: 0] += 1 }
         for pair in engine.pairs {
             let id = engine.item(at: pair.from)!.id, isWrapped = engine.state.cells[pair.to].cover == .wrapped
             guard engine.spots(holding: id).count - (isWrapped ? 1 : 2) >= keep[id, default: 0] else { continue }
@@ -269,7 +309,7 @@ public struct Player {
         let isGift = engine.state.freeTaps > 0
         if habits.usesDouble, !engine.state.isDouble, !isGift, engine.state.level >= book.balance.doubleFrom, engine.state.energy > book.balance.energyCap / 2 { act(.setDouble(true), 1) }
         if engine.state.isDouble, engine.state.energy < book.balance.energyCap / 4 { act(.setDouble(false), 1) }
-        let projects = engine.openProjects.flatMap(\.needs), wishes = engine.state.wishes.flatMap(\.needs)
+        let projects = engine.openNeeds, wishes = engine.state.wishes.flatMap(\.needs)
         func missing(_ needs: [ItemID]) -> [ItemID] { zip(needs, engine.readiness(needs)).filter { !$0.1 }.map(\.0) }
         func quickest(_ needs: [ItemID]) -> [ItemID] { needs.sorted { engine.taps(for: $0) < engine.taps(for: $1) } }
         // Two taps out of three go towards one project, the rest towards whichever wish is closest.
@@ -291,7 +331,7 @@ public struct Player {
     }
 
     private mutating func makeRoom() -> Bool {
-        let wanted = Set(engine.wanted.map { book[$0].chain }), needs = engine.state.wishes.flatMap(\.needs) + engine.openProjects.flatMap(\.needs)
+        let wanted = Set(engine.wanted.map { book[$0].chain }), needs = engine.state.wishes.flatMap(\.needs) + engine.openNeeds
         let junk = spots.filter { s in
             guard engine.isLoose(s), let item = engine.item(at: s), item.isGood else { return false }
             return engine.spots(holding: item.id).count > needs.count { $0 == item.id }

@@ -21,6 +21,10 @@ enum Sheets: Equatable {
 /// Something the story shows, one at a time.
 enum Moment: Equatable {
     case title
+    /// Two buttons on the lid of a box: the very first merge.
+    case box
+    /// For a house that was there before the last big change.
+    case news
     case create(PersonID)
     case talk([Line])
     case place(ProjectID)
@@ -38,7 +42,8 @@ enum AnchorID: Hashable { case coins, energy, xp, storage, doorstep, wish(Int), 
 
 struct Toast: Identifiable, Equatable {
     let id = UUID()
-    let item: ItemID?
+    var item: ItemID?
+    var picture: Sprite?
     let text: String
 }
 
@@ -60,6 +65,8 @@ final class GameStore: BoardHost {
 
     var screen: Screen = .home { didSet { if screen != oldValue { diary.event("screen", screen.rawValue) } } }
     var selected: Spot?
+    /// A booster from the belt that's looking for its target.
+    var aiming: Booster? { didSet { if aiming != oldValue { board.showTargets() } } }
     var sheet: Sheets? {
         didSet {
             guard sheet != oldValue else { return }
@@ -227,17 +234,28 @@ final class GameStore: BoardHost {
             case let .projectDone(project, _):
                 origin = anchors[.project(project.id)].map { CGPoint(x: $0.midX, y: $0.midY) }
                 let id = project.id
+                if id == House.cats { celebrate(.paws) }
                 progress.unrevealed.append(id)
                 sheet = nil
                 place(id, after: screen == .home ? 0.5 : 0.75)
+            case let .handedIn(project, _, _):
+                let spot = anchors[.project(project.id)].map { CGPoint(x: $0.midX, y: $0.midY) }
+                after(0.4) {
+                    self.fire(.wish)
+                    if let spot { self.fx.hearts(self.art.texture(.icon(.star), 20), at: spot, count: 3) }
+                }
+            case let .thanked(piece, person, _):
+                // Said out loud the first few times. After that it goes without saying.
+                if state.stats.wishes <= 4 { after(0.9) { self.toast(piece.item, "\(self.family.name(person)) gives something back. A project needs it.") } }
             case let .wishGranted(wish, _):
-                for item in wish.needs { moveIn(item, for: wish.person) }
+                for item in wish.needs { receive(item, for: wish.person) }
                 origin = anchors[.wish(wish.id)].map { CGPoint(x: $0.midX, y: $0.midY) }
                 let spot = origin
                 after(0.36) {
                     self.fire(.wish)
                     if let spot { self.fx.hearts(self.art.texture(.icon(.heart), 22), at: spot, count: 4) }
                 }
+            case let .discovered(item): if let pattern = House.pattern(from: item) { celebrate(pattern) }
             case let .leveledUp(level, reward): enqueue(.levelUp(level, reward))
             case let .learned(trick): enqueue(.lesson(trick))
             case let .recast(resting, back): if !state.placed.isEmpty { enqueue(.recast(resting, back)) }
@@ -252,6 +270,7 @@ final class GameStore: BoardHost {
             default: break
             }
         }
+        if !progress.coachDone, state.stats.parcels > 0 || state.level > 6 { progress.coachDone = true }
         // Level rewards are handed over in their own moment, so only plain earnings fly here.
         let levelUps = happened.compactMap { if case let .leveledUp(_, r) = $0 { r } else { nil } }
         for r in levelUps {
@@ -262,7 +281,21 @@ final class GameStore: BoardHost {
         for (kind, amount) in earned where amount > 0 { flyReward(kind, amount, from: start, after: origin == nil ? 0 : 0.4) }
     }
 
+    /// What somebody does with a thing they've been given.
+    private func receive(_ item: ItemID, for person: PersonID) {
+        let name = book[item].name
+        if moveIn(item, for: person) { return remember(.given, name, for: person) }
+        switch AtHome.fate(item) {
+        case .eaten: remember(.eaten, name, for: person)
+        case .worn: remember(.worn, name, for: person)
+        case .nextDoor: remember(.nextDoor, name, for: person)
+        case .used: break
+        case .top, .floor, .hang: if Bool.random() { remember(.nextDoor, name, for: person) }
+        }
+    }
+
     private func supper(_ dish: Int, _ isNew: Bool) {
+        remember(.cooked, World.dishes[dish])
         after(0.36) { self.fire(.supper) }
         toast(nil, isNew ? "New on the table: \(World.dishes[dish])" : World.dishes[dish])
     }
@@ -361,6 +394,17 @@ final class GameStore: BoardHost {
         after(max(2.2, Double(text.count) * 0.07)) { withAnimation(.easeIn(duration: 0.25)) { self.toasts.removeAll { $0.id == t.id } } }
     }
 
+    /// The first thing of level 5 in a family brings a pattern for cloth and walls.
+    private func celebrate(_ pattern: Cloth.Pattern) {
+        after(1.1) {
+            let i = Cloth.Pattern.allCases.firstIndex(of: pattern)!
+            let t = Toast(picture: .swatch(Cloth(pattern, 8 + (i * 5) % 8, i.isMultiple(of: 3) ? 0 : (i * 3) % 8, size: 1)), text: "A new pattern: \(pattern.name.lowercased()). It's with the brush.")
+            withAnimation(.spring(duration: 0.4, bounce: 0.35)) { self.toasts = Array((self.toasts + [t]).suffix(2)) }
+            self.fire(.learn)
+            self.after(4) { withAnimation(.easeIn(duration: 0.25)) { self.toasts.removeAll { $0.id == t.id } } }
+        }
+    }
+
     func after(_ seconds: TimeInterval, _ work: @escaping () -> Void) {
         Task {
             try? await Task.sleep(for: .seconds(seconds))
@@ -402,7 +446,7 @@ final class GameStore: BoardHost {
         selected = nil
         withAnimation(.easeInOut(duration: 0.4)) { screen = to }
         fire(.open)
-        board.aiming = nil
+        aiming = nil
     }
 
     /// Ends the current moment and works out what the story needs next.
@@ -415,6 +459,9 @@ final class GameStore: BoardHost {
             home.comeInside()
             if let trouble { toast(nil, trouble) }
             trouble = nil
+            if moments.isEmpty { catchUp() }
+        case .news:
+            progress.newsRead = News.number
             if moments.isEmpty { catchUp() }
         case let .create(who):
             progress.created.insert(who)
@@ -430,17 +477,18 @@ final class GameStore: BoardHost {
         case let .finale(i):
             progress.finales = max(progress.finales, i + 1)
             progress.pictures[i] = now
-            moments.insert(.note(i), at: 0)
-        case .note:
-            home.relight()
-            if engine.chapterDone, book.chapters.indices.contains(state.chapter + 1) {
-                send(.startNextChapter)
-                isShowtime = true
-                home.chapterChanged()
-                after(3.7) { self.catchUp(); self.isShowtime = false }
+            progress.evenings[i] = Evening(house: house, family: family)
+            if isOpen(note: i) {
+                moments.insert(.note(i), at: 0)
             } else {
-                after(0.8) { self.toast(nil, "The house stays open. Stay as long as you like.") }
+                home.relight()
+                after(0.8) { self.toast(nil, "The very last page comes with the finished game.") }
             }
+        case let .note(i):
+            // Nothing else happens now. She goes on when she likes.
+            progress.notes.insert(i)
+            home.relight()
+            if !canGoOn { after(0.8) { self.toast(nil, "The house stays open. Stay as long as you like.") } }
         default: if moments.isEmpty { catchUp() }
         }
         scheduleSave()
@@ -451,11 +499,12 @@ final class GameStore: BoardHost {
         guard moments.isEmpty else { return }
         if let waiting = progress.unrevealed.first { return enqueue(.place(waiting)) }
         if engine.chapterDone, progress.finales <= state.chapter { return finish(state.chapter) }
-        if engine.chapterDone, book.chapters.indices.contains(state.chapter + 1) {
-            send(.startNextChapter)
-            home.chapterChanged()
-        }
+        // A note can still be waiting if the app was closed, or if the last one has only just been allowed.
+        if let i = (0..<progress.finales).first(where: { !progress.notes.contains($0) && isOpen(note: $0) }) { return enqueue(.note(i)) }
+        if progress.opened > 0, progress.newsRead < News.number { return enqueue(.news) }
+        progress.newsRead = News.number
         guard progress.opened <= state.chapter else { return }
+        if progress.opened == 0, state.stats.merges == 0 { enqueue(.box) }
         let chapter = Story.chapters[state.chapter]
         progress.opened = state.chapter + 1
         if !chapter.opening.isEmpty { enqueue(.talk(chapter.opening)) }
@@ -463,6 +512,43 @@ final class GameStore: BoardHost {
         for who in chapter.arrives { enqueue(.create(who)) }
         enqueue(.talk(chapter.welcome))
         home.refreshMarkers()
+    }
+
+    private func isOpen(note: Int) -> Bool { Story.isOpen(note: note, version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") }
+
+    /// The room is finished and the note is read. Whatever comes next waits outside until she opens the door.
+    var canGoOn: Bool { engine.chapterDone && book.chapters.indices.contains(state.chapter + 1) && progress.finales > state.chapter && progress.notes.contains(state.chapter) }
+
+    func goOn() {
+        guard canGoOn else { return }
+        send(.startNextChapter)
+        isShowtime = true
+        home.chapterChanged()
+        after(3.7) {
+            self.catchUp()
+            self.isShowtime = false
+        }
+    }
+
+    // MARK: Memories
+
+    func remember(_ kind: Memory.Kind, _ about: String = "", for person: PersonID? = nil) {
+        let name = Remembering.inSentence(about)
+        // Trying five colours on one armchair is one memory.
+        progress.memories.removeAll { $0.kind == kind && $0.about == name && $0.person == person }
+        progress.memories.append(Memory(kind, name, for: person))
+        if progress.memories.count > Memory.kept { progress.memories.removeFirst(progress.memories.count - Memory.kept) }
+    }
+
+    /// What somebody says when they're tapped: something she did, or small talk.
+    func chat(with who: PersonID) -> String? {
+        let isBaby = who != .cat && family[who].look.build == .baby
+        if Double.random(in: 0...1) < 0.6, let i = Remembering.pick(progress.memories, for: who, isBaby: isBaby),
+           let line = Remembering.line(progress.memories[i], for: who, isBaby: isBaby, names: family.names, roll: .random(in: 0..<100)) {
+            progress.memories[i].told += 1
+            return line
+        }
+        return Story.chatter(who, chapter: state.chapter).randomElement().map(family.fill)
     }
 
     // MARK: Post
@@ -487,6 +573,11 @@ final class GameStore: BoardHost {
     func dropped(_ spot: Spot, at point: CGPoint) -> Bool {
         let p = CGPoint(x: point.x, y: board.size.height - point.y)
         if let table = anchors[.table], table.insetBy(dx: -14, dy: -14).contains(p) { return setTable(spot) }
+        func isOver(_ id: AnchorID) -> Bool { anchors[id]?.insetBy(dx: -10, dy: -10).contains(p) ?? false }
+        if let item = engine.item(at: spot)?.id {
+            if let project = engine.openProjects.first(where: { isOver(.project($0.id)) && engine.needs(of: $0).contains(item) }) { send(.giveProject(project.id)); return true }
+            if let wish = state.wishes.first(where: { isOver(.wish($0.id)) && $0.needs.contains(item) && engine.spots(for: $0.needs) != nil }) { send(.giveWish(wish.id)); return true }
+        }
         guard let cupboard = anchors[.storage], cupboard.insetBy(dx: -30, dy: -34).contains(p) else { return false }
         guard state.storage.contains(where: { $0 == nil }) else { return false }
         send(.stow(spot, slot: nil))
@@ -538,7 +629,19 @@ final class GameStore: BoardHost {
         }
     }
 
-    func save() { saves.write(SaveFile(state: state, family: family, house: house, settings: settings, progress: progress)) }
+    var copy: SaveFile { SaveFile(state: state, family: family, house: house, settings: settings, progress: progress) }
+
+    func save() { saves.write(copy) }
+
+    /// A house from a file moves in. The one that's here goes into a file too, so nothing can be lost.
+    func swap(for other: SaveFile) {
+        save()
+        saves.swap(for: other, now: now)
+        load(other)
+        moments = [.title]
+        screen = .home
+        diary.event("seen", "swap")
+    }
 
     func startOver() {
         saves.erase()
@@ -591,7 +694,7 @@ final class GameStore: BoardHost {
         board.rebuild()
     }
 
-    /// Replaces the whole game, for scenarios and tests.
+    /// Replaces the whole game.
     func load(_ save: SaveFile) {
         engine = Engine(book: World.book, state: save.state)
         family = save.family

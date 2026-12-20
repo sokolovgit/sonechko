@@ -26,6 +26,13 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - **Her own front door.** The game opens on her house from outside: closed, in the light of the real hour, with the family at the windows or their shadows on the curtains. A tap on the door, or a moment of waiting, swings the whole front open like a dollhouse, and the camera walks to the room she was in last.
 - A round button with her house on it takes her outside at any time. The brush works there too: roof, walls, door, shutters, flower boxes and lamps come in three to five shapes each and all 32 colours. Two shapes of everything are free, the others cost coins.
 - A name plate over the door, for up to 14 letters of any alphabet. At the end of a chapter somebody asks what the house is called. It can wait, and it can be changed whenever she likes.
+- Furniture takes its parts one at a time. Bring a thing as soon as it's ready, and watch the outline at home get clearer.
+- Whoever gets something gives something back: a smaller thing that a project still needs.
+- A copy of the whole house can be kept in a file and opened again, for a new phone or just to be safe (Settings).
+- Every new pattern says hello when it comes.
+- The album is one book now: things, patterns, suppers, evenings and notes.
+- People at home remember what she did: what she gave them, painted, moved and cooked. Tap somebody to hear about it.
+- The game starts with a merge: two buttons on a moving box. Then the family moves in.
 - Supper: now and then a shopping bag arrives with crockery and food. Something to drink or eat from and something to put into it make one of 25 dishes, for sunshine.
 - The van brings new boxes with every part of the story.
 - Cards from town. Somebody there has something to say about every new piece of furniture, and sends a little present along.
@@ -47,6 +54,12 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - More sunshine: a jar of 300 that fills twice as fast, and every wish brings some.
 - First finds pay at once, and nothing has to be claimed any more.
 - The child speaks in whole sentences once it has grown.
+- After a room is finished it stays quiet. The next chapter waits outside until she opens the door.
+- The very last page stays closed until version 1.0.0.
+- Pictures in the album stay as the evening was, even after redecorating.
+- Wishes ask first for things nobody has been given yet, and leave alone what a project is waiting for.
+- The garden, the attic, the nursery and the kitchen need more kinds of things.
+- Things can be dropped right onto a card.
 - Far less wobbling. One pair hops after four quiet seconds, and nothing else moves while there's a pair to notice.
 - Updates keep the game she already has. If a save ever can't be opened, it's put aside instead of being replaced.
 

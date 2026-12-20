@@ -211,16 +211,16 @@ enum Chains {
     // MARK: Parcels, and what's sewn from a paper pattern
 
     private static let small = LootTable([
-        (.thing("?good.2"), 34), (.thing("?good.3"), 24), (.give(.coins, 4), 16), (.give(.energy, 5), 14), (.give(.xp, 4), 12),
+        (.thing("?good.2"), 34), (.thing("?good.3"), 24), (.give(.coins, 4), 16), (.give(.energy, 3), 14), (.give(.xp, 4), 12),
     ])
     private static let medium = LootTable([
-        (.thing("?good.3"), 34), (.thing("?good.4"), 18), (.thing("?part"), 7), (.give(.coins, 10), 16), (.give(.energy, 8), 15), (.give(.xp, 8), 10),
+        (.thing("?good.3"), 34), (.thing("?good.4"), 18), (.thing("?part"), 7), (.give(.coins, 10), 16), (.give(.energy, 5), 15), (.give(.xp, 8), 10),
     ])
     private static let big = LootTable(sure: [.thing("?part")], [
-        (.thing("?good.4"), 34), (.thing("?good.5"), 16), (.give(.coins, 22), 15), (.give(.energy, 14), 16), (.give(.xp, 16), 12), (.booster(.joker), 3), (.booster(.scissors), 2), (.booster(.paws), 2),
+        (.thing("?good.4"), 34), (.thing("?good.5"), 16), (.give(.coins, 22), 15), (.give(.energy, 8), 16), (.give(.xp, 16), 12), (.booster(.joker), 3), (.booster(.scissors), 2), (.booster(.paws), 2),
     ])
     private static let grand = LootTable(sure: [.thing("?part"), .thing("?part")], [
-        (.thing("?good.5"), 32), (.thing("?good.6"), 14), (.give(.coins, 45), 14), (.give(.energy, 25), 16), (.give(.xp, 32), 12), (.booster(.joker), 4), (.booster(.scissors), 2), (.booster(.paws), 4), (.booster(.jar), 2),
+        (.thing("?good.5"), 32), (.thing("?good.6"), 14), (.give(.coins, 45), 14), (.give(.energy, 15), 16), (.give(.xp, 32), 12), (.booster(.joker), 4), (.booster(.scissors), 2), (.booster(.paws), 4), (.booster(.jar), 2),
     ])
 
     static let special: [Chain] = [

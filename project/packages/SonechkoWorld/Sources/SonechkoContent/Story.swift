@@ -33,6 +33,8 @@ public struct ChapterStory: Sendable {
     public let finale: [Line]
     /// Written under the picture in the album.
     public let caption: String
+    /// What can be noticed at home before this chapter begins. She decides when to open the door.
+    public let doorbell: String
 }
 
 /// A new trick of the board, told by somebody at home.
@@ -48,6 +50,9 @@ public enum Story {
     private static func child(_ mood: String, _ t: String) -> Line { Line(.child, mood, t) }
     private static func gran(_ mood: String, _ t: String) -> Line { Line(.gran, mood, t) }
     private static func tell(_ t: String) -> Line { Line(nil, "calm", t) }
+
+    /// The last note belongs to the finished game. Versions before 1.0.0 end with the party.
+    public static func isOpen(note: Int, version: String) -> Bool { note < chapters.count - 1 || (version.split(separator: ".").first.flatMap { Int($0) } ?? 0) >= 1 }
 
     public static func filled(_ text: String, _ names: [PersonID: String]) -> String {
         names.reduce(text) { $0.replacingOccurrences(of: "{\($1.key)}", with: $1.value) }
@@ -76,7 +81,8 @@ public enum Story {
                 a("calm", "We live here."),
                 b("calm", "We live here."),
             ],
-            caption: "The first night that felt like home"
+            caption: "The first night that felt like home",
+            doorbell: ""
         ),
         ChapterStory(
             season: "Summer",
@@ -101,7 +107,8 @@ public enum Story {
                 cat("happy", "Mrow."),
                 tell("Under the table somebody small steals a crust. Nobody saw a thing."),
             ],
-            caption: "Dinner for three"
+            caption: "Dinner for three",
+            doorbell: "A van is waiting outside, very politely."
         ),
         ChapterStory(
             season: "Autumn",
@@ -125,7 +132,8 @@ public enum Story {
                 a("sleepy", "Are you asleep?"),
                 tell("No answer. At last, everybody is."),
             ],
-            caption: "Everyone, finally asleep"
+            caption: "Everyone, finally asleep",
+            doorbell: "The hammer is back on the table. That always means something."
         ),
         ChapterStory(
             season: "Winter",
@@ -149,7 +157,8 @@ public enum Story {
                 gran("happy", "Somebody pass the biscuits. {cat}, not you."),
                 tell("Outside it's very quiet. Inside it isn't."),
             ],
-            caption: "Everyone in one room"
+            caption: "Everyone in one room",
+            doorbell: "There are footsteps on the roof. It's only the ladder. Probably."
         ),
         ChapterStory(
             season: "Spring, a few years on",
@@ -173,7 +182,8 @@ public enum Story {
                 child("thinking", "Is it over?"),
                 gran("love", "No, dear. It's just full."),
             ],
-            caption: "Everyone's here"
+            caption: "Everyone's here",
+            doorbell: "The snow is gone. You can see the whole garden from here."
         ),
     ]
 
