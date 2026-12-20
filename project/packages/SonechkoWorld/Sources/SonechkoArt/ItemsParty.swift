@@ -6,7 +6,7 @@ extension Pen {
     // MARK: Party things: candy pink and pointed
 
     func partyItem(_ tier: Int) {
-        let p = PaintBox.party
+        let p = own(.party)
         func gift(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ t: Tone, _ ribbon: Tone, dots: Tone? = nil) {
             let side = box(x - w / 2, y - h, w, h, 2)
             if let dots { cloth(side, Fabric(t, .dots, accent: dots), scale: 0.9) } else { shape(side, t) }
@@ -85,7 +85,7 @@ extension Pen {
 
     /// The curtain has stuck halfway, so all we see of the star are the legs.
     private func littleStage() {
-        let p = PaintBox.party, gold: Tone = 0xF6C65B
+        let p = own(.party), gold: Tone = 0xF6C65B
         shape(box(11, 28, 78, 46, 2), PaintBox.clay.main, shade: 0) {
             glow(68, 60, 30, Hue.white, 0.9)
             paint(blob([(0, 80), (10, 66), (40, 68), (62, 62), (84, 66), (100, 62), (100, 80)]), PaintBox.green.main)

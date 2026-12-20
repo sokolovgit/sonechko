@@ -9,6 +9,8 @@ public final class Pen {
     /// Width of a normal outline in canvas units.
     public var weight: CGFloat
     public var wander: CGFloat
+    /// Takes the place of whatever colour a thing is usually made in. For things somebody painted themselves.
+    public var ownColour: Tone?
     private var seed: UInt64
     private var count: UInt64 = 0
 

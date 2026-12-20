@@ -6,7 +6,7 @@ extension Pen {
     // MARK: Berries: a bunch of beads under a green cap
 
     func berryItem(_ tier: Int) {
-        let p = PaintBox.berry, green = PaintBox.green, crust = PaintBox.bake
+        let p = own(.berry), green = PaintBox.green, crust = PaintBox.bake
         switch tier {
         case 1:
             line([(50, 26), (53, 14), (62, 8)], 2.2, green.deep)
@@ -43,7 +43,7 @@ extension Pen {
 
     /// Made of beads, which stay beads when it's small.
     func raspberry(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, cap: Bool = true) {
-        let p = PaintBox.berry, big = r > 20
+        let p = own(.berry), big = r > 20
         let body = blob([(x, y - r * 0.82), (x + r * 0.78, y - r * 0.66), (x + r * 0.92, y + r * 0.05), (x + r * 0.5, y + r * 0.84), (x, y + r * 1.08), (x - r * 0.5, y + r * 0.84), (x - r * 0.92, y + r * 0.05), (x - r * 0.78, y - r * 0.66)])
         shape(body, big ? p.main : p.deep, shade: big ? 0.12 : 0, line: r > 15 ? 1 : 0.85) {
             let step = r * (big ? 0.46 : r > 10 ? 0.56 : 0.66)

@@ -54,6 +54,8 @@ extension HomeScene {
         node.zPosition = 2.58
     }
 
+    func thing(at p: CGPoint) -> ItemID? { things.filter { $0.value.frame.insetBy(dx: -4, dy: -4).contains(p) }.max { $0.value.zPosition < $1.value.zPosition }?.key }
+
     /// The picture under a finger, unless furniture stands before it.
     func picture(at p: CGPoint) -> Int? {
         guard let (id, _) = pictures.filter({ $0.value.frame.contains(p) }).max(by: { $0.value.zPosition < $1.value.zPosition }) else { return nil }
@@ -80,6 +82,7 @@ extension HomeScene {
             }
             guard grip?.node !== node else { continue }
             let at = store.house.spot(perch)
+            node.texture = store.art.texture(thing.sprite, w)
             node.size = CGSize(width: w, height: w)
             node.anchorPoint = CGPoint(x: 0.5, y: perch.kind == .hang ? 1 : 0.06)
             node.position = point(perch.room, at.x, at.y)
@@ -283,7 +286,10 @@ extension HomeScene {
     /// A tap with the brush: a piece, or the wall or floor behind it.
     func aimBrush(at p: CGPoint) {
         guard wet == nil else { return }
-        if let id = picture(at: p) {
+        if let item = thing(at: p) {
+            things[item]?.run(.squash)
+            store.openBrush(.thing(item))
+        } else if let id = picture(at: p) {
             pictures[id]?.run(.squash)
             store.openBrush(.picture(id))
         } else if let f = piece(at: p) {
@@ -306,6 +312,7 @@ extension HomeScene {
             let at = store.house.spot(f), k = max(0.85, (f.size.width + 70) / store.screenSize.width)
             moveEye(to: CGPoint(x: point(f.room, at.x, 0).x, y: point(f.room, 0, at.y - f.size.height / 2).y - height * 0.2 * k), scale: k, duration: 0.5)
         case let .wall(room), let .floor(room): look(into: room)
+        case let .thing(item): look(into: store.house.things.first { $0.item == item }?.perch?.room ?? focus)
         case let .picture(id): if let room = id == Self.quilt ? store.house.quilt?.room : store.house.pictures.first(where: { $0.id == id })?.room { look(into: room) }
         case .basket: look(into: focus)
         }

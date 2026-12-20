@@ -10,6 +10,8 @@ enum BrushTarget: Equatable {
     case piece(ProjectID), wall(Int), floor(Int)
     /// One of her own drawings.
     case picture(Int)
+    /// Something that moved in.
+    case thing(ItemID)
     /// Things that have no place in the house yet.
     case basket
 }
@@ -123,6 +125,15 @@ extension GameStore {
             guard let i = house.things.firstIndex(where: { $0.item == item }) else { return }
             house.things[i].place = perch?.id
         }
+        home.thingsChanged()
+    }
+
+    func paint(_ item: ItemID, _ colour: Int?) {
+        change("thing", item.rawValue) { house in
+            guard let i = house.things.firstIndex(where: { $0.item == item }) else { return }
+            house.things[i].paint = colour
+        }
+        fire(.restyle)
         home.thingsChanged()
     }
 

@@ -6,7 +6,7 @@ extension Pen {
     // MARK: Green things: a crown of leaves on a plain clay pot
 
     func greenItem(_ tier: Int) {
-        let p = PaintBox.green, clay: Tone = 0xD9B08C
+        let p = own(.green), clay: Tone = 0xD9B08C
         /// An arching frond with rounded leaflets, drawn as one shape so that the ink doesn't swallow it.
         func frond(_ x: CGFloat, _ y: CGFloat, _ reach: CGFloat, _ lift: CGFloat, _ drop: CGFloat, _ t: Tone) {
             func at(_ k: CGFloat) -> (CGFloat, CGFloat) { (x + reach * k, y - lift * sin(k * 2.4) + drop * k * k) }
@@ -115,7 +115,7 @@ extension Pen {
     }
 
     private func topiaryCat() {
-        let p = PaintBox.green
+        let p = own(.green)
         let parts = [
             poly([(31, 32), (30, 7), (48, 18)]), poly([(69, 32), (70, 7), (52, 18)]),
             blob([(36, 40), (64, 40), (74, 60), (74, 78), (26, 78), (26, 60)]),
@@ -139,7 +139,7 @@ extension Pen {
     }
 
     private func vineArbour() {
-        let p = PaintBox.green, oak = PaintBox.wood
+        let p = own(.green), oak = PaintBox.wood
         func grapes(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat) {
             line([(x, y - 5 * k), (x, y)], 1, p.deep)
             for (row, n) in [(0, 3), (1, 4), (2, 3), (3, 2), (4, 1)] { for c in 0..<n { let cx = x + (CGFloat(c) - CGFloat(n - 1) / 2) * 5 * k, cy = y + CGFloat(row) * 4.2 * k; shape(oval(cx, cy, 3.1 * k, 3.1 * k), PaintBox.bloom.deep, shade: 0.15, line: 0.7); dot(cx - 0.9 * k, cy - 1 * k, 0.8 * k, PaintBox.bloom.pale) } }
@@ -157,7 +157,7 @@ extension Pen {
 
     /// Snow outside, July inside.
     private func winterGarden() {
-        let p = PaintBox.green, glass = p.pale.mixed(p.main, 0.3)
+        let p = own(.green), glass = p.pale.mixed(p.main, 0.3)
         func at(_ s: CGFloat, _ dx: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: 50 + s * dx, y: y) }
         func bar(_ pts: [(CGFloat, CGFloat)], _ w: CGFloat = 2.4) { tube(pts, w, Hue.white, line: 0.7) }
         func palm(_ x: CGFloat, _ y: CGFloat, _ long: CGFloat, _ list: [(CGFloat, Tone)]) {
@@ -200,7 +200,7 @@ extension Pen {
     }
 
     private func oldAppleTree() {
-        let p = PaintBox.green, oak = PaintBox.wood
+        let p = own(.green), oak = PaintBox.wood
         func apple(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, gold: Bool = false) {
             if gold { glow(x, y, r * 2.6, Hue.sunshine, 0.7) }
             shape(blob([(x, y - r * 0.8), (x + r * 0.7, y - r), (x + r, y), (x + r * 0.5, y + r), (x - r * 0.5, y + r), (x - r, y), (x - r * 0.7, y - r)], tension: 0.7), gold ? Hue.sunshine : PaintBox.toy.main, shade: 0.16, line: 0.9)

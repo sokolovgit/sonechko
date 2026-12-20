@@ -6,7 +6,7 @@ extension Pen {
     // MARK: Baking: low and round, golden on top
 
     func bakeItem(_ tier: Int) {
-        let p = PaintBox.bake
+        let p = own(.bake)
         func steam(_ x: CGFloat, _ y: CGFloat) { line([(x, y), (x + 4, y - 6), (x - 1, y - 12), (x + 3, y - 18)], 1, Hue.white) }
         /// Icing that runs down the side between two points.
         func icing(_ x0: CGFloat, _ x1: CGFloat, _ y: CGFloat, _ deep: CGFloat) {
@@ -105,7 +105,7 @@ extension Pen {
     }
 
     private func gingerbreadHouse() {
-        let p = PaintBox.bake, sweets = [PaintBox.party.main, PaintBox.clay.main, Hue.brass, PaintBox.green.main, PaintBox.toy.main]
+        let p = own(.bake), sweets = [PaintBox.party.main, PaintBox.clay.main, Hue.brass, PaintBox.green.main, PaintBox.toy.main]
         shape(oval(48, 91, 45, 5.6), PaintBox.wood.main, shade: 0)
         shape(box(64, 14, 10, 22, 1), p.deep) { for y in stride(from: CGFloat(12), to: 40, by: 7) { paint(poly([(62, y + 4), (76, y), (76, y + 3.4), (62, y + 7.4)]), PaintBox.toy.main) } }
         shape(frilled([(62, 11), (76, 11), (76, 16), (62, 16)], [0, 0, 3, 0], 2), Hue.white, shade: 0, line: 0.9)
@@ -125,7 +125,7 @@ extension Pen {
     }
 
     private func creamPuffTower() {
-        let p = PaintBox.bake, pink = PaintBox.party
+        let p = own(.bake), pink = PaintBox.party
         func puff(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ t: Tone) {
             shape(oval(x, y, r, r * 0.92), t, shade: 0.14, line: 0.95) {
                 line([(x - r * 1.1, y + r * 0.14), (x - r * 0.4, y + r * 0.4), (x + r * 0.4, y + r * 0.4), (x + r * 1.1, y + r * 0.14)], 1.2, Hue.white)
@@ -146,7 +146,7 @@ extension Pen {
     }
 
     private func threeStoreyCake() {
-        let p = PaintBox.bake, chocolate: Tone = 0x603D31, mid: CGFloat = 49
+        let p = own(.bake), chocolate: Tone = 0x603D31, mid: CGFloat = 49
         func storey(_ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ walls: () -> Void = {}) {
             let r = w / 2, flat = w * 0.085, drips: [CGFloat] = [8, 12, 7, 10, 13]
             func rim(_ t: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: mid - cos(t * .pi) * r, y: y + sin(t * .pi) * flat) }
@@ -183,7 +183,7 @@ extension Pen {
     }
 
     private func korovai() {
-        let p = PaintBox.bake, red = PaintBox.toy.main, green = PaintBox.green
+        let p = own(.bake), red = PaintBox.toy.main, green = PaintBox.green
         func ear(_ x: CGFloat, _ y: CGFloat, _ tilt: CGFloat) {
             rotated(tilt, x, y) {
                 line([(x, y + 34), (x, y)], 1.4, Hue.brass.deep)

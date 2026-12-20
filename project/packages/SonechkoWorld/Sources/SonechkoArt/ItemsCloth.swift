@@ -6,7 +6,7 @@ extension Pen {
     // MARK: Cloth: soft and wide, with a pinked, stitched or fringed edge
 
     func clothItem(_ tier: Int) {
-        let p = PaintBox.cloth
+        let p = own(.cloth)
         switch tier {
         case 1:
             line([(58, 62), (78, 78), (91, 68), (82, 54), (94, 40)], 1.1, Hue.brass)
@@ -122,7 +122,7 @@ extension Pen {
     }
 
     private func hammock() {
-        let p = PaintBox.cloth
+        let p = own(.cloth)
         /// From one end of the hammock to the other, hanging `sag` deep in the middle.
         func sling(_ sag: CGFloat, _ round: CGFloat = 0.75) -> [(CGFloat, CGFloat)] { (0...12).map { let t = CGFloat($0) / 12; return (12 + t * 76, 37 + sag * pow(sin(t * .pi), round)) } }
         for (x, lean) in [(8.6, -1), (91.4, 1)] as [(CGFloat, CGFloat)] {
@@ -150,7 +150,7 @@ extension Pen {
     }
 
     private func canopy() {
-        let p = PaintBox.cloth
+        let p = own(.cloth)
         func at(_ side: CGFloat, _ dx: CGFloat, _ y: CGFloat) -> (CGFloat, CGFloat) { (50 + side * dx, y) }
         for x in [35, 50, 65] as [CGFloat] { line([(50, 4), (x, 16)], 1.1, Hue.brass.deep) }
         shape(oval(50, 5, 2.6, 2.6), Hue.brass, shade: 0, line: 0.8)
@@ -172,7 +172,7 @@ extension Pen {
     }
 
     private func tapestry() {
-        let p = PaintBox.cloth, ground: CGFloat = 65
+        let p = own(.cloth), ground: CGFloat = 65
         line([(31, 12), (50, 3), (69, 12)], 1, Hue.straw.deep, smooth: false)
         for (x, y) in [(32, 85), (50, 87), (68, 85)] as [(CGFloat, CGFloat)] { tassel(x, y - 2, 0) }
         shape(poly([(23, 14), (77, 14), (77, 76), (68, 86), (59, 76), (50, 88), (41, 76), (32, 86), (23, 76)]), p.deep, shade: 0.08) {
@@ -206,7 +206,7 @@ extension Pen {
     }
 
     private func storyQuilt() {
-        let p = PaintBox.cloth
+        let p = own(.cloth)
         func square(_ e: CGFloat, _ bulge: CGFloat) -> CGPath { frilled([(e, e), (100 - e, e), (100 - e, 100 - e), (e, 100 - e)], [5], bulge) }
         func corner(_ d: CGFloat) -> CGPath { poly([(110, d), (d, 110), (110, 110)]) }
         let quilt = square(8, 4.6).subtracting(corner(49))

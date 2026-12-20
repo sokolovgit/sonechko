@@ -512,8 +512,9 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         return CGPoint(x: spot.x + (flipped ? f.x - seat.x : seat.x - f.x), y: spot.y + seat.y - f.y)
     }
 
-    private func speak(_ who: Resident) {
-        guard let line = store.chat(with: who.who) else { return }
+    private func speak(_ who: Resident) { if let line = store.chat(with: who.who) { say(line, who) } }
+
+    func say(_ line: String, _ who: Resident) {
         world.childNode(withName: "speech")?.removeFromParent()
         let text = NSAttributedString(string: line, attributes: [.font: Lettering.ui(15, 600), .foregroundColor: UIColor(Color.ink)])
         let box = text.boundingRect(with: CGSize(width: 190, height: 200), options: [.usesLineFragmentOrigin], context: nil).size
@@ -859,6 +860,11 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         }
         let near = somebody(at: p)
         if let near { return pet(near, at: g.location(in: nil)) }
+        if let item = thing(at: p) {
+            things[item]?.run(.squash)
+            store.fire(.open)
+            return store.openBrush(.thing(item))
+        }
         if let id = picture(at: p) {
             pictures[id]?.run(.squash)
             store.fire(.open)

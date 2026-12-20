@@ -49,6 +49,10 @@ public enum Hue {
 public struct PaintBox: Hashable, Sendable {
     public let main: Tone, deep: Tone, pale: Tone
 
+    /// The same steps for any colour.
+    init(_ tone: Tone) { self.init(main: tone, deep: tone.mixed(0x4A2F33, 0.26), pale: tone.mixed(0xFFFBEF, 0.45)) }
+    init(main: Tone, deep: Tone, pale: Tone) { (self.main, self.deep, self.pale) = (main, deep, pale) }
+
     public static let cloth = PaintBox(main: 0xFDC8C1, deep: 0xF2A9A3, pale: 0xFFE3DB)
     public static let wood = PaintBox(main: 0x8C6635, deep: 0x6B4A2A, pale: 0xB08A55)
     public static let light = PaintBox(main: 0xFDE895, deep: 0xF2CC5C, pale: 0xFFF5CC)
@@ -144,4 +148,9 @@ extension Pen {
             }
         }
     }
+}
+
+extension Pen {
+    /// The colours of a family, or her own.
+    func own(_ box: PaintBox) -> PaintBox { ownColour.map { PaintBox($0) } ?? box }
 }

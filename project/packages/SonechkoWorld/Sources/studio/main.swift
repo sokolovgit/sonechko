@@ -16,15 +16,20 @@ case "check": exit(check())
 case "sim": simulate(games: arguments.dropFirst().first.flatMap { Int($0) } ?? 12, words: Array(arguments.dropFirst(2)))
 case "chains": listChains()
 case "art":
-    // studio art OUT.png WHAT...   where WHAT is a chain id, or cat. Every chain gets a row of its own. A number is the size of a cell.
+    // studio art OUT.png WHAT...   where WHAT is a chain id, or cat. Every chain gets a row of its own, cloth@20 in a colour of her own. A number is the size of a cell.
     var list: [(String, CGSize, (CGContext) -> Void)] = [], cell: CGFloat = 190
-    let columns = arguments.compactMap { World.book.chains[ChainID($0)]?.items.count }.max().map { max(8, $0) } ?? 8
+    let columns = arguments.compactMap { World.book.chains[ChainID(String($0.prefix { $0 != "@" }))]?.items.count }.max().map { max(8, $0) } ?? 8
     let makers = World.book.chainOrder.filter { World.book[World.book.chains[$0]!.items.last!].isProducer }
     for what in arguments.dropFirst(2) {
         if let size = Double(what) { cell = size }
         if let chain = World.book.chains[ChainID(what)] {
             while !list.count.isMultiple(of: columns) { list.append(("", CGSize(width: 1, height: 1), { _ in })) }
             list += chain.items.map { sheetEntry(.item($0.rawValue)) }
+        }
+        let words = what.split(separator: "@")
+        if words.count == 2, let colour = Int(words[1]), let chain = World.book.chains[ChainID(String(words[0]))] {
+            while !list.count.isMultiple(of: columns) { list.append(("", CGSize(width: 1, height: 1), { _ in })) }
+            list += chain.items.map { sheetEntry(.painted($0.rawValue, colour)) }
         }
         if what == "people" {
             let robin = PersonLook(skin: 1, hair: 1, hairColor: 2, outfit: 1, color: 1), sam = PersonLook(skin: 3, hair: 0, hairColor: 0, outfit: 0, color: 2)

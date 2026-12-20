@@ -184,7 +184,7 @@ final class FigureScene: SKScene {
 /// A picture of somebody, or of clothes with nobody in them.
 struct Still: View {
     enum Subject: Hashable {
-        case somebody(Model, Mood?, heading: Int, Crop)
+        case somebody(Model, Mood?, heading: Int, Crop, act: PersonAct = .idle)
         case clothes(Clothes)
     }
     let subject: Subject, width: CGFloat

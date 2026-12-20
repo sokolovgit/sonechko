@@ -6,7 +6,7 @@ extension Pen {
     // MARK: Paper: ink blue, with the white edge of the pages showing
 
     func paperItem(_ tier: Int) {
-        let p = PaintBox.paper
+        let p = own(.paper)
         func moon(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> CGPath {
             blob([(x + r * 0.35, y - r), (x - r * 0.75, y - r * 0.55), (x - r * 0.85, y + r * 0.45), (x + r * 0.1, y + r), (x + r * 0.85, y + r * 0.45), (x + r * 0.05, y + r * 0.3), (x - r * 0.15, y - r * 0.35)], tension: 0.8)
         }
@@ -91,7 +91,7 @@ extension Pen {
     }
 
     private func readingCorner() {
-        let p = PaintBox.paper
+        let p = own(.paper)
         shape(oval(50, 91, 46, 5), PaintBox.toy.main, shade: 0); outline(oval(50, 90.5, 39, 3.4), 0.9, Hue.straw)
         // The lamp looks over the shoulder of whoever sits there.
         glow(79, 36, 20, Hue.sunshine, 0.8)
@@ -109,7 +109,7 @@ extension Pen {
     }
 
     private func littleLibrary() {
-        let p = PaintBox.paper
+        let p = own(.paper)
         func row(_ from: CGFloat, _ floor: CGFloat, _ list: [(CGFloat, CGFloat, Tone)]) { var x = from; for (w, h, t) in list { book(x, floor - h, w, h, t); x += w + 0.5 } }
         for x in [15, 78] as [CGFloat] { shape(box(x, 88, 9, 6, 2), p.deep, shade: 0) }
         shape(arch(9, 17, 82, 73, rise: 33), p.main)

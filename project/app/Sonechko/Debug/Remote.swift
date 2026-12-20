@@ -126,6 +126,7 @@ enum Remote {
             case "wall": store.openBrush(.wall(Int(word(2)) ?? 0))
             case "floor": store.openBrush(.floor(Int(word(2)) ?? 0))
             case "basket": store.openBrush(.basket)
+            case "thing": store.openBrush(.thing(ItemID(word(2)))); if let c = Int(word(3)) { store.paint(ItemID(word(2)), c) }
             case "picture": store.openBrush(.picture(Int(word(2)) ?? 1))
             default: store.openBrush(.piece(ProjectID(word(1))))
             }
@@ -146,6 +147,7 @@ enum Remote {
             default: store.enqueue(.title)
             }
         case "pad": store.draw(on: Int(word(1)))
+        case "supper": store.home.play = Task { await store.home.haveSupper(Int(word(1)) ?? 7) }
         case "who": // who a armchair, who b floor 0 200 390 dance, who cat lap a, who a look b, who gather 1
             let home = store.home
             if word(2) == "tap", let one = home.people[PersonID(word(1))] { home.pet(one, at: CGPoint(x: 200, y: 400)); break }

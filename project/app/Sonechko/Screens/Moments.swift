@@ -321,6 +321,13 @@ struct RoomPicture: View {
             } else {
                 Art(.room(room, house.wall(room), house.floor(room), season, .day), width)
             }
+            if let quilt = house.quilt, quilt.room == room {
+                let size = Quilt.size(house.scraps.count)
+                Art(.quilt(house.scraps.map(\.cloth)), size.width * k).offset(x: (quilt.x - size.width / 2) * k, y: (quilt.y - size.height / 2) * k)
+            }
+            ForEach(house.pictures.filter { $0.room == room }) { p in
+                Art(.drawing(p.drawing, framed: true), Picture.width * k).offset(x: (p.x - Picture.width / 2) * k, y: (p.y - Picture.width / 2) * k)
+            }
             ForEach(order, id: \.project) { f in
                 Art(.furniture(f.project, house.finish(f), 0, bare: house.bare(f)), f.canvas.width * k)
                     .scaleEffect(x: house.shifts[ProjectID(f.project)]?.flipped == true ? -1 : 1)
@@ -328,20 +335,30 @@ struct RoomPicture: View {
             }
             ForEach(house.things.filter { $0.perch?.room == room }) { thing in
                 let perch = thing.perch!, at = house.spot(perch), w = min(perch.width * 1.1, AtHome.width(thing.item))
-                Art(thing.item, w * k).offset(x: (at.x - w / 2) * k, y: (at.y - (perch.kind == .hang ? 0 : w * 0.94)) * k)
+                Art(thing.sprite, w * k).offset(x: (at.x - w / 2) * k, y: (at.y - (perch.kind == .hang ? 0 : w * 0.94)) * k)
             }
             ForEach(Array(cast.enumerated()), id: \.offset) { i, who in
-                let w: CGFloat = who == .cat ? 66 : 112, x = size.width * (0.5 + (CGFloat(i) - CGFloat(cast.count - 1) / 2) * (room == 4 ? 0.1 : 0.19)), y = size.height - (room == 4 ? 150 : 12)
-                Group {
-                    if who == .cat { Art(.cat(family.cat.look, .sit, 2), w * k) } else { Art(.person(family[who].look, i.isMultiple(of: 2) ? .wave : .idle, 2), w * k) }
-                }
-                .offset(x: (x - w / 2) * k, y: (y - (who == .cat ? w * 0.84 : w * 1.2)) * k)
+                let x = size.width * (0.5 + (CGFloat(i) - CGFloat(cast.count - 1) / 2) * (room == 4 ? 0.1 : 0.19)), y = size.height - (room == 4 ? 150 : 12)
+                guest(who, waves: i.isMultiple(of: 2), k).offset(x: x * k, y: y * k)
             }
         }
         .frame(width: width, height: size.height * k, alignment: .topLeading)
         .clipped()
         .drawingGroup()
         .accessibilityHidden(true)
+    }
+
+    /// Dressed for best, standing with the feet at the corner of a frame without size.
+    private func guest(_ who: PersonID, waves: Bool, _ k: CGFloat) -> some View {
+        let model = family.model(who, .best), unit = who == .cat ? FigureResident.catUnit : FigureResident.personUnit, box = Crop.whole.box(model)
+        return Group {
+            if model.isPainted {
+                Art(.person(family[who].look, .idle, 2), 112 * k).offset(y: 10 * k)
+            } else if let image = ArtStore.shared.still(.somebody(model, .happy, heading: 0, .whole, act: waves ? .wave : .idle), box.width * unit * k) {
+                Image(decorative: image, scale: ArtStore.shared.scale).resizable().frame(width: box.width * unit * k, height: box.height * unit * k).offset(y: -box.minY * unit * k)
+            }
+        }
+        .frame(width: 0, height: 0, alignment: .bottom)
     }
 
     private var cast: [PersonID] { [[.a, .b], [.a, .b, .cat], [.a, .b, .cat, .child], [.a, .b, .gran, .child, .cat], [.a, .b, .gran, .child, .cat]][room] }

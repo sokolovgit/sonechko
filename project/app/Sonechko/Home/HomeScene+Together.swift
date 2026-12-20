@@ -23,6 +23,12 @@ extension HomeScene {
         unseen = []
         guard builtStage >= 0 else { return }
         refreshThings()
+        if let dish = store.progress.supper, store.engine.isPlaced("ktable"), pending == nil {
+            for (i, thing) in new.enumerated() { popUp(thing.item, after: 0.7 + Double(i) * 0.3) }
+            play?.cancel()
+            play = Task { await haveSupper(dish) }
+            return
+        }
         let last = new.last
         for (i, thing) in new.dropLast().enumerated() { popUp(thing.item, after: 0.7 + Double(i) * 0.3) }
         guard let last else { return maybePlay(after: 1.4) }
@@ -70,6 +76,83 @@ extension HomeScene {
         try? await Task.sleep(for: .seconds(1.9))
         who.lookAtUs(2.5)
         who.relax(after: 3)
+    }
+
+    // MARK: Supper
+
+    /// The table is laid, and everybody comes. Two sit, the others stand behind it, and the cat hopes.
+    func haveSupper(_ dish: Int) async {
+        guard let table = Furnishing.byProject["ktable"], canPlay else { return }
+        store.progress.supper = nil
+        lastPlay = Date()
+        let at = store.house.spot(table), back = depth(of: table) - 0.4
+        focus(on: table.room)
+        let food = serve(dish, at: at)
+        let people = folk, seats = table.seats.enumerated().map { place($0.element, table, "ktable.\($0.offset)") }
+        var guests: [(FigureResident, Resident.Goal)] = []
+        for (i, r) in people.enumerated() {
+            if i < seats.count {
+                guests.append((r, seats[i]))
+            } else {
+                let x = at.x + [0, -40, 40, -70][min(3, i - seats.count)]
+                // Far enough back to look over a bench. Children stand on something.
+                let y = at.y - table.size.height * (store.family[r.who].look.build == .child ? 0.8 : 0.52)
+                guests.append((r, .init(room: table.room, x: x, y: y, act: .idle, depth: back, key: "supper\(i)")))
+            }
+        }
+        await withTaskGroup(of: Void.self) { all in
+            for (r, goal) in guests { all.addTask { _ = await r.come(to: goal) } }
+            if let cat = figure(.cat) { all.addTask { _ = await cat.come(to: .init(room: table.room, x: at.x - 34, y: 404, catAct: .sit, depth: self.depth(table.room, 412), key: "supper cat")) } }
+        }
+        let plate = CGPoint(x: point(table.room, at.x, 0).x, y: point(table.room, 0, at.y - 72).y)
+        defer {
+            for (r, _) in guests { r.relax(after: .random(in: 6...14)) }
+            figure(.cat)?.relax(after: .random(in: 3...9))
+            food.run(.sequence([.wait(forDuration: 5), .fadeOut(withDuration: 0.6), .removeFromParent()]))
+        }
+        guard canPlay else { return }
+        store.fire(.supper)
+        for (r, _) in guests { r.feel(.love, 5) }
+        figure(.cat)?.watch(14) { plate }
+        guard let speaker = people.randomElement() else { return }
+        say(store.family.fill(Story.atTable.randomElement()!.replacingOccurrences(of: "{it}", with: World.dishes[dish])), speaker)
+        for _ in 0..<4 {
+            for (r, _) in guests {
+                let other = guests.map(\.0).filter { $0 !== r }.randomElement()
+                r.watch(2.6) { [weak other] in Bool.random() ? plate : other?.head ?? plate }
+            }
+            try? await Task.sleep(for: .seconds(2.7))
+            guard canPlay else { return }
+        }
+        speaker.lookAtUs(3)
+        speaker.feel(.love, 3)
+        try? await Task.sleep(for: .seconds(3))
+    }
+
+    /// The dish in the middle of the table: what it's served in, and what's in it.
+    private func serve(_ dish: Int, at table: CGPoint) -> SKNode {
+        let node = SKNode(), vessel = ["clay.2", "clay.3", "clay.4", "clay.5", "clay.6"][dish / 5 % 5], taste = ["bake.3", "berry.3", "green.3", "green.8", "bloom.3"][dish % 5]
+        node.position = point(1, table.x, table.y - 61)
+        node.zPosition = depth(of: Furnishing.byProject["ktable"]!) + 0.6
+        for (id, x, w) in [(vessel, -4, 42), (taste, 34, 30)] as [(String, CGFloat, CGFloat)] {
+            let s = sprite(.item(id), w, z: 0)
+            s.anchorPoint = CGPoint(x: 0.5, y: 0.08)
+            s.position = CGPoint(x: x, y: 0)
+            node.addChild(s)
+        }
+        let steam = SKAction.run { [weak self, weak node] in
+            guard let self, let node else { return }
+            let puff = sprite(.ornament(.dust), 13, z: 1)
+            puff.alpha = 0
+            puff.position = CGPoint(x: .random(in: -12...6), y: 34)
+            puff.run(.sequence([.group([.moveBy(x: .random(in: -6...6), y: 30, duration: 1.8), .sequence([.fadeAlpha(to: 0.5, duration: 0.4), .fadeOut(withDuration: 1.4)]), .scale(to: 1.7, duration: 1.8)]), .removeFromParent()]))
+            node.addChild(puff)
+        }
+        node.run(.repeatForever(.sequence([steam, .wait(forDuration: 0.55)])))
+        node.setScale(0)
+        node.run(.sequence([.wait(forDuration: 0.5), .scale(to: 1.15, duration: 0.12).eased(.easeOut), .scale(to: 1, duration: 0.1)]), withKey: "lay")
+        world.addChild(node)
+        return node
     }
 
     // MARK: Little scenes

@@ -6,7 +6,7 @@ extension Pen {
     // MARK: Light: tall and narrow, always lit
 
     func lightItem(_ tier: Int) {
-        let p = PaintBox.light
+        let p = own(.light)
         /// A bell of cloth with a scalloped hem.
         func shade(_ x: CGFloat, _ y: CGFloat, top: CGFloat, hem: CGFloat, high: CGFloat, waves n: Int) {
             let edge = (0...2 * n).map { i -> (CGFloat, CGFloat) in (x + hem - CGFloat(i) * hem / CGFloat(n), y + high + (i.isMultiple(of: 2) ? 0 : 5)) }
@@ -104,7 +104,7 @@ extension Pen {
     }
 
     private func lanternTree() {
-        let p = PaintBox.light, bark = PaintBox.wood.deep
+        let p = own(.light), bark = PaintBox.wood.deep
         func lantern(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ t: Tone) {
             glow(x, y, r * 1.5, Hue.sunshine, 0.6)
             shape(oval(x, y, r, r * 0.9), t, shade: 0.12, line: 0.9) { paint(oval(x - r * 0.3, y - r * 0.15, r * 0.28, r * 0.42), Hue.white.alpha(0.85)) }
@@ -123,7 +123,7 @@ extension Pen {
     }
 
     private func sunflowerWindow() {
-        let p = PaintBox.light
+        let p = own(.light)
         func arch(_ e: CGFloat) -> CGPath {
             path { c in
                 c.move(to: CGPoint(x: 18 + e, y: 80 - e))
@@ -158,7 +158,7 @@ extension Pen {
     }
 
     private func lighthouse() {
-        let p = PaintBox.light, sea = PaintBox.clay, red = PaintBox.toy
+        let p = own(.light), sea = PaintBox.clay, red = PaintBox.toy
         rotated(-7, 50, 25) {
             for s in [-1, 1] as [CGFloat] { for far in [45, 33] as [CGFloat] { paint(poly([(50 + s * 5, 21), (50 + s * far, 25 - far * 0.4), (50 + s * far, 25 + far * 0.4), (50 + s * 5, 29)]), p.main.alpha(0.42)) } }
         }
@@ -179,7 +179,7 @@ extension Pen {
     }
 
     private func littleMoon() {
-        let p = PaintBox.light
+        let p = own(.light)
         glow(44, 43, 43, Hue.sunshine, 0.7)
         line([(52, 8), (70, 5), (86, 12), (91, 24)], 1.5, Hue.brass.deep)
         for (x, y, long, r, t) in [(64, 33, 27, 6.6, p.deep), (78, 45, 37, 5.2, Hue.white), (90, 36, 14, 4.6, p.deep)] as [(CGFloat, CGFloat, CGFloat, CGFloat, Tone)] { line([(x, y - long), (x, y - r)], 0.7, Hue.brass.deep); star(x, y, r, t, line: 0.9) }

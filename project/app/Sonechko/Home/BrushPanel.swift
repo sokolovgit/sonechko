@@ -57,6 +57,7 @@ struct BrushPanel: View {
         case .wall: "The wall"
         case .floor: "The floor"
         case let .picture(id): id == HomeScene.quilt ? "The quilt" : "Your picture"
+        case let .thing(id): store.book[id].name
         case .basket: "The basket"
         }
     }
@@ -68,7 +69,7 @@ struct BrushPanel: View {
             return (f.shapes > 1 ? ["Shape"] : []) + f.materials(in: store.finish(of: id)?.shape ?? 0).map { $0 == .wood ? "Wood" : $0 == .paint ? "Paint" : "Cloth" }
         case .wall: return ["Paper", "Boards", "Murals", "Drawings"]
         case .floor: return ["Colour", "Kind"]
-        case .basket, .picture: return []
+        case .basket, .picture, .thing: return []
         }
     }
 
@@ -79,7 +80,26 @@ struct BrushPanel: View {
         case let .wall(room): wall(room)
         case let .floor(room): floor(room)
         case let .picture(id): picture(id)
+        case let .thing(id): thing(id)
         case .basket: Basket()
+        }
+    }
+
+    // MARK: Things
+
+    @ViewBuilder private func thing(_ id: ItemID) -> some View {
+        if let now = store.house.things.first(where: { $0.item == id }) {
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    InkButton(title: "As it was made", kind: now.paint == nil ? .quiet : .warm, size: 15) { store.paint(id, nil) }.disabled(now.paint == nil)
+                    InkButton(title: "Put it away", kind: .quiet, size: 15) {
+                        store.place(id, at: nil)
+                        store.fire(.store)
+                        store.openBrush(.basket)
+                    }
+                }
+                Colours(selected: now.paint ?? -1, size: 34) { store.paint(id, $0) }
+            }
         }
     }
 
@@ -478,7 +498,7 @@ private struct Basket: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
             ForEach(list) { thing in
                 Button { action(thing) } label: {
-                    Art(thing.item, 42).frame(maxWidth: .infinity).frame(height: 52).paper(.linen, radius: 14, weight: 1.3, lift: 2)
+                    Art(thing.sprite, 42).frame(maxWidth: .infinity).frame(height: 52).paper(.linen, radius: 14, weight: 1.3, lift: 2)
                 }
                 .buttonStyle(Squish())
                 .accessibilityLabel(store.book[thing.item].name)

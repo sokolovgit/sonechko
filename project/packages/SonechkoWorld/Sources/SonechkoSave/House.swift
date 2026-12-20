@@ -158,6 +158,7 @@ public struct Thing: Codable, Equatable, Identifiable, Sendable {
     public var paint: Int?
     public var id: ItemID { item }
     public var perch: Perch? { place.flatMap { Perch.byID[$0] } }
+    public var sprite: Sprite { paint.map { .painted(item.rawValue, $0) } ?? .item(item.rawValue) }
 
     public init(_ item: ItemID, place: String?, person: PersonID?, since: Date, paint: Int? = nil) {
         self.item = item

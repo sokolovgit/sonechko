@@ -324,6 +324,7 @@ final class GameStore: BoardHost {
 
     private func supper(_ dish: Int, _ isNew: Bool) {
         remember(.cooked, World.dishes[dish])
+        progress.supper = dish
         after(0.36) { self.fire(.supper) }
         toast(nil, isNew ? "New on the table: \(World.dishes[dish])" : World.dishes[dish])
     }

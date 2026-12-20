@@ -33,6 +33,9 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - **Paper patterns.** From the kitchen on, every part of the story brings one. It opens into eight cut pieces, and those merge into one new garment. You choose who gets it, which of three it is, and the cloth.
 - Every garment leaves a scrap for a quilt that hangs on a wall at home. Eight scraps finish it.
 - Whatever is knitted for somebody is worn: booties, mittens, scarves, jumpers.
+- **Supper is eaten at home.** Come back after serving something, and the table is laid with it. Everybody comes, and somebody has an opinion.
+- Anything that lives in the house can be painted in any of your 32 colours. Tap it.
+- The evenings in the album show who lives there, dressed for best, with her pictures and the quilt on the walls.
 - Whoever got something new carries it in when you come home.
 - **Draw something and hang it up.** A pad with three pens and all the colours, a frame in any wood or paint, and any wall you like. Pictures can be moved, drawn on again and taken down (Decorate, tap a wall).
 - Furniture takes its parts one at a time. Bring a thing as soon as it's ready, and watch the outline at home get clearer.
