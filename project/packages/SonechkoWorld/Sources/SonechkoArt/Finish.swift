@@ -101,13 +101,13 @@ extension Furnishing {
     /// What can be changed about it. The panel shows only these.
     public var materials: [Material] {
         switch project {
-        case "pictures", "jar", "shelf", "gramophone", "dresser", "hearth": [.wood, .paint]
-        case "stove", "sink", "cooker", "pendant", "telescope", "birdbath", "gate", "swing": [.paint]
-        case "rug", "curtains", "windowseat", "attbed", "lanterns", "beds", "gbench", "wallpaper": [.paint, .cloth]
+        case "pictures", "jar", "shelf", "gramophone", "dresser", "hearth", "gate": [.wood, .paint]
+        case "stove", "sink", "cooker", "pendant", "telescope", "birdbath", "swing": [.paint]
+        case "rug", "curtains", "windowseat", "attbed", "lanterns", "gbench", "wallpaper", "feast": [.paint, .cloth]
         case "herbs", "larder": [.wood]
         case "armchair", "wingchair", "catbed", "playmat": [.cloth]
-        case "nightlight", "veg", "feast": []
-        case "table", "ktable", "changing", "cot", "desk", "horse": [.wood, .paint, .cloth]
+        case "nightlight": []
+        case "table", "ktable", "changing", "cot", "desk", "horse", "beds", "veg": [.wood, .paint, .cloth]
         default: [.wood, .cloth]
         }
     }
@@ -130,6 +130,8 @@ extension Furnishing {
         case "lanterns": ["Terracotta", "Sage", "Lilac"]
         case "beds": ["Rose", "Lilac", "Terracotta"]
         case "horse": ["Terracotta", "Sage", "Rose"]
+        case "veg": ["Apricot", "Terracotta", "Mustard"]
+        case "feast": ["Teal", "Apricot", "Sky"]
         case "wallpaper": ["Milk", "Milk", "Milk"]
         default: nil
         }
@@ -139,7 +141,9 @@ extension Furnishing {
             f.shape = i % shapes
             if let paints { f.paint = Paint.index(paints[i]) }
             if project == "wallpaper" { f.cloth = papers[i] }
+            // These two keep the colours they had before they could be painted.
             if project == "horse", i == 0 { (f.wood, f.cloth) = (4, Cloth(.gingham, "Sky")) }
+            if project == "feast", i == 0 { f.cloth = Cloth(.dots, "Rose") }
             return f
         }
     }
