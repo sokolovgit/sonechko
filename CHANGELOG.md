@@ -58,6 +58,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 
 ### Changed
 
+- **The game begins again from the first moving box.** Almost everything is new, so it deserves a fresh start. The old house is kept in a file on the phone.
 - Touching something lights up its twins and lets the rest step back.
 - Bubbles can be kept for coins or popped for a few. One that nobody touches pays the same and leaves nothing on the board.
 - The postbox stands in front of the house instead of behind it. Its flag goes up when something has come, and tapping it opens the post.

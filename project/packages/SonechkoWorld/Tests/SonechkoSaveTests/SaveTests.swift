@@ -5,9 +5,15 @@ import SonechkoContent
 @testable import SonechkoSave
 import Testing
 
-/// A real game from each version that was ever on a phone, with the names changed. Add one for every release that changes saves.
-private func old(_ version: Int) throws -> Data {
-    try Data(contentsOf: #require(Bundle.module.url(forResource: "v\(version)", withExtension: "json", subdirectory: "Saves")))
+/// The first playtest, with the names changed. Once there's a version after the clean page, add a real game from each one that was on a phone.
+private func fromBefore() throws -> Data {
+    try Data(contentsOf: #require(Bundle.module.url(forResource: "v1", withExtension: "json", subdirectory: "Saves")))
+}
+
+private func played() throws -> Data {
+    var save = SaveFile.fresh()
+    save.state.level = 9
+    return try save.data()
 }
 
 private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
@@ -18,38 +24,14 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
 }
 
 @Suite struct OldSaves {
-    @Test func theFirstPlaytestStillOpens() throws {
-        let save = try SaveFile(data: old(1))
-        #expect(save.state.level == 9)
-        #expect(save.state.placed.count == 10 && save.state.placed.last == "sink")
-        #expect(save.state.stats.merges == 862 && save.state.stats.ladybugs == 2)
-        #expect(save.family.names[.cat] == "Biscuit")
-        #expect(save.progress.created == [.a, .b, .cat])
-        #expect(save.music == .init())
-        #expect(save.version == SaveFile.version)
-    }
-
-    /// The board from the first playtest: 44 loose things of 16 families, coins and stars in between.
-    @Test func itsBoardIsTidyNow() throws {
-        let save = try SaveFile(data: old(1)), book = World.book, engine = Engine(book: book, state: save.state)
-        #expect(save.state.chapter == 1 && save.state.part == 0)
-        #expect(save.state.coins == 1574 + 110 * 10 + 2 + 6 + 15 + 36)
-        #expect(save.state.energy == 74 + 5 + 12)
-        #expect(save.state.belt == [.scissors: 3])
-        let pieces = save.state.cells.compactMap { $0.cover == .open ? $0.piece : nil }
-        #expect(pieces.allSatisfy { book[$0.item].isGood ? engine.cast.contains(book[$0.item].chain) : true })
-        for producer in ["sew.5", "bench.5", "pot.5", "hutch.4"] as [ItemID] { #expect(engine.spots(holding: producer).count == 1, "\(producer)") }
-        #expect(save.state.shelf.map(\.item) == ["can.4"] && Set(save.state.baskets.keys) == ["toy", "wool", "green", "berry", "can"])
-        #expect(save.state.doorstep.map(\.item) == ["bench.1", "hutch.1", "pot.1"])
-        #expect(save.state.wishes.count == 4)
-        var curtains = Furnishing.byProject["curtains"]!.offers[2]
-        curtains.shape = 0
-        #expect(save.house.finishes["curtains"] == curtains && save.house.finishes.count == 10, "every piece keeps the look it had")
-        #expect(save.house.finishes.values.allSatisfy { $0.shape == 0 })
-        #expect(engine.freeSpots.count >= book.balance.roomKept)
-        // Rows of later rooms are closed, and what lay there was carried down.
-        let later = book.balance.columns * (book.balance.rows - book.balance.rowsByChapter[1])
-        #expect(save.state.cells.prefix(later).allSatisfy { $0.cover == .shut } && save.state.cells.dropFirst(later).allSatisfy { $0.cover != .shut })
+    /// The game after the first playtest starts everybody from the first box.
+    @Test func aHouseFromBeforeTheCleanPageStaysClosed() throws {
+        #expect { try SaveFile(data: fromBefore()) } throws: { if case Upgrade.Failure.fromBefore(1) = $0 { true } else { false } }
+        var json = try #require(JSONSerialization.jsonObject(with: played()) as? Upgrade.JSON)
+        json["version"] = Upgrade.first - 1
+        #expect(throws: Upgrade.Failure.self) { try SaveFile(data: JSONSerialization.data(withJSONObject: json)) }
+        json["version"] = Upgrade.first
+        #expect(try SaveFile(data: JSONSerialization.data(withJSONObject: json)).state.level == 9)
     }
 
     @Test func missingFieldsGetTheirDefaults() throws {
@@ -79,18 +61,17 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
         #expect(try SaveFile(data: JSONSerialization.data(withJSONObject: json)).progress.evenings == save.progress.evenings)
     }
 
-    /// Copies from real phones stay out of the repo. Where there are any, they have to open.
-    @Test func everyCopyFromAPhoneOpens() throws {
+    /// Copies from real phones stay out of the repo. Where there are any, they open, or are known to be older than the clean page.
+    @Test func everyCopyFromAPhoneIsUnderstood() throws {
         let root = (0..<6).reduce(URL(filePath: #filePath)) { url, _ in url.deletingLastPathComponent() }
         let files = FileManager.default.enumerator(at: root.appending(path: "private/save-backups"), includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
         for file in files where file.pathExtension == "json" {
-            let save = try SaveFile(data: Data(contentsOf: file))
-            #expect(save.version == SaveFile.version && !save.state.placed.isEmpty, "\(file.deletingLastPathComponent().lastPathComponent)")
+            do { #expect(try SaveFile(data: Data(contentsOf: file)).version == SaveFile.version) } catch Upgrade.Failure.fromBefore {}
         }
     }
 
     @Test func savingAndOpeningChangesNothing() throws {
-        let save = try SaveFile(data: old(1))
+        let save = try SaveFile(data: played())
         #expect(try SaveFile(data: save.data()) == save)
     }
 }
@@ -165,21 +146,24 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
 }
 
 @Suite struct Folder {
-    @Test func theFirstUpdateKeepsACopyOfTheOriginal() throws {
+    @Test func anOldHouseIsPutAsideAndANewOneBegins() throws {
         try inEmptyFolder { url in
-            try old(1).write(to: url.appending(path: "save.json"))
-            guard case let .save(save) = SaveFolder(url).load() else { Issue.record("The save didn't open"); return }
-            SaveFolder(url).write(save)
-            let names = try FileManager.default.contentsOfDirectory(atPath: url.path)
-            #expect(names.contains { $0.hasPrefix("before-update-v1-") })
-            guard case .save = SaveFolder(url).load() else { Issue.record("The updated save didn't open"); return }
+            let before = try fromBefore(), folder = SaveFolder(url)
+            try before.write(to: url.appending(path: "save.json"))
+            try before.write(to: url.appending(path: "save.backup.json"))
+            guard case let .fromBefore(copy) = folder.load() else { Issue.record("It should have been put aside"); return }
+            folder.write(.fresh())
+            folder.write(.fresh())
+            #expect(try Data(contentsOf: copy) == before)
+            guard case let .save(save) = folder.load() else { Issue.record("The new house didn't open"); return }
+            #expect(save.state.placed.isEmpty)
         }
     }
 
     @Test func aDamagedSaveFallsBackToTheBackup() throws {
         try inEmptyFolder { url in
             try Data("half a fi".utf8).write(to: url.appending(path: "save.json"))
-            try old(1).write(to: url.appending(path: "save.backup.json"))
+            try played().write(to: url.appending(path: "save.backup.json"))
             guard case let .save(save) = SaveFolder(url).load() else { Issue.record("The backup didn't open"); return }
             #expect(save.state.level == 9)
         }
@@ -199,7 +183,7 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
     @Test func aBrokenFileNeverReplacesAGoodBackup() throws {
         try inEmptyFolder { url in
             let folder = SaveFolder(url)
-            try old(1).write(to: url.appending(path: "save.backup.json"))
+            try played().write(to: url.appending(path: "save.backup.json"))
             try Data("oops".utf8).write(to: url.appending(path: "save.json"))
             folder.write(.fresh())
             #expect(try SaveFile(data: Data(contentsOf: url.appending(path: "save.backup.json"))).state.level == 9)

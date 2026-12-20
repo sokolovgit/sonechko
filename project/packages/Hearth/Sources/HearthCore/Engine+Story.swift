@@ -335,22 +335,6 @@ extension Engine {
 
     private var rowsOpen: Int { rules.rowsByChapter[min(storyDone ? book.chapters.count : state.chapter, rules.rowsByChapter.count - 1)] }
 
-    /// For a game from before the board grew with the house: boxes wait in the rows nobody has reached yet, everything that lay there is carried down, and the van comes by. Nothing gets lost.
-    public mutating func packLaterRows() {
-        var carried: [Piece] = []
-        for spot in state.cells.indices where spot / rules.columns < rules.rows - rowsOpen {
-            if state.cells[spot].cover == .open || state.cells[spot].cover == .wrapped {
-                if let piece = state.cells[spot].piece { carried.append(piece) }
-                state.cells[spot].piece = if case let .thing(id) = book.boxes.pick(&state.random) { make(id) } else { nil }
-            }
-            state.cells[spot].cover = .shut
-        }
-        for piece in carried.sorted(by: { (book[$0.item].isProducer ? 1 : 0, book[$0.item].tier) > (book[$1.item].isProducer ? 1 : 0, book[$1.item].tier) }) {
-            if let spot = nearestFree(to: front), freeSpots.count > rules.roomKept || book[piece.item].isProducer { state.cells[spot].piece = piece } else { state.doorstep.append(piece) }
-        }
-        bringBoxes()
-    }
-
     private mutating func unpack(_ rows: Int) {
         for spot in state.cells.indices where state.cells[spot].cover == .shut && spot / rules.columns >= rules.rows - min(rows, rules.rows) { state.cells[spot].cover = .covered }
     }

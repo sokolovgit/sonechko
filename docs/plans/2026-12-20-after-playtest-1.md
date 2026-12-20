@@ -35,7 +35,7 @@
 | # | What | State |
 |---|---|---|
 | 1 | **Nothing gets lost.** Saves that upgrade, play diary, undo, twins, bubbles, postbox | Done, in the first commits after 0.0.1 |
-| 2 | **The calm board.** New engine with warmth, four tricks, pieces, the van, supper, one list of families per chapter, belt, double, paws, lane, cards from town. Old saves come along | Done |
+| 2 | **The calm board.** New engine with warmth, four tricks, pieces, the van, supper, one list of families per chapter, belt, double, paws, lane, cards from town. Old saves came along at first; then we decided to start from a clean page | Done |
 | 3 | **Design and plan** written down, approved lines changed | Done |
 | 4 | **Her house.** Paint box, brush, walls painted by finger, sliding, things that move in. Then shapes for every piece, the front of the house, recoloured things | Base done, the rest in progress |
 | 5 | **New pictures.** Every item in its family's colour, new levels, eight looks for every producer, mats in colour | In progress |
@@ -48,7 +48,7 @@
 
 ## Checks before it's called done
 
-- [ ] All tests green, `just check` clean, the old save from the first phone opens
+- [ ] All tests green, `just check` clean. An old save is put aside, and a new house starts from the first box
 - [ ] 16 of 16 bot games finish for each of three kinds of players (careful, practical, generous), in short sittings and in long evenings, and nobody waits longer than 25 minutes for a piece
 - [ ] An hour of play without a hug doesn't empty the jar
 - [ ] 400 of 400 afternoons at the wall finish
@@ -61,6 +61,6 @@
 
 - The five notes in `private/notes.json` are drafts and need their own words.
 - Whether the gift goes through TestFlight, which needs a paid Apple membership, or from the cable, which stops opening after seven days.
-- Whether she keeps her house when she gets 1.0.0. The plan says yes.
+- ~~Whether she keeps her house.~~ Decided on 20 December: the next version starts from a clean page.
 - What she loves about archaeology, and whether the wall is it.
 - Which chapters stay closed until they've been played by somebody else.
