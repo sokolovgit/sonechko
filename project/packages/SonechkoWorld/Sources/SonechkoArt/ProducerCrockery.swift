@@ -63,7 +63,7 @@ extension Pen {
 
         switch tier {
         case 1:
-            for i in [0, 8, 1, 7, 2, 6, 3, 5, 4] { let a = CGFloat(i - 4); tube([(50 + a * 4, 92), (50 + a * 3, 58), (50 + a * 10, 16 + abs(a) * 4)], 5.8, [Hue.brass, Hue.straw, 0xF0DC9C][i % 3], line: 0.8) }
+            for i in [0, 10, 1, 9, 2, 8, 3, 7, 4, 6, 5] { let a = CGFloat(i - 5); shape(blob([(48 + a * 3.4, 92), (52 + a * 3.4, 92), (53 + a * 2.4, 60), (52 + a * 7, 30 + abs(a) * 2), (50 + a * 9.4, 10 + abs(a) * 4 + CGFloat(i % 3) * 4), (48 + a * 6, 32 + abs(a) * 2), (47 + a * 2.4, 60)], tension: 0.35), [Hue.brass, Hue.straw, 0xF0DC9C][i % 3], shade: 0, line: 0.8) }
             shape(box(32, 55, 36, 11, 4), blue.main, shade: 0.1)
             for s in [-1, 1] as [CGFloat] { shape(blob([(50, 60), (50 + s * 17, 50), (50 + s * 18, 69)], tension: 0.8), blue.main, shade: 0.1, line: 0.9) }
             shape(oval(50, 60.5, 5, 5), blue.deep, shade: 0, line: 0.9)

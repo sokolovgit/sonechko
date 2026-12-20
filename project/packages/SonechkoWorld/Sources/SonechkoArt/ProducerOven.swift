@@ -61,7 +61,7 @@ extension Pen {
         }
 
         switch tier {
-        case 1: glow(66, 24, 22, Hue.sunshine, 0.6); rotated(36, 50, 50) { tube([(50, 34), (50, 94)], 7, Hue.straw); flame(50, 10, 1.1); shape(oval(50, 25, 9, 11), PaintBox.berry.main) }
+        case 1: rotated(36, 50, 50) { tube([(50, 34), (50, 94)], 7, Hue.straw) }; flame(70, 19, 1.25); rotated(36, 64.7, 29.8) { shape(oval(64.7, 29.8, 9, 11), PaintBox.berry.main) }
         case 2:
             for (x, y) in [(30, 78), (58, 80), (43, 56)] as [(CGFloat, CGFloat)] {
                 shape(box(x - 18, y - 13, 56, 26, 12), 0xE6E2DD) { for (a, b) in [(4, -7), (17, 2), (27, -6), (9, 8), (29, 8)] as [(CGFloat, CGFloat)] { paint(blob([(x + a, y + b), (x + a + 5, y + b - 2.6), (x + a + 11, y + b), (x + a + 5, y + b + 2.6)], tension: 0.7), Hue.iron) } }
