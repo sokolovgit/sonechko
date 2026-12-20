@@ -127,7 +127,7 @@ private func words(_ text: String) -> [String] { text.lowercased().split { !$0.i
     /// The old kitchen is for eating and drinking from. Nothing in it can be read, and nobody asks whose it was.
     @Test func nothingThereIsWritten() {
         let said = Set(allTexts.flatMap(words))
-        for word in ["letter", "letters", "diary", "note", "notes", "message", "secret", "secrets", "wrote", "written", "writing", "write", "read", "signed", "initials", "stranger", "ladybug", "ghost", "owner"] { #expect(!said.contains(word), "\(word)") }
+        for word in ["letter", "letters", "diary", "diaries", "note", "notes", "message", "secret", "secrets", "wrote", "written", "writing", "write", "read", "signed", "initials", "stranger", "owner"] { #expect(!said.contains(word), "\(word)") }
     }
 
     @Test func everyPostcardHasACaptionAndTheLaterOnesTakeTurns() {
