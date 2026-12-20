@@ -200,11 +200,12 @@ extension Pen {
         }
         switch tier {
         case 1:
-            line([(52, 12), (57, 7), (51, 2)], 1.1, Hue.white)
-            shape(oval(50, 83, 30, 10), Hue.silver); shape(oval(50, 79, 15, 5), Hue.silver.light, shade: 0, line: 0.7)
-            tube([(50, 78), (47, 58), (53, 38), (51, 24)], 10, Hue.cream)
-            for y in [70, 60, 50, 40] as [CGFloat] { line([(44, y + 2), (49, y - 3), (55, y - 2)], 0.8, Hue.straw.deep) }
-            tube([(51, 26), (51, 17)], 8, Hue.walnut.deep, line: 0.8); dot(51, 16, 2.4, Hue.apricot)
+            for (x, h, d) in [(24, 66, 3), (50, 74, -2), (76, 62, 3)] as [(CGFloat, CGFloat, CGFloat)] {
+                tube([(x, 16), (x + d, 16 + h * 0.5), (x, 16 + h)], 4.4, Hue.white, line: 0.8)
+                shape(blob([(x - 3, h - 18), (x + 3, h - 18), (x + 6, h + 8), (x + 4, h + 17), (x - 4, h + 17), (x - 6, h + 8)], tension: 0.5), wax.main, shade: 0.1)
+            }
+            wood(box(6, 10, 88, 10, 4), PaintBox.wood.pale, grain: 1)
+            for x in [24, 50, 76] as [CGFloat] { shape(box(x - 4, 8, 8, 14, 3), Hue.white, shade: 0.1, line: 0.8) }
         case 2:
             let cells = [(50, 47)] + (0..<6).map { k -> (CGFloat, CGFloat) in let a = CGFloat(k) * .pi / 3 + .pi / 6; return (50 + cos(a) * 27, 47 + sin(a) * 27) }
             for (i, (x, y)) in (cells as [(CGFloat, CGFloat)]).enumerated() {
@@ -437,9 +438,15 @@ extension Pen {
         func wheel(_ x: CGFloat) { shape(oval(x, 82, 12.5, 12.5), Hue.brass); shape(oval(x, 82, 8.5, 8.5), Hue.cream, shade: 0, line: 0.7); for k in 0..<4 { let a = CGFloat(k) * .pi / 4; line([(x - cos(a) * 8, 82 - sin(a) * 8), (x + cos(a) * 8, 82 + sin(a) * 8)], 0.9) } }
         switch tier {
         case 1:
-            let curl: [(CGFloat, CGFloat)] = [(16, 80), (34, 88), (44, 66), (26, 46), (42, 22), (64, 22), (66, 46), (48, 56), (62, 78), (86, 70)]
-            tube(curl, 8, pink.main, line: 0.9); for (x, y) in [(34, 84), (33, 34), (64, 34), (60, 72)] as [(CGFloat, CGFloat)] { paint(oval(x, y, 2, 2), Hue.white) }
-            shape(poly([(82, 64), (96, 60), (90, 69), (95, 78), (83, 76)]), pink.main, shade: 0, line: 0.8)
+            for s in [-1, 1] as [CGFloat] {
+                let tail = [(50, 50), (50 + s * 14, 64), (50 + s * 12, 80), (50 + s * 24, 90), (50 + s * 36, 82), (50 + s * 31, 71)] as [(CGFloat, CGFloat)]
+                tube(tail, 10, s < 0 ? pink.main : pink.deep, line: 0.9)
+                shape(blob([(50, 44), (50 + s * 14, 22), (50 + s * 36, 14), (50 + s * 46, 28), (50 + s * 42, 50), (50 + s * 18, 56)], tension: 0.8), pink.main) {
+                    for y in [0, 8] as [CGFloat] { line([(50 + s * 10, 30 + y * 1.6), (50 + s * 30, 20 + y * 1.6), (50 + s * 48, 24 + y * 2.4)], 1.5, Hue.white) }
+                    paint(blob([(50 + s * 12, 44), (50 + s * 30, 37), (50 + s * 37, 43), (50 + s * 28, 50)], tension: 0.8), pink.deep)
+                }
+            }
+            shape(box(40, 33, 20, 24, 8), pink.main); line([(46, 37), (45, 45), (46, 53)], 0.8, pink.deep)
         case 2:
             line([(60, 30), (74, 4)], 3, PaintBox.wood.pale)
             shape(blob([(26, 42), (74, 42), (78, 91), (22, 91)], tension: 0.25), Hue.white); shape(box(22, 28, 56, 16, 5), Hue.slate)

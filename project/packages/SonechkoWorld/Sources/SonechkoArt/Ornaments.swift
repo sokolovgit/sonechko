@@ -47,7 +47,6 @@ extension Pen {
                 let x = 8 + CGFloat(i % columns) * 50, y = 7 + CGFloat(i / columns) * 49.8
                 let even = (i % columns + i / columns).isMultiple(of: 2)
                 paint(box(x + 1.6, y + 1.6, 46.8, 46.6, 9), even ? Hue.sageDark : Hue.sagePale)
-                if i % 5 == 2 { line([(x + 12, y + 36), (x + 22, y + 35), (x + 31, y + 36)], 0.35, PaintBox.green.deep.alpha(0.3)) }
             }
         case .shadow:
             paint(oval(50, 19, 46, 15), Hue.walnut.alpha(0.2))
