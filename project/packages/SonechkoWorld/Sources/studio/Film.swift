@@ -79,7 +79,8 @@ enum Scenes {
         func lift(_ from: CGFloat, _ to: CGFloat, _ unit: CGFloat) -> Float { Float((from - to) / unit) }
 
         cat.settle(at: cf(126, 398), heading: -76, .sleep)
-        person.settle(at: pf(208, 364), heading: 8)
+        // Between the bed and the armchair, so that she can walk behind the armchair without ever crossing its front where it covers her.
+        person.settle(at: pf(168, 352), heading: 8)
         set.at(1.1) { cat.begin(.sit) }
         set.at(3.9) { cat.interest = .us; cat.turn(to: -12) }
 
@@ -88,29 +89,32 @@ enum Scenes {
         finger.fillColor = SKColor(white: 1, alpha: 0.4)
         finger.strokeColor = SKColor(red: 0.42, green: 0.27, blue: 0.22, alpha: 0.5)
         finger.zPosition = 200
-        finger.isHidden = true
+        finger.alpha = 0
         set.scene.addChild(finger)
-        set.at(4.9) { finger.isHidden = false }
-        set.at(7.3) { finger.isHidden = true; cat.finger = nil; cat.blinkSlowly() }
+        var stroking = false
+        set.at(4.9) { stroking = true; finger.run(.fadeIn(withDuration: 0.15)) }
+        set.at(7.3) { stroking = false; finger.run(.fadeOut(withDuration: 0.15)); cat.finger = nil }
         set.each = { _ in
-            guard !finger.isHidden else { return }
+            guard stroking else { return }
             let x = Float(sin(Double(set.time - 4.9) * 2.9)) * 15
             cat.finger = V3(x, 90, 16)
             finger.position = CGPoint(x: c.position.x + CGFloat(x) * catUnit, y: c.position.y + 88 * catUnit)
         }
 
-        set.at(3.6) { person.go(to: pf(252, 384), via: [pf(212, 344), pf(292, 342), pf(312, 360), pf(296, 380)], heading: -60) }
+        // Behind the armchair, out past its right side before coming forward, and round to its front.
+        set.at(3.3) { person.go(to: pf(252, 366), via: [pf(204, 350), pf(296, 348), pf(344, 351), pf(348, 368)], heading: -60) }
         set.at(9.5) { person.turn(to: 180) }
         set.at(9.85) { person.turn(to: 0) }
-        set.at(10.7) { person.sit(at: pf(252, 356), height: lift(356, 336, personUnit), from: pf(252, 384), .tea) }
+        set.at(10.7) { person.sit(at: pf(252, 356), height: lift(356, 336, personUnit), from: pf(252, 366), .tea) }
 
         set.at(8.4) { cat.interest = .nothing; cat.go(to: cf(232, 403), then: .walk) }
-        set.at(10.4) { cat.go(to: cf(178, 356), via: [cf(196, 398)], then: .sit) }
-        set.at(13.2) { cat.jump(to: cf(146, 340), height: lift(340, 298, catUnit), heading: -80, then: .sleep) }
+        set.at(10.4) { cat.go(to: cf(174, 361), via: [cf(196, 398)], then: .sit) }
+        // To the foot end, where her feet won't be.
+        set.at(13.2) { cat.jump(to: cf(166, 340), height: lift(340, 298, catUnit), heading: -80, then: .sleep) }
 
         // Only once they've left the armchair do they belong to the bed.
         set.at(16.4) { goal = bed }
-        set.at(15.2) { person.sit(at: pf(82, 342), height: lift(342, 308, personUnit), via: [pf(196, 380)], from: pf(84, 368), .sleep) }
+        set.at(15.2) { person.sit(at: pf(82, 342), height: lift(342, 308, personUnit), via: [pf(196, 380)], from: pf(84, 358), .sleep) }
         let blanket = Blanket(set.piece("bed+")), stroke = set.each
         blanket.sprite.zPosition = set.depth(bed.y) + 0.4
         set.each = { dt in

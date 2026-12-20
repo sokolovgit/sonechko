@@ -9,13 +9,13 @@ import SpriteKit
 import UniformTypeIdentifiers
 
 private let help = """
-studio figure COMMAND OUT ...      WHO is cat, person, one of robin, sam, gran, kim, child, or SKIN,HAIR,TONE,OUTFIT,COLOUR
+studio figure COMMAND OUT ...      WHO is cat, loaf, person, one of robin, sam, gran, kim, child, or SKIN,HAIR,TONE,OUTFIT,COLOUR
   sheet OUT.png WHO ACT [HEADING]  12 moments of an activity
   turn OUT.png WHO [ACT] [ANGLE…]  24 angles, or only the given ones, bigger
   acts OUT.png WHO [ACT…]          all activities, a row each
   moves OUT.png WHO MOVE           getting from one thing to another: run, jump, down, sleep, wake, uturn, pet; sit, up, bed
   coats | hair | wardrobe | portraits OUT.png
-  compare OUT.png WHO              today's drawing, the new figure, and where they differ
+  compare OUT.png WHO [HEADING]    today's drawing, the new figure, and where they differ
   film OUT.mp4 SCENE               a scene in the finished first room: first, lap
   strip OUT.png SCENE FROM TO COUNT COLUMNS [X Y W H] [SCALE]   moments of a scene side by side
   check [loud|long]                measures overlap, stillness, jumps, sliding feet, ink, time and memory
@@ -73,8 +73,9 @@ studio figure COMMAND OUT ...      WHO is cat, person, one of robin, sam, gran, 
         }
     case "portraits": portraits(to: out)
     case "compare":
-        let actor = Actor(who)
+        let actor = who == "loaf" ? Actor(CatLook(), act: .loaf, heading: numbers.first.map { Float($0) } ?? -55) : Actor(who)
         compare(actor.today, actor.node, feet: actor.feet, to: out)
+        print(String(format: "overlap %.1f%%", overlap(actor) * 100))
     case "film": shoot(who, to: out)
     case "strip":
         let crop = numbers.count > 7 ? CGRect(x: numbers[4], y: numbers[5], width: numbers[6], height: numbers[7]) : CGRect(x: 0, y: 160, width: 400, height: 260)
@@ -107,10 +108,18 @@ func studioLook(_ name: String) -> PersonLook {
     var feet: CGPoint { isCat ? CGPoint(x: 60, y: 100) : CGPoint(x: 75, y: 180) }
     var cell: CGSize { isCat ? CGSize(width: 150, height: 130) : CGSize(width: 150, height: 175) }
 
-    init(_ name: String) { self = name == "cat" ? Actor(CatLook()) : Actor(studioLook(name)) }
+    init(_ name: String) { self = name == "cat" ? Actor(CatLook()) : name == "loaf" ? Actor(CatLook(), act: .loaf, heading: -55) : Actor(studioLook(name)) }
     init(_ look: CatLook, seed: Int = 1) {
         node = FigureNode(CatLife(look, seed: seed), sharpness: 4)
         today = .cat(look, .sit, 0)
+    }
+    /// In the middle of an activity, to compare with today's drawing of it.
+    init(_ look: CatLook, act: CatAct, heading: Float) {
+        let cat = CatLife(look)
+        cat.settle(at: .zero, heading: heading, act)
+        for _ in 0..<40 { _ = cat.live(1 / 60) }
+        node = FigureNode(cat, sharpness: 4)
+        today = .cat(look, act, 0)
     }
     init(_ look: PersonLook, wearing: [Garment]? = nil) {
         node = FigureNode(PersonLife(look, wearing: wearing), sharpness: 4)

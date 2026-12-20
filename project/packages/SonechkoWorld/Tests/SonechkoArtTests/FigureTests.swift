@@ -7,16 +7,16 @@ import Testing
 import simd
 
 /// The furthest a joint goes in one frame while somebody changes from one thing to another, and the furthest a standing foot slides.
-private func follow(_ life: Puppet, slides: () -> [Float], seconds: Float = 4, change: () -> Void) -> (jump: Float, slide: Float) {
-    var last: [V3] = [], jump: Float = 0, slide: Float = 0
+private func follow(_ life: Puppet, slides: () -> [Float], seconds: Float = 4, change: () -> Void) -> (jump: Float, slide: Float, at: String) {
+    var last: [V3] = [], jump: Float = 0, slide: Float = 0, at = ""
     for i in 0..<Int(seconds * 60) {
         if i == 60 { change() }
         _ = life.live(1 / 60)
-        for (a, b) in zip(last, life.joints) { jump = max(jump, simd_distance(a, b)) }
+        for (k, (a, b)) in zip(last, life.joints).enumerated() where simd_distance(a, b) > jump { (jump, at) = (simd_distance(a, b), "joint \(k), \(i - 60) frames after the change") }
         slide = max(slide, slides().max() ?? 0)
         last = life.joints
     }
-    return (jump, slide)
+    return (jump, slide, at)
 }
 
 /// Lives on for a while. Gives the furthest a joint goes in one frame.
@@ -44,7 +44,7 @@ private func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool)
             let cat = CatLife(CatLook(), seed: 2)
             cat.settle(at: .zero, heading: -40, from)
             let worst = follow(cat, slides: { cat.slides }) { if to == .walk { cat.go(to: V2(220, 60)) } else { cat.begin(to) } }
-            #expect(worst.jump < 8, "\(from) to \(to)")
+            #expect(worst.jump < 8, "\(from) to \(to): \(worst.at)")
             #expect(worst.slide < 1, "\(from) to \(to)")
             #expect(cat.act == (to == .walk ? .sit : to))
         }
@@ -87,6 +87,30 @@ private func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool)
         #expect(head(V3(-14, 90, 14)).x - head(nil).x < -1.5)
     }
 
+    @Test func turnsItsBackWithoutItsHeadInFront() {
+        // Walking away, the body is nearer to us than the head in every frame. Coming towards us, the other way round.
+        for (heading, away) in [(150, true), (165, true), (180, true), (195, true), (210, true), (-25, false), (0, false), (25, false)] as [(Float, Bool)] {
+            let cat = CatLife(CatLook())
+            cat.settle(at: .zero, heading: heading, .walk)
+            cat.go(to: V2(sin(heading.radians), cos(heading.radians)) * 9000)
+            for frame in 0..<180 {
+                _ = cat.live(1 / 60)
+                if frame > 10 { #expect(cat.headBehind == away, "\(heading)° at frame \(frame)") }
+            }
+        }
+    }
+
+    @Test func aSittingTailNeverPointsAtUs() {
+        for i in 0..<24 {
+            let cat = CatLife(CatLook()), heading = Float(i) * 15
+            cat.settle(at: .zero, heading: heading)
+            for _ in 0..<60 { _ = cat.live(1 / 60) }
+            // From its root along the floor. Towards us is +z. The root is given as the body sees it.
+            let way = cat.joints[11] - Frame().turned(cat.heading)(cat.joints[10]), flat = V2(way.x, way.z)
+            #expect(flat.y / simd_length(flat) < 0.82, "at \(i * 15)°")
+        }
+    }
+
     @Test(arguments: CatLook.Coat.allCases) func everyCoatCanBeDrawn(coat: CatLook.Coat) {
         for marks in 0..<4 {
             let cat = CatLife(CatLook(coat: coat, marks: marks))
@@ -107,7 +131,7 @@ private func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool)
             let one = PersonLife(look, seed: 2)
             one.settle(at: .zero, from == .walk ? .idle : from)
             let worst = follow(one, slides: { one.slides }) { if to == .walk { one.go(to: V2(160, 60)) } else { one.begin(to) } }
-            #expect(worst.jump < 8, "\(from) to \(to)")
+            #expect(worst.jump < 8, "\(from) to \(to): \(worst.at)")
             #expect(worst.slide < 1, "\(from) to \(to)")
             #expect(one.act == to || to == .walk && one.act == .idle)
         }
@@ -160,6 +184,30 @@ private func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool)
             return one.joints
         }
         #expect(end() == end())
+    }
+
+    @Test func everySlotCanBeWornAtOnce() {
+        // A garment in every slot, three of them with trims and two with something on the head: no two parts may share an id, whatever is done.
+        let one = PersonLife(PersonLook(glasses: true), wearing: Garment.basics + [.blouse, .jumper, .pleatedSkirt, .cardigan, .raincoat, .beanie, .scarf])
+        for act in PersonAct.allCases {
+            one.settle(at: .zero, heading: 20, act)
+            for _ in 0..<20 { _ = one.live(1 / 60) }
+            let solids = one.live(1 / 60), ids = solids.map(\.id)
+            #expect(Set(ids).count == ids.count, "\(act)")
+            #expect(cut(one, solids).whole, "\(act)")
+        }
+    }
+
+    @Test func picksThingsUpWithoutGrowingThem() {
+        // A book fades in at its full size, and is there for good a moment later.
+        let one = PersonLife(look)
+        one.settle(at: .zero, height: 26, .sit)
+        _ = one.live(1 / 60)
+        one.begin(.read)
+        var faded = false
+        for _ in 0..<30 { faded = one.live(1 / 60).contains { $0.fade < 0.999 } || faded }
+        #expect(faded)
+        #expect(!one.live(1 / 60).contains { $0.fade < 0.999 })
     }
 
     @Test(arguments: 0..<6) func everyOutfitCanBeDrawn(outfit: Int) {
@@ -263,6 +311,12 @@ private func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool)
         node.fade(to: 1, duration: 0.1)
         try roll(from: 0.5, frames: 15)
         #expect(node.sprite.parent === node && veil.parent == nil)
+    }
+
+    @Test func isTappedWhereItIsAndNowhereElse() {
+        let box = node.frame
+        #expect(box.width > 30 && box.width < 100 && box.height > 50 && box.height < 120, "\(box)")
+        #expect(node.contains(CGPoint(x: box.midX, y: box.midY)) && !node.contains(CGPoint(x: box.maxX + 4, y: box.midY)))
     }
 
     @Test(arguments: [60.0, 120]) func movesSixtyTimesASecondOnEveryScreen(rate: Double) throws {

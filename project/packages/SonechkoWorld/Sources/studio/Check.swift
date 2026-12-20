@@ -16,6 +16,26 @@ import SpriteKit
         row("\(name): overlap with today", "90%", String(format: "%.1f%%", k * 100), k >= 0.9)
     }
 
+    // The loaf is a pose she knows. Today's is a flat side view with the face turned to us, which no body that turns can match exactly,
+    // so it's compared from the side where it matches best.
+    let loaf = overlap(Actor(CatLook(), act: .loaf, heading: -55))
+    row("Cat loafing: overlap with today", "85%, a bread with no paws", String(format: "%.1f%%", loaf * 100), loaf >= 0.85)
+
+    // The head in front of the body from the front, behind it from behind, and only one change on each side
+    for act in [CatAct.sit, .walk] {
+        let behind = (0..<24).map { i -> Bool in
+            let cat = CatLife(CatLook()), heading = Float(i) * 15
+            cat.settle(at: .zero, heading: heading, act)
+            if act == .walk { cat.go(to: V2(sin(heading.radians), cos(heading.radians)) * 90000) }
+            for _ in 0..<30 { _ = cat.live(1 / 60) }
+            return cat.headBehind
+        }
+        let changes = behind.indices.filter { behind[$0] != behind[($0 + 1) % 24] }.count
+        // Sitting, the head is on top of the body and stays in front of it.
+        let walks = act == .walk
+        row("Cat, \(act): head and body from 24 sides", walks ? "in front at 0°, behind at 180°, two changes" : "in front at 0°, at most two changes", "\(behind.map { $0 ? "b" : "f" }.joined()), \(changes) changes", !behind[0] && (walks ? behind[12] && changes == 2 : changes <= 2))
+    }
+
     // Still means still
     for (name, puppet, unit) in [("Cat", CatLife(CatLook()) as Puppet, Scenes.catUnit), ("Adult", PersonLife(studioLook("robin")), Scenes.personUnit)] {
         let changes = flicker(FigureNode(puppet, unit: unit), seconds: 12)
@@ -39,7 +59,7 @@ import SpriteKit
         row("\(name): largest joint jump in a frame", "at most 8 units", String(format: "%.1f units, %@", all.jumps[0].0, all.jumps[0].1), all.jumps[0].0 <= 8)
         for (far, what) in all.jumps.dropFirst().prefix(loud ? 14 : 0) { print(String(format: "      %.1f %@", far, what)) }
     }
-    var moves: [(Float, String)] = [], slide = max(cats.slide, people.slide)
+    var moves: [(Float, String)] = [], slide = cats.slide.0 > people.slide.0 ? cats.slide : people.slide
     func follow(_ name: String, _ puppets: [Puppet], seconds: Float, _ step: (Float) -> Void) {
         var last: [[V3]] = [], worst: (Float, String) = (0, name)
         for i in 1...Int(seconds * 60) {
@@ -48,7 +68,7 @@ import SpriteKit
             let names = puppets.flatMap { $0 is CatLife ? parts : limbs }
             for (k, (x, y)) in zip(last.joined(), now.joined()).enumerated() where simd_distance(x, y) > worst.0 { worst = (simd_distance(x, y), String(format: "%@, %@ at %.2f s", name, names[k], Float(i) / 60)) }
             last = now
-            slide = max(slide, puppets.flatMap { ($0 as? CatLife)?.slides ?? ($0 as? PersonLife)?.slides ?? [] }.max() ?? 0)
+            if let most = puppets.flatMap({ ($0 as? CatLife)?.slides ?? ($0 as? PersonLife)?.slides ?? [] }).max(), most > slide.0 { slide = (most, String(format: "%@ at %.2f s", name, Float(i) / 60)) }
         }
         moves.append(worst)
     }
@@ -66,10 +86,15 @@ import SpriteKit
         let (set, length) = Scenes.named(name)
         follow("film \(name)", set.figures.map(\.node.puppet), seconds: length) { _ in set.step(1 / 60) }
     }
+    // What joints can't show: one part popping in front of another, or behind the furniture
+    for name in ["first", "lap"] {
+        let found = spikes(name)
+        row("Film \(name): frames where the picture pops", "none", found.isEmpty ? "none" : found.prefix(5).map { String(format: "%.2f s, %d px", $0.0, $0.1) }.joined(separator: "; "), found.isEmpty)
+    }
     moves.sort { $0.0 > $1.0 }
     row("Moves and films: largest joint jump in a frame", "at most 8 units", String(format: "%.1f units, %@", moves[0].0, moves[0].1), moves[0].0 <= 8)
     for (far, what) in moves.dropFirst().prefix(loud ? 14 : 0) { print(String(format: "      %.1f %@", far, what)) }
-    row("Feet on the floor: largest slide in a frame", "less than 1 unit", String(format: "%.3f units", slide), slide < 1)
+    row("Feet on the floor: largest slide in a frame", "less than 1 unit", String(format: "%.3f units, %@", slide.0, slide.1), slide.0 < 1)
 
     // The pen: as wide as in today's drawings, at three pixels a point
     for (name, puppet, unit) in [("Cat", CatLife(CatLook()) as Puppet, Scenes.catUnit), ("Adult", PersonLife(studioLook("robin")), Scenes.personUnit)] {
@@ -158,8 +183,8 @@ import SpriteKit
 @MainActor private let lens = Camera()!
 
 /// From every activity to every other one: how far a joint goes in one frame, as the body sees it, the worst first.
-@MainActor private func jumps<Act: Equatable>(_ acts: [Act], names: [String], seconds: Float, _ make: (Act) -> (life: Puppet, change: (Act) -> Void, slides: () -> [Float])) -> (jumps: [(Float, String)], slide: Float) {
-    var all: [(Float, String)] = [], slide: Float = 0
+@MainActor private func jumps<Act: Equatable>(_ acts: [Act], names: [String], seconds: Float, _ make: (Act) -> (life: Puppet, change: (Act) -> Void, slides: () -> [Float])) -> (jumps: [(Float, String)], slide: (Float, String)) {
+    var all: [(Float, String)] = [], slide: (Float, String) = (0, "")
     for a in acts {
         for b in acts where a != b {
             let (life, change, slides) = make(a)
@@ -168,13 +193,34 @@ import SpriteKit
                 if i == 90 { change(b) }
                 _ = life.live(1 / 60)
                 for (k, (x, y)) in zip(last, life.joints).enumerated() where simd_distance(x, y) > worst.0 { worst = (simd_distance(x, y), "\(a) to \(b), \(names[k]), \(i - 90) frames later") }
-                slide = max(slide, slides().max() ?? 0)
+                if let most = slides().max(), most > slide.0 { slide = (most, "\(a) to \(b), \(i - 90) frames later") }
                 last = life.joints
             }
             all.append(worst)
         }
     }
     return (all.sorted { $0.0 > $1.0 }, slide)
+}
+
+/// Frames where far more of a film changes than just before and just after: something that jumped in front of something else.
+/// Pixels are counted at twice the size of the phone, where a channel changes by more than 24.
+@MainActor private func spikes(_ name: String) -> [(Float, Int)] {
+    let (set, length) = Scenes.named(name), w = Int(set.size.width) * 2, h = Int(set.size.height) * 2
+    var last = [UInt8](), px = [UInt8](repeating: 0, count: w * h * 4), changed: [Int] = []
+    for i in 0..<Int(length * 60) {
+        set.step(1 / 60)
+        guard let film = lens.expose(set.scene, at: TimeInterval(i) / 60, width: w, height: h) else { break }
+        film.getBytes(&px, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
+        if !last.isEmpty {
+            var n = 0
+            for k in stride(from: 0, to: px.count, by: 4) where max(abs(Int(px[k]) - Int(last[k])), abs(Int(px[k + 1]) - Int(last[k + 1])), abs(Int(px[k + 2]) - Int(last[k + 2]))) > 24 { n += 1 }
+            changed.append(n)
+        }
+        swap(&last, &px)
+        if px.isEmpty { px = [UInt8](repeating: 0, count: w * h * 4) }
+    }
+    return changed.indices.dropFirst().dropLast().filter { k in changed[k] > 300 && Double(changed[k]) > 2.2 * Double(max(changed[k - 1], changed[k + 1])) }
+        .map { (Float($0 + 2) / 60, changed[$0]) }
 }
 
 /// Share of the figure's pixels that change visibly from one frame to the next, in percent.
