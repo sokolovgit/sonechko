@@ -19,6 +19,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - Longer families: up to 12 levels, with an heirloom at the top that nobody ever asks for.
 - The big wish wears a ribbon that shows its prize.
 - **The brush.** Every piece of furniture can change its shape, wood, paint and cloth, separately and for free. There are 32 colours, 6 woods and 19 patterns in three sizes.
+- Three or four shapes for each of the eighteen pieces in the first two rooms. Among them are a kilim, café curtains, a canopy bed with lights, a tiled stove, a village stove painted with flowers, a ladder full of jam and a cave with ears for the cat. The armchair can change its wood now.
 - Walls are painted with a finger. Every room can have its own paper, painted boards and floor.
 - Five patterns are there from the start. Thirteen more come from the board, with the first thing of level 5 in each family, and one comes with the cat.
 - Furniture can be moved. Hold it and slide it, turn it around, or drag it while the brush is out. Everything at home can be undone.
