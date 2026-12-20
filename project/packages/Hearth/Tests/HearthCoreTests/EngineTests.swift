@@ -292,6 +292,19 @@ import Testing
         }
     }
 
+    @Test func wishesAskForWhatNobodyHasBeenGivenYet() {
+        var g = game([.item("bag.5"), .item("yarn.3")]) { $0.wishTaps = [4] }
+        g.state.placed = ["rug"]
+        g.state.given = ["yarn.2", "yarn.4"]
+        g.state.cells[1].piece = nil
+        g.state.wishes = []
+        g.fillWishes()
+        #expect(g.state.wishes.map(\.needs) == [["yarn.3"]])
+        g.state.cells[1].piece = g.make("yarn.3")
+        g.perform(.giveWish(g.state.wishes[0].id), at: t0)
+        #expect(g.state.given.contains("yarn.3"))
+    }
+
     @Test func theBigWishWearsARibbonAndTheSmallOnesDoNot() {
         var g = game([.item("bag.4")])
         #expect(g.state.wishes[0].ribbon == nil && g.state.wishes[1].ribbon == .thing("bag.1"))

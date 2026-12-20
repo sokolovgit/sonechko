@@ -21,6 +21,8 @@ enum Sheets: Equatable {
 /// Something the story shows, one at a time.
 enum Moment: Equatable {
     case title
+    /// Two buttons on the lid of a box: the very first merge.
+    case box
     case create(PersonID)
     case talk([Line])
     case place(ProjectID)
@@ -227,7 +229,7 @@ final class GameStore: BoardHost {
                 sheet = nil
                 place(id, after: screen == .home ? 0.5 : 0.75)
             case let .wishGranted(wish, _):
-                for item in wish.needs { moveIn(item, for: wish.person) }
+                for item in wish.needs { receive(item, for: wish.person) }
                 origin = anchors[.wish(wish.id)].map { CGPoint(x: $0.midX, y: $0.midY) }
                 let spot = origin
                 after(0.36) {
@@ -248,6 +250,7 @@ final class GameStore: BoardHost {
             default: break
             }
         }
+        if !progress.coachDone, state.stats.parcels > 0 || state.level > 6 { progress.coachDone = true }
         // Level rewards are handed over in their own moment, so only plain earnings fly here.
         let levelUps = happened.compactMap { if case let .leveledUp(_, r) = $0 { r } else { nil } }
         for r in levelUps {
@@ -258,7 +261,21 @@ final class GameStore: BoardHost {
         for (kind, amount) in earned where amount > 0 { flyReward(kind, amount, from: start, after: origin == nil ? 0 : 0.4) }
     }
 
+    /// What somebody does with a thing they've been given.
+    private func receive(_ item: ItemID, for person: PersonID) {
+        let name = book[item].name
+        if moveIn(item, for: person) { return remember(.given, name, for: person) }
+        switch AtHome.fate(item) {
+        case .eaten: remember(.eaten, name, for: person)
+        case .worn: remember(.worn, name, for: person)
+        case .nextDoor: remember(.nextDoor, name, for: person)
+        case .used: break
+        case .top, .floor, .hang: if Bool.random() { remember(.nextDoor, name, for: person) }
+        }
+    }
+
     private func supper(_ dish: Int, _ isNew: Bool) {
+        remember(.cooked, World.dishes[dish])
         after(0.36) { self.fire(.supper) }
         toast(nil, isNew ? "New on the table: \(World.dishes[dish])" : World.dishes[dish])
     }
@@ -415,17 +432,18 @@ final class GameStore: BoardHost {
         case let .finale(i):
             progress.finales = max(progress.finales, i + 1)
             progress.pictures[i] = now
-            moments.insert(.note(i), at: 0)
-        case .note:
-            home.relight()
-            if engine.chapterDone, book.chapters.indices.contains(state.chapter + 1) {
-                send(.startNextChapter)
-                isShowtime = true
-                home.chapterChanged()
-                after(3.7) { self.catchUp(); self.isShowtime = false }
+            progress.evenings[i] = Evening(house: house, family: family)
+            if isOpen(note: i) {
+                moments.insert(.note(i), at: 0)
             } else {
-                after(0.8) { self.toast(nil, "The house stays open. Stay as long as you like.") }
+                home.relight()
+                after(0.8) { self.toast(nil, "The very last page comes with the finished game.") }
             }
+        case let .note(i):
+            // Nothing else happens now. She goes on when she likes.
+            progress.notes.insert(i)
+            home.relight()
+            if !canGoOn { after(0.8) { self.toast(nil, "The house stays open. Stay as long as you like.") } }
         default: if moments.isEmpty { catchUp() }
         }
         scheduleSave()
@@ -436,11 +454,10 @@ final class GameStore: BoardHost {
         guard moments.isEmpty else { return }
         if let waiting = progress.unrevealed.first { return enqueue(.place(waiting)) }
         if engine.chapterDone, progress.finales <= state.chapter { return enqueue(.finale(state.chapter)) }
-        if engine.chapterDone, book.chapters.indices.contains(state.chapter + 1) {
-            send(.startNextChapter)
-            home.chapterChanged()
-        }
+        // A note can still be waiting if the app was closed, or if the last one has only just been allowed.
+        if let i = (0..<progress.finales).first(where: { !progress.notes.contains($0) && isOpen(note: $0) }) { return enqueue(.note(i)) }
         guard progress.opened <= state.chapter else { return }
+        if progress.opened == 0, state.stats.merges == 0 { enqueue(.box) }
         let chapter = Story.chapters[state.chapter]
         progress.opened = state.chapter + 1
         if !chapter.opening.isEmpty { enqueue(.talk(chapter.opening)) }
@@ -448,6 +465,43 @@ final class GameStore: BoardHost {
         for who in chapter.arrives { enqueue(.create(who)) }
         enqueue(.talk(chapter.welcome))
         home.refreshMarkers()
+    }
+
+    private func isOpen(note: Int) -> Bool { Story.isOpen(note: note, version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") }
+
+    /// The room is finished and the note is read. Whatever comes next waits outside until she opens the door.
+    var canGoOn: Bool { engine.chapterDone && book.chapters.indices.contains(state.chapter + 1) && progress.finales > state.chapter && progress.notes.contains(state.chapter) }
+
+    func goOn() {
+        guard canGoOn else { return }
+        send(.startNextChapter)
+        isShowtime = true
+        home.chapterChanged()
+        after(3.7) {
+            self.catchUp()
+            self.isShowtime = false
+        }
+    }
+
+    // MARK: Memories
+
+    func remember(_ kind: Memory.Kind, _ about: String = "", for person: PersonID? = nil) {
+        let name = Remembering.inSentence(about)
+        // Trying five colours on one armchair is one memory.
+        progress.memories.removeAll { $0.kind == kind && $0.about == name && $0.person == person }
+        progress.memories.append(Memory(kind, name, for: person))
+        if progress.memories.count > Memory.kept { progress.memories.removeFirst(progress.memories.count - Memory.kept) }
+    }
+
+    /// What somebody says when they're tapped: something she did, or small talk.
+    func chat(with who: PersonID) -> String? {
+        let isBaby = who != .cat && family[who].look.build == .baby
+        if Double.random(in: 0...1) < 0.6, let i = Remembering.pick(progress.memories, for: who, isBaby: isBaby),
+           let line = Remembering.line(progress.memories[i], for: who, isBaby: isBaby, names: family.names, roll: .random(in: 0..<100)) {
+            progress.memories[i].told += 1
+            return line
+        }
+        return Story.chatter(who, chapter: state.chapter).randomElement().map(family.fill)
     }
 
     // MARK: Post

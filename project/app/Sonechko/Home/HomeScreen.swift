@@ -33,6 +33,7 @@ struct HomeScreen: View {
                     }
                     .padding(.horizontal, 12)
                     Spacer()
+                    if store.canGoOn { Doorbell() }
                     if store.state.chapter > 0 { RoomTabs(zoomedOut: $zoomedOut) }
                     HomeBar()
                 }
@@ -61,6 +62,21 @@ private struct ChapterTag: View {
         .paper(.paper, radius: 15)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(chapter.title), \(done) of \(chapter.projects.count) done")
+    }
+}
+
+/// The next chapter waits outside for as long as she likes.
+private struct Doorbell: View {
+    @Environment(GameStore.self) private var store
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(Story.chapters[min(store.state.chapter + 1, Story.chapters.count - 1)].doorbell).font(.ui(15.5, 600)).foregroundStyle(Color.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            InkButton(title: "Open the door", icon: .house, kind: .warm, size: 17) { store.goOn() }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 11)
+        .paper(.paper, radius: 20)
+        .padding(.horizontal, 30)
+        .transition(.scale(scale: 0.8).combined(with: .opacity))
     }
 }
 

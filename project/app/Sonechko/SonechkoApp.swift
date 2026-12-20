@@ -75,6 +75,7 @@ private struct MomentLayer: View {
             case .title: TitleView()
             case let .create(who): CreateView(who: who) { store.finishMoment() }.id(who)
             case let .talk(lines): TalkView(lines: lines) { store.finishMoment() }
+            case .box: BoxView()
             case let .place(id): PlaceView(id: id).id(id)
             case let .recast(resting, back): RecastView(resting: resting, back: back)
             case let .lesson(trick): LessonView(trick: trick).id("\(trick)")

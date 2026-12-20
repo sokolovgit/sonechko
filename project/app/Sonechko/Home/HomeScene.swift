@@ -265,12 +265,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     private static let moving: Set<String> = ["stove", "cooker", "hearth", "mobile", "swing"]
 
     private func texture(_ f: Furnishing, _ finish: Finish? = nil, frame: Int = 0) -> SKTexture {
-        store.art.texture(.furniture(f.project, finish ?? store.house.finish(f), frame, bare: finish == nil ? bare(f) : 0), f.canvas.width)
-    }
-
-    /// Props of this piece that have stepped aside for her own things.
-    private func bare(_ f: Furnishing) -> Int {
-        store.house.things.compactMap { $0.place.flatMap { Perch.byID[$0] } }.filter { $0.project == f.project }.compactMap(\.prop).reduce(0) { $0 | 1 << $1 }
+        store.art.texture(.furniture(f.project, finish ?? store.house.finish(f), frame, bare: finish == nil ? store.house.bare(f) : 0), f.canvas.width)
     }
 
     func addFurniture(_ f: Furnishing) {
@@ -443,10 +438,9 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     }
 
     private func speak(_ who: Resident) {
-        let lines = Story.chatter(who.who, chapter: store.state.chapter)
-        guard let line = lines.randomElement() else { return }
+        guard let line = store.chat(with: who.who) else { return }
         world.childNode(withName: "speech")?.removeFromParent()
-        let text = NSAttributedString(string: store.family.fill(line), attributes: [.font: Lettering.ui(15, 600), .foregroundColor: UIColor(Color.ink)])
+        let text = NSAttributedString(string: line, attributes: [.font: Lettering.ui(15, 600), .foregroundColor: UIColor(Color.ink)])
         let box = text.boundingRect(with: CGSize(width: 190, height: 200), options: [.usesLineFragmentOrigin], context: nil).size
         let size = CGSize(width: ceil(box.width) + 26, height: ceil(box.height) + 18)
         let image = UIGraphicsImageRenderer(size: size).image { r in

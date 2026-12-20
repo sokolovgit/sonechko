@@ -93,3 +93,49 @@ private let allLines = Story.chapters.flatMap { $0.opening + $0.welcome + $0.fin
     }
     for (project, perches) in Dictionary(grouping: Perch.all.filter { $0.prop != nil }, by: \.project) { #expect(Set(perches.map(\.prop)).count == perches.count, "\(project ?? "?")") }
 }
+
+// MARK: Memories
+
+/// Every line with every thing it could be about: short enough for a bubble, and never "the the".
+@Test func everyMemoryReadsWell() {
+    let names: [PersonID: String] = [.a: "Олена", .b: "Max", .cat: "Biscuit", .child: "Pip", .gran: "Nana"]
+    let things = World.book.goods.flatMap { World.book.chains[$0]!.items }.map { (AtHome.fate($0), World.book[$0].name) }
+    for kind in Memory.Kind.allCases {
+        let abouts: [String] = switch kind {
+        case .given: things.filter { $0.0.movesIn }.map(\.1)
+        case .eaten: things.filter { $0.0 == .eaten }.map(\.1)
+        case .worn: things.filter { $0.0 == .worn }.map(\.1)
+        case .nextDoor: things.filter { $0.0 == .nextDoor }.map(\.1)
+        case .restyled, .moved: Array(Story.pieceNames.values)
+        case .cooked: World.dishes
+        case .painted, .floor: [""]
+        }
+        for who in [PersonID.a, .b, .cat, .child, .gran] {
+            for baby in [false, true] {
+                for (i, about) in abouts.enumerated() {
+                    let memory = Memory(kind, Remembering.inSentence(about), for: i.isMultiple(of: 2) ? who : .gran)
+                    for roll in 0..<4 {
+                        guard let line = Remembering.line(memory, for: who, isBaby: baby, names: names, roll: roll) else { continue }
+                        #expect(!line.contains("{") && !line.lowercased().contains("the the ") && line.count < 130, "\(line)")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Test func rareMemoriesComeFirstAndNobodyTellsOneThreeTimes() {
+    var memories = [Memory(.painted), Memory(.given, "teapot", for: .a), Memory(.given, "bowl", for: .b)]
+    #expect(Remembering.pick(memories, for: .a, isBaby: false) == 0)
+    memories[0].told = 2
+    #expect(Remembering.pick(memories, for: .a, isBaby: false) == 2, "then the newest")
+    memories[1].told = 2
+    memories[2].told = 2
+    #expect(Remembering.pick(memories, for: .a, isBaby: false) == nil)
+}
+
+@Test func theLastNoteWaitsForTheFinishedGame() {
+    #expect((0..<4).allSatisfy { Story.isOpen(note: $0, version: "0.1.0") })
+    #expect(!Story.isOpen(note: 4, version: "0.9.9") && !Story.isOpen(note: 4, version: ""))
+    #expect(Story.isOpen(note: 4, version: "1.0.0") && Story.isOpen(note: 4, version: "2.1"))
+}

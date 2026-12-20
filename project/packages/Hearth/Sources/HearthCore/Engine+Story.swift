@@ -167,10 +167,11 @@ extension Engine {
         return wish
     }
 
-    /// The highest level this many taps can pay for.
+    /// The highest level this many taps can pay for. Something that nobody has been given yet comes first, if it isn't much smaller.
     private func best(of family: ChainID, for budget: Double, not taken: Set<ItemID>) -> ItemID? {
         let options = book.chains[family]!.items.filter { book[$0].isGood && (2...rules.wishTop).contains(book[$0].tier) && !book.isHeirloom($0) && !taken.contains($0) }
-        return options.last { taps(for: $0) <= budget * 1.3 } ?? options.first
+        let payable = options.filter { taps(for: $0) <= budget * 1.3 }
+        return payable.last { !state.given.contains($0) && taps(for: $0) >= budget * 0.4 } ?? payable.last ?? options.first
     }
 
     /// Small wishes like to ask for what's already there, or one merge away. So lonely things find somebody.
@@ -183,13 +184,15 @@ extension Engine {
             let choice = item.next.flatMap { state.random.chance(0.5) ? $0 : nil } ?? item.id
             if !taken.contains(choice), book[choice].tier <= rules.wishTop, !book.isHeirloom(choice), taps(for: choice) <= budget * 1.6 { found.append(choice) }
         }
-        return state.random.pick(found)
+        let new = found.filter { !state.given.contains($0) }
+        return state.random.pick(new.isEmpty ? found : new)
     }
 
     mutating func giveWish(_ id: Int) {
         guard let i = state.wishes.firstIndex(where: { $0.id == id }), let spots = spots(for: state.wishes[i].needs) else { return refuse(.notPossible) }
         let wish = state.wishes.remove(at: i)
         for s in spots { state.cells[s].piece = nil }
+        state.given.formUnion(wish.needs)
         state.stats.wishes += 1
         log.append(.wishGranted(wish, from: spots))
         grant(wish.reward)

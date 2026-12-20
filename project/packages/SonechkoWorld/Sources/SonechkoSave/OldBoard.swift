@@ -20,6 +20,10 @@ struct OldBoard {
         guard let state = save["state"] as? Upgrade.JSON else { return }
         var board = OldBoard(state)
         save["house"] = board.house()
+        if var progress = save["progress"] as? Upgrade.JSON {
+            progress["notes"] = Array(0..<(progress["finales"] as? Int ?? 0))
+            save["progress"] = progress
+        }
         board.clear()
         save["state"] = board.state
     }

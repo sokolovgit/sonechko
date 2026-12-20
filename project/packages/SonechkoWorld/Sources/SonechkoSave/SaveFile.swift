@@ -26,7 +26,23 @@ public struct StoryProgress: Codable, Equatable, Sendable {
     public var kept: [String: Int] = [:]
     /// The day each album picture was taken.
     public var pictures: [Int: Date] = [:]
+    /// Each evening at the end of a chapter, as it was.
+    public var evenings: [Int: Evening] = [:]
+    /// The ladybug's notes she has read, by chapter.
+    public var notes: Set<Int> = []
+    /// The last things she did at home, oldest first.
+    public var memories: [Memory] = []
     public init() {}
+}
+
+/// A room with everybody in it, kept the way it was that day.
+public struct Evening: Codable, Equatable, Sendable {
+    public var house: House
+    public var family: Family
+    public init(house: House, family: Family) {
+        self.house = house
+        self.family = family
+    }
 }
 
 /// Everything that's remembered between sessions.

@@ -331,6 +331,7 @@ extension Engine {
     mutating func takeHome(_ spot: Spot) {
         guard isLoose(spot), let piece = piece(at: spot), book[piece.item].isGood else { return refuse(.notPossible, spot) }
         state.cells[spot].piece = nil
+        state.given.insert(piece.item)
         log.append(.wentHome(spot, piece))
     }
 

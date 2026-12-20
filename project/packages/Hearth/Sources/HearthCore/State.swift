@@ -153,6 +153,8 @@ public struct GameState: Codable, Sendable, Equatable {
     public var ribbons = 0
     public var pieceBag: [ChainID] = []
 
+    /// Things somebody has been given before. Wishes ask for others first.
+    public var given: Set<ItemID> = []
     public var seen: Set<ItemID> = []
 
     public var run = 0

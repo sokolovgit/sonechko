@@ -43,6 +43,7 @@ extension GameStore {
             if id == "wallpaper" { $0.walls["three"] = Wall(finish) }
         }
         guard !quietly else { return }
+        remember(.restyled, Story.pieceNames[id] ?? "")
         fire(.restyle)
         home.restyled(id)
     }
@@ -50,17 +51,20 @@ extension GameStore {
     func paint(_ room: Int, _ wall: Wall) {
         change("wall", chapter(room).rawValue) { $0.walls[chapter(room)] = wall }
         wetWall = nil
+        remember(.painted)
         home.roomChanged(room)
     }
 
     func lay(_ room: Int, _ floor: Floor) {
         change("floor", chapter(room).rawValue) { $0.floors[chapter(room)] = floor }
         fire(.restyle)
+        remember(.floor)
         home.roomChanged(room)
     }
 
     func slide(_ id: ProjectID, _ shift: Shift) {
         change("slide", id.rawValue) { $0.shifts[id] = shift == Shift() ? nil : shift }
+        remember(.moved, Story.pieceNames[id] ?? "")
         home.restyled(id)
     }
 
