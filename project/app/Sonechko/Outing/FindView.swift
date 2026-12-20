@@ -270,7 +270,7 @@ private struct Dirt {
     /// How much one touch takes off. Big things aren't more work than small ones.
     private let strength: CGFloat
     private static let thumb: CGFloat = 36, scale: CGFloat = 1.5
-    /// A finger that goes this far has done enough, wherever it went. That's about five seconds of rubbing.
+    /// A finger that goes this far has done enough, wherever it went. Most of the time it takes between three and five seconds.
     private static let work: CGFloat = 3600
 
     init?(_ id: ItemID, size: CGSize) {
@@ -299,9 +299,9 @@ private struct Dirt {
     mutating func rub(_ p: CGPoint) -> Bool {
         let from = last ?? p, far = hypot(p.x - from.x, p.y - from.y)
         guard last == nil || far > 2 else { return false }
+        // A touch that doesn't go anywhere counts a little, too.
+        way += last == nil ? 24 : far
         last = p
-        // A single touch counts a little, too.
-        way += max(far, 24)
         let steps = max(1, Int(far / 6))
         for i in 1...steps { dab(CGPoint(x: from.x + (p.x - from.x) * CGFloat(i) / CGFloat(steps), y: from.y + (p.y - from.y) * CGFloat(i) / CGFloat(steps))) }
         if let new = paper.makeImage() { mask = new }

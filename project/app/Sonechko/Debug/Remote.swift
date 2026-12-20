@@ -154,6 +154,14 @@ enum Remote {
             store.remoteControl?(words)
         case "keep": store.closeRemark(words.dropFirst().joined(separator: " "))
         case "save": store.save()
+        case "size": // size 375 667: the app as it looks on another phone, in the middle of this one; size off
+            guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first, let screen = window.windowScene?.screen.bounds else { break }
+            window.frame = words.count < 3 ? screen : CGRect(x: (screen.width - (Double(word(1)) ?? 0)) / 2, y: (screen.height - (Double(word(2)) ?? 0)) / 2, width: Double(word(1)) ?? 0, height: Double(word(2)) ?? 0)
+        case "photo": // photo NAME: what the app shows, also where it's bigger than the screen
+            if let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first {
+                let picture = UIGraphicsImageRenderer(size: window.bounds.size).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: false) }
+                try? picture.pngData()?.write(to: folder.appending(path: "\(word(1)).png"))
+            }
         default: break
         }
     }

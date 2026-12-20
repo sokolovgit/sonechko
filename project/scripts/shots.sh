@@ -20,3 +20,10 @@ say "sheet none" "wait 0.3"
 for m in title "create b" "create cat" "level" "finale 4" "note 4"; do
   say "moment $m" "wait 2"; shot "moment-$(echo "$m" | tr ' ' '-')"; say next "wait 0.4" skip
 done
+say "scene 1 3" "wall open" "wait 2"; shot "wall-choose"
+say "wall out a cat" "wait 4"; shot "wall-talk"
+say "wall next" "wait 1" "wall auto 12" "wait 2"; shot "wall-dig"
+say "wall find 3" "wait 2"; shot "wall-find"
+say "wall rub all" "wait 1" "wall mend" "wait 1" "wall seam 30" "wait 2"; shot "wall-seam"
+say "wall end" "wait 2" "wall next" "wait 5"; shot "wall-goodbye"
+say "wall done" "wait 3" "sheet album" "wait 1" "tab 4" "wait 1"; shot "wall-album"

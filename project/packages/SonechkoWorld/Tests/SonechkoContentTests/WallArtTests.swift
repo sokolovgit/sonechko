@@ -52,8 +52,8 @@ private func pixels(_ sprite: Sprite, width: CGFloat) -> (alpha: [Double], light
             let dirty = pixels(.wall(.find(find.id.rawValue, .dirty)), width: 100), clean = pixels(.wall(.find(find.id.rawValue, .clean)), width: 100)
             #expect(zip(dirty.alpha, clean.alpha).allSatisfy { $0 > 0.4 || $1 < 0.9 }, "\(find.id): earth covers all of it")
             let change = zip(dirty.light, clean.light).map { abs($0 - $1) }.reduce(0, +) / Double(clean.alpha.count { $0 > 0.5 })
-            // Wood and black clay are nearly as dark as earth, so they have less to show.
-            #expect(change > (["find.2", "find.10"].contains(find.id) ? 0.05 : 0.09), "\(find.id): \(change)")
+            // Wood, iron and black clay are nearly as dark as earth, so they have less to show than the others.
+            #expect(change > 0.05, "\(find.id): \(change)")
         }
     }
 

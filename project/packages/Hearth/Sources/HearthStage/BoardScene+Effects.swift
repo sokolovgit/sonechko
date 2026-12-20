@@ -52,8 +52,13 @@ extension PieceTable {
     }
 
     func say(_ text: String, at p: CGPoint, size: CGFloat, _ tone: BoardTone) {
-        let label = SKLabelNode(attributedText: art.label(text, size: size, tone: tone))
-        label.verticalAlignmentMode = .center
+        let outlined = art.label(text, size: size, tone: tone), plain = NSMutableAttributedString(attributedString: outlined)
+        plain.removeAttribute(.strokeWidth, range: NSRange(location: 0, length: plain.length))
+        // The outline eats half of each letter, so the letters come again on top of it.
+        let label = SKLabelNode(attributedText: outlined), letters = SKLabelNode(attributedText: plain)
+        for l in [label, letters] { l.verticalAlignmentMode = .center }
+        letters.zPosition = 0.1
+        label.addChild(letters)
         label.position = p
         label.zPosition = 70
         label.setScale(0.4)

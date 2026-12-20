@@ -30,7 +30,7 @@ Rules of the architecture: content never touches the engine; animation, sound an
 
 - `just test` after changing rules, content or story. `just sim 16` after changing numbers.
 - **Look at what you draw:** `just art /tmp/a.png cloth cat`, `just room /tmp/r.png 2`, then read the image.
-- **Drive the real app:** `just run`, then `just do "scene 2 6" "go board" "auto 20"`. It prints the game state. Commands are in `project/app/Sonechko/Debug/Remote.swift`. `just shots` photographs every screen.
+- **Drive the real app:** `just run`, then `just do "scene 2 6" "go board" "auto 20"`. It prints the game state. Commands are in `project/app/Sonechko/Debug/Remote.swift`, those for the old wall in `Remote+Wall.swift` beside it. `just shots` photographs every screen.
 - **See how it was really played:** `just diary` copies the play diary from the phone and prints a report, `just replay` draws the board at any moment of it.
 - **Old saves must always open.** New fields in saved types get the value of a new game by themselves. Anything else needs a step in `Upgrade.steps`, a higher `SaveFile.version`, and a real save of the old version in the tests.
 - Take screenshots with `xcrun simctl io "iPhone 17" screenshot /tmp/s.png`.

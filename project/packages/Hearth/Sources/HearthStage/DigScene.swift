@@ -548,7 +548,7 @@ public final class DigScene: SKScene, PieceTable {
             guard let node = earth[s] else { continue }
             trembling.insert(s)
             node.color = UIColor(red: 1, green: 0.93, blue: 0.72, alpha: 1)
-            node.run(.colorize(withColorBlendFactor: 0.2, duration: 0.1), withKey: "glow")
+            node.run(.colorize(withColorBlendFactor: 0.32, duration: 0.1), withKey: "glow")
             guard !isCalm else { continue }
             node.run(.repeatForever(.sequence([.rotate(toAngle: 0.025, duration: 0.05), .rotate(toAngle: -0.025, duration: 0.1), .rotate(toAngle: 0, duration: 0.05)])), withKey: "tremble")
         }
