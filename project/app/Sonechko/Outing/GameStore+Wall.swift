@@ -54,6 +54,15 @@ extension GameStore {
     }
 }
 
+extension Outings {
+    /// An update may have changed a pit she left in the middle. Then it's laid out again as soon as the save is open, before anybody looks at it.
+    var caughtUp: Outings {
+        var new = self
+        new.wall = Outing(book: OldWall.book, state: wall).state
+        return new
+    }
+}
+
 extension Sprite {
     /// What the board with the earth on it needs.
     init(_ picture: DigPicture) {

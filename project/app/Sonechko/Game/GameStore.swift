@@ -143,7 +143,7 @@ final class GameStore: BoardHost {
         engine = Engine(book: World.book, state: save.state)
         family = save.family
         house = save.house
-        outings = save.outings
+        outings = save.outings.caughtUp
         settings = save.settings
         progress = save.progress
         programme = Programme(memory: save.music, seed: .random(in: 1...UInt64.max))
@@ -757,7 +757,7 @@ final class GameStore: BoardHost {
         engine = Engine(book: World.book, state: save.state)
         family = save.family
         house = save.house
-        outings = save.outings
+        outings = save.outings.caughtUp
         progress = save.progress
         inFlight = [:]
         selected = nil

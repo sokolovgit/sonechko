@@ -32,7 +32,6 @@ public enum WallArt: Hashable, Sendable {
         case .invitation: CGSize(width: 300, height: 170)
         }
     }
-    var isFlat: Bool { false }
 
     /// How wide the pit and a cell of earth are drawn when a cell is 1 wide, and how far the middle of the earth lies above the middle of its cell.
     public static let pitMargin = Soil.rim / 50 * 2

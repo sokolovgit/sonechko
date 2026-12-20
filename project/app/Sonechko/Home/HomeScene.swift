@@ -871,7 +871,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         guard canExplore, let view else { return }
         let p = convertPoint(fromView: g.location(in: view))
         if store.brush != nil { return aimBrush(at: p) }
-        if facade != nil, postbox?.frame.contains(p) != true { return tapFront(at: p) }
+        if facade != nil, postbox?.frame.contains(p) != true, signpost?.frame.insetBy(dx: -8, dy: -6).contains(p) != true { return tapFront(at: p) }
         for (id, pin) in markers where pin.calculateAccumulatedFrame().insetBy(dx: -8, dy: -8).contains(p) {
             pin.run(.squash)
             store.fire(.tap)
