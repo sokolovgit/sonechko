@@ -271,7 +271,7 @@ extension Pen {
             paint(box(r.minX, r.maxY - 46 - 44, r.width, 46, 0), band)
             line([(r.minX, r.maxY - 90), (r.midX, r.maxY - 89), (r.maxX, r.maxY - 90)], 0.7)
             if look.shape == 3, let plan {
-                for w in plan.windows { garland(w.glass.midX, w.glass.minY - 36, min(1, w.glass.width / 130)) }
+                for w in plan.windows { garland(w.glass.midX, w.glass.minY - 45, min(1, w.glass.width / 130)) }
                 garland(plan.door.x, 62, 1.15)
             }
         case 2:
