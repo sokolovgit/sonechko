@@ -19,6 +19,8 @@ public struct Tracer: Sendable {
     struct Loop {
         var points: [Rim]
         var half: Int
+        /// Where the marks of a finished line come round again.
+        var long: Float = 0
         /// What a long solid consists of, to find the places where it lies on itself.
         fileprivate var beads: [Bead] = []
     }
@@ -530,7 +532,7 @@ public struct Tracer: Sendable {
             way = simd_length(way) > 0.2 ? simd_normalize(way) : before
             let out = V2(-way.y, way.x), miter = min(1.35, 1 / max(0.5, simd_dot(way, before)))
             let edge = min(1, min(run, max(0, total - run)) / max(0.01, taper))
-            let w = ink.width * 0.5 * (0.95 + 0.36 * Wobble.at(q.mark / 11, ink.seed + 5)) * (0.3 + 0.7 * edge) * q.edge
+            let w = ink.width * 0.5 * (0.95 + 0.36 * uneven(q.mark, loop.long) { Wobble.at($0 / 11, ink.seed + 5) }) * (0.3 + 0.7 * edge) * q.edge
             guard w > 0.17 else { strips.begin(); continue }
             pens?.append(w * 2)
             let h = out * (w * miter * Ribbon.bleed)
@@ -582,9 +584,15 @@ public struct Tracer: Sendable {
                 if let skin = body.surface(out[i].at) { out[i].edge *= 1 - strength * (1 - max(ramp(out[i].z - skin.front, 0, 3.5), 1 - ramp(skin.depth, 1, 3.5))) }
             }
             if loop.beads.contains(where: { $0.depth(out[i].at) > 0.9 }) { out[i].edge = 0 }
-            if l > 0.001 { out[i].at += V2(-way.y, way.x) / l * ((Wobble.at(s / 15, seed) + 0.28 * Wobble.at(s / 4.2, seed + 9)) * 0.5) }
+            if l > 0.001 { out[i].at += V2(-way.y, way.x) / l * (uneven(s, length) { Wobble.at($0 / 15, seed) + 0.28 * Wobble.at($0 / 4.2, seed + 9) } * 0.5) }
         }
-        return Loop(points: out, half: half)
+        return Loop(points: out, half: half, long: length)
+    }
+
+    /// How far a line wanders at `s`. Where it closes it comes back to what it began with, or a bald head would have a notch at the top.
+    private func uneven(_ s: Float, _ long: Float, _ wobble: (Float) -> Float) -> Float {
+        let back = s < long ? ramp(s, long * 0.85, long) : 0
+        return back > 0 ? mix(wobble(s), wobble(s - long), back) : wobble(s)
     }
 }
 

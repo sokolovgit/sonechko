@@ -83,6 +83,25 @@ import simd
         }
     }
 
+    @Test func aLineClosesWithoutANotch() {
+        let round = Profile([V2(0, 20), V2(14, 14), V2(20, 0), V2(14, -14), V2(0, -20)], rows: 13).rings(Frame()), ink = Paper.hair.rawValue
+        var seam: Float = 0, rest: Float = 0
+        for seed in 0..<60 {
+            var t = tracer(), ball = Solid(0, .egg, round, order: 0, fill: Paper.skin.rawValue), last: V2?
+            ball.ink = .init(ink, width: 2, seed: seed)
+            t.trace([ball])
+            for i in stride(from: 0, to: t.strips.source.count, by: 2) where Int(t.strips.source[i].x) == ink {
+                let at: V2 = (t.strips.target[i] + t.strips.target[i + 1]) / 2
+                defer { last = at }
+                guard let last, simd_distance(at, last) > 0.5 else { continue }
+                let step: Float = abs(simd_length(at) - simd_length(last))
+                // It closes at the top.
+                if last.x < 0, at.x > -0.1, at.y > 0 { seam += step } else { rest += step / 47 }
+            }
+        }
+        #expect(seam < rest * 1.6, "\(seam / 60) where it closes, \(rest / 60) elsewhere")
+    }
+
     @Test func aTubeCanPointAtUs() {
         for end in [V3(0, -30, 0), V3(0, -20, 20), V3(0, -2, 30), V3(0, 0, 30), V3(1, 1, -30)] {
             let arm = Solid(0, .tube, .along([.zero, end / 2, end], [V2(5, 5), V2(5, 5), V2(4, 4)], cuts: 3, side: V3(1, 0, 0)), order: 0, fill: Paper.skin.rawValue)
