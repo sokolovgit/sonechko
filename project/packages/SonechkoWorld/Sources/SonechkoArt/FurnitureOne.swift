@@ -11,6 +11,8 @@ extension Pen {
     func furnitureOne(_ id: String, _ f: Furnishing, _ finish: Finish, _ d: Finish.Dress, frame: Int, bare: Int) {
         let w = f.size.width, h = f.size.height, wd = d.wood, fab = d.fabric
         func prop(_ i: Int, _ draw: () -> Void) { if bare & (1 << i) == 0 { draw() } }
+        /// Draws the left side and then the right one; `m` mirrors the numbers the second time.
+        func sides(_ draw: ((CGFloat) -> CGFloat) -> Void) { draw { $0 }; draw { w - $0 } }
         switch (id, finish.shape) {
         case ("rug", 1): // flat-woven, narrower at the back like the floor it lies on
             func at(_ u: CGFloat, _ v: CGFloat) -> (CGFloat, CGFloat) { (w / 2 + (u - 0.5) * (182 + v * 32), 7 + v * 60) }
@@ -63,8 +65,7 @@ extension Pen {
             cloth(scallops(10, w - 10, 4, 24, 8, 7), fab, scale: 1.1, shade: 0.06)
             for k in 0..<15 { let x = 16 + CGFloat(k) * 10.4; line([(x, 7), (x + 0.6, k.isMultiple(of: 2) ? 17 : 13)], 0.5, fab.base.deep) }
             tube([(12, 72), (w - 12, 72)], 4, Hue.brass, line: 0.7); for x in [11, w - 11] as [CGFloat] { shape(oval(x, 72, 4.5, 4.5), Hue.brass) }
-            for s in [0, 1] as [CGFloat] {
-                let m: (CGFloat) -> CGFloat = { s == 0 ? $0 : w - $0 }
+            sides { m in
                 for k in 0..<5 { cloth(box(m(23 + CGFloat(k) * 14) - 3.5, 68, 7, 13, 2), fab, scale: 0.8, shade: 0, line: 0.7) }
                 let c = path { p in
                     p.move(to: CGPoint(x: m(18), y: 79)); p.addLine(to: CGPoint(x: m(86), y: 79))
@@ -78,8 +79,7 @@ extension Pen {
             }
         case ("curtains", 2): // long and straight, on big rings
             tube([(-2, 9), (w + 2, 9)], 5, d.paint); for x in [-3, w + 3] as [CGFloat] { shape(oval(x, 9, 6, 6), d.paint) }
-            for s in [0, 1] as [CGFloat] {
-                let m: (CGFloat) -> CGFloat = { s == 0 ? $0 : w - $0 }
+            sides { m in
                 let c = blob([(m(4), 20), (m(14), 22), (m(24), 20), (m(34), 22), (m(43), 20), (m(44), 80), (m(47), 144), (m(36), 149), (m(25), 144), (m(13), 149), (m(1), 144), (m(3), 80)], tension: 0.4)
                 for y in stride(from: CGFloat(30), to: 140, by: 13) { shape(oval(m(47 + (y - 30) * 0.025), y, 3.6, 3.6), d.paint, shade: 0.1, line: 0.6) }
                 cloth(c, fab, scale: 1.2)
@@ -88,9 +88,8 @@ extension Pen {
                 for (x, e) in [(13, 144), (24, 138), (35, 144)] as [(CGFloat, CGFloat)] { line([(m(x), 26), (m(x + 0.8), 80), (m(x), e)], 0.6, fab.base.deep) }
                 for x in [5, 14.5, 24, 33.5, 42] as [CGFloat] { outline(oval(m(x), 13, 4, 7), 1.5, Hue.brass.shade); outline(oval(m(x), 13, 5.2, 8.2), 0.35) }
             }
-        case ("curtains", 3): // a long embroidered towel over the rod, the way windows are dressed for guests, with thin white curtains behind
-            for s in [0, 1] as [CGFloat] {
-                let m: (CGFloat) -> CGFloat = { s == 0 ? $0 : w - $0 }
+        case ("curtains", 3): // a long embroidered towel over the rod, the way village windows are dressed for a holiday, with thin white curtains behind
+            sides { m in
                 shape(blob([(m(12), 10), (m(84), 10), (m(70), 60), (m(44), 100), (m(50), 142), (m(14), 142)], tension: 0.35), Hue.white.alpha(0.72), shade: 0.05, line: 0.7)
                 for (a, b) in [(30, 60), (46, 52), (62, 44)] as [(CGFloat, CGFloat)] { line([(m(a), 14), (m(a * 0.8 + 6), b), (m(26), 96)], 0.45, Hue.slate.alpha(0.7)) }
             }
@@ -98,8 +97,8 @@ extension Pen {
             let swag = blob([(20, 2), (w / 2, 4), (w - 20, 2), (w - 16, 16), (w * 0.72, 38), (w / 2, 47), (w * 0.28, 38), (16, 16)], tension: 0.5)
             cloth(swag, fab, scale: 1.2, shade: 0.1)
             for (a, b) in [(14, 30), (12, 20)] as [(CGFloat, CGFloat)] { line([(22, a - 4), (w * 0.3, b), (w / 2, b + 6), (w * 0.7, b), (w - 22, a - 4)], 0.55, fab.base.deep) }
-            for s in [0, 1] as [CGFloat] {
-                let m: (CGFloat) -> CGFloat = { s == 0 ? $0 : w - $0 }, mid = m(18)
+            sides { m in
+                let mid = m(18)
                 for k in 0..<8 { line([(m(3 + CGFloat(k) * 4.4), 130), (m(2 + CGFloat(k) * 4.6), 141)], 1.1, d.trim.shade) }
                 let t = blob([(m(4), 3), (m(34), 3), (m(34), 60), (m(37), 131), (m(0), 131), (m(3), 60)], tension: 0.1)
                 cloth(t, fab, scale: 1.2, shade: 0.06)
@@ -143,12 +142,12 @@ extension Pen {
             prop(0) { moved(6, h - 61, scale: 0.42) { teapot(50, 90, 1) } }
             prop(1) { cup(72, h - 22, 0.4, Hue.cream, d.paint) }
             prop(2) { shape(box(88, h - 44, 16, 22, 3), d.paint.light); shape(box(86, h - 49, 20, 7, 2), Hue.cream, shade: 0) }
-        case ("shelf", 3): // carved, with a heart in its crown and three drawers for string, stamps and buttons
+        case ("shelf", 3): // carved, with a heart in its crown and three drawers for string, corks and buttons
             wood(blob([(5, h - 8), (5, 26), (14, 14), (30, 13), (42, 0), (w / 2, -6), (w - 42, 0), (w - 30, 13), (w - 14, 14), (w - 5, 26), (w - 5, h - 8)], tension: 0.45), wd, grain: 0)
             let back = blob([(11, h - 20), (11, 29), (18, 20), (33, 19), (46, 6), (w / 2, 1), (w - 46, 6), (w - 33, 19), (w - 18, 20), (w - 11, 29), (w - 11, h - 20)], tension: 0.45)
             shape(back, d.paint, shade: 0.06, line: 0.7) { for x in stride(from: CGFloat(24), to: w - 12, by: 13) { line([(x, 16), (x, h)], 0.5, d.paint.deep) } }
-            shape(blob([(w / 2, 18), (w / 2 - 6, 11), (w / 2 - 3.5, 7), (w / 2, 10), (w / 2 + 3.5, 7), (w / 2 + 6, 11)], tension: 0.7), wd.deep, shade: 0, line: 0.6)
-            for s in [0, 1] as [CGFloat] { let m: (CGFloat) -> CGFloat = { s == 0 ? $0 : w - $0 }; wood(blob([(m(2), h + 3), (m(1), 34), (m(5), 26), (m(11), 30), (m(13), 44), (m(8), 54), (m(13), h - 16), (m(10), h + 2)], tension: 0.5), wd.light, grain: 0) }
+            carvedHeart(w / 2, 11, 1, wd.deep)
+            sides { m in wood(blob([(m(2), h + 3), (m(1), 34), (m(5), 26), (m(11), 30), (m(13), 44), (m(8), 54), (m(13), h - 16), (m(10), h + 2)], tension: 0.5), wd.light, grain: 0) }
             wood(box(5, h - 15, w - 10, 20, 2), wd, grain: 0); for x in [14, 43, 72] as [CGFloat] { shape(box(x, h - 11, 26, 13, 2), wd.light, shade: 0.08, line: 0.8); dot(x + 13, h - 4.5, 2, Hue.brass) }
             wood(box(0, h - 22, w, 8, 3), wd.light, grain: 1)
             prop(0) { moved(4, h - 64, scale: 0.46) { teapot(50, 90, 1) } }
@@ -170,7 +169,7 @@ extension Pen {
             card(22, 29, 38, 32, -3) { wash(box(0, 26, 44, 34, 0), 0xBFDDE2, 0xF4DDB4); paint(blob([(0, 54), (14, 44), (26, 49), (44, 43), (44, 62), (0, 62)]), Hue.leaf); dot(33, 39, 3.4, Hue.sunshine) }
             card(62, 31, 34, 37, 3) { moved(44, 33, scale: 0.31) { cat(CatLook(coat: .grey, marks: 1), .sit, 0) } }
             card(22, 66, 30, 32, 2) { flower(22, 80, 10, d.paint) }
-            card(62, 73, 30, 26, -2) { shape(blob([(62, 90), (54, 82), (57.5, 76), (62, 79.5), (66.5, 76), (70, 82)], tension: 0.7), Hue.terracotta, shade: 0.1, line: 0.6) }
+            card(62, 73, 30, 26, -2) { carvedHeart(62, 82, 1.3, Hue.terracotta) }
         case ("pictures", 2): // three ovals, each with a bow
             func oval(_ x: CGFloat, _ y: CGFloat, _ a: CGFloat, _ b: CGFloat, _ inside: () -> Void) {
                 line([(x, y - b - 7), (x, y - b)], 0.8, d.paint.deep)
@@ -203,7 +202,7 @@ extension Pen {
         case ("stove", 1): // round-bellied and well fed
             let c = d.paint
             tube([(74, 60), (74, 30), (90, 18)], 13, Hue.iron); shape(box(66, 46, 17, 6, 2), Hue.slate, shade: 0, line: 0.7); shape(oval(88, 18, 6, 12), Hue.slate, shade: 0.1)
-            for s in [0, 1] as [CGFloat] { let m: (CGFloat) -> CGFloat = { s == 0 ? $0 : w - $0 }; tube([(m(26), 152), (m(13), 160), (m(15), 171)], 8, c.shade); shape(oval(m(14), 172, 7, 3.6), Hue.brass, shade: 0.1, line: 0.8) }
+            sides { m in tube([(m(26), 152), (m(13), 160), (m(15), 171)], 8, c.shade); shape(oval(m(14), 172, 7, 3.6), Hue.brass, shade: 0.1, line: 0.8) }
             shape(blob([(26, 146), (66, 146), (72, 162), (20, 162)], tension: 0.2), c.shade)
             let belly = blob([(28, 74), (64, 74), (74, 86), (87, 106), (90, 124), (82, 144), (66, 154), (26, 154), (10, 144), (2, 124), (5, 106), (18, 86)], tension: 0.5)
             shape(belly, c)
@@ -223,7 +222,7 @@ extension Pen {
                 guard n > 0 else { return }
                 switch n % 5 {
                 case 0: flower(cx, cy, 7.5, c, petals: 6)
-                case 1: shape(blob([(cx, cy + 7), (cx - 7, cy - 1), (cx - 4, cy - 6), (cx, cy - 2.5), (cx + 4, cy - 6), (cx + 7, cy - 1)], tension: 0.7), c, shade: 0, line: 0.6)
+                case 1: carvedHeart(cx, cy - 1, 1.15, c)
                 case 2: line([(cx, cy + 8), (cx, cy - 1)], 0.8, c.deep); for s in [-1, 1] as [CGFloat] { shape(blob([(cx, cy + 6), (cx + s * 7, cy + 4), (cx + s * 7.5, cy - 1), (cx + s * 2, cy + 2)], tension: 0.8), c, shade: 0, line: 0.5) }; shape(blob([(cx, cy + 1), (cx - 4.5, cy - 3), (cx - 4, cy - 8), (cx, cy - 5), (cx + 4, cy - 8), (cx + 4.5, cy - 3)], tension: 0.5), c, shade: 0, line: 0.5)
                 case 3: moved(cx, cy + 1, scale: 0.62) { bird(0, 0, 1, c) }
                 default: for k in 0..<8 { let a = CGFloat(k) * .pi / 4; line([(cx + cos(a) * 5, cy + sin(a) * 5), (cx + cos(a) * 8, cy + sin(a) * 8)], 0.9, c.deep) }; shape(oval(cx, cy, 4, 4), c, shade: 0, line: 0.6)
@@ -265,7 +264,7 @@ extension Pen {
             shape(poly([(50, 57), (56, 57), (56, 68), (53, 65), (50, 68)]), Hue.terracotta, shade: 0, line: 0.6)
             moved(10, 0, scale: 0.46) { lightItem(3) }
         case ("jar", 3): // a little cabinet on bent legs, with a clock nobody has wound up
-            for s in [0, 1] as [CGFloat] { let m: (CGFloat) -> CGFloat = { s == 0 ? $0 : w - $0 }; tube([(m(11), 62), (m(5), 70), (m(9), 80)], 5.5, wd.shade); shape(oval(m(9), 81, 4.4, 2.6), Hue.brass, shade: 0.1, line: 0.8) }
+            sides { m in tube([(m(11), 62), (m(5), 70), (m(9), 80)], 5.5, wd.shade); shape(oval(m(9), 81, 4.4, 2.6), Hue.brass, shade: 0.1, line: 0.8) }
             wood(blob([(5, 43), (w - 5, 43), (w - 4, 52), (w - 6, 64), (w - 15, 68), (33, 72), (15, 68), (6, 64), (4, 52)], tension: 0.35), wd, grain: 0)
             for (y, b) in [(47, 8), (57, 8)] as [(CGFloat, CGFloat)] { shape(box(10, y, w - 20, b, 2.5), d.paint, shade: 0.1, line: 0.8); for x in [22, w - 22] as [CGFloat] { dot(x, y + 3.2, 1.5, Hue.brass); outline(oval(x, y + 4.6, 2.2, 2), 0.7, Hue.brass.shade) } }
             shape(box(0, 38, w, 6, 2.5), Hue.white, shade: 0.1); line([(40, 40), (47, 42), (56, 41)], 0.35, Hue.slate); line([(8, 42), (16, 40.5)], 0.35, Hue.slate)
@@ -341,7 +340,7 @@ extension Pen {
             cloth(box(26, 22, w - 52, 52, 13), fab, scale: 1.3); for x in [38, w - 38] as [CGFloat] { for s in [-1, 1] as [CGFloat] { shape(blob([(x, 20), (x + s * 9, 15), (x + s * 9, 25)], tension: 0.6), d.trim, shade: 0, line: 0.7) }; dot(x, 20, 2, d.trim.deep) }
             wood(box(12, h - 40, w - 24, 11, 3), wd, grain: 1); wood(box(14, h - 18, w - 28, 5, 2), wd.shade, grain: 0)
             cloth(box(15, h - 60, w - 30, 25, 10), fab, scale: 1.3); line([(22, h - 48), (w / 2, h - 46), (w - 22, h - 48)], 0.6, fab.base.deep)
-            for s in [0, 1] as [CGFloat] { let m: (CGFloat) -> CGFloat = { s == 0 ? $0 : w - $0 }; wood(blob([(m(4), h - 64), (m(14), h - 64), (m(12), h - 2), (m(6), h - 2)], tension: 0.1), wd, grain: 0); wood(blob([(m(-2), h - 66), (m(2), h - 73), (m(20), h - 77), (m(28), h - 72), (m(26), h - 66), (m(8), h - 62)], tension: 0.5), wd.light, grain: 0) }
+            sides { m in wood(blob([(m(4), h - 64), (m(14), h - 64), (m(12), h - 2), (m(6), h - 2)], tension: 0.1), wd, grain: 0); wood(blob([(m(-2), h - 66), (m(2), h - 73), (m(20), h - 77), (m(28), h - 72), (m(26), h - 66), (m(8), h - 62)], tension: 0.5), wd.light, grain: 0) }
             shape(blob([(w - 23, h - 76), (w - 7, h - 76), (w + 1, h - 70), (w + 1, h - 40), (w - 20, h - 38)], tension: 0.3), d.trim, shade: 0.12); for y in [60, 68, 76] as [CGFloat] { line([(w - 21, y), (w, y)], 1.3, fab.base) }; for k in 0..<5 { line([(w - 18 + CGFloat(k) * 4.4, h - 39), (w - 18.5 + CGFloat(k) * 4.6, h - 33)], 0.9, d.trim.deep) }
         case ("armchair", 2): // round as a nest
             for x in [26, w / 2, w - 26] as [CGFloat] { shape(oval(x, h - 7, 6.5, 6), wd, shade: 0.2) }
@@ -367,7 +366,7 @@ extension Pen {
             clipped(back) { for k in 1..<7 { let a = 0.02 + CGFloat(k) * (.pi - 0.04) / 7; line([(w / 2 - cos(a) * 10, 84 - sin(a) * 10), (w / 2 - cos(a) * 50, 82 - sin(a) * 72)], 1, fab.base.deep) } }
             cloth(box(12, h - 42, w - 24, 28, 5), fab, scale: 1.3); shape(scallops(12, w - 12, h - 20, h - 13, 8, 4), d.trim, shade: 0.05, line: 0.8)
             cloth(box(20, h - 61, w - 40, 24, 11), fab, scale: 1.3); line([(26, h - 48), (w / 2, h - 46), (w - 26, h - 48)], 0.6, fab.base.deep)
-            for s in [0, 1] as [CGFloat] { let m: (CGFloat) -> CGFloat = { s == 0 ? $0 : w - $0 }; cloth(blob([(m(-1), h - 58), (m(3), h - 70), (m(16), h - 73), (m(27), h - 64), (m(25), h - 52), (m(23), h - 12), (m(4), h - 12), (m(5), h - 48)], tension: 0.45), fab, scale: 1.2); shape(oval(m(13), h - 60, 8, 8), d.trim, shade: 0.1, line: 0.8); line([(m(17), h - 57), (m(13), h - 55), (m(9), h - 60), (m(13), h - 64), (m(16), h - 61)], 0.7, d.trim.deep) }
+            sides { m in cloth(blob([(m(-1), h - 58), (m(3), h - 70), (m(16), h - 73), (m(27), h - 64), (m(25), h - 52), (m(23), h - 12), (m(4), h - 12), (m(5), h - 48)], tension: 0.45), fab, scale: 1.2); shape(oval(m(13), h - 60, 8, 8), d.trim, shade: 0.1, line: 0.8); line([(m(17), h - 57), (m(13), h - 55), (m(9), h - 60), (m(13), h - 64), (m(16), h - 61)], 0.7, d.trim.deep) }
         case ("armchair", _), ("wingchair", _):
             let wing = id == "wingchair"
             for x in [16, w - 25] as [CGFloat] { wood(box(x, h - 14, 9, 13, 1), Hue.walnut, grain: 0) }
@@ -393,18 +392,27 @@ extension Pen {
             stump(w / 2 - 1, 33, 45, 10, h - 8, 1)
             for x in [14, w - 19] as [CGFloat] { stump(x, 69, 14, 4.5, h - 2, 1.1); cloth(blob([(x - 13, 66), (x, 61), (x + 13, 66), (x + 12, 71), (x, 73), (x - 12, 71)], tension: 0.6), fab, scale: 0.8) }
             cloth(blob([(36, 30), (w / 2, 25), (w - 38, 30), (w - 32, 37), (w - 49, 41), (w / 2 + 12, 55), (w / 2, 60), (w / 2 - 12, 55), (48, 41), (30, 37)], tension: 0.3), fab, scale: 0.9, shade: 0.06)
-            for (x, y, k) in [(40, h - 5, 1), (49, h - 3, 0.66)] as [(CGFloat, CGFloat, CGFloat)] { shape(box(x - 3 * k, y - 9 * k, 6 * k, 10 * k, 2), Hue.cream, shade: 0.1, line: 0.8); shape(blob([(x - 10 * k, y - 8 * k), (x - 6 * k, y - 16 * k), (x, y - 18 * k), (x + 6 * k, y - 16 * k), (x + 10 * k, y - 8 * k)], tension: 0.6), d.paint, shade: 0.12, line: 0.9); for (a, b) in [(-4, -12), (3, -14), (4, -10)] as [(CGFloat, CGFloat)] { dot(x + a * k, y + b * k, 1.4 * k, Hue.white) } }
+            for (x, y, k) in [(40, h - 5, 1), (49, h - 3, 0.66)] as [(CGFloat, CGFloat, CGFloat)] {
+                shape(box(x - 3 * k, y - 9 * k, 6 * k, 10 * k, 2), Hue.cream, shade: 0.1, line: 0.8)
+                shape(blob([(x - 10 * k, y - 8 * k), (x - 6 * k, y - 16 * k), (x, y - 18 * k), (x + 6 * k, y - 16 * k), (x + 10 * k, y - 8 * k)], tension: 0.6), d.paint, shade: 0.12, line: 0.9)
+                for (a, b) in [(-4, -12), (3, -14), (4, -10)] as [(CGFloat, CGFloat)] { dot(x + a * k, y + b * k, 1.4 * k, Hue.white) }
+            }
             cup(46, 34, 0.36, Hue.cream, d.paint); cup(92, 35, 0.36, Hue.cream, d.paint); prop(0) { moved(56, 0, scale: 0.28) { bloomItem(3) } }
         case ("table", 3): // cloth down to the floor and two thrones
             for x in [15, w - 19] as [CGFloat] {
                 for a in [-8, 8] as [CGFloat] { tube([(x + a, 66), (x + a * 1.15, h - 4)], 5, wd.shade, line: 0.9) }
                 wood(blob([(x - 10, 66), (x - 12.5, 34), (x - 11, 12), (x, 3), (x + 11, 12), (x + 12.5, 34), (x + 10, 66)], tension: 0.5), wd, grain: 0)
-                shape(blob([(x, 27), (x - 7, 19), (x - 4, 13), (x, 17), (x + 4, 13), (x + 7, 19)], tension: 0.7), wd.deep, shade: 0, line: 0.7); shape(oval(x, 3, 3.5, 3.5), Hue.brass, shade: 0, line: 0.7)
+                carvedHeart(x, 19, 1.15, wd.deep); shape(oval(x, 3, 3.5, 3.5), Hue.brass, shade: 0, line: 0.7)
                 cloth(box(x - 13, 60, 26, 9, 4), fab, scale: 0.8)
             }
             let skirt = blob([(23, 32), (w - 23, 32), (w - 19, 62), (w - 12, h - 4), (w - 29, h - 1), (w - 45, h - 5), (w / 2, h - 1), (45, h - 5), (29, h - 1), (12, h - 4), (19, 62)], tension: 0.35)
             cloth(skirt, fab, scale: 1.2); for (x, e) in [(34, 28), (52, 48), (70, 70), (88, 92), (104, 110)] as [(CGFloat, CGFloat)] { line([(x, 54), (e, h - 6)], 0.6, fab.base.deep) }
-            let lace = path { p in p.move(to: CGPoint(x: 22, y: 32)); for k in 0..<7 { let a = CGFloat(k), x0 = 22 + a * (w - 44) / 7, x1 = x0 + (w - 44) / 7, y0 = 46 + sin(a / 7 * .pi) * 5, y1 = 46 + sin((a + 1) / 7 * .pi) * 5; if k == 0 { p.addLine(to: CGPoint(x: x0, y: y0)) }; p.addQuadCurve(to: CGPoint(x: x1, y: y1), control: CGPoint(x: (x0 + x1) / 2, y: max(y0, y1) + 11)) }; p.addLine(to: CGPoint(x: w - 22, y: 32)); p.closeSubpath() }
+            let lace = path { p in
+                let step = (w - 44) / 7, dip: (Int) -> CGFloat = { 46 + sin(CGFloat($0) / 7 * .pi) * 5 }
+                p.addLines(between: [CGPoint(x: w - 22, y: 32), CGPoint(x: 22, y: 32), CGPoint(x: 22, y: dip(0))])
+                for k in 0..<7 { let x = 22 + CGFloat(k) * step; p.addQuadCurve(to: CGPoint(x: x + step, y: dip(k + 1)), control: CGPoint(x: x + step / 2, y: max(dip(k), dip(k + 1)) + 11)) }
+                p.closeSubpath()
+            }
             shape(lace, d.trim, shade: 0.05); for k in 0..<7 { let a = CGFloat(k) + 0.5; dot(22 + a * (w - 44) / 7, 46.5 + sin(a / 7 * .pi) * 5, 1.5, d.trim.deep) }
             shape(oval(w / 2, 32, w / 2 - 21, 9), d.trim, shade: 0.04)
             cup(44, 33, 0.36, Hue.cream, d.paint); cup(94, 34, 0.36, Hue.cream, d.paint); prop(0) { moved(56, 0, scale: 0.28) { bloomItem(3) } }
@@ -415,6 +423,11 @@ extension Pen {
             cup(48, 33, 0.36, Hue.cream, d.paint); cup(90, 34, 0.36, Hue.cream, d.paint); prop(0) { moved(56, 0, scale: 0.28) { bloomItem(3) } }
         default: break
         }
+    }
+
+    /// A heart cut out of a board or painted on one.
+    func carvedHeart(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat, _ t: Tone) {
+        shape(blob([(x, y + 7 * k), (x - 6 * k, y), (x - 3.5 * k, y - 4.5 * k), (x, y - 1.5 * k), (x + 3.5 * k, y - 4.5 * k), (x + 6 * k, y)], tension: 0.7), t, shade: 0, line: 0.6)
     }
 
     /// A length of cloth that ends in scallops: `n` of them, hanging `drop` below `bottom`.
