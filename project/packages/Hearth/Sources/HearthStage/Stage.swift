@@ -7,6 +7,8 @@ import SwiftUI
 public enum BoardPicture: Hashable, Sendable {
     /// `boil` is 0 ..< 3: the same drawing with a fresh line, for things that should look alive.
     case item(ItemID, boil: Int)
+    /// A producer that has closed for now.
+    case resting(ItemID)
     case cover(Int), tissue, bubble
     /// What a producer stands on, and what treats lie on.
     case mat(ItemID, ready: Bool), doily

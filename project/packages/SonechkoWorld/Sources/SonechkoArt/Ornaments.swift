@@ -16,6 +16,8 @@ public enum Ornament: Hashable, Sendable {
     case halo
     /// The plain white shapes are tinted by whoever shows them.
     case cloud
+    /// A ribbon round a mat. It's embroidered a bit further with every piece a producer gets.
+    case stitches(filled: Int, of: Int)
     /// A paper pin pointing down at a spot in the home.
     case pin(ready: Bool)
     case dust, leafFall, snow
@@ -75,6 +77,7 @@ extension Pen {
             for k in 0..<8 { let a = CGFloat(k) * .pi / 4; line([(50 + cos(a) * 33, 50 + sin(a) * 33), (50 + cos(a) * 45, 50 + sin(a) * 45)], 1.7) }
             shape(oval(50, 50, 29, 29), Hue.sunshine, shade: 0.14)
         case .growBadge: shape(poly([(50, 10), (88, 52), (64, 52), (64, 88), (36, 88), (36, 52), (12, 52)]), Hue.leaf, line: 2)
+        case let .stitches(filled, all): stitches(min(filled, all), max(1, all))
         case let .pin(ready):
             weight = 3
             shape(blob([(50, 4), (82, 16), (94, 44), (82, 70), (60, 82), (50, 97), (40, 82), (18, 70), (6, 44), (18, 16)], tension: 0.62), ready ? 0xFFE08A : Hue.white, shade: 0.06)
@@ -100,6 +103,20 @@ extension Pen {
         case .snow: paint(oval(50, 50, 34, 34), 0xFFFFFF)
         case .cloud: paint(blob([(6, 62), (18, 40), (38, 30), (60, 34), (82, 44), (95, 62), (50, 72)], tension: 0.95), 0xFFFFFF)
         }
+    }
+
+    private func stitches(_ filled: Int, _ all: Int) {
+        let r: CGFloat = 45.6, share = 2 * CGFloat.pi / CGFloat(all), each = max(2, 24 / all), step = (share - 0.1) / CGFloat(each), red: Tone = 0xC8413A
+        func at(_ a: CGFloat, _ d: CGFloat = 0) -> (CGFloat, CGFloat) { (50 + sin(a) * (r + d), 50 - cos(a) * (r + d)) }
+        shape(oval(50, 50, r, r).copy(strokingWithWidth: 7, lineCap: .butt, lineJoin: .round, miterLimit: 2), Hue.white, shade: 0, line: 0.7)
+        for i in 0..<all * each {
+            let start = CGFloat(i / each) * share + 0.05 + (CGFloat(i % each) + 0.14) * step, arc = (0...3).map { at(start + step * 0.72 * CGFloat($0) / 3) }
+            if i < filled * each { line(arc, 2.2, red) } else { line(arc, 0.9, Hue.straw.deep.alpha(0.75)) }
+        }
+        guard filled > 0, filled < all else { return }
+        let a = CGFloat(filled) * share
+        line([at(a - 0.08), at(a - 0.01, 3), at(a + 0.09, 0.6)], 1, red)
+        shape(blob([at(a + 0.05, 1.8), at(a + 0.2, 1.4), at(a + 0.44, -1), at(a + 0.2, -1.3), at(a + 0.05, -1)], tension: 0.4), Hue.silver, shade: 0, line: 0.6); line([at(a + 0.08, 0.4), at(a + 0.14, 0.2)], 0.7)
     }
 
     func icon(_ i: Icon) {

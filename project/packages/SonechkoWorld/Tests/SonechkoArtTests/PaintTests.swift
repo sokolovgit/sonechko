@@ -75,6 +75,29 @@ private func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
     }
 }
 
+@Test func everyMakerHasEightLooks() {
+    for chain in book.families { #expect(book.chains[chain]!.items.map { book[$0].isProducer } == [false, false, false] + Array(repeating: true, count: 8), "\(chain)") }
+}
+
+/// Lids, shutters and snails have to show by themselves, on the same mat and without any fading.
+@Test func restingShows() {
+    for item in workers {
+        let id = item.id.rawValue, change = zip(glance(id), glance(id, rests: true)).map { $0.distance(to: $1) }
+        let mean = change.reduce(0, +) / Double(change.count)
+        #expect(mean >= 1.5, "\(item.name): \(mean)")
+    }
+}
+
+/// At the size of a cell, every piece dropped in has to sew a bit more of the ring.
+@Test(arguments: [2, 3, 4, 6, 8, 10, 12]) func everyPieceAddsAStitch(all: Int) {
+    let thread = (0...all).map { filled in
+        let seen = pixels(53, 53) { c in c.scaleBy(x: 0.53, y: 0.53); Sprite.ornament(.stitches(filled: filled, of: all)).draw(in: c) }
+        return (0..<seen.count / 4).count { Int(seen[$0 * 4]) - Int(seen[$0 * 4 + 1]) > 80 }
+    }
+    #expect(thread[0] == 0)
+    for (before, after) in zip(thread, thread.dropFirst()) { #expect(after - before >= 5, "of \(all): \(thread)") }
+}
+
 @Test func signaturesStayApart() {
     let all = Array(PaintBox.chains)
     for (i, a) in all.enumerated() {
@@ -99,7 +122,7 @@ private func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
 
 /// The app cuts every picture off at the edge of its canvas.
 @Test func nothingIsCutOff() {
-    for sprite in items.map({ Sprite.item($0.id.rawValue) }) + workers.map({ .mat($0.id.rawValue, ready: true) }) + [.doily] {
+    for sprite in items.map({ Sprite.item($0.id.rawValue) }) + workers.flatMap({ [.mat($0.id.rawValue, ready: true), .resting($0.id.rawValue)] }) + [.doily, .ornament(.stitches(filled: 5, of: 12))] {
         #expect(spill(sprite) <= 1, "\(sprite)")
     }
 }

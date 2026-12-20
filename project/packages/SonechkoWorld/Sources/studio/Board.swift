@@ -33,7 +33,7 @@ func boardPicture(_ engine: Engine, at now: Date, scale: CGFloat = 2) -> CGImage
             let item = engine.book[piece.item], wrapped = cell.cover == .wrapped, resting = item.isProducer && piece.isWaiting(at: now)
             if item.isProducer { put(.mat(item.id.rawValue, ready: !resting), x, y, 49) } else if item.isTreat { put(.doily, x, y, 49) }
             if !item.isProducer { put(.ornament(.shadow), x, y + 18, 39) }
-            put(.item(item.id.rawValue), x, y, 50 * (item.isProducer ? 0.94 : 0.88) * (wrapped ? 0.8 : piece.isBubble ? 0.76 : 1), alpha: wrapped ? 0.82 : resting ? 0.6 : 1)
+            put(resting ? .resting(item.id.rawValue) : .item(item.id.rawValue), x, y, 50 * (item.isProducer ? 0.94 : 0.88) * (wrapped ? 0.8 : piece.isBubble ? 0.76 : 1), alpha: wrapped ? 0.82 : resting ? 0.85 : 1)
             if wrapped { put(.tissue, x, y, 49) }
             if piece.isBubble { put(.bubble, x, y, 50) }
             if item.isProducer, !resting { put(.ornament(.sunBadge), x + 16.5, y + 15, 17) }
@@ -54,7 +54,7 @@ func randomBoard(_ seed: UInt64) -> CGImage? {
     let makers = Array(book.families).sorted { $0.rawValue < $1.rawValue }, goods = book.chainOrder.filter { !book.families.contains($0) && !book.specialChains.contains($0) }
     let seven = goods.shuffled(using: &dice).prefix(7)
     for chain in seven { for _ in 0..<4 { pieces.append((pick(chain, 1...12), .open)) } }
-    for chain in makers.shuffled(using: &dice).prefix(5) { pieces += [(pick(chain, 4...8), .open), (pick(chain, 1...3), .open)] }
+    for chain in makers.shuffled(using: &dice).prefix(5) { pieces += [(pick(chain, 4...11), .open), (pick(chain, 1...3), .open)] }
     for chain in ["coin", "coin", "sun", "star", "gem", "parcel", "joker"] as [ChainID] { pieces.append((pick(chain, 1...5), .open)) }
     for _ in 0..<6 { pieces.append((pick(goods.randomElement(using: &dice)!, 1...6), .wrapped)) }
     for _ in 0..<6 { pieces.append(("coin.1", .covered)) }

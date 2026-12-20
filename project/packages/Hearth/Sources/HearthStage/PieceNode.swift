@@ -79,7 +79,8 @@ final class PieceNode: SKNode {
         if item.isProducer, waiting != resting {
             resting = waiting
             mat?.texture = art.texture(.mat(piece.item, ready: !waiting), cell)
-            body.colorBlendFactor = waiting ? 0.42 : 0
+            body.texture = waiting ? art.texture(.resting(piece.item), cell * 0.94) : frames[0]
+            body.colorBlendFactor = waiting ? 0.15 : 0
             body.color = UIColor(red: 0.80, green: 0.76, blue: 0.72, alpha: 1)
             if waiting {
                 calm()

@@ -18,6 +18,7 @@ case "art":
     // studio art OUT.png WHAT...   where WHAT is a chain id, or cat. Every chain gets a row of its own. A number is the size of a cell.
     var list: [(String, CGSize, (CGContext) -> Void)] = [], cell: CGFloat = 190
     let columns = arguments.compactMap { World.book.chains[ChainID($0)]?.items.count }.max().map { max(8, $0) } ?? 8
+    let makers = World.book.chainOrder.filter(World.book.families.contains)
     for what in arguments.dropFirst(2) {
         if let size = Double(what) { cell = size }
         if let chain = World.book.chains[ChainID(what)] {
@@ -33,8 +34,9 @@ case "art":
         if what == "looks" { for i in 0..<10 { list.append(sheetEntry(.portrait(PersonLook(skin: i % 6, hair: i, hairColor: (i * 2 + 1) % 9, outfit: i % 6, color: i % 8, glasses: i % 4 == 3), Mood.allCases[i % 8], blink: false))) } }
         if what == "board" { list += [.cover(0), .cover(1), .cover(2), .cover(3), .tissue, .bubble, .doily, .ladybug(open: 0, 0), .ladybug(open: 10, 2)].map(sheetEntry) }
         if what.hasPrefix("room") { let r = Int(what.dropFirst(4)) ?? 0; for f in Furnishing.all where f.room == r { list += (0..<3).map { sheetEntry(.furniture(f.project, style: $0, 0)) } } }
-        if what == "icons" { list += Icon.allCases.map { sheetEntry(.icon($0)) } + ([.shadow, .spark, .petal, .ring, .selection, .tick, .sleep, .dial(7), .dial(20), .sunBadge, .growBadge, .halo, .postbox(mail: true), .postbox(mail: false)] as [Ornament]).map { sheetEntry(.ornament($0)) } }
-        if what == "mats" { for id in ["sew", "bench", "pot", "hutch", "oven", "can", "trunk", "fun"] { list += (4...11).map { sheetEntry(.mat("\(id).\($0)", ready: true)) } } }
+        if what == "icons" { list += Icon.allCases.map { sheetEntry(.icon($0)) } + ([.shadow, .spark, .petal, .ring, .selection, .tick, .sleep, .dial(7), .dial(20), .sunBadge, .growBadge, .stitches(filled: 1, of: 3), .stitches(filled: 7, of: 10), .halo, .postbox(mail: true), .postbox(mail: false)] as [Ornament]).map { sheetEntry(.ornament($0)) } }
+        if what == "mats" { for id in makers { list += (4...11).map { sheetEntry(.mat("\(id).\($0)", ready: true)) } } }
+        if what == "resting" { for id in makers { list += (4...11).map { sheetEntry(.resting("\(id).\($0)")) } } }
         if what == "tray" { list.append(sheetEntry(.ornament(.tray(columns: 7, rows: 9)))) }
         if what == "cat" { for act in CatAct.allCases { list += stride(from: 0, to: act.frames, by: max(1, act.frames / 4)).prefix(4).map { sheetEntry(.cat(CatLook(), act, $0)) } } }
     }
@@ -100,7 +102,7 @@ default:
       check           find mistakes in the content
       sim [games]     a bot plays the whole game; prints pacing
       chains          every chain with costs
-      art OUT WHAT    contact sheet: chain ids, cat, people, baby, looks, icons, board, mats, room0 to room4; 48 for phone size
+      art OUT WHAT    contact sheet: chain ids, cat, people, baby, looks, icons, board, mats, resting, room0 to room4; 48 for phone size
       board OUT [N]   a full random board; another N, another board
       home OUT ROOM   a furnished room, or all, or stage0 to stage4
       music FOLDER    render the music

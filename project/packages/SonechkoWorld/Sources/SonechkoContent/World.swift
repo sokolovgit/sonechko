@@ -20,7 +20,7 @@ public enum World {
     static let balance: Balance = {
         var b = Balance()
         b.slotPrices = [.coins(40), .coins(60), .coins(90), .coins(130), .coins(190), .coins(270), .coins(380), .coins(530), .gems(20), .gems(30), .gems(40), .gems(50), .gems(60), .gems(70), .gems(80)]
-        b.feeding = [4: 14, 5: 50, 6: 150, 7: 380]
+        b.feeding = [4: 14, 5: 50, 6: 150, 7: 380, 8: 850, 9: 1700, 10: 3100]
         // Quick first levels, then about 8% more for each.
         b.levels = [10, 20, 40, 70, 110, 160, 220, 290, 370] + (0..<41).map { Int(450 * pow(1.075, Double($0))) }
         b.levelRewards = b.levels.indices.map { i in

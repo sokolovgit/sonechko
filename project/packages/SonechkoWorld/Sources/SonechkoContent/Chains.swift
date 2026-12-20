@@ -162,19 +162,21 @@ enum Chains {
         ]),
     ]
 
-    // MARK: Producers. Three parts, then five that work.
+    // MARK: Producers. Three loose pieces, then eight looks that work.
 
     private static func producer(
-        _ id: ChainID, _ name: String, parts: [(String, String)], names: [(String, String)],
+        _ id: ChainID, _ name: String, pieces: [(String, String)], looks: [(String, String)],
         makes main: ChainID, and second: ChainID? = nil
     ) -> Chain {
-        // Weights of tiers 1 to 4 in each working level. Every level roughly cuts the cost of big items by a third.
-        let odds: [[Double]] = [[84, 11], [64, 25, 6], [46, 31, 18], [30, 31, 25, 9], [18, 27, 30, 20]]
-        let capacity = [36, 44, 54, 66, 80]
-        let rest = [120.0, 140, 160, 180, 200]
-        let working: [Chain.Step] = names.enumerated().map { level, name in
+        // Weights of tiers 1 to 6 in each look. Every look roughly cuts the cost of big items by a third.
+        let odds: [[Double]] = [
+            [84, 11], [64, 25, 6], [46, 31, 18], [30, 31, 25, 9], [18, 27, 30, 20], [10, 22, 32, 24, 7], [4, 16, 30, 28, 17], [0, 12, 27, 30, 20, 6],
+        ]
+        let capacity = [36, 44, 54, 66, 80, 96, 114, 134]
+        let rest = [120.0, 140, 160, 180, 200, 220, 240, 260]
+        let working: [Chain.Step] = looks.enumerated().map { level, look in
             var drops: [(ItemID, Double)] = []
-            for (i, weight) in odds[level].enumerated() {
+            for (i, weight) in odds[level].enumerated() where weight > 0 {
                 if let second, level > 0 {
                     drops.append((ItemID("\(main).\(i + 1)"), weight * 0.58))
                     drops.append((ItemID("\(second).\(i + 1)"), weight * 0.42))
@@ -183,43 +185,43 @@ enum Chains {
                 }
             }
             drops.append((ItemID("\(id).1"), 4))
-            return .init(name.0, name.1, .producer(drops: DropTable(drops), capacity: capacity[level], rest: rest[level]))
+            return .init(look.0, look.1, .producer(drops: DropTable(drops), capacity: capacity[level], rest: rest[level]))
         }
-        return Chain(id, name, parts.map { .init($0.0, $0.1) } + working)
+        return Chain(id, name, pieces.map { .init($0.0, $0.1) } + working)
     }
 
     static let producers: [Chain] = [
         producer("sew", "Sewing basket",
-                 parts: [("Reed", "A basket has to start somewhere."), ("Reed bundle", "Tied with a better reed."), ("Bare basket", "Echoes.")],
-                 names: [("Sewing basket", "Full of buttons and intentions."), ("Lined basket", "Now with pockets."), ("Sewing box", "It folds out. And out."), ("Sewing cabinet", "Organised by someone else."), ("Sewing machine", "Hums when it's happy.")],
+                 pieces: [("Safety pin", "Temporary. Since spring."), ("Tape measure", "Rounds up, out of kindness."), ("Bare basket", "Echoes.")],
+                 looks: [("Sewing basket", "Full of buttons and intentions."), ("Lined basket", "Now with pockets."), ("Sewing box", "It folds out. And out."), ("Sewing cabinet", "Organised by someone else."), ("Sewing machine", "Hums when it's happy."), ("Sewing table", "Room for elbows."), ("Tailor's corner", "The dummy is judging you. Kindly."), ("Little atelier", "People ask who made it.")],
                  makes: "cloth", and: "wool"),
         producer("bench", "Workbench",
-                 parts: [("Peg", "Holds things together, quietly."), ("Mallet", "For gentle persuasion."), ("Sawhorse", "Doesn't need feeding.")],
-                 names: [("Workbench", "Every mark is a lesson."), ("Good workbench", "With a vice. The helpful kind."), ("Tool wall", "Everything has an outline."), ("Workshop", "Do not tidy."), ("Master's workshop", "Sawdust of the finest quality.")],
+                 pieces: [("Hand saw", "Goes back and forth about everything."), ("Mallet", "For gentle persuasion."), ("Sawhorse", "Doesn't need feeding.")],
+                 looks: [("Workbench", "Every mark is a lesson."), ("Good workbench", "With a vice. The helpful kind."), ("Tool wall", "Everything has an outline."), ("Workshop", "Do not tidy."), ("Master's workshop", "Sawdust of the finest quality."), ("Joiner's shed", "The radio only gets one station."), ("Timber yard", "Smells like a forest with plans."), ("Old sawmill", "The wheel turns, the stream hums.")],
                  makes: "wood", and: "toy"),
         producer("pot", "Wax pot",
-                 parts: [("Wick", "The important bit."), ("Beeswax", "Smells like summer."), ("Little tin", "Dented in a nice way.")],
-                 names: [("Wax pot", "Keep stirring."), ("Copper pot", "Warms evenly."), ("Candle kitchen", "Everything smells of honey."), ("Lamp shop", "Open late."), ("Light workshop", "Never dark in here.")],
+                 pieces: [("Honey dipper", "Twirl, don't pour."), ("Beeswax", "Smells like summer."), ("Little tin", "Dented in a nice way.")],
+                 looks: [("Wax pot", "Keep stirring."), ("Copper pot", "Warms evenly."), ("Candle kitchen", "Everything smells of honey."), ("Lamp shop", "Open late."), ("Light workshop", "Never dark in here."), ("Glass studio", "Please don't clap."), ("Lantern house", "Moths write good reviews."), ("Lighthouse", "Ships wave.")],
                  makes: "light"),
         producer("hutch", "Crockery crate",
-                 parts: [("Straw", "So nothing breaks."), ("Cork", "It might fit something."), ("Small crate", "This way up. Or not.")],
-                 names: [("Crockery crate", "Clinks when you walk."), ("Packed crate", "Survived the move."), ("Kitchen hutch", "Smells faintly of tea."), ("Pantry dresser", "Top shelf is for show."), ("Grand dresser", "Dinner for twenty, if needed.")],
+                 pieces: [("Straw", "So nothing breaks."), ("Rope handle", "Two knots you can trust."), ("Small crate", "This way up. Or not.")],
+                 looks: [("Crockery crate", "Clinks when you walk."), ("Packed crate", "Survived the move."), ("Kitchen hutch", "Smells faintly of tea."), ("Pantry dresser", "Top shelf is for show."), ("Grand dresser", "Dinner for twenty, if needed."), ("Potter's wheel", "Round and round, then suddenly a cup."), ("Pottery", "The kiln is the warmest seat."), ("Porcelain house", "Walk slowly.")],
                  makes: "clay"),
         producer("oven", "Oven",
-                 parts: [("Match", "One spark."), ("Firewood", "Split, stacked, sat on."), ("Brick pile", "Nearly an oven.")],
-                 names: [("Little oven", "Burns the left side."), ("Brick oven", "Burns neither side."), ("Baker's oven", "Up before everyone."), ("Big baker's oven", "The street knows."), ("Village oven", "People bring bowls.")],
+                 pieces: [("Match", "One spark."), ("Firewood", "Split, stacked, sat on."), ("Brick pile", "Nearly an oven.")],
+                 looks: [("Little oven", "Burns the left side."), ("Brick oven", "Burns neither side."), ("Baker's oven", "Up before everyone."), ("Big baker's oven", "The street knows."), ("Village oven", "People bring bowls."), ("Corner bakery", "The bell rings all morning."), ("Bakery with a tower", "You can see the steam from the bus."), ("The good bakery", "There is always a queue. A happy one.")],
                  makes: "bake"),
         producer("can", "Watering can",
-                 parts: [("Rain cloud", "Free of charge."), ("Puddle", "Jump."), ("Tin bucket", "Sings when it rains.")],
-                 names: [("Watering can", "Aims for the roots, hits the socks."), ("Painted can", "Has daisies on it."), ("Potting bench", "Earth everywhere."), ("Cold frame", "A very small greenhouse."), ("Greenhouse", "Weather included.")],
+                 pieces: [("Sprinkler", "Rain, but polite."), ("Garden tap", "Drips in three-four time."), ("Tin bucket", "Sings when it rains.")],
+                 looks: [("Watering can", "Aims for the roots, hits the socks."), ("Painted can", "Has daisies on it."), ("Potting bench", "Earth everywhere."), ("Cold frame", "A very small greenhouse."), ("Greenhouse", "Weather included."), ("Garden shed", "The rake has a name."), ("Nursery garden", "Everything here is somebody's baby."), ("Botanical garden", "Bring a hat.")],
                  makes: "green", and: "bloom"),
         producer("trunk", "Old trunk",
-                 parts: [("Luggage tag", "To: home."), ("Leather strap", "One buckle left."), ("Hat box", "No hat.")],
-                 names: [("Old trunk", "Sighs when opened."), ("Travel trunk", "Stickers from everywhere."), ("Cedar chest", "Nothing in here has moths."), ("Collector's chest", "Everything has a label."), ("Captain's chest", "No treasure. Better.")],
+                 pieces: [("Luggage tag", "To: home."), ("Leather strap", "One buckle left."), ("Little suitcase", "Mostly socks.")],
+                 looks: [("Old trunk", "Sighs when opened."), ("Travel trunk", "Stickers from everywhere."), ("Cedar chest", "Nothing in here has moths."), ("Collector's chest", "Everything has a label."), ("Captain's chest", "No treasure. Better."), ("Cabinet of wonders", "Ask about the third drawer."), ("Antique shop", "The owner is asleep in the window."), ("Little museum", "You may touch.")],
                  makes: "curio", and: "paper"),
         producer("fun", "Party box",
-                 parts: [("Ribbon", "Curl it with scissors."), ("Glue pot", "Lid stuck on."), ("Craft tin", "Glitter, forever.")],
-                 names: [("Party box", "Something inside is jingling."), ("Striped party box", "Definitely jingling."), ("Party trunk", "Ready for anything."), ("Party cart", "Rolls up to the gate."), ("Festival wagon", "The whole street heard it.")],
+                 pieces: [("Party hat", "Suits everybody. Even the cat."), ("Party popper", "Close your eyes. Now pull."), ("Craft tin", "Glitter, forever.")],
+                 looks: [("Party box", "Something inside is jingling."), ("Striped party box", "Definitely jingling."), ("Party trunk", "Ready for anything."), ("Party cart", "Rolls up to the gate."), ("Festival wagon", "The whole street heard it."), ("Party tent", "The band is tuning."), ("Little fair", "One more round."), ("Grand fair", "Lights as far as the bridge.")],
                  makes: "party"),
     ]
 

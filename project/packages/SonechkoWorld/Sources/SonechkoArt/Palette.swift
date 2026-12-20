@@ -34,6 +34,9 @@ public enum Hue {
     public static let straw: Tone = 0xE9D3A0
     public static let silver: Tone = 0xD5D5D3
     public static let starlight: Tone = 0x7FAFDB
+    /// Behind a window: somebody, or nobody.
+    public static let lamplight: Tone = 0xFFE7B0
+    public static let unlit: Tone = 0x8B86A0
 
     /// The board: dark cells, light cells and what shows between them.
     public static let sageDark: Tone = 0xD0DCD0

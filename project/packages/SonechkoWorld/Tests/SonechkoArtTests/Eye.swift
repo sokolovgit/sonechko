@@ -195,13 +195,13 @@ struct Look {
 // MARK: Pictures
 
 /// A producer on its mat and the board the way a quick look sees it: 24 pixels to a cell, mixed as light mixes.
-func glance(_ id: String) -> [Lab] {
+func glance(_ id: String, rests: Bool = false) -> [Lab] {
     let n = 24, fine = 4, side = n * fine
     let seen = pixels(side, side) { c in
         c.scaleBy(x: CGFloat(side) / 100, y: CGFloat(side) / 100)
         c.setFillColor(Hue.sagePale.cg)
         c.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
-        for (sprite, size, up) in [(.mat(id, ready: true), 0.98, 0), (.item(id), 0.94, 3)] as [(Sprite, CGFloat, CGFloat)] {
+        for (sprite, size, up) in [(.mat(id, ready: true), 0.98, 0), (rests ? .resting(id) : .item(id), 0.94, 3)] as [(Sprite, CGFloat, CGFloat)] {
             c.saveGState()
             c.translateBy(x: 50 - 50 * size, y: 50 - 50 * size - up)
             c.scaleBy(x: size, y: size)
