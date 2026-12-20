@@ -127,6 +127,27 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
         #expect(try SaveFile(data: save.data()).outings == save.outings)
     }
 
+    /// A child grows up, but not on a postcard.
+    @Test func postcardsRememberHowEverybodyLooked() throws {
+        var save = SaveFile.fresh()
+        save.outings.wallPictures = [Snapshot(family: save.family, chapter: 2)]
+        save.family.child.look.build = .child
+        save.family.a.name = "Somebody else"
+        let opened = try SaveFile(data: save.data())
+        #expect(opened.outings == save.outings)
+        #expect(opened.outings.wallPictures[0].family.child.look.build == .baby && opened.family.child.look.build == .child)
+    }
+
+    /// The line on a thing at home has the colour that was chosen at the wall, and gold is what it comes in.
+    @Test func theLineOnAFindKeepsItsColour() {
+        #expect(Seam.gold.paint == nil && Seam.white.paint == 0 && Seam.paint(20).paint == 20)
+        var jug = Thing("find.10", place: nil, person: nil, since: .now, paint: Seam.paint(14).paint)
+        #expect(jug.sprite == .wall(.keepsake("find.10", .mended(14))))
+        jug.paint = nil
+        #expect(jug.sprite == .wall(.keepsake("find.10", .mended(nil))))
+        #expect(Thing("clay.6", place: nil, person: nil, since: .now).sprite == .item("clay.6"))
+    }
+
     @Test func nobodyHasBeenAnywhereInAnOldSave() throws {
         let save = try SaveFile(data: old(1))
         #expect(save.outings == Outings() && !OldWall.isInvited(save.state), "that kitchen has a sink and nothing else")

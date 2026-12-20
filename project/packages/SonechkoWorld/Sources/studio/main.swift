@@ -10,16 +10,15 @@ import SonechkoScore
 
 setvbuf(stdout, nil, _IOLBF, 0)
 let arguments = Array(CommandLine.arguments.dropFirst())
+func number(_ i: Int, _ usual: Int) -> Int { arguments.indices.contains(i) ? Int(arguments[i]) ?? usual : usual }
 
 switch arguments.first {
 case "check": exit(check())
 case "sim": simulate(games: arguments.dropFirst().first.flatMap { Int($0) } ?? 12, words: Array(arguments.dropFirst(2)))
 case "wall": digAll(games: arguments.dropFirst().first.flatMap { Int($0) } ?? 400)
-case "dig":
-    func number(_ i: Int) -> Int? { arguments.indices.contains(i) ? Int(arguments[i]) : nil }
-    save(digPicture(visit: (number(2) ?? 1) - 1, moves: number(3) ?? 0, seed: UInt64(number(4) ?? 1)), to: arguments[1])
-case "outing": save(outingPicture(step: Int(arguments[2]) ?? 0, season: Season.allCases[Int(arguments[3]) ?? 1], seed: arguments.dropFirst(4).first.flatMap { UInt64($0) } ?? 2), to: arguments[1])
-case "wallart": save(wallPicture(arguments[2], Int(arguments[3]) ?? 0, width: CGFloat(Double(arguments[4]) ?? 600)), to: arguments[1])
+case "dig": save(digPicture(visit: number(2, 1) - 1, moves: number(3, 0), seed: UInt64(number(4, 1))), to: arguments[1])
+case "outing": save(outingPicture(step: number(2, 0), season: Season.allCases[number(3, 1)], seed: UInt64(number(4, 2))), to: arguments[1])
+case "wallart": save(wallPicture(arguments[2], number(3, 0), width: CGFloat(number(4, 600))), to: arguments[1])
 case "chains": listChains()
 case "art":
     // studio art OUT.png WHAT...   where WHAT is a chain id, or cat
@@ -128,6 +127,9 @@ default:
       check           find mistakes in the content
       sim [GAMES] [short] [evenings] [nohugs] [manner=generous] [thanks=1 gap=4 rows=5,6,7,8,9 …]   three kinds of players go through the whole game; prints pacing
       wall [games]    a bot spends afternoons at the old wall, careful and careless; prints who finishes and how long it takes
+      dig OUT VISIT MOVES [SEED]      the pit after that many moves of the bot; visits count from 1
+      outing OUT STEP SEASON [SEED]   the place behind the school with a pit in it, about as an iPhone shows it
+      wallart OUT SHEET NUMBER WIDTH  one picture from a sheet of `art`: finds, dirty, buried, broken, tins, keepsakes, places, papers
       chains          every chain with costs
       art OUT WHAT    contact sheet: chain ids, cat, people, baby, looks, icons, board, room0 to room4
       figure ...      the living figures: sheets, turns, films and measurements. Alone it lists them
