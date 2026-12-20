@@ -40,17 +40,19 @@ public final class FxScene: SKScene {
         ]))
     }
 
+    /// With Reduce Motion a few pieces fall slowly, without spinning.
     public func confetti(_ texture: SKTexture, tones: [UIColor], count: Int = 90) {
-        for k in 0..<count {
+        let calm = UIAccessibility.isReduceMotionEnabled
+        for k in 0..<(calm ? count / 6 : count) {
             let s = CGFloat.random(in: 8...15), node = SKSpriteNode(texture: texture, size: CGSize(width: s, height: s * 0.7))
             node.color = tones[k % tones.count]
             node.colorBlendFactor = 1
             node.position = CGPoint(x: .random(in: 0...size.width), y: size.height + .random(in: 10...160))
             node.zPosition = 5
             addChild(node)
-            let time = Double.random(in: 2.2...4.2), sway = CGFloat.random(in: 18...46)
+            let time = Double.random(in: 2.2...4.2) * (calm ? 1.6 : 1), sway = CGFloat.random(in: 18...46)
             let swing = SKAction.repeatForever(.sequence([.moveBy(x: sway, y: 0, duration: 0.5).eased(), .moveBy(x: -sway, y: 0, duration: 0.5).eased()]))
-            node.run(.group([swing, .repeatForever(.rotate(byAngle: .random(in: -5...5), duration: 1)), .repeatForever(.sequence([.scaleY(to: 0.2, duration: 0.24), .scaleY(to: 1, duration: 0.24)]))]))
+            if !calm { node.run(.group([swing, .repeatForever(.rotate(byAngle: .random(in: -5...5), duration: 1)), .repeatForever(.sequence([.scaleY(to: 0.2, duration: 0.24), .scaleY(to: 1, duration: 0.24)]))])) }
             node.run(.sequence([.moveBy(x: 0, y: -size.height - 220, duration: time), .removeFromParent()]))
         }
     }
