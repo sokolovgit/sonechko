@@ -74,7 +74,7 @@ extension HomeScene {
         for thing in store.house.things {
             guard let perch = thing.place.flatMap({ Perch.byID[$0] }), perch.room <= builtStage, store.isThere(perch), perch.project != pending || pending == nil, !unseen.contains(thing.item) else { continue }
             shown.insert(thing.item)
-            let w = min(perch.width * 1.1, AtHome.width(thing.item)), node = things[thing.item] ?? sprite(.item(thing.item.rawValue), w, z: 0)
+            let w = perch.width(of: thing.item), node = things[thing.item] ?? sprite(.item(thing.item.rawValue), w, z: 0)
             if things[thing.item] == nil {
                 node.name = "thing"
                 world.addChild(node)
@@ -82,7 +82,7 @@ extension HomeScene {
             }
             guard grip?.node !== node else { continue }
             let at = store.house.spot(perch)
-            node.texture = store.art.texture(thing.sprite, w)
+            node.texture = store.art.texture(store.house.sprite(thing, store.family, store.residents), w)
             node.size = CGSize(width: w, height: w)
             node.anchorPoint = CGPoint(x: 0.5, y: perch.kind == .hang ? 1 : 0.06)
             node.position = point(perch.room, at.x, at.y)

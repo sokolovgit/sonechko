@@ -100,6 +100,29 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
     }
 }
 
+@Suite struct Walls {
+    /// A tapestry, the quilt and a picture in one room never lie on top of each other.
+    @Test(arguments: 0..<4) func whatHangsKeepsClearOfTheRest(room: Int) throws {
+        var house = House()
+        let built = World.book.chapters.flatMap(\.projects).map(\.id), hook = try #require(Perch.all.first { $0.room == room && $0.kind == .hang })
+        house.things = [Thing("cloth.11", place: hook.id, person: .a, since: .now)]
+        let w = hook.width(of: "cloth.11"), tapestry = CGRect(x: hook.x - w / 2, y: hook.y, width: w, height: w)
+        #expect(w > 60)
+        let at = house.freeWall(in: [0, 1, 2, 3], built: built, size: Quilt.size(1)), size = Quilt.size(1)
+        #expect(at.room != room || !CGRect(x: at.x - size.width / 2, y: at.y - size.height / 2, width: size.width, height: size.height).intersects(tapestry))
+        house.quilt = Hook(room: room, x: hook.x, y: hook.y + 30)
+        #expect(house.isCovered(hook, by: "cloth.12", built: []))
+    }
+}
+
+@Suite struct Places {
+    @Test func theAtticHasRoomForATapestryAndTheNurseryDoesNot() throws {
+        let built = World.book.chapters.flatMap(\.projects).map(\.id), house = House()
+        func covers(_ room: Int) throws -> Bool { house.isCovered(try #require(Perch.all.first { $0.room == room && $0.kind == .hang }), by: "cloth.11", built: built) }
+        #expect(try !covers(3) && covers(2))
+    }
+}
+
 @Suite struct Habits {
     @Test func everybodyHasThreeToPickFrom() {
         let poses = Set(PersonAct.allCases.map(\.rawValue)), cat = Set(CatAct.allCases.map(\.rawValue))

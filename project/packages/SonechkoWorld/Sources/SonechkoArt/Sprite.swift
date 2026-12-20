@@ -31,10 +31,12 @@ public enum Sprite: Hashable, Sendable {
     case quilt([Cloth])
     /// A thing in a colour from her paint box.
     case painted(String, Int)
+    /// A thing that shows who lives here.
+    case likeness(String, Likeness, paint: Int?)
 
     public var canvas: CGSize {
         switch self {
-        case .item, .resting, .painted, .cover, .tissue, .doily, .bubble, .ladybug, .icon, .swatch, .drawing: CGSize(width: 100, height: 100)
+        case .item, .resting, .painted, .likeness, .cover, .tissue, .doily, .bubble, .ladybug, .icon, .swatch, .drawing: CGSize(width: 100, height: 100)
         case .mat: CGSize(width: 100, height: 40)
         case let .quilt(cloths): Quilt.canvas(cloths.count)
         case let .ornament(o): o.canvas
@@ -52,7 +54,7 @@ public enum Sprite: Hashable, Sendable {
 
     private var seed: UInt64 {
         switch self {
-        case let .item(id), let .resting(id), let .painted(id, _): id.utf8.reduce(5381) { ($0 << 5) &+ $0 &+ UInt64($1) }
+        case let .item(id), let .resting(id), let .painted(id, _), let .likeness(id, _, _): id.utf8.reduce(5381) { ($0 << 5) &+ $0 &+ UInt64($1) }
         // One line for every frame. A fresh one each time makes the whole figure flicker.
         case .cat, .person: 2
         case .portrait, .tissue, .mat, .doily, .bubble, .icon, .ornament, .extra, .swatch, .drawing, .quilt: 7
@@ -69,6 +71,9 @@ public enum Sprite: Hashable, Sendable {
         case let .item(id): pen.item(id)
         case let .resting(id): pen.item(id, rests: true)
         case let .painted(id, colour): pen.ownColour = Paint.tone(colour); pen.item(id)
+        case let .likeness(id, home, colour):
+            pen.ownColour = colour.map(Paint.tone)
+            if id == "cloth.11" { pen.tapestry(of: home) } else { pen.dollsHouse(of: home) }
         case let .cat(look, act, frame): pen.cat(look, act, CGFloat(frame) / CGFloat(act.frames))
         case let .person(look, act, frame): pen.person(look, act, CGFloat(frame) / CGFloat(act.frames))
         case let .portrait(look, mood, blink): pen.portrait(look, mood, blink: blink)

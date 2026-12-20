@@ -334,8 +334,8 @@ struct RoomPicture: View {
                     .offset(x: (house.spot(f).x - f.canvas.width / 2) * k, y: (house.spot(f).y - f.canvas.height + f.bleed) * k)
             }
             ForEach(house.things.filter { $0.perch?.room == room }) { thing in
-                let perch = thing.perch!, at = house.spot(perch), w = min(perch.width * 1.1, AtHome.width(thing.item))
-                Art(thing.sprite, w * k).offset(x: (at.x - w / 2) * k, y: (at.y - (perch.kind == .hang ? 0 : w * 0.94)) * k)
+                let perch = thing.perch!, at = house.spot(perch), w = perch.width(of: thing.item)
+                Art(house.sprite(thing, family, cast), w * k).offset(x: (at.x - w / 2) * k, y: (at.y - (perch.kind == .hang ? 0 : w * 0.94)) * k)
             }
             ForEach(Array(cast.enumerated()), id: \.offset) { i, who in
                 let x = size.width * (0.5 + (CGFloat(i) - CGFloat(cast.count - 1) / 2) * (room == 4 ? 0.1 : 0.19)), y = size.height - (room == 4 ? 150 : 12)

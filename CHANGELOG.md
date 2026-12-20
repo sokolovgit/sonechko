@@ -35,6 +35,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - Whatever is knitted for somebody is worn: booties, mittens, scarves, jumpers.
 - **Supper is eaten at home.** Come back after serving something, and the table is laid with it. Everybody comes, and somebody has an opinion.
 - Anything that lives in the house can be painted in any of your 32 colours. Tap it.
+- Two things show your own home once they're in it. Look closely.
 - The evenings in the album show who lives there, dressed for best, with her pictures and the quilt on the walls.
 - **Everybody has a habit.** On a quiet evening you're asked what somebody does when nobody's looking. They show you three, you pick one, and they do it for good. It can be changed on their page.
 - Whoever got something new carries it in when you come home.

@@ -417,6 +417,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         let old = Array(people.values)
         movePeopleIn()
         for r in old { r.lookChanged() }
+        refreshThings()
     }
 
     /// Everybody in a room stands on this, measured from the corner of the room.

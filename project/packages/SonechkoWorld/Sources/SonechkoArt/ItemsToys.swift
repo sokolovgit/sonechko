@@ -76,21 +76,27 @@ extension Pen {
             shape(box(4, 74, 90, 7, 3), p.deep, shade: 0)
             wheel(22, 83, 9); wheel(42, 83, 9); wheel(74, 80, 12)
         case 7: rockingHorse(52.5, 92, 0.92, coat: p.main, mane: Hue.cream, rocker: Hue.brass, cloth: Fabric(Hue.cream, .dots, accent: PaintBox.wool.main))
-        case 8:
-            shape(box(66, 12, 10, 22, 1), p.deep, shade: 0)
-            shape(box(13, 40, 74, 50, 2), p.main)
-            shape(poly([(5, 43), (50, 6), (95, 43)]), p.deep, shade: 0.08) { for r in 0..<5 { for c in 0..<11 { outline(oval(0 + CGFloat(c) * 10 + CGFloat(r % 2) * 5, 8 + CGFloat(r) * 8, 5, 4.4), 0.5, p.pale) } } }
-            shape(oval(50, 29, 7.5, 7.5), Hue.cream, shade: 0, line: 0.9); line([(50, 22), (50, 36)], 0.6); line([(43, 29), (57, 29)], 0.6)
-            let rooms: [(CGFloat, CGFloat, Tone)] = [(18, 46, Hue.cream), (52, 46, PaintBox.light.main), (18, 69, PaintBox.clay.pale), (52, 69, PaintBox.curio.main)]
-            for (x, y, t) in rooms { shape(box(x, y, 30, 19, 1.5), t, shade: 0.06, line: 0.9) }
-            shape(box(21, 56, 18, 7, 2), PaintBox.wood.pale, shade: 0, line: 0.6); shape(box(21, 53, 7, 5, 2), Hue.white, shade: 0, line: 0.6)
-            line([(67, 46), (67, 52)], 0.6); shape(poly([(62, 57), (72, 57), (69, 51), (65, 51)]), Hue.white, shade: 0, line: 0.6)
-            shape(box(25, 79, 16, 2.6, 1), PaintBox.wood.main, shade: 0, line: 0.6); line([(33, 81), (33, 87)], 1)
-            for (x, r) in [(61, 2.6), (70, 2.6)] as [(CGFloat, CGFloat)] { paint(oval(x, 79, r, r), Hue.white) ; dot(x + 0.5, 79, 1.1) }
-            shape(box(8, 88, 84, 5, 2), PaintBox.green.main, shade: 0)
+        case 8: dollsHouse()
         case 9: puppetTheatre()
         default: toyVillage()
         }
+    }
+
+    func dollsHouse(of home: Likeness? = nil) {
+        let p = own(.toy)
+        shape(box(66, 12, 10, 22, 1), p.deep, shade: 0)
+        shape(box(13, 40, 74, 50, 2), p.main)
+        shape(poly([(5, 43), (50, 6), (95, 43)]), p.deep, shade: 0.08) { for r in 0..<5 { for c in 0..<11 { outline(oval(0 + CGFloat(c) * 10 + CGFloat(r % 2) * 5, 8 + CGFloat(r) * 8, 5, 4.4), 0.5, p.pale) } } }
+        shape(oval(50, 29, 7.5, 7.5), Hue.cream, shade: 0, line: 0.9); line([(50, 22), (50, 36)], 0.6); line([(43, 29), (57, 29)], 0.6)
+        var rooms: [(CGFloat, CGFloat, Tone)] = [(18, 46, Hue.cream), (52, 46, PaintBox.light.main), (18, 69, PaintBox.clay.pale), (52, 69, PaintBox.curio.main)]
+        // Below are the first room and the kitchen, above them the nursery and the attic, as at home.
+        if let home { for (i, room) in [2, 3, 0, 1].enumerated() where home.rooms.indices.contains(room) { rooms[i].2 = home.rooms[room] } }
+        for (x, y, t) in rooms { shape(box(x, y, 30, 19, 1.5), t, shade: 0.06, line: 0.9) }
+        shape(box(21, 56, 18, 7, 2), PaintBox.wood.pale, shade: 0, line: 0.6); shape(box(21, 53, 7, 5, 2), Hue.white, shade: 0, line: 0.6)
+        line([(67, 46), (67, 52)], 0.6); shape(poly([(62, 57), (72, 57), (69, 51), (65, 51)]), Hue.white, shade: 0, line: 0.6)
+        shape(box(25, 79, 16, 2.6, 1), PaintBox.wood.main, shade: 0, line: 0.6); line([(33, 81), (33, 87)], 1)
+        for (x, r) in [(61, 2.6), (70, 2.6)] as [(CGFloat, CGFloat)] { paint(oval(x, 79, r, r), Hue.white) ; dot(x + 0.5, 79, 1.1) }
+        shape(box(8, 88, 84, 5, 2), PaintBox.green.main, shade: 0)
     }
 
     private func puppetTheatre() {
