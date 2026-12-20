@@ -59,6 +59,7 @@ public struct House: Codable, Equatable, Sendable {
     public func freeWall(in room: Int, built: [ProjectID]) -> CGPoint {
         let w = CGFloat(Picture.width), size = Place.size(room)
         var taken: [CGRect] = pictures.filter { $0.room == room }.map { CGRect(x: $0.x - Picture.width / 2, y: $0.y - Picture.width / 2, width: Picture.width, height: Picture.width) }
+        taken += Place.gaps(room)
         for f in Furnishing.all where f.room == room && f.project != "wallpaper" && built.contains(ProjectID(f.project)) {
             let at: CGPoint = spot(f)
             taken.append(CGRect(x: at.x - f.size.width / 2, y: at.y - f.size.height, width: f.size.width, height: f.size.height))

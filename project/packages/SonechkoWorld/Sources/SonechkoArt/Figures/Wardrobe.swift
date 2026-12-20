@@ -11,6 +11,8 @@ public struct Unrolled: Sendable {
     public let around: CGFloat
     public let height: CGFloat
     let profile: Profile
+    /// The pattern on it, if it has one.
+    var fabric: Fabric?
 
     /// A point given as it looks from the front: x from the middle, y down from the shoulder. `back` counts from the middle of the back.
     public func at(_ x: CGFloat, _ y: CGFloat, back: Bool = false) -> (CGFloat, CGFloat) {
@@ -19,6 +21,18 @@ public struct Unrolled: Sendable {
     }
     /// How far down a height above the floor lies on the cloth.
     public func row(_ y: Float) -> CGFloat { CGFloat(profile.row(y)) * height }
+
+    /// Covers a part of it with the cloth the garment is made of.
+    public func cover(_ path: CGPath, _ pen: Pen) {
+        pen.paint(path, tone)
+        guard fabric != nil else { return }
+        pen.clipped(path) { weave(pen) }
+    }
+    /// The pattern all over.
+    func weave(_ pen: Pen) {
+        guard let fabric, fabric.pattern != .plain else { return }
+        pen.weave(CGRect(x: -around / 2, y: 0, width: around, height: height), fabric, scale: 0.62)
+    }
 }
 
 /// One piece of clothing. It's only data: a row of half widths, one unrolled drawing, and sleeves or legs.
@@ -63,6 +77,8 @@ public struct Garment: Sendable {
 
     public var name: String
     public var slot: Slot
+    /// What it's made of. Nothing means plain cloth in the colour of the player's choice.
+    public var fabric: Fabric?
     public var body: Body?
     /// More that lies round the body, over it: a collar, a belt, a scarf.
     public var trims: [Body] = []
@@ -91,8 +107,8 @@ extension Garment {
     public static let basics = [Garment("Trousers", .bottom, leg: Tube(wide: V2(6.8, 6.5), tone: 0x7F95AE)), Garment("Boots", .shoes, shoe: Hue.walnut)]
 
     /// What somebody with this look wears.
-    static func outfit(_ look: PersonLook) -> [Garment] {
-        let plain: Tone = [0x7F95AE, 0xA67A55, 0xB9A18A, 0x8A7F88][look.color % 4]
+    public static func outfit(_ look: PersonLook) -> [Garment] {
+        let plain = look.legs
         let trousers = Garment("Trousers", .bottom, leg: Tube(wide: V2(6.8, 6.5), tone: plain)), boots = Garment("Boots", .shoes, shoe: Hue.walnut)
         switch look.outfit {
         case 1: return [Garment("Trousers", .bottom, leg: Tube(wide: V2(6.8, 6.5))), boots, dungarees]
@@ -118,7 +134,7 @@ extension Garment {
             pen.line([c.at(s * 9, 27, back: true), c.at(0, 16, back: true), c.at(-s * 11, 4, back: true)], 1.5, c.tone.deep)
         }
         // Only the upper edge gets a line. The others meet on the back or end at the hem.
-        pen.paint(pen.blob(top + [(half + 14, hem), (-half - 14, hem)], tension: 0.35), c.tone)
+        c.cover(pen.blob(top + [(half + 14, hem), (-half - 14, hem)], tension: 0.35), pen)
         pen.outline(pen.blob(top, closed: false, tension: 0.35))
         let pocket = c.at(-7, 27)
         pen.shape(pen.box(pocket.0, pocket.1, 14, 10, 3), c.tone.light, shade: 0, line: 0.6)
@@ -138,7 +154,7 @@ extension Garment {
     }, sleeve: Tube(wide: V2(5.5, 5.1)))
 
     public static let stripes = Garment("Stripes", .top, body: Body(widths: jumper.body!.widths, base: Hue.cream) { pen, c in
-        for y in stride(from: CGFloat(7), to: c.height, by: 8) { pen.paint(pen.box(-c.around / 2, y, c.around, 3.8, 0), c.tone) }
+        for y in stride(from: CGFloat(7), to: c.height, by: 8) { c.cover(pen.box(-c.around / 2, y, c.around, 3.8, 0), pen) }
     }, sleeve: Tube(wide: V2(5.4, 5), tone: Hue.cream))
 
     public static let hoodie = Garment("Hoodie", .top, body: Body(widths: jumper.body!.widths) { pen, c in

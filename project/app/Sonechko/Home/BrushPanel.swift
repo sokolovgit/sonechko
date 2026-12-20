@@ -56,6 +56,7 @@ struct BrushPanel: View {
         case let .piece(id): Story.pieceNames[id] ?? "This piece"
         case .wall: "The wall"
         case .floor: "The floor"
+        case .picture: "Your picture"
         case .basket: "The basket"
         }
     }
@@ -65,9 +66,9 @@ struct BrushPanel: View {
         case let .piece(id):
             guard let f = Furnishing.byProject[id.rawValue] else { return [] }
             return (f.shapes > 1 ? ["Shape"] : []) + f.materials(in: store.finish(of: id)?.shape ?? 0).map { $0 == .wood ? "Wood" : $0 == .paint ? "Paint" : "Cloth" }
-        case .wall: return ["Paper", "Boards", "Pictures"]
+        case .wall: return ["Paper", "Boards", "Murals", "Drawings"]
         case .floor: return ["Colour", "Kind"]
-        case .basket: return []
+        case .basket, .picture: return []
         }
     }
 
@@ -77,8 +78,55 @@ struct BrushPanel: View {
             if let f = Furnishing.byProject[id.rawValue], let finish = store.finish(of: id) { piece(id, f, finish) }
         case let .wall(room): wall(room)
         case let .floor(room): floor(room)
+        case let .picture(id): picture(id)
         case .basket: Basket()
         }
+    }
+
+    // MARK: Her drawings
+
+    /// The frame changes right on the wall, everything else on the pad.
+    @ViewBuilder private func picture(_ id: Int) -> some View {
+        if let now = store.house.pictures.first(where: { $0.id == id }) {
+            VStack(spacing: 12) {
+                HStack(spacing: 10) {
+                    InkButton(title: "Draw on it", icon: .pencil, size: 16) { store.draw(on: id) }
+                    InkButton(title: "Take it down", kind: .quiet, size: 15) { store.takeDown(id) }
+                }
+                HStack(spacing: 8) {
+                    ForEach(Timber.all.indices, id: \.self) { i in
+                        Swatch(tone: Timber.tone(i), isOn: now.drawing.frame == i, size: 40, name: "\(Timber.all[i].name) frame") { frame(id, i) }
+                    }
+                }
+                Colours(selected: now.drawing.frame - Timber.all.count, size: 31) { frame(id, Timber.painted($0)) }
+            }
+        }
+    }
+
+    private func frame(_ id: Int, _ tone: Int) {
+        store.fire(.restyle)
+        store.changePicture(id) { $0.drawing.frame = tone }
+    }
+
+    private func drawings(_ room: Int) -> some View {
+        let here = store.house.pictures.filter { $0.room == room }
+        return VStack(spacing: 14) {
+            InkButton(title: "Draw something", icon: .pencil, size: 18) { store.draw() }
+            if here.isEmpty {
+                Text("It gets a frame and a nail of its own.").font(.note(22)).foregroundStyle(Color.soft)
+            } else {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 10) {
+                        ForEach(here) { p in
+                            Button { store.fire(.tap); store.openBrush(.picture(p.id)) } label: { Art(.drawing(p.drawing, framed: true), 104) }.buttonStyle(Squish()).accessibilityLabel("Your picture")
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+        .padding(.top, 8)
     }
 
     // MARK: A piece
@@ -127,6 +175,7 @@ struct BrushPanel: View {
                     InkButton(title: now.panel == nil ? "No boards" : "Take the boards down", kind: .quiet, size: 15) { pick { $0.panel = nil } }
                     Colours(selected: now.panel ?? -1, size: 36) { c in pick { $0.panel = c } }
                 }
+            case 3: drawings(room)
             default:
                 HStack(spacing: 12) {
                     ForEach(Wall.Mural.allCases, id: \.self) { mural in

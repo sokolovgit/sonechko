@@ -5,6 +5,10 @@ import HearthInk
 /// How a family member looks. Every field is chosen by the player.
 public struct PersonLook: Hashable, Codable, Sendable {
     public enum Build: String, Codable, Sendable { case adult, elder, child, baby }
+    /// How broad somebody is.
+    public enum Body: Int, Codable, Sendable, CaseIterable { case usual, slim, round, strong }
+    /// Little things that make a face.
+    public enum Extra: String, Codable, Sendable, CaseIterable { case freckles, spot, rosy, lashes, beard, moustache, earrings }
     public var build: Build
     public var skin: Int
     public var hair: Int
@@ -12,6 +16,8 @@ public struct PersonLook: Hashable, Codable, Sendable {
     public var outfit: Int
     public var color: Int
     public var glasses: Bool
+    public var body = Body.usual
+    public var extras: Set<Extra> = []
 
     public init(build: Build = .adult, skin: Int = 1, hair: Int = 0, hairColor: Int = 1, outfit: Int = 0, color: Int = 0, glasses: Bool = false) {
         self.build = build
@@ -26,12 +32,31 @@ public struct PersonLook: Hashable, Codable, Sendable {
     public static let skins: [Tone] = [0xFCE3CF, 0xF7D2B2, 0xE9B88F, 0xD09A70, 0xAE7957, 0x8B6049]
     public static let hairs: [Tone] = [0x4B3B3B, 0x7A523F, 0xA96C45, 0xD58A4E, 0xEBC77F, 0xBDB7B5, 0xF3EEE6, 0xE3A0A8, 0x7FA9AE]
     public static let cloths: [Tone] = [0xDC8466, 0x7DB0AB, 0xEDBE66, 0xB0C397, 0xC0AACB, 0xE8A49C, 0x7F95AE, 0xFAF0DC]
+    static let trousers: [Tone] = [0x7F95AE, 0xA67A55, 0xB9A18A, 0x8A7F88]
     public static let hairNames = ["Tousled", "Bob", "Long", "Bun", "Curls", "Ponytail", "Side part", "Braids", "Cropped", "Waves"]
     public static let outfitNames = ["Jumper", "Dungarees", "Dress", "Cardigan", "Stripes", "Hoodie"]
 
+    /// Looks made before something new could be chosen open with the usual.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        build = try c.decode(Build.self, forKey: .build)
+        skin = try c.decode(Int.self, forKey: .skin)
+        hair = try c.decode(Int.self, forKey: .hair)
+        hairColor = try c.decode(Int.self, forKey: .hairColor)
+        outfit = try c.decode(Int.self, forKey: .outfit)
+        color = try c.decode(Int.self, forKey: .color)
+        glasses = try c.decode(Bool.self, forKey: .glasses)
+        body = try c.decodeIfPresent(Body.self, forKey: .body) ?? .usual
+        extras = try c.decodeIfPresent(Set<Extra>.self, forKey: .extras) ?? []
+    }
+
     var skinTone: Tone { Self.skins[skin % Self.skins.count] }
     var hairTone: Tone { Self.hairs[hairColor % Self.hairs.count] }
-    var cloth: Tone { Self.cloths[color % Self.cloths.count] }
+    public var cloth: Tone { Self.cloths[color % Self.cloths.count] }
+    var legs: Tone { Self.trousers[color % Self.trousers.count] }
+    /// Their own colours as paints, for clothes that can be changed.
+    public var topPaint: Int { Paint.top(self) }
+    public var legsPaint: Int { Paint.legs(self) }
 }
 
 public enum Mood: String, Hashable, Codable, Sendable, CaseIterable { case calm, happy, love, surprised, sleepy, thinking, proud, oops }
@@ -364,5 +389,19 @@ extension Pen {
                 babyHead(look, 0, -62 + wave * 0.8, up > 8 ? .love : t > 0.88 ? .sleepy : .happy, blink: t > 0.9)
             }
         }
+    }
+}
+
+extension PersonLook.Body {
+    /// Clothes follow the body. Shoulders change less than the waist, and hems least of all.
+    func widened(_ v: SIMD2<Float>) -> SIMD2<Float> {
+        let waist = max(0, 1 - abs(v.y - 36) / 30), chest = max(0, 1 - abs(v.y - 58) / 16)
+        let k: Float = switch self {
+        case .usual: 0
+        case .slim: -0.12 * waist - 0.05 * chest
+        case .round: 0.2 * waist + 0.05 * chest
+        case .strong: 0.05 * waist + 0.15 * chest
+        }
+        return SIMD2(v.x * (1 + k), v.y)
     }
 }

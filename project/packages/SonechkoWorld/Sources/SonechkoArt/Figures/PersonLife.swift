@@ -12,7 +12,7 @@ public final class PersonLife: Puppet {
 
     public let figure: PersonFigure
     public var cutouts: [Cutout] { figure.cutouts }
-    public var size: Float { figure.build.size }
+    public var size: Float { figure.stature.size }
     public var place: V2 { walk.at }
     public var heading: Float { walk.heading }
     public private(set) var height: Float = 0
@@ -48,7 +48,7 @@ public final class PersonLife: Puppet {
         glances = Glances(seed + 1, gaps: 1.1...3.8, range: V3(30, 7, 5))
         shift = Now(seed + 2, gaps: 2.6...6)
         chains = Array(repeating: Chain(rate: (3.2, 1.9), damping: 0.38), count: figure.soft.count)
-        walk = Walk(pace: figure.build.pace, nimble: 0.11, spin: 520)
+        walk = Walk(pace: figure.stature.pace, nimble: 0.11, spin: 520)
     }
 
     // MARK: What they can be asked to do
@@ -211,7 +211,7 @@ public final class PersonLife: Puppet {
     private func feet(_ p: PersonPose, _ root: Frame, _ dt: Float) -> [V3] {
         let held = posture != .stand || hop != nil, turn = Frame().turned(walk.heading), spots = [p.footLeft, p.footRight]
         let rest = spots.map { s -> V2 in let v = turn.axes * V3(s.x, 0, s.z); return walk.at + V2(v.x, v.z) }
-        steps.move(rest, way: walk.way, left: walk.left, gait: Gait(stride: figure.build.stride, stance: 0.58, lift: 5.5, beats: [0, 0.5], shuffle: 0.17), held: [held, held], dt)
+        steps.move(rest, way: walk.way, left: walk.left, gait: Gait(stride: figure.stature.stride, stance: 0.58, lift: 5.5, beats: [0, 0.5], shuffle: 0.17), held: [held, held], dt)
         let feet = steps.feet.enumerated().map { i, foot -> V3 in
             toes[i].follow(foot.swing.map { 34 * (1 - $0) * (1 - $0) - 16 * ramp($0, 0.55, 0.9) } ?? 0, halfLife: 0.02, dt)
             let floor = Ground.spot(foot.at - walk.at, lift: foot.lift) + V3(0, spots[i].y, 0)
@@ -313,7 +313,7 @@ public final class PersonLife: Puppet {
 
     private func stride(_ p: inout PersonPose, _ k: Float) {
         let c = steps.phase * 2 * .pi, pass = c - 0.58 * .pi
-        p.hips.y += (1.2 * cos(2 * pass) - 0.6) * k * figure.build.bounce
+        p.hips.y += (1.2 * cos(2 * pass) - 0.6) * k * figure.stature.bounce
         p.hips.x -= 1.5 * cos(pass) * k
         p.hipTurn += 7 * cos(c) * k
         p.twist -= 13 * cos(c) * k

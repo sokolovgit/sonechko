@@ -28,6 +28,13 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - **Her own front door.** The game opens on her house from outside: closed, in the light of the real hour, with the family at the windows or their shadows on the curtains. A tap on the door, or a moment of waiting, swings the whole front open like a dollhouse, and the camera walks to the room she was in last.
 - A round button with her house on it takes her outside at any time. The brush works there too: roof, walls, door, shutters, flower boxes and lamps come in three to five shapes each and all 32 colours. Two shapes of everything are free, the others cost coins.
 - A name plate over the door, for up to 14 letters of any alphabet. At the end of a chapter somebody asks what the house is called. It can wait, and it can be changed whenever she likes.
+- **People and the cat move smoothly.** They turn, walk, sit down, get into bed and look at you when you touch them.
+- They do things together: dance, read to each other, play hide and seek, chase the cat, drink tea. The cat likes laps.
+- Stroke the cat with a finger.
+- **A wardrobe for everybody.** Four outfits each: every day, for best, in bed, out and about. Any garment in any of your cloths. They change by themselves.
+- Freckles, beards, moustaches, lashes, earrings and four builds. Tap somebody and then the hanger.
+- Whoever got something new carries it in when you come home.
+- **Draw something and hang it up.** A pad with three pens and all the colours, a frame in any wood or paint, and any wall you like. Pictures can be moved, drawn on again and taken down (Decorate, tap a wall).
 - Furniture takes its parts one at a time. Bring a thing as soon as it's ready, and watch the outline at home get clearer.
 - Whoever gets something gives something back: a smaller thing that a project still needs.
 - A copy of the whole house can be kept in a file and opened again, for a new phone or just to be safe (Settings).
@@ -39,6 +46,11 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - The van brings new boxes with every part of the story.
 - Cards from town. Somebody there has something to say about every new piece of furniture, and sends a little present along.
 - The lane home: a road of levels that shows what's coming.
+- **Eight pieces of music instead of three,** each in four arrangements. The house, the board, the evening and the night have their own, and four chapters bring one each.
+- Quiet between the pieces, with a clock, a bird, rain, a kettle, a floorboard or the cat now and then.
+- Merges play along with the music, and in the quiet they play the last tune, note by note. A fulfilled wish plays the beginning of it.
+- A choice in Settings of how often there's music: sometimes, often or always.
+- Sounds for warmth, the clock, the train, supper, the brush and everything the board learns.
 
 ### Changed
 
@@ -47,6 +59,10 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - The postbox stands in front of the house instead of behind it. Its flag goes up when something has come, and tapping it opens the post.
 - The house stands between old trees now, with a path to the door and the sun or the moon beside the roof. Smoke comes out of the chimney once there's a stove.
 - The outlines of people and the cat no longer flicker.
+- **Every family of things has a colour of its own,** on a calm sage green board: pink cloth, brown wood, yellow light, teal wool, red toys. All 133 things are drawn anew, with more to discover in them.
+- Producers have a mat that shows what they make, and three buttons on it for the pieces that are already in. Their eight looks go from a sewing basket to a little atelier.
+- Things that wait for their match lie in thin white paper tied with red thread. Parcels look like airmail, coins are copper and stars are white.
+- Merges sparkle in the colour of the family.
 - **A calmer board.** Every chapter has its own few families. All others rest on the shelf with everything that belongs to them and come back later.
 - The board grows with the house. It starts with four rows, and each new room unpacks another.
 - Only things lie on the board. Coins, stars and sunshine fly straight to their counters.
@@ -63,6 +79,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - The garden, the attic, the nursery and the kitchen need more kinds of things.
 - Things can be dropped right onto a card.
 - Far less wobbling. One pair hops after four quiet seconds, and nothing else moves while there's a pair to notice.
+- The music remembers what was heard, so no two sessions begin with the same recording. It steps back while somebody talks, waits while she listens to something of her own, and goes on where it was after a call.
 - Updates keep the game she already has. If a save ever can't be opened, it's put aside instead of being replaced.
 
 ### Removed

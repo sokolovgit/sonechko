@@ -5,6 +5,8 @@ import HearthInk
 /// Everything that can be drawn, with its canvas.
 public enum Sprite: Hashable, Sendable {
     case item(String)
+    /// A producer that is closed for now: lid down, fire out, shutters shut.
+    case resting(String)
     case cat(CatLook, CatAct, Int)
     case person(PersonLook, PersonAct, Int)
     case portrait(PersonLook, Mood, blink: Bool)
@@ -19,7 +21,9 @@ public enum Sprite: Hashable, Sendable {
     /// The closed front of the house.
     case front(FrontArt)
     case icon(Icon), ornament(Ornament)
-    case cover(Int), tissue, mat(ready: Bool), bubble
+    case cover(Int), tissue, bubble, doily
+    /// Takes the producer's item id. The rug lies on the floor: its rim shows what comes out, its edge the level.
+    case mat(String, ready: Bool)
     /// Wings open from 0 to 10, frame 0 ..< 8.
     case ladybug(open: Int, Int)
     case extra(Extra)
@@ -28,7 +32,8 @@ public enum Sprite: Hashable, Sendable {
 
     public var canvas: CGSize {
         switch self {
-        case .item, .cover, .tissue, .mat, .bubble, .ladybug, .icon, .swatch, .drawing: CGSize(width: 100, height: 100)
+        case .item, .resting, .cover, .tissue, .doily, .bubble, .ladybug, .icon, .swatch, .drawing: CGSize(width: 100, height: 100)
+        case .mat: CGSize(width: 100, height: 40)
         case let .ornament(o): o.canvas
         case let .extra(e): e.canvas
         case .cat: CGSize(width: 120, height: 110)
@@ -45,10 +50,10 @@ public enum Sprite: Hashable, Sendable {
 
     private var seed: UInt64 {
         switch self {
-        case let .item(id): id.utf8.reduce(5381) { ($0 << 5) &+ $0 &+ UInt64($1) }
+        case let .item(id), let .resting(id): id.utf8.reduce(5381) { ($0 << 5) &+ $0 &+ UInt64($1) }
         // One line for every frame. A fresh one each time makes the whole figure flicker.
         case .cat, .person: 2
-        case .portrait, .tissue, .mat, .bubble, .icon, .ornament, .extra, .swatch, .drawing: 7
+        case .portrait, .tissue, .mat, .doily, .bubble, .icon, .ornament, .extra, .swatch, .drawing: 7
         case .room, .shabby, .garden, .house, .beams, .outdoors, .front: 5
         case let .cover(v): UInt64(v + 40)
         case let .furniture(id, _, _, _): id.utf8.filter { $0 != 43 }.reduce(99) { $0 &* 33 &+ UInt64($1) }
@@ -56,10 +61,11 @@ public enum Sprite: Hashable, Sendable {
         }
     }
 
-    public func draw(in context: CGContext, boil: Int = 0) {
-        let pen = Pen(context, ink: Hue.ink, seed: seed, boil: boil)
+    public func draw(in context: CGContext, boil: Int = 0, ink: Tone = Hue.ink) {
+        let pen = Pen(context, ink: ink, seed: seed, boil: boil)
         switch self {
         case let .item(id): pen.item(id)
+        case let .resting(id): pen.item(id, rests: true)
         case let .cat(look, act, frame): pen.cat(look, act, CGFloat(frame) / CGFloat(act.frames))
         case let .person(look, act, frame): pen.person(look, act, CGFloat(frame) / CGFloat(act.frames))
         case let .portrait(look, mood, blink): pen.portrait(look, mood, blink: blink)
@@ -76,7 +82,8 @@ public enum Sprite: Hashable, Sendable {
         case let .icon(i): pen.icon(i)
         case let .ornament(o): pen.ornament(o)
         case .tissue: pen.tissue()
-        case let .mat(ready): pen.mat(ready: ready)
+        case let .mat(producer, ready): pen.mat(producer, ready: ready)
+        case .doily: pen.doily()
         case .bubble: pen.bubble()
         case let .extra(e): pen.extra(e)
         case let .drawing(d, framed): pen.weight = framed ? 1.9 : 1.5; if framed { pen.framed(d) } else { pen.sheet(d) }
@@ -97,12 +104,11 @@ public enum Sprite: Hashable, Sendable {
 }
 
 extension Pen {
-    func item(_ id: String) {
+    func item(_ id: String, rests: Bool = false) {
         let parts = id.split(separator: ".")
-        let tier = min(parts.count > 1 ? Int(parts[1]) ?? 1 : 1, ["sew", "bench", "pot", "hutch", "oven", "can", "trunk", "fun"].contains(parts[0]) ? 8 : .max)
+        let tier = parts.count > 1 ? Int(parts[1]) ?? 1 : 1
         switch parts[0] {
         case "cloth": clothItem(tier)
-        case "sew": sewProducer(tier)
         case "wood": woodItem(tier)
         case "light": lightItem(tier)
         case "green": greenItem(tier)
@@ -115,13 +121,7 @@ extension Pen {
         case "bloom": bloomItem(tier)
         case "party": partyItem(tier)
         case "berry": berryItem(tier)
-        case "bench": benchProducer(tier)
-        case "pot": potProducer(tier)
-        case "hutch": hutchProducer(tier)
-        case "oven": ovenProducer(tier)
-        case "can": canProducer(tier)
-        case "trunk": trunkProducer(tier)
-        case "fun": funProducer(tier)
+        case "sew", "bench", "pot", "hutch", "oven", "can", "trunk", "fun": producer(String(parts[0]), tier, rests: rests)
         case "pattern": patternItem()
         case "cut": cutItem(tier)
         case "box": emptyBox()

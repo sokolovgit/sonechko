@@ -1,4 +1,5 @@
 import HearthStage
+import SonechkoArt
 import SwiftUI
 
 @main
@@ -37,7 +38,9 @@ struct RootView: View {
             }
             SheetLayer()
             MomentLayer()
-            if store.isDrawing { DrawingPad { store.hangUp($0) }.transition(.move(edge: .bottom)) }
+            if store.isDrawing {
+                DrawingPad(drawing: store.house.pictures.first { $0.id == store.redrawn }?.drawing ?? Drawing()) { store.hangUp($0) }.transition(.move(edge: .bottom))
+            }
             if let remark = store.remark { RemarkSheet(remark: remark) }
             ToastLayer()
             Stage(store.fx, hotArea: .zero).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
@@ -59,6 +62,7 @@ private struct SheetLayer: View {
             case .energy: EnergySheet(onClose: close)
             case .settings: SettingsSheet(onClose: close)
             case .family: FamilySheet(onClose: close)
+            case let .person(who): CreateView(who: who, family: store.family, isEditing: true, onDone: close)
             case .post: PostSheet(onClose: close)
             case .road: RoadSheet(onClose: close)
             case let .project(id): ProjectSheet(id: id, onClose: close).id(id)
@@ -74,7 +78,7 @@ private struct MomentLayer: View {
         Group {
             switch store.moment {
             case .title: TitleView()
-            case let .create(who): CreateView(who: who) { store.finishMoment() }.id(who)
+            case let .create(who): CreateView(who: who, family: store.family) { store.finishMoment() }.id(who)
             case let .talk(lines): TalkView(lines: lines) { store.finishMoment() }
             case .box: BoxView()
             case .news: NewsView()

@@ -14,7 +14,8 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
   turn OUT.png WHO [ACT] [ANGLE…]  24 angles, or only the given ones, bigger
   acts OUT.png WHO [ACT…]          all activities, a row each
   moves OUT.png WHO MOVE           getting from one thing to another: run, jump, down, sleep, wake, uturn, pet; sit, up, bed
-  coats | hair | wardrobe | portraits OUT.png
+  coats | hair | wardrobe | faces | portraits OUT.png
+  clothes OUT.png [GARMENT…]       garments in different cloths, from all sides and on all bodies
   compare OUT.png WHO              today's drawing, the new figure, and where they differ
   film OUT.mp4 SCENE               a scene in the finished first room: first, lap
   strip OUT.png SCENE FROM TO COUNT COLUMNS [X Y W H] [SCALE]   moments of a scene side by side
@@ -69,6 +70,35 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
             let (name, clothes) = sets[k / n], i = k % n, actor = Actor(studioLook(name), wearing: Garment.basics + clothes)
             actor.settle(i < turns.count ? "idle" : i == turns.count ? "sit" : "walk", heading: i < turns.count ? turns[i] : i == turns.count ? 0 : 80)
             for _ in 0..<(40 + i * 7) { actor.node.live(1 / 60) }
+            return actor.node
+        }
+    case "clothes":
+        // Garments by name, each in another cloth: from five sides, sitting, walking, and on four bodies
+        let names = words.count > 2 ? Array(words.dropFirst(2)) : Garment.all.keys.sorted { (Garment.all[$0]!.slot.rawValue, $0) < (Garment.all[$1]!.slot.rawValue, $1) }
+        let turns: [Float] = [0, 45, 90, 180, 300], bodies: [PersonLook.Body] = [.slim, .round, .strong], n = turns.count + 2 + bodies.count
+        let cloths = [Cloth.readyMade[0], Cloth.readyMade[1], Cloth.readyMade[5], Cloth.readyMade[3], Cloth(.herringbone, 21, 0), Cloth(.roses, 1, 19), Cloth.readyMade[8]]
+        grid(names.count * n, columns: n, cell: CGSize(width: 130, height: 160), scale: words.count > 2 ? 2 : 1.3, to: out) { k in
+            let g = k / n, i = k % n, slot = Garment.all[names[g]]?.slot ?? .top
+            var look = studioLook(["robin", "sam", "kim", "gran"][g % 4])
+            if i > turns.count + 1 { look.body = bodies[i - turns.count - 2] }
+            let under = ["trousers", "boots", "jumper"].filter { Garment.all[$0]!.slot != slot && !(slot == .dress && $0 == "trousers") }
+            let wearing = under.compactMap { Clothes($0, Cloth(.plain, $0 == "trousers" ? 24 : $0 == "boots" ? 25 : 1)).made } + [Clothes(names[g], cloths[g % cloths.count]).made].compactMap { $0 }
+            let actor = Actor(look, wearing: wearing)
+            actor.settle(i == turns.count ? "sit" : i == turns.count + 1 ? "walk" : "idle", heading: i < turns.count ? turns[i] : i == turns.count + 1 ? 80 : 0)
+            for _ in 0..<(40 + i * 7) { actor.node.live(1 / 60) }
+            return actor.node
+        }
+    case "faces":
+        // Every little thing that makes a face, then the bodies
+        let extras = PersonLook.Extra.allCases, bodies = PersonLook.Body.allCases, people = ["robin", "sam", "gran", "kim", "child"], n = people.count
+        grid((extras.count + bodies.count) * n, columns: n * 2, cell: CGSize(width: 116, height: 160), scale: 1.9, to: out) { k in
+            var look = studioLook(people[k % n])
+            let i = k / n
+            if i < extras.count { look.extras = [extras[i]] } else { look.body = bodies[i - extras.count] }
+            if look.hair == 1 { look.hair = 8 }
+            let actor = Actor(look)
+            actor.settle("idle", heading: i < extras.count ? [0, 25, -50, 0, 60][k % n] : 0)
+            for _ in 0..<30 { actor.node.live(1 / 60) }
             return actor.node
         }
     case "portraits": portraits(to: out)

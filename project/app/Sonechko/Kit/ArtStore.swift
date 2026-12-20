@@ -1,5 +1,6 @@
 import HearthCore
 import HearthInk
+import HearthPuppet
 import HearthStage
 import SonechkoArt
 import SpriteKit
@@ -10,7 +11,8 @@ final class ArtStore: BoardArt {
     static let shared = ArtStore()
 
     private struct Key: Hashable { let sprite: Sprite, pixels: Int, boil: Int }
-    private var images = Shelf<Key, CGImage>(), textures = Shelf<Key, SKTexture>()
+    private struct StillKey: Hashable { let subject: Still.Subject, pixels: Int }
+    private var images = Shelf<Key, CGImage>(), textures = Shelf<Key, SKTexture>(), stills = Shelf<StillKey, CGImage>()
     let scale: CGFloat = 3
     /// The family's own cat also walks on the board.
     var cat = CatLook()
@@ -57,8 +59,35 @@ final class ArtStore: BoardArt {
         return await Task.detached(priority: .userInitiated) { sprites.map { Drawn(image: $0.image(width: points, scale: density)) } }.value
     }
 
+    /// A picture of a living figure, made of the same solids as the figure itself.
+    func still(_ subject: Still.Subject, _ points: CGFloat) -> CGImage? {
+        let key = StillKey(subject: subject, pixels: Int((points * scale).rounded()))
+        if let hit = stills[key] { return hit }
+        let image: CGImage?
+        switch subject {
+        case let .clothes(c):
+            image = Portrait.image(Mannequin([c]), box: Mannequin.box(c.slot ?? .top), width: points, scale: scale)
+        case let .somebody(model, mood, heading, crop):
+            let puppet = model.puppet()
+            if let person = puppet as? PersonLife {
+                person.mood = mood
+                person.interest = .us
+                person.settle(at: .zero, heading: Float(heading))
+            }
+            if let cat = puppet as? CatLife {
+                cat.interest = .us
+                cat.settle(at: .zero, heading: Float(heading) - 25)
+            }
+            for _ in 0..<30 { _ = puppet.live(1 / 60) }
+            image = Portrait.image(puppet, box: crop.box(model), width: points, scale: scale)
+        }
+        if let image { stills.put(image, for: key, pixels: image.width * image.height) }
+        return image
+    }
+
     /// Drops everything nobody is showing right now.
     func forget() {
+        stills = Shelf()
         images = Shelf()
         textures = Shelf()
     }
@@ -70,8 +99,8 @@ final class ArtStore: BoardArt {
         case let .item(id, boil): texture(Sprite.item(id.rawValue), points, boil: boil)
         case let .cover(v): texture(Sprite.cover(v), points)
         case .tissue: texture(Sprite.tissue, points)
-        case let .mat(_, ready): texture(Sprite.mat(ready: ready), points)
-        case .doily: texture(Sprite.mat(ready: false), points)
+        case let .mat(id, ready): texture(Sprite.mat(id.rawValue, ready: ready), points)
+        case .doily: texture(Sprite.doily, points)
         case let .shut(variant, chapter): texture(Sprite.extra(.box(variant, chapter: chapter)), points)
         case .bubble: texture(Sprite.bubble, points)
         case let .ladybug(open, frame): texture(Sprite.ladybug(open: open, frame), points)
@@ -90,7 +119,7 @@ final class ArtStore: BoardArt {
         case .freeBadge: texture(Sprite.extra(.freeBadge), points)
         case let .warmth(step): texture(Sprite.extra(.warmth(step)), points)
         case .lamplight: texture(Sprite.extra(.lamplight), points)
-        case let .pieces(bits): texture(Sprite.extra(.pieces(bits)), points)
+        case let .pieces(bits): texture(Sprite.ornament(.buttons(bits)), points)
         case .boxFront: texture(Sprite.extra(.boxFront), points)
         case let .cat(act, frame): texture(Sprite.cat(cat, act == .walk ? .walk : .sleep, frame), points)
         }
@@ -109,20 +138,7 @@ final class ArtStore: BoardArt {
         ])
     }
 
-    func sparkTones(for item: ItemID) -> [UIColor] {
-        let tones: [Tone] = switch item.rawValue.split(separator: ".").first {
-        case "cloth", "sew": [Hue.rose, Hue.cream, Hue.sky]
-        case "wood", "bench": [Hue.sand, Hue.honey, Hue.wood]
-        case "light", "pot", "sun", "star", "coin": [Hue.sunshine, Hue.white, Hue.apricot]
-        case "green", "can": [Hue.leaf, Hue.sage, Hue.sunshine]
-        case "clay", "hutch", "gem": [Hue.sky, Hue.white, Hue.teal]
-        case "bake", "oven", "berry": [Hue.apricot, Hue.cream, Hue.terracotta]
-        case "bloom", "wool": [Hue.rose, Hue.white, Hue.lilac]
-        case "curio", "trunk": [Hue.brass, Hue.cream, Hue.teal]
-        default: [Hue.terracotta, Hue.teal, Hue.sunshine]
-        }
-        return tones.map { UIColor(cgColor: $0.cg) }
-    }
+    func sparkTones(for item: ItemID) -> [UIColor] { PaintBox.sparks(of: item.rawValue).map { UIColor(cgColor: $0.cg) } }
 }
 
 /// Keeps what was used last and lets go of the rest. Whatever is on screen holds on to its own picture, so nothing disappears.

@@ -25,6 +25,7 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
         #expect(save.state.stats.merges == 862 && save.state.stats.ladybugs == 2)
         #expect(save.family.names[.cat] == "Biscuit")
         #expect(save.progress.created == [.a, .b, .cat])
+        #expect(save.music == .init())
         #expect(save.version == SaveFile.version)
     }
 
@@ -61,6 +62,7 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
         let save = try SaveFile(data: JSONSerialization.data(withJSONObject: json))
         #expect(save.settings.music == 0.2)
         #expect(save.settings.haptics == GameSettings().haptics)
+        #expect(save.settings.pace == .nowAndThen)
         #expect(save.state.stats.merges == 5)
         #expect(save.state.stats.taps == 0)
         #expect(!save.state.storage.isEmpty)
@@ -136,5 +138,41 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
             folder.write(.fresh())
             #expect(try SaveFile(data: Data(contentsOf: url.appending(path: "save.backup.json"))).state.level == 9)
         }
+    }
+}
+
+@Suite struct HerDrawings {
+    @Test(arguments: 0...3) func newOnesHangOnAFreeBitOfWall(room: Int) {
+        var house = House()
+        // The kitchen has cupboards everywhere, and room for two.
+        for id in 1...(room == 1 ? 2 : 3) {
+            let spot = house.freeWall(in: room, built: World.book.chapters.flatMap(\.projects).map(\.id)), w = Picture.width
+            let frame = CGRect(x: spot.x - w / 2, y: spot.y - w / 2, width: w, height: w)
+            for gap in Place.gaps(room) + house.pictures.map({ CGRect(x: $0.x - w / 2, y: $0.y - w / 2, width: w, height: w) }) {
+                let over = frame.intersection(gap)
+                #expect(over.isNull || over.width * over.height < w * w * 0.12, "picture \(id) in room \(room) hangs over \(gap)")
+            }
+            house.pictures.append(Picture(id: id, drawing: Drawing(), room: room, x: spot.x, y: spot.y))
+        }
+    }
+
+    @Test func clothesFromOldSavesKeepTheirColours() {
+        for color in 0..<PersonLook.cloths.count {
+            for outfit in 0..<PersonLook.outfitNames.count {
+                let who = Family.Member(name: "Robin", look: PersonLook(outfit: outfit, color: color)), tones = Garment.outfit(who.look).map(\.name)
+                #expect(Set(Clothes.outfit(who.clothes(.home)).map(\.name)) == Set(tones))
+                #expect(who.clothes(.home).last?.cloth.fabric.base == who.look.cloth)
+            }
+        }
+    }
+
+    @Test func nobodyGoesOutWithoutClothes() {
+        #expect(Clothes.outfit([]).contains { $0.slot == .top })
+        #expect(Clothes.outfit([Clothes("skirt", Cloth(.plain, 3))]).contains { $0.slot == .top })
+        #expect(!Clothes.outfit([Clothes("dress", Cloth(.plain, 3))]).contains { $0.slot == .top })
+        let dressed = Clothes.putOn(Clothes("dress", Cloth(.plain, 3)), over: [Clothes("jumper", Cloth(.plain, 1)), Clothes("boots", Cloth(.plain, 2))])
+        #expect(dressed.map(\.garment) == ["boots", "dress"])
+        #expect(Clothes.putOn(Clothes("jumper", Cloth(.plain, 3)), over: dressed).map(\.garment) == ["boots", "jumper"])
+        #expect(Clothes.putOn(Clothes("jumper", Cloth(.plain, 3)), over: [Clothes("skirt", Cloth(.plain, 1))]).count == 2)
     }
 }

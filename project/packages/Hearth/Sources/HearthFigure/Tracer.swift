@@ -473,7 +473,8 @@ public struct Tracer: Sendable {
     }
 
     private mutating func pin(_ p: Patch, _ s: Solid, _ rings: [Ring]) {
-        let tile = tiles[p.cutout], last = Float(rings.count - 1), wide = p.wide > 0.3 ? 4 : 2, tall = p.tall > 0.12 ? 4 : 2
+        // A negative width mirrors the drawing.
+        let tile = tiles[p.cutout], last = Float(rings.count - 1), half = abs(p.wide), side: Float = p.wide < 0 ? -1 : 1, wide = half > 1 ? 8 : half > 0.3 ? 4 : 2, tall = p.tall > 0.12 ? 4 : 2
         let rows = (0...tall).map { i -> (Surface, Float, Float) in
             let t = Float(i) / Float(tall), r = Surface(rings, min(last, max(0, (p.row + p.tall * (2 * t - 1)) * last)))
             return (r, t, r.seen.phi)
@@ -484,9 +485,9 @@ public struct Tracer: Sendable {
             strips.begin()
             for (r, t, _) in rows {
                 let seen = r.seen, low = seen.phi - seen.half, high = seen.phi + seen.half
-                let a = min(high, max(low, phi + p.wide * x0)), b = min(high, max(low, phi + p.wide * x1))
+                let a = min(high, max(low, phi + half * x0)), b = min(high, max(low, phi + half * x1))
                 guard b - a > 0.0001 else { strips.begin(); continue }
-                let sa = ((a - phi) / p.wide + 1) / 2, sb = ((b - phi) / p.wide + 1) / 2
+                let sa = (side * (a - phi) / half + 1) / 2, sb = (side * (b - phi) / half + 1) / 2
                 strips.row(r.point(a).at.xy, tile.at(sa, t), r.point(b).at.xy, tile.at(sb, t))
             }
         }

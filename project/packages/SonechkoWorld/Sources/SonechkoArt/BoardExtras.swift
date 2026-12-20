@@ -6,8 +6,6 @@ public enum Extra: Hashable, Sendable {
     /// A line around a cell, 0 to 24 filled with warmth.
     case warmth(Int)
     case lamplight
-    /// Three places for a producer's pieces, and which of them are filled.
-    case pieces(Int)
     /// The front of the empty box, without what's behind it.
     case boxFront
     /// A box for a room that comes with a later chapter. The sticker shows which one.
@@ -20,7 +18,6 @@ public enum Extra: Hashable, Sendable {
 
     var canvas: CGSize {
         switch self {
-        case .pieces: CGSize(width: 100, height: 30)
         case .movingBox: CGSize(width: 160, height: 170)
         default: CGSize(width: 100, height: 100)
         }
@@ -37,25 +34,27 @@ extension Pen {
         case .lamplight:
             glow(50, 50, 50, 0xFFCF70, 0.85)
             glow(50, 50, 30, 0xFFF0C0, 0.7)
-        case let .pieces(bits):
-            for i in 0..<3 {
-                let x = 18 + CGFloat(i) * 32
-                if bits & (1 << i) != 0 { shape(oval(x, 15, 12, 12), Hue.sunshine, line: 2.4); paint(oval(x - 3.5, 11, 3.6, 2.8), Hue.white) } else { shape(oval(x, 15, 10.5, 10.5), Tone(0xFFF8E8, 0.92), shade: 0, line: 2) }
-            }
         case .boxFront: emptyBox(front: true)
         case let .movingBox(state): movingBox(state)
         case let .box(variant, chapter): laterBox(variant, chapter)
         case .doubleBadge:
-            sun(36, 42, 24, face: false)
-            sun(64, 62, 24, face: false)
+            badge()
+            for (x, y) in [(37, 37), (62, 62)] as [(CGFloat, CGFloat)] {
+                for k in 0..<8 { rotated(CGFloat(k) * 45, x, y) { shape(blob([(x - 6, y - 13), (x, y - 25), (x + 6, y - 13)], tension: 0.3), Hue.honey, shade: 0, line: 0.5) } }
+                shape(oval(x, y, 14.5, 14.5), Hue.sunshine, shade: 0.12, line: 0.8)
+            }
         case .freeBadge:
-            line([(52, 56), (56, 78), (66, 92)], 2.6, Hue.forest)
-            for a in [45, 135, 225, 315] as [CGFloat] { rotated(a, 50, 46) { shape(blob([(50, 46), (34, 30), (36, 14), (50, 20), (64, 14), (66, 30)], tension: 0.7), Hue.leaf, shade: 0.12, line: 1.6) } }
+            badge()
+            line([(51, 54), (55, 70), (64, 82)], 1.6, PaintBox.green.deep)
+            for a in [45, 135, 225, 315] as [CGFloat] { rotated(a, 50, 46) { shape(blob([(50, 46), (37, 33), (39, 19), (50, 24), (61, 19), (63, 33)], tension: 0.7), PaintBox.green.deep, shade: 0.12, line: 0.7) } }
         case .paws:
             shape(blob([(50, 46), (72, 60), (74, 80), (58, 86), (50, 82), (42, 86), (26, 80), (28, 60)], tension: 0.8), Hue.apricot, line: 1.6)
             for (x, y, r) in [(22, 44, 10), (39, 26, 11), (61, 26, 11), (78, 44, 10)] as [(CGFloat, CGFloat, CGFloat)] { shape(oval(x, y, r, r * 1.2), Hue.apricot, line: 1.6) }
         }
     }
+
+    /// The cream disc that a producer's price stands on.
+    private func badge() { weight = 3.4; shape(oval(50, 50, 45.5, 45.5), Hue.white, shade: 0.06) }
 
     /// Stitches around the cell, and the part of them that glows.
     private func warmth(_ part: CGFloat) {
@@ -127,29 +126,6 @@ extension Pen {
         dot(50, 66, 4, Hue.terracotta)
     }
 
-    func cutItem(_ tier: Int) {
-        let f = Fabric.sky
-        switch tier {
-        case 1:
-            cloth(blob([(26, 24), (70, 18), (82, 42), (72, 80), (34, 82), (18, 56)], tension: 0.45), f)
-            line([(32, 32), (66, 27), (74, 44), (66, 72), (38, 74), (26, 54)], 0.8, Hue.white)
-            line([(54, 46), (68, 34)], 1.3, Hue.slate); dot(69, 33, 3.4, Hue.terracotta)
-        case 2:
-            cloth(box(16, 30, 38, 48, 5), f); cloth(box(46, 24, 38, 50, 5), f)
-            for y in [34, 46, 58, 68] as [CGFloat] { line([(45, y), (57, y - 2)], 1.2, Hue.slate); dot(58, y - 2, 2.8, Hue.terracotta) }
-        case 3:
-            cloth(blob([(30, 30), (44, 22), (58, 22), (72, 30), (70, 84), (32, 84)], tension: 0.3), f)
-            cloth(blob([(70, 30), (90, 48), (82, 60), (69, 50)], tension: 0.35), f)
-            line([(31, 34), (33, 80)], 1, Hue.white); line([(51, 24), (51, 82)], 0.8, Hue.white)
-            line([(22, 62), (30, 52)], 1.3, Hue.slate)
-        default:
-            line([(50, 10), (50, 18), (22, 30)], 1.8, Hue.bark); line([(50, 18), (78, 30)], 1.8, Hue.bark)
-            cloth(blob([(32, 26), (44, 22), (50, 27), (56, 22), (68, 26), (90, 46), (81, 57), (70, 48), (72, 86), (28, 86), (30, 48), (19, 57), (10, 46)], tension: 0.25), f)
-            for y in [40, 54, 68] as [CGFloat] { dot(50, y, 2.6, Hue.white) }
-            star(82, 20, 10, Hue.sunshine, line: 0.8)
-        }
-    }
-
     // MARK: The first box
 
     private func movingBox(_ state: Int) {
@@ -198,15 +174,5 @@ extension Pen {
         paint(box(44, 58, 12, 32, 0), Hue.cream.alpha(0.7))
         for (x, y) in [(27, 78), (33, 78), (30, 73)] as [(CGFloat, CGFloat)] { paint(oval(x, y, 2.6, 2.6), Hue.walnut.alpha(0.55)) }
         paint(oval(30, 81, 4.4, 3.6), Hue.walnut.alpha(0.55))
-    }
-
-    func shoppingBag() {
-        for (x, lean, t) in [(40, -8, Hue.leaf), (48, -2, Hue.moss), (56, 6, Hue.leaf)] as [(CGFloat, CGFloat, Tone)] { rotated(lean, x, 50) { tube([(x, 48), (x, 12)], 5, Hue.white); leafAt(x - 4, 14, -70, 15, t); leafAt(x + 3, 12, -110, 15, t) } }
-        shape(blob([(60, 48), (64, 26), (78, 22), (84, 34), (78, 50)], tension: 0.6), 0xD9A063, line: 1)
-        for (x, y) in [(68, 32), (74, 30), (71, 39)] as [(CGFloat, CGFloat)] { line([(x, y), (x + 5, y + 2)], 0.9, Hue.cream) }
-        outline(blob([(34, 46), (36, 22), (50, 16), (64, 22), (66, 46)], closed: false), 2.4, Hue.bark)
-        cloth(blob([(20, 42), (80, 42), (86, 84), (72, 92), (28, 92), (14, 84)], tension: 0.22), .sky)
-        line([(20, 48), (80, 48)], 0.9, Hue.white)
-        shape(blob([(50, 78), (39, 67), (40, 59), (46, 57), (50, 62), (54, 57), (60, 59), (61, 67)], tension: 0.7), Hue.terracotta, shade: 0, line: 0.8)
     }
 }

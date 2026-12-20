@@ -6,19 +6,19 @@ import HearthPuppet
 import simd
 
 /// The numbers that make a grown-up, a grandparent or a child out of one skeleton. Lengths are in units of their own size.
-public struct Build: Sendable {
+public struct Stature: Sendable {
     public var size: Float = 1, head: Float = 1
     /// A bent back, in degrees, and how far and fast the steps go.
     public var stoop: Float = 0, pace: Float = 84, stride: Float = 47
     /// How much they bounce when they walk.
     public var bounce: Float = 1
 
-    public static func of(_ build: PersonLook.Build) -> Build {
+    public static func of(_ build: PersonLook.Build) -> Stature {
         switch build {
-        case .adult: Build()
-        case .elder: Build(size: 0.95, stoop: 5, pace: 58, stride: 36, bounce: 0.8)
+        case .adult: Stature()
+        case .elder: Stature(size: 0.95, stoop: 5, pace: 58, stride: 36, bounce: 0.8)
         // Babies need poses of their own, for crawling. Until then they're small children.
-        case .child, .baby: Build(size: 0.72, head: 1.16, pace: 112, stride: 46, bounce: 1.6)
+        case .child, .baby: Stature(size: 0.72, head: 1.16, pace: 112, stride: 46, bounce: 1.6)
         }
     }
 }
@@ -67,13 +67,13 @@ struct Face: Equatable {
 
 /// What a person is made of: a build, a look and clothes. How they move is in `PersonLife`.
 public struct PersonFigure: Sendable {
-    public let look: PersonLook, build: Build, wearing: [Garment], hairdo: Hairdo
+    public let look: PersonLook, stature: Stature, wearing: [Garment], hairdo: Hairdo
     public let cutouts: [Cutout]
 
     /// A garment with its drawings.
     struct Dressed {
         var garment: Garment, profile: Profile?, trims: [(profile: Profile, cloth: Int)] = [], cap: Cap?
-        var cloth = 0, plain = 0, lining = 0, cover = 0, sleeve = 0, sleeveWrap: Int?, leg = 0, shoe = 0
+        var cloth = 0, plain = 0, lining = 0, cover = 0, sleeve = 0, sleeveWrap: Int?, leg = 0, legWrap: Int?, shoe = 0
         init(_ garment: Garment) { self.garment = garment }
     }
     /// Something hollow on the head, with its border ready for use: hair, a hat, a hood.
@@ -93,7 +93,7 @@ public struct PersonFigure: Sendable {
         }
     }
     /// The drawings everybody needs, by their place in the list. All eyes and all mouths follow each other.
-    struct Papers { var skin = 0, shade = 0, ink = 0, eyes = 0, mouths = 0, brow = 0, cheek = 0, hair = 0, hairBack = 0, hairLine = 0, rim = 0 }
+    struct Papers { var skin = 0, shade = 0, ink = 0, eyes = 0, mouths = 0, brow = 0, cheek = 0, hair = 0, hairBack = 0, hairLine = 0, rim = 0, beard: Int?, moustache: Int?, freckles: Int?, spot: Int?, lashes: Int?, earring: Int? }
     let papers: Papers, dressed: [Dressed], hair: Cap, combed: [[V2]], props: PropPapers
     /// What hangs and swings, on the head or on the body.
     let soft: [(strand: Strand, onHead: Bool, paper: Int, tie: Int)]
@@ -102,7 +102,7 @@ public struct PersonFigure: Sendable {
 
     public init(_ look: PersonLook, wearing: [Garment]? = nil) {
         self.look = look
-        build = .of(look.build)
+        stature = .of(look.build)
         self.wearing = (wearing ?? Garment.outfit(look)).sorted { $0.slot.rawValue < $1.slot.rawValue }
         hairdo = .of(look)
         var list: [Cutout] = [], papers = Papers()
@@ -142,37 +142,61 @@ public struct PersonFigure: Sendable {
             })
         }
         papers.brow = add(.drawing(10, 4, fine: 2) { $0.line([(-3.6, 0.5), (0, -0.3), (3.6, 0.5)], 0.7, dark ? pupil : hairs.deep) })
-        papers.cheek = add(.drawing(12, 7) { $0.paint($0.oval(0, 0, 5.5, 3.2), Hue.rose.alpha(0.55)) })
+        let rosy = look.extras.contains(.rosy)
+        papers.cheek = add(.drawing(12, 7) { $0.paint($0.oval(0, 0, 5.5, 3.2), rosy ? Hue.rose.mixed(Hue.brick, 0.25).alpha(0.8) : Hue.rose.alpha(0.55)) })
+        func extra(_ e: PersonLook.Extra, _ w: CGFloat, _ h: CGFloat, _ draw: @escaping @Sendable (Pen) -> Void) -> Int? { look.extras.contains(e) ? add(.drawing(w, h, fine: 2, draw)) : nil }
+        let skin = look.skinTone
+        papers.beard = extra(.beard, 54, 26) { p in
+            // It goes round the jaw from ear to ear.
+            p.shape(p.blob([(-27, -8), (-20, -6.6), (-12, -4), (-6, -1.4), (0, -0.2), (6, -1.4), (12, -4), (20, -6.6), (27, -8), (27, 5), (18, 11), (0, 13), (-18, 11), (-27, 5)], tension: 0.5), hairs, shade: 0, line: 0.5)
+            for x in [-15, -9, -3, 3, 9, 15] as [CGFloat] { p.line([(x, 3.4 - abs(x) * 0.3), (x * 0.95, 7 - abs(x) * 0.24)], 0.4, hairs.deep) }
+        }
+        papers.moustache = extra(.moustache, 24, 9) { p in
+            p.shape(p.blob([(0, -2.6), (5, -3), (11, 1.6), (6.4, 2), (0, 0.6), (-6.4, 2), (-11, 1.6), (-5, -3)], tension: 0.55), hairs, shade: 0, line: 0.5)
+        }
+        papers.freckles = extra(.freckles, 14, 8) { p in
+            for (x, y) in [(-4.4, -0.6), (-1.6, 1.5), (0.6, -1.4), (3.2, 0.9), (5.2, -1)] as [(CGFloat, CGFloat)] { p.dot(x, y, 0.62, skin.mixed(Hue.walnut, 0.5)) }
+        }
+        papers.spot = extra(.spot, 4, 4) { $0.dot(0, 0, 0.9, pen) }
+        papers.lashes = extra(.lashes, 7, 7) { p in
+            p.line([(-2.4, 1.5), (1.5, -0.9)], 0.75, pen)
+            p.line([(-2.6, -0.4), (0.2, -2.7)], 0.7, pen)
+        }
+        papers.earring = look.extras.contains(.earrings) ? add(.plain(Hue.honey)) : nil
 
-        let hue = look.cloth
+        let chosen = look.cloth, frame = look.body
         dressed = self.wearing.map { g in
+            let hue = g.fabric?.base ?? chosen, pattern = g.fabric.flatMap { $0.pattern == .plain ? nil : $0 }
+            /// Along a limb. Plain cloth needs no drawing.
+            func tube(_ t: Garment.Tube) -> (plain: Int, wrap: Int?) {
+                let cut = Profile([V2(t.wide.x, 30), V2(t.wide.y, 0)], rows: 6), cloth = Unrolled(tone: hue, around: 33, height: 30, profile: cut, fabric: t.tone == nil ? pattern : nil)
+                guard t.draw != nil || cloth.fabric != nil else { return (add(.plain(t.tone ?? hue)), nil) }
+                return (add(.plain(t.tone ?? hue)), add(.wrapped(around: 33, 30, on: t.tone ?? hue) { cloth.weave($0); t.draw?($0, cloth) }))
+            }
             var d = Dressed(g)
             d.plain = add(.plain(g.body?.base ?? g.shell?.tone ?? hue))
             if let body = g.body {
-                let profile = Profile(body.widths, rows: 10, depth: body.depth), wide = CGFloat(profile.rows.map(\.wide).max() ?? 22)
-                let cloth = Unrolled(tone: hue, around: 2 * .pi * wide, height: CGFloat(body.widths[0].y - body.widths.last!.y), profile: profile)
+                let profile = Profile(body.widths.map { frame.widened($0) }, rows: 10, depth: body.depth), wide = CGFloat(profile.rows.map(\.wide).max() ?? 22)
+                let cloth = Unrolled(tone: hue, around: 2 * .pi * wide, height: CGFloat(body.widths[0].y - body.widths.last!.y), profile: profile, fabric: pattern)
                 d.profile = profile
-                d.cloth = add(.wrapped(around: cloth.around, cloth.height, on: body.base ?? hue) { body.draw($0, cloth) })
+                d.cloth = add(.wrapped(around: cloth.around, cloth.height, on: body.base ?? hue) {
+                    if body.base == nil { cloth.weave($0) }
+                    body.draw($0, cloth)
+                })
             }
             d.trims = g.trims.map { trim in
-                let profile = Profile(trim.widths, rows: 5, depth: trim.depth), wide = CGFloat(profile.rows.map(\.wide).max() ?? 22), tone = trim.base ?? hue.light
+                let profile = Profile(trim.widths.map { frame.widened($0) }, rows: 5, depth: trim.depth), wide = CGFloat(profile.rows.map(\.wide).max() ?? 22), tone = trim.base ?? hue.light
                 let cloth = Unrolled(tone: hue, around: 2 * .pi * wide, height: CGFloat(trim.widths[0].y - trim.widths.last!.y), profile: profile)
                 return (profile, add(.wrapped(around: cloth.around, cloth.height, on: tone) { trim.draw($0, cloth) }))
             }
-            if let sleeve = g.sleeve {
-                d.sleeve = add(.plain(sleeve.tone ?? hue))
-                if let draw = sleeve.draw {
-                    let cut = Profile([V2(sleeve.wide.x, 30), V2(sleeve.wide.y, 0)], rows: 6), cloth = Unrolled(tone: hue, around: 33, height: 30, profile: cut)
-                    d.sleeveWrap = add(.wrapped(around: 33, 30, on: sleeve.tone ?? hue) { draw($0, cloth) })
-                }
-            }
-            if let leg = g.leg { d.leg = add(.plain(leg.tone ?? hue)) }
-            if let shoe = g.shoe { d.shoe = add(.plain(shoe)) }
+            if let sleeve = g.sleeve { (d.sleeve, d.sleeveWrap) = tube(sleeve) }
+            if let leg = g.leg { (d.leg, d.legWrap) = tube(leg) }
+            if let shoe = g.shoe { d.shoe = add(.plain(g.fabric == nil ? shoe : hue)) }
             if let shell = g.shell {
-                let cap = Cap(shell.mass, depth: shell.depth, back: shell.back, edge: shell.edge), tone = shell.tone ?? hue, cloth = Unrolled(tone: tone, around: 220, height: 72, profile: cap.mass)
+                let cap = Cap(shell.mass, depth: shell.depth, back: shell.back, edge: shell.edge), tone = shell.tone ?? hue, cloth = Unrolled(tone: tone, around: 220, height: 72, profile: cap.mass, fabric: shell.tone == nil ? pattern : nil)
                 d.cap = cap
                 d.lining = add(.plain(tone.shade))
-                d.cover = add(.wrapped(around: cloth.around, cloth.height, on: tone) { shell.draw($0, cloth) })
+                d.cover = add(.wrapped(around: cloth.around, cloth.height, on: tone) { cloth.weave($0); shell.draw($0, cloth) })
             }
             return d
         }
@@ -182,8 +206,8 @@ public struct PersonFigure: Sendable {
             let p = line.map { V2($0.x.radians, cap.mass.row($0.y)) }, last = p.count - 1
             return (0...(last * 3)).map { k in let i = min(last - 1, k / 3); return curve(p[max(0, i - 1)], p[i], p[i + 1], p[min(last, i + 2)], Float(k - i * 3) / 3) }
         }
-        let ribbon = add(.plain(hue)), locks = papers.hairBack
-        soft = hairdo.tails.map { s in (s, true, s.tone.map { add(.plain($0)) } ?? locks, ribbon) } + self.wearing.flatMap { g in g.ends.map { s in (s, false, add(.plain(s.tone ?? hue)), ribbon) } }
+        let hue = self.wearing.last { $0.body != nil }?.fabric?.base ?? chosen, ribbon = add(.plain(hue)), locks = papers.hairBack
+        soft = hairdo.tails.map { s in (s, true, s.tone.map { add(.plain($0)) } ?? locks, ribbon) } + self.wearing.flatMap { g in g.ends.map { s in (s, false, add(.plain(s.tone ?? g.fabric?.base ?? chosen)), ribbon) } }
         props = PropPapers(add, ink: papers.ink, shade: papers.shade)
         self.papers = papers
         cutouts = list
@@ -194,16 +218,16 @@ public struct PersonFigure: Sendable {
 
     func skeleton(_ p: PersonPose, _ root: Frame) -> Skeleton {
         let hips = root.moved(p.hips.v).turned(p.hipTurn, about: V3(0, 26, 0))
-        let chest = hips.turned(p.twist, nod: p.bend + build.stoop, tilt: p.lean, about: V3(0, 26, 0))
+        let chest = hips.turned(p.twist, nod: p.bend + stature.stoop, tilt: p.lean, about: V3(0, 26, 0))
         // A bent back doesn't mean hanging the head.
-        let neck = chest.moved(V3(0, 70.5, 1 + build.stoop * 0.3)).turned(p.turn, nod: p.nod - build.stoop, tilt: p.tilt)
-        return Skeleton(root: root, hips: hips, chest: chest, neck: neck, head: neck.moved(V3(0, 20.5 * build.head, 0)))
+        let neck = chest.moved(V3(0, 70.5, 1 + stature.stoop * 0.3)).turned(p.turn, nod: p.nod - stature.stoop, tilt: p.tilt)
+        return Skeleton(root: root, hips: hips, chest: chest, neck: neck, head: neck.moved(V3(0, 20.5 * stature.head, 0)))
     }
 
     /// Where everything soft would hang if nobody moved: straight down from where it's tied on.
     func hang(_ bones: Skeleton, lie: Float) -> [[V3]] {
         soft.map { s in
-            let from = s.onHead ? bones.head : bones.chest, big = s.onHead ? build.head : 1, start = from(s.strand.path[0] * big), down = lie > 0.5 ? from.axes : Self.upright(from)
+            let from = s.onHead ? bones.head : bones.chest, big = s.onHead ? stature.head : 1, start = from(s.strand.path[0] * big), down = lie > 0.5 ? from.axes : Self.upright(from)
             return s.strand.path.map { start + down * (($0 - s.strand.path[0]) * big) }
         }
     }
