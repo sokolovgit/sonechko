@@ -15,6 +15,7 @@ extension Pen {
         func desktop() {
             lamp(26, 42, 0.46, fab); rotated(-6, 64, 38) { shape(box(50, 34, 28, 6, 1), Hue.white, shade: 0, line: 0.7) }; prop(0) { book(84, 33, 26, 8, d.paint); book(86, 26, 22, 7, Hue.terracotta) }; shape(box(44, 28, 8, 12, 2), Hue.sea, line: 0.7); line([(48, 28), (53, 10)], 0.9, Hue.white)
         }
+        /// A card, a musical box and a candle. The first fireplace keeps them a little too high, as it always had.
         func mantelpiece(_ y: CGFloat = 112) { prop(0) { moved(4, y, scale: 0.28) { curioItem(2) } }; prop(2) { moved(52, 111, scale: 0.28) { lightItem(4) } }; prop(1) { moved(28, y - 3, scale: 0.3) { curioItem(5) } } }
         func onTheBooks() { prop(0) { moved(6, 10, scale: 0.24) { curioItem(6) } }; prop(1) { moved(38, 10, scale: 0.24) { greenItem(5) } } }
         func notes(_ spots: [(CGFloat, CGFloat)]) { for (x, y) in spots { dot(x, y, 2, Hue.ink); line([(x + 2, y), (x + 2, y - 9), (x + 6, y - 7)], 0.8) } }
@@ -139,7 +140,7 @@ extension Pen {
             shape(q, Hue.cream, shade: 0) { let f: [Fabric] = [fab, .sky, .rose, .honey]; for r in 0..<4 { for c in 0..<5 { cloth(box(50 + CGFloat(c) * 20, 60 + CGFloat(r) * 18, 20, 18, 0), f[(r * 3 + c) % 4], scale: 0.7, shade: 0, line: 0.45) } } }
             shadow(q, Hue.cream, 0.1); outline(q)
 
-        case ("desk", 1): // it used to have a sewing machine on it
+        case ("desk", 1): // on the legs of a sewing machine, wheel and treadle included
             hoop(70, 74, 15, 15, 4.5, d.paint.light); for k in 0..<3 { let a = CGFloat(k) * .pi / 3 + 0.3; line([(70 - cos(a) * 13, 74 - sin(a) * 13), (70 + cos(a) * 13, 74 + sin(a) * 13)], 1.3, d.paint) }; shape(oval(70, 74, 3.4, 3.4), Hue.brass, shade: 0, line: 0.7)
             line([(66, 79), (54, 89)], 1.8, Hue.iron); shape(poly([(44, 87), (72, 87), (76, 94), (40, 94)]), d.paint.shade, line: 0.9); for x in stride(from: CGFloat(48), to: 72, by: 5.5) { line([(x, 89), (x + (x - 58) * 0.08, 92.5)], 0.7, d.paint.deep) }
             mirrored(w) { tube([(13, 52), (16, 70), (7, 91)], 4.6, d.paint); tube([(34, 52), (30, 70), (36, 91)], 4.6, d.paint); line([(17, 70), (30, 70)], 1.6, d.paint.deep); hoop(22.5, 80, 5.5, 5.5, 2.8, d.paint, line: 0.7); tube([(2, 94), (21, 91), (41, 94)], 5, d.paint) }

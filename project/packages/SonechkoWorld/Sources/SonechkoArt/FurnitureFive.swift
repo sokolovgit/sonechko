@@ -129,6 +129,7 @@ extension Pen {
             tube([(112, 136), (76, 104), (30, 88)], 12, Hue.bark); tube([(124, 138), (158, 108), (196, 96)], 12, Hue.bark)
             swingSeat(sway, d.paint)
             willow([(8, 120), (31, 112), (53, 106), (75, 102), (97, 112), (119, 104), (139, 130), (160, 170), (184, 214), (207, 182), (224, 142)], Hue.leaf)
+            willow([(44, 70), (64, 82), (86, 72), (108, 88), (130, 76), (152, 98), (174, 84), (194, 66)], Hue.leaf.mixed(Hue.cream, 0.2), shoulder: 44)
         case ("swing", 2): // in blossom, in any colour she likes
             let bloom = d.paint.light.mixed(Hue.white, 0.2)
             shape(blob([(88, 279), (104, 258), (108, 222), (96, 176), (104, 124), (112, 60), (136, 60), (132, 124), (124, 176), (134, 222), (134, 258), (148, 279), (119, 273)], tension: 0.5), Hue.bark)
@@ -206,22 +207,23 @@ extension Pen {
         for x in [42, 72] as [CGFloat] { line([(x, 90), (x + sway, 234)], 1.1, Hue.sand.deep) }; wood(box(32 + sway, 232, 50, 9, 4), t, grain: 0)
     }
 
-    /// The whole crown of a willow, down to the tips of its branches.
-    private func willow(_ tips: [(CGFloat, CGFloat)], _ t: Tone) {
-        let gaps = zip(tips, tips.dropFirst()).map { (($0.0 + $1.0) / 2, min($0.1, $1.1) * 0.62 + 20) }
+    /// One layer of a willow's crown, from the top down to the tips of its branches. The sides start hanging at `shoulder`.
+    private func willow(_ tips: [(CGFloat, CGFloat)], _ t: Tone, shoulder: CGFloat = 96) {
+        let gaps = zip(tips, tips.dropFirst()).map { a, b in let y = min(a.1, b.1); return ((a.0 + b.0) / 2, y - 12 - max(0, y - shoulder) * 0.35) }
+        let first = tips[0].0, last = tips[tips.count - 1].0
         shape(path { p in
-            p.move(to: CGPoint(x: tips[0].0 - 8, y: 96))
+            p.move(to: CGPoint(x: first - 8, y: shoulder))
             for (i, tip) in tips.enumerated() {
-                let left = i == 0 ? (tip.0 - 8, 96) : gaps[i - 1], right = i == gaps.count ? (tip.0 + 8, 96) : gaps[i]
+                let left = i == 0 ? (first - 8, shoulder) : gaps[i - 1], right = i == gaps.count ? (last + 8, shoulder) : gaps[i]
                 p.addCurve(to: CGPoint(x: tip.0, y: tip.1), control1: CGPoint(x: left.0 - 2, y: left.1 + (tip.1 - left.1) * 0.6), control2: CGPoint(x: tip.0 - 5, y: tip.1 - 8))
                 p.addCurve(to: CGPoint(x: right.0, y: right.1), control1: CGPoint(x: tip.0 + 5, y: tip.1 - 8), control2: CGPoint(x: right.0 + 2, y: right.1 + (tip.1 - right.1) * 0.6))
             }
-            p.addCurve(to: CGPoint(x: 116, y: 2), control1: CGPoint(x: 236, y: 40), control2: CGPoint(x: 176, y: 0))
-            p.addCurve(to: CGPoint(x: tips[0].0 - 8, y: 96), control1: CGPoint(x: 56, y: 0), control2: CGPoint(x: -6, y: 40))
+            p.addCurve(to: CGPoint(x: 116, y: 2), control1: CGPoint(x: last + 12, y: shoulder * 0.42), control2: CGPoint(x: 116 + (last - 116) * 0.55, y: 0))
+            p.addCurve(to: CGPoint(x: first - 8, y: shoulder), control1: CGPoint(x: 116 - (116 - first) * 0.55, y: 0), control2: CGPoint(x: first - 14, y: shoulder * 0.42))
             p.closeSubpath()
         }, t, shade: 0.1) {
-            for (x, y) in gaps { line([(x, y), (x + (116 - x) * 0.06, y - 34), (x + (116 - x) * 0.5, 18)], 0.7, t.deep) }
-            for (x, y) in tips { line([(x, y - 12), (x + (116 - x) * 0.04, y - 40)], 0.6, t.deep) }
+            for (x, y) in gaps { line([(x, y), (x + (116 - x) * 0.08, y * 0.62 + 7), (x + (116 - x) * 0.5, 17)], 0.7, t.deep) }
+            for (x, y) in tips { line([(x, y - 11), (x + (116 - x) * 0.04, y * 0.8 - 8)], 0.6, t.deep) }
         }
     }
 

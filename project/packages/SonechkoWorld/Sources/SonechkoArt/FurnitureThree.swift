@@ -17,6 +17,7 @@ extension Pen {
         let w = f.size.width, h = f.size.height, wd = d.wood, fab = d.fabric, look = finish.shape
         func legs(_ xs: [CGFloat], _ top: CGFloat, _ width: CGFloat = 7) { for x in xs { wood(box(x, top, width, h - top - 1, 1), wd.shade, grain: 0) } }
         func prop(_ i: Int, _ draw: () -> Void) { if bare & (1 << i) == 0 { draw() } }
+        /// The first chest keeps its bear a little too high, as it always had.
         func onTheChest(bear: CGFloat = -4) {
             prop(0) { moved(8, bear, scale: 0.28) { toyItem(5) } }; prop(2) { shape(box(w - 34, 8, 18, 18, 3), Hue.sky); shape(blob([(w - 32, 9), (w - 25, 1), (w - 18, 9)]), Hue.white, shade: 0, line: 0.7) }
         }
@@ -188,7 +189,8 @@ extension Pen {
 
     /// Round puffs that grow together: clouds, wool and treetops.
     func puffs(_ list: [(CGFloat, CGFloat, CGFloat)]) -> CGPath {
-        list.map { oval($0.0, $0.1, $0.2, $0.2 * 0.92) }.reduce(CGMutablePath() as CGPath) { $0.isEmpty ? $1 : $0.union($1) }
+        let all = list.map { oval($0.0, $0.1, $0.2, $0.2 * 0.92) }
+        return all.dropFirst().reduce(all[0]) { $0.union($1) }
     }
 
     /// From the rim to the middle: scrolls and snails.
