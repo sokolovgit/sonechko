@@ -48,6 +48,13 @@ public struct House: Codable, Equatable, Sendable {
 
     public func owns(_ shape: Int, of part: Front.Part) -> Bool { shape < Self.freeShapes || frontShapes[part]?.contains(shape) == true }
 
+    /// Back to how it looked before. What she has bought since then stays hers.
+    public mutating func goBack(to before: House) {
+        let bought = (shapes, frontShapes)
+        self = before
+        (shapes, frontShapes) = bought
+    }
+
     /// The emptiest bit of wall in a room, at about the height of somebody's eyes.
     public func freeWall(in room: Int, built: [ProjectID]) -> CGPoint {
         let w = CGFloat(Picture.width), size = Place.size(room)

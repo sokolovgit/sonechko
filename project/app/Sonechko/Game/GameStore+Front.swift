@@ -59,8 +59,8 @@ extension GameStore {
 
     func undoFront() {
         guard let before = houseHistory.popLast() else { return }
-        let now = house.front, changed = Front.Part.allCases.filter { before.front[$0] != now[$0] }
-        house = before
+        let changed = Front.Part.allCases.filter { before.front[$0] != house.front[$0] }
+        house.goBack(to: before)
         fire(.undo)
         home.frontChanged(changed)
     }

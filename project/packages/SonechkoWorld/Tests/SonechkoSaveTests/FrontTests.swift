@@ -31,6 +31,17 @@ import Testing
         #expect(house.owns(3, of: .door) && !house.owns(2, of: .door) && !house.owns(3, of: .roof))
     }
 
+    @Test func undoNeverTakesAwayWhatSheBought() {
+        let before = House()
+        var house = before
+        house.front[.roof] = Front.Look(2, 10)
+        house.frontShapes[.roof] = [2]
+        house.shapes["bed"] = [3]
+        house.goBack(to: before)
+        #expect(house.front == before.front)
+        #expect(house.owns(2, of: .roof) && house.shapes["bed"] == [3])
+    }
+
     @Test func aFrontSurvivesSaving() throws {
         var save = SaveFile.fresh()
         save.house.front[.roof] = Front.Look(2, 10)

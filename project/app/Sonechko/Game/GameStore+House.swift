@@ -71,7 +71,7 @@ extension GameStore {
 
     func undoDecorating() {
         guard let before = houseHistory.popLast() else { return }
-        house = before
+        house.goBack(to: before)
         wetWall = nil
         fire(.undo)
         home.redecorate()
