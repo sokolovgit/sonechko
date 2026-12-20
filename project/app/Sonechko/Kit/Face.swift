@@ -16,16 +16,12 @@ struct Face: View {
     var body: some View {
         let model = store.family.model(who)
         Group {
-            if !model.isPainted, size >= 120 {
+            if size >= 120 {
                 LiveFigure(model: model, crop: .bust, mood: mood, isPlayful: false)
             } else {
                 TimelineView(.periodic(from: .now, by: 0.16)) { time in
                     let phase = (time.date.timeIntervalSinceReferenceDate + Double(who.rawValue.unicodeScalars.first!.value) * 0.7).truncatingRemainder(dividingBy: 3.7), shut = phase < 0.17
-                    if model.isPainted {
-                        Art(.portrait(store.family[who].look, mood, blink: shut), size)
-                    } else {
-                        Still(.somebody(model, shut && [.calm, .thinking, .surprised].contains(mood) ? .sleepy : mood, heading: 10, .bust), size)
-                    }
+                    Still(.somebody(model, shut && [.calm, .thinking, .surprised].contains(mood) ? .sleepy : mood, heading: 10, .bust), size)
                 }
             }
         }

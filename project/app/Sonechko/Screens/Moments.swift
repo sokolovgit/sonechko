@@ -352,9 +352,7 @@ struct RoomPicture: View {
     private func guest(_ who: PersonID, waves: Bool, _ k: CGFloat) -> some View {
         let model = family.model(who, .best), unit = who == .cat ? FigureResident.catUnit : FigureResident.personUnit, box = Crop.whole.box(model)
         return Group {
-            if model.isPainted {
-                Art(.person(family[who].look, .idle, 2), 112 * k).offset(y: 10 * k)
-            } else if let image = ArtStore.shared.still(.somebody(model, .happy, heading: 0, .whole, act: waves ? .wave : .idle), box.width * unit * k) {
+            if let image = ArtStore.shared.still(.somebody(model, .happy, heading: 0, .whole, act: waves ? .wave : .idle), box.width * unit * k) {
                 Image(decorative: image, scale: ArtStore.shared.scale).resizable().frame(width: box.width * unit * k, height: box.height * unit * k).offset(y: -box.minY * unit * k)
             }
         }

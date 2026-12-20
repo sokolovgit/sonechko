@@ -9,6 +9,8 @@ public struct Family: Codable, Equatable, Sendable {
         public var look: PersonLook
         public var wardrobe = Wardrobe()
         public var habit: String?
+        /// What a baby wears all day, if she has sewn it something.
+        public var onesie: Cloth?
 
         public init(name: String, look: PersonLook) {
             self.name = name
@@ -20,6 +22,7 @@ public struct Family: Codable, Equatable, Sendable {
             look = try c.decode(PersonLook.self, forKey: .look)
             wardrobe = try c.decodeIfPresent(Wardrobe.self, forKey: .wardrobe) ?? Wardrobe()
             habit = try c.decodeIfPresent(String.self, forKey: .habit)
+            onesie = try c.decodeIfPresent(Cloth.self, forKey: .onesie)
         }
     }
     public struct Cat: Codable, Equatable, Sendable {

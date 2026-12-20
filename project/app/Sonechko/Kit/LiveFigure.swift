@@ -9,20 +9,24 @@ import SwiftUI
 
 /// Who a figure shows, and in what. No clothes means the ones that go with the look.
 enum Model: Hashable {
-    case person(PersonLook, [Clothes]?), cat(CatLook)
+    case person(PersonLook, [Clothes]?), baby(PersonLook, Cloth?), cat(CatLook)
 
     func puppet(seed: Int = 1) -> Puppet {
         switch self {
         case let .person(look, clothes): PersonLife(look, seed: seed, wearing: clothes.map(Clothes.outfit))
+        case let .baby(look, onesie): BabyLife(look, seed: seed, cloth: onesie)
         case let .cat(look): CatLife(look, seed: seed)
         }
     }
-    /// Babies crawl, and that needs a body of its own.
-    var isPainted: Bool { if case let .person(look, _) = self { look.build == .baby } else { false } }
 }
 
 extension Family {
-    func model(_ who: PersonID, _ occasion: Occasion = .home) -> Model { who == .cat ? .cat(cat.look) : .person(self[who].look, self[who].clothes(occasion)) }
+    func model(_ who: PersonID, _ occasion: Occasion = .home) -> Model { who == .cat ? .cat(cat.look) : self[who].model(self[who].clothes(occasion)) }
+}
+
+extension Family.Member {
+    /// A baby has one thing to wear, whatever the occasion.
+    func model(_ clothes: [Clothes]?) -> Model { look.build == .baby ? .baby(look, onesie) : .person(look, clothes) }
 }
 
 enum Crop {
@@ -34,6 +38,8 @@ enum Crop {
         case (.bust, .cat): CGRect(x: -55, y: -8, width: 110, height: 110)
         // High enough for a bun.
         case (.bust, .person): CGRect(x: -54, y: 32, width: 108, height: 108)
+        case (.bust, .baby): BabyLife.bust
+        case (.whole, .baby): BabyLife.whole
         case (.whole, .cat): CGRect(x: -66, y: -14, width: 132, height: 130)
         case (.whole, .person): CGRect(x: -58, y: -14, width: 116, height: 164)
         }
@@ -83,7 +89,7 @@ final class FigureScene: SKScene {
     private var figure: FigureNode?, model: Model?, crop = Crop.whole, mood: Mood?, isPlayful = true
     private var heading: Float = 0, kept: String?
     private let stand = SKNode()
-    private var person: PersonLife? { figure?.puppet as? PersonLife }
+    private var person: (any Somebody)? { figure?.puppet as? any Somebody }
     private var cat: CatLife? { figure?.puppet as? CatLife }
 
     override init(size: CGSize) {
@@ -124,10 +130,10 @@ final class FigureScene: SKScene {
     private func dress(_ model: Model, heading: Float) {
         figure?.removeFromParent()
         // Children are shown nearly as big as their parents, so their clothes can be seen.
-        let puppet = model.puppet(), node = FigureNode(puppet, unit: CGFloat(1 / max(0.6, puppet.size).squareRoot()), sharpness: crop == .bust ? 5 : 4)
+        let puppet = model.puppet(), node = FigureNode(puppet, unit: puppet is BabyLife ? 1 : CGFloat(1 / max(0.6, puppet.size).squareRoot()), sharpness: crop == .bust ? 5 : 4)
         figure = node
         stand.addChild(node)
-        (node.puppet as? PersonLife)?.settle(at: .zero, heading: heading)
+        person?.settle(at: .zero, heading: heading)
         (node.puppet as? CatLife)?.settle(at: .zero, heading: heading == 0 ? -25 : heading)
         feel(mood)
         node.wakeUp()

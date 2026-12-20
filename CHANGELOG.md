@@ -28,6 +28,8 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - **People and the cat move smoothly.** They turn, walk, sit down, get into bed and look at you when you touch them.
 - They do things together: dance, read to each other, play hide and seek, chase the cat, drink tea. The cat likes laps.
 - Stroke the cat with a finger.
+- **The baby is alive.** It sits and sways, sucks its thumb, studies its hands, holds its feet and crawls wherever it wants to be. Now and then it pulls itself up, stands for two wobbly seconds, sits down with a bump and applauds itself.
+- It climbs into its cot by itself, yawns, and sleeps under its own blanket with one bare foot out. Its onesie can be any of your cloths.
 - **A wardrobe for everybody.** Four outfits each: every day, for best, in bed, out and about. Any garment in any of your cloths. They change by themselves.
 - Freckles, beards, moustaches, lashes, earrings and four builds. Tap somebody and then the hanger.
 - **Paper patterns.** From the kitchen on, every part of the story brings one. It opens into eight cut pieces, and those merge into one new garment. You choose who gets it, which of three it is, and the cloth.

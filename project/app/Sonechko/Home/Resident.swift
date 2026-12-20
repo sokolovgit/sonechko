@@ -45,9 +45,6 @@ class Resident {
         self.home = home
     }
 
-    static func make(_ who: PersonID, home: HomeScene) -> Resident { needsPaint(who, home) ? PaintedResident(who, home: home) : FigureResident(who, home: home) }
-    static func needsPaint(_ who: PersonID, _ home: HomeScene) -> Bool { who != .cat && home.store.family[who].look.build == .baby }
-
     /// Puts them somewhere at once, without walking.
     func settle(in startRoom: Int) {}
     func go(to next: Goal, then done: (() -> Void)? = nil) {}
@@ -84,7 +81,7 @@ final class FigureResident: Resident {
     private var figure: FigureNode
     /// Who's shown, and in which clothes.
     private var model: Model, occasion: Occasion
-    private(set) var person: PersonLife?
+    private(set) var person: (any Somebody)?
     private(set) var cat: CatLife?
     /// Set while they're on their way. Called once, when they've arrived and started.
     private var arrived: (() -> Void)?
@@ -103,17 +100,23 @@ final class FigureResident: Resident {
     override var node: SKNode { figure }
     private var scale: CGFloat { figure.unit }
     var isCat: Bool { cat != nil }
+    /// On four legs, and never on a chair.
+    var isBaby: Bool { person is BabyLife }
     private var isUp: Bool { person?.isUp ?? cat?.isUp ?? false }
     private var act: String { person?.act.rawValue ?? cat?.act.rawValue ?? "" }
     private var place: V2 { person?.place ?? cat?.place ?? .zero }
     /// Where they are on the floor of the room.
     var ground: CGPoint { CGPoint(x: CGFloat(place.x) * scale, y: CGFloat(place.y * Ground.slope) * scale) }
     /// The middle of the face, in the house.
-    var head: CGPoint { CGPoint(x: figure.parent!.position.x + figure.position.x, y: figure.parent!.position.y + figure.position.y + (isCat ? 62 : 102) * scale) }
+    var head: CGPoint {
+        let joints = figure.puppet?.joints ?? [], at = isCat || joints.count < 3 ? V3(0, isCat ? 62 : 102, 0) : joints[2], foot = foot
+        return CGPoint(x: foot.x + CGFloat(at.x) * scale, y: foot.y + CGFloat(at.y) * scale)
+    }
+    private var foot: CGPoint { figure.parent.map { CGPoint(x: $0.position.x + figure.position.x, y: $0.position.y + figure.position.y) } ?? .zero }
 
     override var box: CGRect {
-        let at = figure.parent.map { CGPoint(x: $0.position.x + figure.position.x, y: $0.position.y + figure.position.y) } ?? .zero
-        let lying = (person?.lying ?? 0) > 0.5, w: CGFloat = isCat ? 50 : lying ? 96 : 54, h: CGFloat = isCat ? 48 : lying ? 44 : 132 * scale
+        let at = foot, lying = (person?.lying ?? 0) > 0.5
+        let w: CGFloat = isCat ? 50 : lying ? isBaby ? 68 : 96 : 54, h: CGFloat = isCat ? 48 : lying ? isBaby ? 38 : 44 : (isBaby ? 104 : 132) * scale
         return CGRect(x: at.x - w / 2, y: at.y - 2, width: w, height: h)
     }
 
@@ -125,9 +128,9 @@ final class FigureResident: Resident {
         wake()
     }
 
-    private static func body(_ who: PersonID, _ model: Model) -> (FigureNode, PersonLife?, CatLife?) {
+    private static func body(_ who: PersonID, _ model: Model) -> (FigureNode, (any Somebody)?, CatLife?) {
         let puppet = model.puppet(seed: 3 + (order.firstIndex(of: who) ?? 0) * 7)
-        return (FigureNode(puppet, unit: who == .cat ? catUnit : personUnit), puppet as? PersonLife, puppet as? CatLife)
+        return (FigureNode(puppet, unit: who == .cat ? catUnit : personUnit), puppet as? any Somebody, puppet as? CatLife)
     }
 
     // MARK: Clothes
@@ -214,7 +217,7 @@ final class FigureResident: Resident {
                 person?.begin(.idle)
             }]), withKey: "enough")
         }
-        if goal.act == .sleep && !isCat || goal.catAct == .sleep && isCat { zees = zees ?? home.snooze(on: home.world, at: isCat ? CGPoint(x: head.x + 10, y: head.y - 16) : CGPoint(x: head.x - 30, y: head.y - 34)) }
+        if goal.act == .sleep && !isCat || goal.catAct == .sleep && isCat { zees = zees ?? home.snooze(on: home.world, at: isCat ? CGPoint(x: head.x + 10, y: head.y - 16) : CGPoint(x: foot.x - (isBaby ? 8 : 30), y: foot.y + (isBaby ? 30 : 43))) }
     }
 
     private func getUp() {
@@ -294,7 +297,7 @@ final class FigureResident: Resident {
 
     /// Goes there inside this room. If that needs other clothes, they change beside the bed first.
     private func cross(to next: Goal, from before: Goal?, _ carrying: Bool, _ running: Bool, _ finish: @escaping () -> Void) {
-        guard person != nil, suits(next) != occasion else { return walk(to: next, carrying, running, finish) }
+        guard person != nil, suits(next) != occasion, home.store.family.model(who, suits(next)) != model else { return walk(to: next, carrying, running, finish) }
         let bed = suits(next) == .bed ? next : before ?? next, at = front(bed)
         stroll(to: CGPoint(x: at.x + (bed.act == .sleep ? 56 : 0), y: at.y), false, false) { [weak self] in
             guard let self, goal?.key == next.key else { return }
@@ -458,7 +461,8 @@ final class FigureResident: Resident {
         }]), withKey: "door")
     }
 
-    var isSeated: Bool { [.sit, .read, .tea, .knit, .sleep].contains(person?.act ?? .idle) }
+    /// A baby sits whatever it does.
+    var isSeated: Bool { [.read, .tea, .knit, .sleep].contains(person?.act ?? .idle) || person?.act == .sit && !isBaby }
 
     override func cheer() {
         guard let person else { return greet() }
@@ -515,10 +519,13 @@ final class FigureResident: Resident {
     }
 
     override func lookChanged() {
-        guard home.store.family.model(who, occasion) != model else { return }
+        let new = home.store.family.model(who, occasion)
+        guard new != model else { return }
         blanket?.sprite.removeFromParent()
         blanket = nil
-        if let goal { appear(at: goal) } else { dress(occasion) }
+        // Somebody who has just grown up doesn't fit into the cot any more.
+        let hasGrown = if case .baby = new { !isBaby } else { isBaby }
+        if hasGrown { appear(at: home.pickGoal(for: self, near: room)) } else if let goal { appear(at: goal) } else { dress(occasion) }
         relax(after: .random(in: 6...14))
     }
 
