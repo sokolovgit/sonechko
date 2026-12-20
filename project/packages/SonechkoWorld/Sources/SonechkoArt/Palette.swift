@@ -31,6 +31,77 @@ public enum Hue {
     public static let iron: Tone = 0x6B6670
     public static let brass: Tone = 0xDDB25E
     public static let sunshine: Tone = 0xFFD66E
+    public static let straw: Tone = 0xE9D3A0
+    public static let silver: Tone = 0xD5D5D3
+    public static let starlight: Tone = 0x7FAFDB
+    /// Behind a window: somebody, or nobody.
+    public static let lamplight: Tone = 0xFFE7B0
+    public static let unlit: Tone = 0x8B86A0
+
+    /// The board: dark cells, light cells and what shows between them.
+    public static let sageDark: Tone = 0xD0DCD0
+    public static let sagePale: Tone = 0xD7E1D6
+    public static let sageGap: Tone = 0xE1E7DD
+}
+
+/// The paints of one family of goods. They cover about half of every thing it makes, so a glance is enough to tell families apart.
+/// White, cream, straw, brass and silver belong to nobody and go with all of them.
+public struct PaintBox: Hashable, Sendable {
+    public let main: Tone, deep: Tone, pale: Tone
+
+    public static let cloth = PaintBox(main: 0xFDC8C1, deep: 0xF2A9A3, pale: 0xFFE3DB)
+    public static let wood = PaintBox(main: 0x8C6635, deep: 0x6B4A2A, pale: 0xB08A55)
+    public static let light = PaintBox(main: 0xFDE895, deep: 0xF2CC5C, pale: 0xFFF5CC)
+    public static let green = PaintBox(main: 0x97C388, deep: 0x6FA365, pale: 0xC0DDB2)
+    public static let clay = PaintBox(main: 0x94CFE7, deep: 0x5FA9CC, pale: 0xC9E8F2)
+    public static let bake = PaintBox(main: 0xDE9B4C, deep: 0xBC7531, pale: 0xF0C287)
+    public static let wool = PaintBox(main: 0x589A90, deep: 0x3B786F, pale: 0x8CC0B5)
+    public static let toy = PaintBox(main: 0xCB725E, deep: 0xA6503F, pale: 0xE39C86)
+    public static let paper = PaintBox(main: 0x3B68A1, deep: 0x294C7C, pale: 0x7497C6)
+    public static let curio = PaintBox(main: 0x63536C, deep: 0x463A4E, pale: 0x8F7E99)
+    public static let bloom = PaintBox(main: 0xA892D5, deep: 0x846CB8, pale: 0xCFC0EC)
+    public static let party = PaintBox(main: 0xEC7CA5, deep: 0xCF5585, pale: 0xF8B0C8)
+    public static let berry = PaintBox(main: 0x972F43, deep: 0x711F32, pale: 0xBE5566)
+
+    /// Coins. Not a family, but as easy to spot.
+    public static let copper = PaintBox(main: 0xDB9468, deep: 0xB9683C, pale: 0xF3C6A2)
+
+    /// By the id of the chain they paint.
+    public static let chains: [String: PaintBox] = [
+        "cloth": cloth, "wood": wood, "light": light, "green": green, "clay": clay, "bake": bake, "wool": wool,
+        "toy": toy, "paper": paper, "curio": curio, "bloom": bloom, "party": party, "berry": berry,
+    ]
+
+    /// What a producer makes, by its item id. Its loose pieces, tiers 1 to 3, wear only the first colour.
+    public static func made(by producer: String) -> [PaintBox] {
+        let parts = producer.split(separator: "."), tier = parts.count > 1 ? Int(parts[1]) ?? 1 : 1
+        let boxes: [PaintBox] = switch parts.first {
+        case "sew": [cloth, wool]
+        case "bench": [wood, toy]
+        case "pot": [light]
+        case "hutch": [clay]
+        case "oven": [bake]
+        case "can": [green, bloom]
+        case "trunk": [curio, paper]
+        case "fun": [party]
+        default: []
+        }
+        return tier > 3 ? boxes : Array(boxes.prefix(1))
+    }
+
+    /// The colours of an item's sparks. The first one also tints the ring around a merge.
+    public static func sparks(of item: String) -> [Tone] {
+        let chain = String(item.prefix { $0 != "." }), boxes = chains[chain].map { [$0] } ?? made(by: item)
+        if !boxes.isEmpty { return boxes.map(\.main) + boxes.map(\.pale) + boxes.map(\.deep) + [Hue.white] }
+        return switch chain {
+        case "coin": [copper.main, copper.pale, copper.deep, Hue.white]
+        case "sun": [Hue.sunshine, Hue.white, Hue.honey]
+        case "gem": [clay.main, Hue.white, clay.deep]
+        case "star": [Hue.starlight, Hue.white, clay.pale]
+        case "parcel": [toy.main, Hue.white, paper.main]
+        default: [toy.main, Hue.sunshine, green.main, clay.main, bloom.main]
+        }
+    }
 }
 
 /// A cloth as the pen sees it.
@@ -45,6 +116,10 @@ public struct Fabric: Sendable {
     public static let sage = Fabric(name: "Sage", base: 0xB0C397, accent: 0xF4F1DD, pattern: .stripes)
     public static let rose = Fabric(name: "Rose", base: 0xECAFA5, accent: 0xFFF6E8, pattern: .flowers)
     public static let sky = Fabric(name: "Sky", base: 0xA9C9D2, accent: 0xF3F3E6, pattern: .gingham)
+}
+
+extension Fabric {
+    init(_ base: Tone, _ pattern: Pattern, accent: Tone = Hue.white) { self.init(name: "", base: base, accent: accent, pattern: pattern) }
 }
 
 extension Pen {

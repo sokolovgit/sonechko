@@ -32,14 +32,37 @@ func boardPicture(_ engine: Engine, at now: Date, scale: CGFloat = 2) -> CGImage
             if !cell.shows { put(.cover((spot * 13 + spot / columns * 7) % 20), x, y, 50); continue }
             guard let piece = cell.piece else { continue }
             let item = engine.book[piece.item], wrapped = cell.cover == .wrapped
-            if item.isProducer { put(.mat(ready: true), x, y, 49) } else { put(.ornament(.shadow), x, y + 18, 39) }
-            put(.item(item.id.rawValue), x, y, 50 * (item.isProducer ? 0.94 : 0.88) * (wrapped ? 0.8 : piece.isBubble ? 0.76 : 1), alpha: wrapped ? 0.82 : 1)
+            if item.isProducer { put(.mat(item.id.rawValue, ready: true), x, y + 14.5, 50) } else if item.isParcel { put(.doily, x, y, 49) } else { put(.ornament(.shadow), x, y + 18, 39) }
+            put(.item(item.id.rawValue), x, y, 50 * (item.isProducer ? 0.86 : 0.88) * (wrapped ? 0.8 : piece.isBubble ? 0.76 : 1))
             if wrapped { put(.tissue, x, y, 49) }
             if piece.isBubble { put(.bubble, x, y, 50) }
-            if item.isProducer { put(.ornament(.sunBadge), x + 16.5, y + 15, 17) }
+            if item.isProducer { put(.ornament(.buttons(piece.fed)), x, y + 14.5, 50); put(.ornament(.sunBadge), x + 18, y + 18, 14) }
             if wanted.contains(item.id), cell.cover == .open, !piece.isBubble { put(.ornament(.tick), x - 16, y - 16, 16) }
         }
     }
+}
+
+/// A full board of seven random families with everything that can lie on it, for judging the art.
+func randomBoard(_ seed: UInt64) -> CGImage? {
+    let book = World.book
+    var dice = SeededRandom(seed: seed), state = Engine(book: book, seed: seed, now: Date(timeIntervalSince1970: 0)).state, pieces: [(ItemID, CellState.Cover)] = []
+    /// Lower levels lie around more often.
+    func pick(_ chain: ChainID, _ tiers: ClosedRange<Int>) -> ItemID {
+        book.chains[chain]!.item(min(Int.random(in: tiers, using: &dice), Int.random(in: tiers, using: &dice)))
+    }
+    let makers = book.chainOrder.filter { book[book.chains[$0]!.items.last!].isProducer }
+    for chain in book.goods.shuffled(using: &dice).prefix(7) { for _ in 0..<4 { pieces.append((pick(chain, 1...12), .open)) } }
+    for chain in makers.shuffled(using: &dice).prefix(5) { pieces += [(pick(chain, 4...11), .open), (pick(chain, 1...3), .open)] }
+    for chain in ["parcel", "parcel", "bag", "box", "pattern", "cut", "cut"] as [ChainID] { pieces.append((pick(chain, 1...4), .open)) }
+    for _ in 0..<6 { pieces.append((pick(book.goods.randomElement(using: &dice)!, 1...6), .wrapped)) }
+    for _ in 0..<6 { pieces.append(("cloth.1", .covered)) }
+    for (i, spot) in state.cells.indices.shuffled(using: &dice).enumerated() {
+        guard i < pieces.count else { state.cells[spot] = CellState(cover: .open); continue }
+        var piece = Piece(id: i, item: pieces[i].0, charges: 1)
+        piece.fed = Int.random(in: 0...5, using: &dice)
+        state.cells[spot] = CellState(cover: pieces[i].1, piece: piece)
+    }
+    return boardPicture(Engine(book: book, state: state), at: Date(timeIntervalSince1970: 0))
 }
 
 func save(_ image: CGImage?, to path: String) {

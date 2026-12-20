@@ -16,7 +16,7 @@ public enum Fate: Sendable, Equatable {
 public enum AtHome {
     /// One letter for each level: t top, f floor, h hanging, w worn, e eaten, u used, n next door.
     private static let letters: [ChainID: String] = [
-        "cloth": "ututffnnhhhh",
+        "cloth": "ututffnnffhh",
         "wood": "uuuffnnnnnnf",
         "light": "uttthtfhfttt",
         "green": "utttthfffnnf",
