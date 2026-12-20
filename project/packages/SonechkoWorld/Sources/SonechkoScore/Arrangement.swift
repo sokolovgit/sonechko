@@ -99,8 +99,9 @@ public struct Arrangement {
     static func pitches(of theme: Theme) -> [Int] { theme.tunes.values.flatMap { forMerges(Notation.tune($0).notes).map(\.pitch) } }
 
     static func hook(of theme: Theme) -> [LeadSheet.Note] {
-        let notes = forMerges(Notation.tune(theme.tunes["hook"]!).notes), first = notes[0].at, span = max(1, notes.last!.at - first)
-        let pace = min(0.17 * Double(notes.count - 1), 1.05) / span
+        let notes = forMerges(Notation.tune(theme.tunes["hook"]!).notes), first = notes[0].at
+        // As quick as the shortest note allows, and over in about a second.
+        let shortest = zip(notes, notes.dropFirst()).map { $1.at - $0.at }.min() ?? 1, pace = min(0.15 / shortest, 1.1 / max(1, notes.last!.at - first))
         return notes.map { .init(at: milliseconds(($0.at - first) * pace), pitch: $0.pitch) }
     }
 

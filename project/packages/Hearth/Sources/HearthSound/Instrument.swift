@@ -36,8 +36,9 @@ public enum Instrument: String, Sendable, CaseIterable {
         case .mutedBox: Synth.ring([.init(f, 0.7, 2.9), .init(f * 1.0015, 0.2, 2.4), .init(f * 2.01, 0.13, 6), .init(f * 5.2, 0.05, 30)], 2.2, attack: 0.004)
         case .reed: Self.reed(f, hold, seed)
         case .whistle: Self.whistle(f, hold, seed)
-        case .pad: Self.shaped(Synth.hum(f, hold + 1.6, harmonics: [1, 0.42, 0.2, 0.08], cents: [0, 6.9, -6.1]), hold, attack: 1.3, release: 2.4, breath: 0.12, 0.23)
-        case .strings: Self.shaped(Synth.hum(f, hold + 1, harmonics: [1, 0.55, 0.36, 0.2, 0.13, 0.07, 0.04], cents: [-5, 0, 6], sway: 0.07, swayRate: 5.1), hold, attack: 0.5, release: 4, breath: 0.08, 0.31)
+        // Short notes speak sooner, or they'd never be heard.
+        case .pad: Self.shaped(Synth.hum(f, hold + 1.6, harmonics: [1, 0.42, 0.2, 0.08], cents: [0, 6.9, -6.1]), hold, attack: min(1.3, hold * 0.4), release: 2.4, breath: 0.12, 0.23)
+        case .strings: Self.shaped(Synth.hum(f, hold + 1, harmonics: [1, 0.55, 0.36, 0.2, 0.13, 0.07, 0.04], cents: [-5, 0, 6], sway: 0.07, swayRate: 5.1), hold, attack: min(0.5, hold * 0.25), release: 4, breath: 0.08, 0.31)
         case .bass: Self.bass(f, hold)
         case .shaker: Self.shaker(seed)
         case .bird: Self.bird(seed)

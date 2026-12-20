@@ -1,6 +1,6 @@
 import HearthSound
 
-/// Eight themes, written out by hand. No two share a metre and a tempo, an opening or a voice.
+/// Eight themes, written out by hand. No two share an opening, or a metre and a tempo.
 public extension Theme {
     static let all = [firstRoom, worktable, lamplight, kitchen, nursery, attic, garden, smallHours]
 
@@ -69,21 +69,21 @@ public extension Theme {
         ]
     )
 
-    /// The lamps are on and somebody has found the squeeze box. A slow waltz that sighs a little.
+    /// The lamps are on and somebody has found the squeeze box. A slow waltz: one long note, then a lean.
     internal static let lamplight = Theme(
         name: "lamplight", place: .evening, metre: .three, centre: 6,
         chords: [
             "I": "Gadd9 | Cadd9 | Gadd9 | Cadd9",
-            "A": "Gadd9 | D/F# | Em7 | Cadd9 | G/B | Am7 | Dsus | D7",
-            "A2": "Gadd9 | B7/F# | Em7 | Cadd9 | Am7 | D7 | Gadd9 | Gadd9",
+            "A": "Gadd9 | Em7 | Cadd9 | D/F# | Em7 | Cmaj7 | Dsus | D7",
+            "A2": "Gadd9 | B7/F# | Em7 | G/B | Am7 | D7 | Gadd9 | Gadd9",
             "B": "Cadd9 | Cm6 | G/B | Em7 | Am7 | D7 | Gadd9 | Dsus",
-            "hook": "Em7 | Gadd9",
+            "hook": "D7 | Gadd9",
         ],
         tunes: [
-            "A": "B4:2 D5 | A4:2.5 B4:.5 | G4:.5 A4:.5 B4:2 | E4:2 - | D4 G4 B4 | C5:1.5 B4:.5 G4 | A4:3 | -:3",
-            "A2": "D5:1.5 C5:.5 B4 | F#5:2 D#5 | E5 D5 B4 | G4:2 - | E4:.5 A4:.5 C5:2 | B4:1.5 A4:.5 F#4 | G4:3 | -:3",
-            "B": "E5:2.5 D5:.5 | Eb5:2.5 D5:.5 | B4:3 | G4 A4 B4 | C5:2 A4 | F#4 A4:2 | G4:3 | -:3",
-            "hook": "B4:2 D5 | A4:1.5 B4:.5 G4",
+            "A": "A4:3 | B4 G4:2 | E4:3 | F#4 D4:2 | G4:2 A4 | B4:1.5 C5:.5 D5 | A4:3 | -:3",
+            "A2": "D5:3 | F#5 D#5:2 | E5:2 D5 | B4:1.5 A4:.5 G4 | E4:.5 A4:.5 C5:2 | B4:1.5 A4:.5 F#4 | G4:3 | -:3",
+            "B": "E5:2.5 D5:.5 | Eb5:2.5 D5:.5 | D5:2 B4 | G4:3 | A4 C5 E5 | D5 C5 A4 | B4:3 | -:3",
+            "hook": "A4:3 | B4 G4:2",
         ],
         figures: [
             "waltz": Figure(.felt, [". . 12 . 23 .", ". . 12 . 13 .", ". . 123 . . 2", ". . 12 . 1 ."], gain: 0.38, pan: 0.1, room: 0.5),
@@ -113,7 +113,7 @@ public extension Theme {
         ],
         tunes: [
             "A": "-:.5 A4:.5 G4:.5 E4:.5 G4 - | -:.5 A4:.5 G4:.5 E4:.5 C#4 - | D4:.5 F4:.5 A4:1.5 G4:.5 F4 | D4:3 - | -:.5 A4:.5 G4:.5 E4:.5 G4 C5 | A4:1.5 G4:.5 F4:2 | E4:.5 F4:.5 A4 G4:.5 F4:.5 B3 | C4:2 -:2",
-            "A2": "-:.5 G4:.5 F#4:.5 G4:.5 E4 - | -:.5 G4:.5 F#4:.5 G4:.5 E4 - | -:.5 A4:.5 G#4:.5 A4:.5 F4:1.5 D4:.5 | F4:.5 E4:.5 D4 B3 - | C4:.5 E4:.5 G4 A4 C5 | A4 C5:.5 A4:.5 F4:2 | -:.5 E4:.5 F4:.5 A4:.5 G4 B3 | C4:2 -:2",
+            "A2": "-:.5 E4:.5 F4:.5 F#4:.5 G4 - | -:.5 G4:.5 F#4:.5 E4:.5 C#4 - | -:.5 D4:.5 F4:.5 A4:.5 C5 A4 | F4:.5 E4:.5 D4 B3 - | C4:.5 E4:.5 G4 A4 C5 | A4 C5:.5 A4:.5 F4:2 | -:.5 E4:.5 F4:.5 A4:.5 G4 B3 | C4:2 -:2",
             "B": "A4:3 G4 | A4:1.5 B4:.5 C5:2 | G4:3 E4 | C#4:3 - | F4:1.5 E4:.5 D4 A4 | G4:1.5 F4:.5 D4 F4 | E4:3 - | -:4",
             "hook": "-:.5 A4:.5 G4:.5 E4:.5 G4 A4 | C5:2 -:2",
         ],
@@ -163,21 +163,21 @@ public extension Theme {
         ]
     )
 
-    /// Snow on the roof and forty boxes with a story each. Dorian, with the raised fourth of an old bandura song in passing.
+    /// Snow on the roof and forty boxes with a story each. It bends down to look into one, and finds something. Dorian, with the raised fourth of an old bandura song in passing.
     internal static let attic = Theme(
         name: "attic", place: .chapter(3), metre: .four, centre: 5,
         chords: [
             "I": "Dm | G/D | Dm | Am7",
-            "A": "Dm7 | Dm7/C | G7/B | Am7 | G | Fmaj7 | C | Dm7",
-            "A2": "Dm7 | C/E | Fmaj7 G | G/B | Am7 | Em7 | Fmaj7 C | Dm7",
+            "A": "Dm7 | Dm7/C | G7/B | Am7 | Fmaj7 | G | C | Dm7",
+            "A2": "Dm7 | G/D | Dm7/F | G/B | Am7 | Em7 | Fmaj7 C | Dm7",
             "B": "Dm | G/D | C | Dm7 | Fmaj7 | G | C | Dm",
             "hook": "Dm | Dm",
         ],
         tunes: [
-            "A": "A3 || D4:2 F4 E4 | D4:3 A3 | D4 F4 G4:2 | A4:3 - | B4:2 A4 G4 | A4:2 F4:2 | G4:1.5 F4:.5 E4 C4 | D4:4",
-            "A2": "A3 || D4:2 F4 G4 | A4:2 G4:2 | A4 C5 B4 G4 | B4:3 - | C5:2 B4 A4 | B4 G4 E4:2 | F4:1.5 E4:.5 D4 C4 | D4:4",
-            "B": "A4:2 G#4:.5 A4:1.5 | G4:1.5 F4:.5 E4 D4 | G4:3 E4 | F4:1.5 E4:.5 D4:2 | F4 G4 A4 C5 | B4:3 A4 | G4 F4 E4 C4 | D4:4",
-            "hook": "A3 || D4:2 F4 E4 | D4:4",
+            "A": "A4:3 G4 | F4:.5 G4:.5 E4:2 - | D4 F4:.5 G4:.5 B4:2 | A4:3 - | C5:2 B4 A4 | B4:1.5 A4:.5 G4:2 | E4 G4:.5 F4:.5 E4 C4 | D4:4",
+            "A2": "A4:3 C5 | B4:.5 A4:.5 G4:2 - | D4 F4:.5 G4:.5 C5:2 | B4:3 - | C5:2 B4 A4 | B4 G4 E4:2 | F4:1.5 E4:.5 D4 C4 | D4:4",
+            "B": "A4:2 G#4:.5 A4:1.5 | G4:1.5 F4:.5 E4 D4 | G4:3 E4 | F4:1.5 E4:.5 D4:2 | A4:2 B4 C5 | D5:2 B4 G4 | A4:1.5 G4:.5 E4 C4 | D4:4",
+            "hook": "D4 F4:.5 G4:.5 B4:2 | A4:4",
         ],
         figures: [
             "roll": Figure(.bandura, ["0123 . . . 2 . 1 .", "0123 . . . 1 . 3 .", "0123 . . 2 . . 1 2", "0123 . . . 2 . . ."], gain: 0.32, pan: -0.1, room: 0.5, roll: 0.06),
@@ -194,21 +194,21 @@ public extension Theme {
         ]
     )
 
-    /// Lanterns in the trees and the whole street at one table. It skips on one note before it goes anywhere.
+    /// Lanterns in the trees and the whole street at one table. A hop up to the branch, and it swings there.
     internal static let garden = Theme(
         name: "garden", place: .chapter(4), metre: .sixEight, centre: 6,
         chords: [
             "I": "G | F/G | C/G | G | Em7 | C | G/D | D7sus",
-            "A": "G | G | Am7 | D | G | Em7 | C | D7sus | G | G/B | C | Am7 | G/D | D7 | G | G",
-            "A2": "Em7 | Am7 | Em7 | G/D | Em7 | C | D | D7 | G/B | C | Em7 | Am7 | C | D7 | G | G",
-            "B": "Cadd9 | Em7 | Am7 | Em7 | C | G/B | Am7 | D | Cadd9 | Em7 | Am7 | D | C | G/B | D7 | G",
+            "A": "G | Em7 | Am7 | D | C | G/B | Am7 | D7sus | G | G/B | C | Am7 | G/D | D7 | G | G",
+            "A2": "C | Em7 | D/F# | G | G/B | C | Am7 | D7 | Em7 | G/D | C | Am7 | C | D7 | G | G",
+            "B": "C | G/B | Em7 | Am7 | C | D | Am7 | D7sus | C | G/B | Am7 | D | C | D7 | G | G",
             "hook": "G | G",
         ],
         tunes: [
-            "A": "D5:2 D5 D5:2 E5 | D5:2 B4 G4:3 | A4:2 A4 A4:2 B4 | A4:5 - | D5:2 D5 D5:2 E5 | G5:2 E5 D5:3 | C5 D5 C5 A4:2 G4 | A4:5 - | B4:2 B4 B4:2 C5 | D5:2 B4 G4:3 | E4 F#4 G4 C5:2 B4 | A4:5 - | B4 A4 G4 D5:2 B4 | A4:2 B4 C5 A4 F#4 | G4:5 - | -:6",
-            "A2": "B4:2 B4 A4:2 G4 | E4:2 G4 A4:3 | B4 C5 B4 A4:2 G4 | D4:5 - | B4:2 B4 A4:2 G4 | C5:3 B4:2 A4 | F#4 G4 A4 C5:2 B4 | A4:5 - | D5:2 D5 C5:2 B4 | G4:2 B4 C5:3 | E5:3 D5:2 B4 | A4:5 - | G4 A4 B4 C5:2 E5 | D5:2 B4 A4:2 F#4 | G4:5 - | -:6",
-            "B": "E5:3 D5:2 B4 | G4:5 - | A4:3 B4:2 C5 | B4:5 - | E5:3 G5:2 E5 | D5:3 B4:3 | C5 B4 A4 G4:3 | A4:5 - | E5:3 D5:2 B4 | G4:3 E4:3 | A4 B4 C5 B4:2 A4 | D5:5 - | C5:3 B4:2 A4 | G4 A4 B4 D5:2 B4 | A4:3 F#4:3 | G4:5 -",
-            "hook": "D5:2 D5 D5:2 E5 | D5:2 B4 G4:3",
+            "A": "G4:2 B4 E5:2 D5 | B4:5 - | A4:2 C5 F#5:2 E5 | D5:5 - | G5:3 E5:2 C5 | D5:2 B4 G4:3 | E5:2 D5 C5 B4 C5 | A4:5 - | G4:2 B4 E5:2 D5 | G5:3 D5:2 E5 | C5:5 - | A4:2 C5 E5:3 | D5:3 B4:2 G4 | A4:2 C5 B4 A4 F#4 | G4:5 - | -:6",
+            "A2": "E4:2 G4 C5:2 B4 | G4:5 - | F#4:2 A4 D5:2 C5 | B4:5 - | B4:2 D5 G5:2 F#5 | E5:3 C5:3 | A4 B4 C5 E5:2 C5 | D5:5 - | E5:3 D5:2 B4 | D5:5 - | C5 B4 A4 G4:3 | A4:5 - | G4 A4 B4 C5:2 E5 | D5:2 B4 A4:3 | G4:5 - | -:6",
+            "B": "E5:5 D5 | B4:5 - | G4 A4 B4 D5:3 | C5:5 - | E5:5 G5 | F#5:3 D5:3 | C5:3 A4:2 G4 | A4:5 - | G5:5 E5 | D5:3 B4:3 | A4:2 B4 C5:2 E5 | D5:5 - | C5 D5 C5 E5:2 C5 | A4:2 C5 F#4:3 | G4:5 - | -:6",
+            "hook": "G4:2 B4 E5:2 D5 | G5:6",
         ],
         figures: [
             "lilt": Figure(.bandura, ["0 2 3 1 3 2", "0 2 3 1 . 2", "0 . 2 1 . 3", "0 2 . 1 . 2"], gain: 0.4, pan: -0.1),
