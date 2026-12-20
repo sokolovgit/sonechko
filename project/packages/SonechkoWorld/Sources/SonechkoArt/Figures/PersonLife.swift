@@ -37,7 +37,7 @@ public final class PersonLife: Puppet {
     private var blink: Blink, glances: Glances, shift: Now, breath = Breath(3.8), aim = V3.zero
     private var weight = Spring<Float>(0), weightGoal: Float = 0, squash = Spring<Float>(0), bounce = Spring<Float>(0)
     private var hands = (Spring(V3.zero), Spring(V3.zero)), settled = false, hair = Spring(V3.zero), hem = Spring(V3.zero)
-    private var face = Face(), faceGoal = Face(), swap: Float = 1, prop = Prop.none, propSize = Spring<Float>(0)
+    private var face = Face(), faceGoal = Face(), swap: (eyes: Float, mouth: Float) = (1, 1), prop = Prop.none, propSize = Spring<Float>(0)
     private var sitting: Bool { posture != .stand }
 
     public init(_ look: PersonLook, seed: Int = 1, wearing: [Garment]? = nil) {
@@ -86,6 +86,7 @@ public final class PersonLife: Puppet {
     }
 
     /// Walks to the front of a seat, turns round, gets on it and starts. Seats are high for short legs, so it takes a little hop.
+    /// `height` is where the feet hang. In a bed they sit on its edge first, and lie down with the head to our left.
     public func sit(at seat: V2, height: Float, via: [V2] = [], from front: V2, _ act: PersonAct = .sit) {
         leave()
         walk.go(via + [front], facing: 0)
@@ -108,7 +109,7 @@ public final class PersonLife: Puppet {
         case .sit: PersonPose().with {
             $0.hips = Spot(0, -9, -1); $0.sit = 1
             $0.footLeft = Spot(-12, 1, 10); $0.footRight = Spot(12, 1, 10)
-            $0.left = Spot(-16, 34, 11); $0.right = Spot(16, 34, 11); $0.tuckLeft = 0.3; $0.tuckRight = 0.3
+            $0.left = Spot(-14, 32, 19); $0.right = Spot(14, 32, 19); $0.tuckLeft = 0.3; $0.tuckRight = 0.3
         }
         case .lie: PersonPose().with {
             $0.lie = 1; $0.nod = -4; $0.tilt = 6
@@ -208,7 +209,7 @@ public final class PersonLife: Puppet {
 
         // Hands swing after the body, quickly
         let here = V3(walk.at.x, height, walk.at.y)
-        let wish = (mix(bones.chest(p.left.v), root(p.left.v), p.gripLeft) + here, mix(bones.chest(p.right.v), root(p.right.v), p.gripRight) + here)
+        let wish = (bones.chest(figure.outside(p.left.v)) + here, bones.chest(figure.outside(p.right.v)) + here)
         if !settled { hands = (Spring(wish.0), Spring(wish.1)); hair = Spring(bones.head.at + here); hem = Spring(bones.hips(0, 15, 0) + here); settled = true }
         hands.0.follow(wish.0, halfLife: 0.045, dt)
         hands.1.follow(wish.1, halfLife: 0.045, dt)
@@ -226,7 +227,7 @@ public final class PersonLife: Puppet {
         slides = zip(stood, standing).compactMap { a, b in a.flatMap { a in b.map { simd_distance(a, $0) } } }
 
         express(dt)
-        var things = figure.props.solids(prop, left: left, right: right, chest: bones.chest, body: root, t: time)
+        var things = figure.props.solids(prop, left: left, right: right, chest: bones.chest, body: root, tip: 24 * drink, t: time)
         let wanted = plan.isEmpty && !(act == .walk) ? Self.prop(act) : prop == Self.prop(act) ? prop : .none
         if wanted != prop { propSize.follow(0, halfLife: 0.05, dt); if propSize.value < 0.12 { prop = wanted } } else { propSize.swing(prop == .none ? 0 : 1, rate: 3.2, damping: 0.6, dt) }
         if abs(propSize.value - 1) > 0.01 {
@@ -249,7 +250,7 @@ public final class PersonLife: Puppet {
         // We look down a little, which makes people shorter than they were drawn.
         f.axes.columns.1 *= 1.022
         guard p.lie > 0.001 else { return f }
-        let l = min(1, max(0, p.lie)), tipped = Frame(V3(54, -4, 0) * l).turned(tilt: -76 * l)
+        let l = min(1, max(0, p.lie)), tipped = Frame(V3(54, 17, 0) * l).turned(tilt: -76 * l)
         return Frame(tipped.at, axes: tipped.axes * f.axes)
     }
 
@@ -345,9 +346,8 @@ public final class PersonLife: Puppet {
             let g = gaze(from: V3(0, 90 + p.hips.y, 0), to: q)
             wish = V3(min(70, max(-70, wrapped(g.turn - heading))), min(30, max(-24, g.nod)), 0)
         }
-        // Looks where they're about to turn.
-        if let facing = walk.facing, !walk.isWalking { wish.x += min(50, max(-50, wrapped(facing - heading) * 0.8)) }
-        wish.x += min(38, max(-38, walk.turning * 0.09))
+        // Looks where they're about to go, before the body turns there.
+        wish.x += min(48, max(-48, walk.lead * 0.8))
         wish *= free
         let off = wish - aim
         aim = glide(aim, to: wish, halfLife: 0.1, dt)
@@ -362,21 +362,22 @@ public final class PersonLife: Puppet {
         p.squash += squash.value * (p.lie > 0.5 ? 0 : 1)
     }
 
-    /// Faces are drawn, so they change behind a blink, and the mouth closes before it opens as another one.
+    /// Faces are drawn, so eyes change behind a blink, and a mouth closes before it opens as another one.
     private func express(_ dt: Float) {
         var goal = Face(mood ?? (plan.isEmpty || act == .sleep ? Self.mood(act) : .calm))
         if act == .tea, sip > 0.35, mood == nil { goal.eyes = .shut; goal.mouth = .calm }
-        if act == .hammer, mood == nil { goal.mouth = hit > 0.4 ? .calm : .laugh }
-        if (goal.eyes, goal.mouth) != (faceGoal.eyes, faceGoal.mouth) { faceGoal = goal; swap = 0 }
-        let lids = blink.move(dt)
-        swap = min(1, swap + dt / 0.16)
-        if swap >= 0.45 { (face.eyes, face.mouth) = (faceGoal.eyes, faceGoal.mouth) }
-        let closing = swap < 0.45 ? 1 - swap / 0.45 : (swap - 0.45) / 0.55
+        if goal.eyes != faceGoal.eyes { faceGoal.eyes = goal.eyes; swap.eyes = 0 }
+        if goal.mouth != faceGoal.mouth { faceGoal.mouth = goal.mouth; swap.mouth = 0 }
+        swap.eyes = min(1, swap.eyes + dt / 0.17)
+        swap.mouth = min(1, swap.mouth + dt / 0.14)
+        if swap.eyes >= 0.45 { face.eyes = faceGoal.eyes }
+        if swap.mouth >= 0.45 { face.mouth = faceGoal.mouth }
+        func open(_ u: Float) -> Float { u >= 1 ? 1 : u < 0.45 ? 1 - u / 0.45 : (u - 0.45) / 0.55 }
         let asleep = act == .sleep && plan.isEmpty
-        face.lids = min(lids, swap < 1 ? closing : 1, act == .read ? 0.62 : 1) * (asleep ? 0 : 1)
-        face.lips = swap < 1 ? 0.25 + 0.75 * closing : 1
+        face.lids = min(blink.move(dt), open(swap.eyes), act == .read ? 0.62 : 1) * (asleep ? 0 : 1)
+        face.lips = 0.25 + 0.75 * open(swap.mouth)
     }
-    private var sip: Float = 0, hit: Float = 0
+    private var sip: Float = 0, drink: Float = 0
 
     // MARK: Doing things
 
@@ -388,7 +389,7 @@ public final class PersonLife: Puppet {
         case .sleep: break
         case .wave:
             let up = ramp(t, 0, 0.22), swing = wave(0.62) * ramp(t, 0.15, 0.4) * (0.65 + 0.35 * wave(3.1))
-            p.right = mix(p.right, Spot(42 + 6 * swing, 80 - abs(swing) * 2.5, 8), up)
+            p.right = mix(p.right, Spot(42 + 6 * swing, 80 - abs(swing) * 2.5, 17), up)
             p.tuckRight = 0.2
             p.lean -= 2.5 * up; p.tilt += 4 + 1.5 * swing; p.hips.x -= 1 * up
             p.left = Spot(-25, 37, 7)
@@ -397,23 +398,23 @@ public final class PersonLife: Puppet {
             p.hips.y += air * 11 - dip * 4.5
             p.footLeft.y += air * 10; p.footRight.y += air * 10
             p.squash += air * 0.05 - dip * 0.06
-            p.left = Spot(-39 - 2 * air, 82 + 13 * air - 6 * dip, 5); p.right = Spot(39 + 2 * air, 82 + 13 * air - 6 * dip, 5)
+            p.left = Spot(-39 - 2 * air, 82 + 13 * air - 6 * dip, 16); p.right = Spot(39 + 2 * air, 82 + 13 * air - 6 * dip, 16)
             p.tilt += 5 * wave(long * 2); p.bend += dip * 6 - 3
         case .sit:
             p.footLeft.z += 2.2 * wave(1.9) * ramp(t, 0.5, 1.5); p.footRight.z += 2.2 * wave(1.9, 0.45) * ramp(t, 0.5, 1.5)
             p.footLeft.y += 0.8 * wave(1.9, 0.2); p.footRight.y += 0.8 * wave(1.9, 0.65)
         case .read:
             let long: Float = 6, u = t.truncatingRemainder(dividingBy: long), line = (u / 1.5).truncatingRemainder(dividingBy: 1), flip = window(u, 5.2, 5.9, rise: 0.25, fall: 0.3)
-            p.left = Spot(-15, 45, 17); p.right = Spot(15 - 12 * flip, 45 + 5 * flip, 17 + 4 * flip); p.tuckLeft = 0.6; p.tuckRight = 0.6
+            p.left = Spot(-16, 42, 20); p.right = Spot(16 - 12 * flip, 42 + 8 * flip, 20 + 4 * flip); p.tuckLeft = 0.4; p.tuckRight = 0.4
             p.nod += 13; p.bend += 4
             p.look += Spot((line < 0.85 ? line / 0.85 : (1 - line) / 0.15) * 2.4 - 1.2, -1, 0)
             p.turn += 4 * (line - 0.5)
         case .tea:
             let long: Float = 4.8, u = t.truncatingRemainder(dividingBy: long)
             sip = window(u, 0.5, 2.5, rise: 0.55, fall: 0.5)
-            let drink = window(u, 1.05, 2.1, rise: 0.25, fall: 0.25)
-            p.right = mix(Spot(13, 40, 17), Spot(4.5, 64.5, 25), sip); p.tuckRight = 0.45
-            p.left = mix(Spot(-15, 35, 12), Spot(-5, 58, 22), sip * 0.9); p.tuckLeft = 0.5
+            drink = window(u, 1.05, 2.1, rise: 0.25, fall: 0.25)
+            p.right = mix(Spot(15, 41, 20), Spot(9, 68, 28), sip)
+            p.left = mix(Spot(-13, 34, 19), Spot(-9, 66, 28), sip * 0.96)
             p.nod += 5 * sip - 7 * drink; p.bend += 3 * sip - 3 * drink; p.shrug += 1.2 * sip
             p.tilt += 2.5 * window(u, 2.7, 4.2)
         case .knit:
@@ -430,7 +431,6 @@ public final class PersonLife: Puppet {
             p.lean += 4.5 * x; p.twist += 13 * x; p.hipTurn += 5 * x; p.hips.x += 2 * x; p.bend += 8 - 3 * lift; p.nod += 9; p.turn -= 8 * x
         case .hammer:
             let long: Float = 0.86, u = (t / long).truncatingRemainder(dividingBy: 1), raise = window(u, 0.02, 0.64, rise: 0.4, fall: 0.13)
-            hit = raise
             let jolt = u > 0.6 ? exp(-(u - 0.6) * 22) * cos((u - 0.6) * 50) : 0
             p.right = mix(Spot(29, 42, 17), Spot(31, 80, 0), raise) + Spot(0, 3 * jolt, 0); p.tuckRight = 0.1
             p.left = Spot(-19, 42, 13); p.lean += 4 - 9 * raise; p.twist += -8 * raise + 5; p.bend += 8 - 8 * raise + 3 * jolt; p.nod += 5 - 7 * raise; p.squash -= 0.02 * max(0, jolt)

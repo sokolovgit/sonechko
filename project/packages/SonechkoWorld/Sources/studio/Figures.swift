@@ -120,7 +120,7 @@ func studioLook(_ name: String) -> PersonLook {
             if lives[act] == nil {
                 let one = PersonLife(studioLook(words[2]))
                 one.settle(at: .zero, act == .walk || act == .carry ? .idle : act)
-                if act == .walk || act == .carry { one.go(to: V2(3000, act == .carry ? 3000 : 0), then: act) }
+                if act == .walk || act == .carry { one.go(to: V2(3000, act == .carry ? 3000 : 0), carrying: act == .carry) }
                 lives[act] = (one, FigureNode(Sheet(one.cutouts, density: 4)), 0)
             }
             let (one, node, _) = lives[act]!

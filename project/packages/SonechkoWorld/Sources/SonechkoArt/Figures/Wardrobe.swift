@@ -91,12 +91,14 @@ extension Garment {
         for y in stride(from: CGFloat(8), to: 30, by: 7) { pen.paint(pen.box(-c.around / 2, c.at(0, y).1, c.around, 2.7, 0), Hue.terracotta.alpha(0.55)) }
         // The bib in front, lower at the sides, up again at the back where the straps cross.
         let half = c.around / 2, hem = c.height + 4
-        let top = [(-half - 4, c.row(42)), (-half + 10, c.row(42)), (-half + 22, c.row(33))] + [c.at(-20, 34), c.at(-13, 20), c.at(13, 20), c.at(20, 34)] + [(half - 22, c.row(33)), (half - 10, c.row(42)), (half + 4, c.row(42))]
+        let top = [(-half - 14, c.row(42)), (-half + 10, c.row(42)), (-half + 22, c.row(33))] + [c.at(-20, 34), c.at(-13, 20), c.at(13, 20), c.at(20, 34)] + [(half - 22, c.row(33)), (half - 10, c.row(42)), (half + 14, c.row(42))]
         for s in [-1, 1] as [CGFloat] {
             pen.line([c.at(s * 12, 21), c.at(s * 13.8, 5)], 1.5, c.tone.deep)
             pen.line([c.at(s * 9, 27, back: true), c.at(0, 16, back: true), c.at(-s * 11, 4, back: true)], 1.5, c.tone.deep)
         }
-        pen.shape(pen.blob(top + [(half + 4, hem), (-half - 4, hem)], tension: 0.35), c.tone, shade: 0)
+        // Only the upper edge gets a line. The others meet on the back or end at the hem.
+        pen.paint(pen.blob(top + [(half + 14, hem), (-half - 14, hem)], tension: 0.35), c.tone)
+        pen.outline(pen.blob(top, closed: false, tension: 0.35))
         let pocket = c.at(-7, 27)
         pen.shape(pen.box(pocket.0, pocket.1, 14, 10, 3), c.tone.light, shade: 0, line: 0.6)
     }, sleeve: Tube(wide: V2(5.4, 5), tone: Hue.cream))

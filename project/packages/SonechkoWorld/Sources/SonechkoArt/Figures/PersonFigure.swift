@@ -29,9 +29,9 @@ struct PersonPose: Numbers {
     var lean: Float = 0, bend: Float = 0, twist: Float = 0, shrug: Float = 0
     var turn: Float = 0, nod: Float = -11, tilt: Float = 0
     var look = Spot()
-    /// Hands go with the chest, unless they hold on to something: then `grip` is 1.
-    var left = Spot(-27, 37.5, 5), right = Spot(27, 37.5, 5), gripLeft: Float = 0, gripRight: Float = 0
-    /// Which way the elbows point: 0 out to the side, 1 down and back.
+    /// Hands go with the chest.
+    var left = Spot(-27, 37.5, 5), right = Spot(27, 37.5, 5)
+    /// How close the elbows are to the body.
     var tuckLeft: Float = 0, tuckRight: Float = 0
     var footLeft = Spot(-10.5, 0, 0), footRight = Spot(10.5, 0, 0)
     /// 0 stands, 1 sits. Skirts spread over the knees.
@@ -184,6 +184,18 @@ public struct PersonFigure: Sendable {
         return Skeleton(root: root, hips: hips, chest: chest, neck: neck, head: neck.moved(V3(0, 20.5 * frame.head, 0)))
     }
 
+    /// The nearest place outside the clothes for a hand, seen from the chest, whatever is worn and however far it stands out.
+    func outside(_ p: V3) -> V3 {
+        var q = p
+        for d in dressed {
+            guard let profile = d.profile, p.y < profile.rows[0].y, let low = profile.rows.last, p.y > low.y - 4 else { continue }
+            let r = profile.row(p.y) * Float(profile.rows.count - 1), i = min(profile.rows.count - 2, Int(r)), a = profile.rows[i], b = profile.rows[i + 1], t = r - Float(i)
+            let wide = a.wide + (b.wide - a.wide) * t + 3, deep = a.deep + (b.deep - a.deep) * t + 3, k = simd_length(V2(q.x / wide, q.z / deep))
+            if k < 1 { q = k > 0.1 ? V3(q.x / k, q.y, q.z / k) : V3(q.x, q.y, deep) }
+        }
+        return q
+    }
+
     /// The person as solids. Feet stand where they are; the hem is how far loose cloth lags behind.
     /// The body is 0 in the painter's order and the head 50. Everything else finds its place between them.
     func solids(_ p: PersonPose, _ bones: Skeleton, hands: [V3], feet: [V3], toes: [Float], hem: V2, hairLag: V3, face mask: Face, held: [Solid], view: simd_float3x3) -> [Solid] {
@@ -220,11 +232,15 @@ public struct PersonFigure: Sendable {
                 round(10 + layer * 3 + i, barrel(trim.profile, sway: cut.sway), Float(layer) + 0.7, trim.cloth, cut.shade, cut.pen)
             }
         }
-        let top: Float = 50, skullRings = Self.skull.rings(head, scale: big), cheekbone = Volume(seen(skullRings)), middle = (view * chest(0, 45, 0)).z
+        let bun = Frame(head.at + hairLag * 0.25, axes: head.axes), mass = hair.rings(bun, scale: big).enumerated().map { i, r -> Ring in
+            let low = Float(i) / Float(hair.rows.count - 1)
+            return Ring(r.at + hairLag * low * low, side: r.side, front: r.front)
+        }
+        let top: Float = 50, skullRings = Self.skull.rings(head, scale: big), cheekbone = Volume(seen(skullRings)), mane = Volume(seen(mass)), middle = (view * chest(0, 45, 0)).z
         func place(_ at: V3, _ size: Float) -> Float {
             let c = view * at, d = c.z + size - (trunk.front(c.xy) ?? middle), order = min(40, max(-40, d + (d > 0 ? 4 : 0)))
-            guard let face = cheekbone.front(c.xy), c.z + size > face + 2 else { return order }
-            return top + 12 + min(20, c.z + size - face)
+            guard let front = cheekbone.front(c.xy) ?? mane.front(c.xy), c.z + size > front + 2 else { return order }
+            return top + 12 + min(20, c.z + size - front)
         }
 
         // Legs and shoes, always under the hem
@@ -245,8 +261,12 @@ public struct PersonFigure: Sendable {
         let sleeves = dressed.filter { $0.garment.sleeve != nil }
         for i in 0..<2 {
             let s: Float = i == 0 ? -1 : 1, shoulder = chest(V3(s * 16.5, 55 + p.shrug, 0)), tuck = i == 0 ? p.tuckLeft : p.tuckRight
-            let arm = reach(from: shoulder, to: hands[i], 12.5, 10.5, hint: chest.axes * simd_normalize(V3(s * (0.6 - 0.4 * tuck), -0.2 - 0.65 * tuck, -0.75)), stretch: 1.75)
-            let order = place((arm.middle + arm.end) / 2, 4), points = (view * simd_normalize(arm.end - arm.middle)).z
+            // Elbows point back, and to the side when the hands are busy in front.
+            let busy = ramp(chest.local(hands[i]).z, 8, 18) * (1 - tuck * 0.5), elbow = mix(V3(s * 0.6, -0.2, -0.75), V3(s, -0.5, 0), busy) + V3(-s * 0.3, -0.6, 0) * tuck
+            let arm = reach(from: shoulder, to: hands[i], 12.5, 10.5, hint: chest.axes * simd_normalize(elbow), stretch: 1.75)
+            // In front of the head as soon as any part of it is, or hair would be caught in it.
+            let along = [mix(shoulder, arm.middle, 0.6), arm.middle, mix(arm.middle, arm.end, 0.35), mix(arm.middle, arm.end, 0.7), arm.end].map { place($0, 8) }.max()!
+            let order = along > top ? along : place((arm.middle + arm.end) / 2, 4), points = (view * simd_normalize(arm.end - arm.middle)).z
             for (layer, d) in sleeves.enumerated() {
                 let sleeve = d.garment.sleeve!, wrist = arm.end + (arm.middle - arm.end) * (1.2 - 0.82 * sleeve.reach)
                 var tube = Solid(30 + i * 4 + layer, .tube, .along([shoulder, arm.middle, wrist], [sleeve.wide.x, (sleeve.wide.x + sleeve.wide.y) / 2, sleeve.wide.y].map { V2($0, $0) }, cuts: 3, side: chest.axes.columns.2), order: order + Float(layer) * 0.8, fill: d.sleeve)
@@ -286,7 +306,7 @@ public struct PersonFigure: Sendable {
             skull.strokes.append(Stroke(rim, width: 1.5, [Self.skull.spot(-3, -4) + V2(slide, 0), Self.skull.spot(0, -3.4) + V2(slide, 0), Self.skull.spot(3, -4) + V2(slide, 0)], lift: 1.2))
         }
         out.append(finish(skull, 3.7))
-        for s in [-1, 1] as [Float] {
+        for s in hairdo.ears ? [-1, 1] as [Float] : [] {
             let at = head.moved(V3(s * 29, -6, -2.5) * big), near = (view * (head.axes * V3(s, 0, -0.1))).z
             var ear = finish(Solid(s < 0 ? 51 : 52, .egg, Self.lobe.rings(at, scale: big), order: near > 0 ? top + 2 : top - 2, fill: skin), 0.1, pen: 1.6)
             ear.melts = [(50, ramp(near, 0.02, 0.2) * 0.6)]
@@ -294,10 +314,6 @@ public struct PersonFigure: Sendable {
         }
 
         // Hair: the far half behind everything, the near half over the head
-        let bun = Frame(head.at + hairLag * 0.25, axes: head.axes), mass = hair.rings(bun, scale: big).enumerated().map { i, r -> Ring in
-            let low = Float(i) / Float(hair.rows.count - 1)
-            return Ring(r.at + hairLag * low * low, side: r.side, front: r.front)
-        }
         let locks = hairdo.locks.map { l -> Tuft in
             let a = l.round.radians, b = l.up.radians
             return Tuft(head.axes * V3(sin(a) * cos(b), sin(b), cos(a) * cos(b)), height: l.height * big, spread: l.spread, along: head.axes * V3(cos(a), 0, -sin(a)), stretch: l.long)

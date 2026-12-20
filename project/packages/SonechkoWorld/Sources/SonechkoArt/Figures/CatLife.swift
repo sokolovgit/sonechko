@@ -247,7 +247,7 @@ public final class CatLife: Puppet {
         p.chest.x += 2.5 * bend
         p.neck.x += 5 * bend
         p.head.x += 8 * bend
-        p.turn += 34 * bend
+        p.turn += 12 * bend
     }
 
     /// What belongs to every moment, whatever the cat is doing.
@@ -273,6 +273,7 @@ public final class CatLife: Puppet {
             let g = gaze(from: Frame().turned(heading)(p.head.v), to: q)
             wish = V3(min(85, max(-85, wrapped(g.turn - heading))), min(35, max(-35, g.nod)), 0)
         }
+        wish.x += min(50, max(-50, walk.lead * 0.8))
         wish *= free
         let to = finger, close: Float = to == nil ? 0 : 1
         petted = glide(petted, to: close, halfLife: to == nil ? 0.16 : 0.07, dt)

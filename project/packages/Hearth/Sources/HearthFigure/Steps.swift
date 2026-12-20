@@ -126,7 +126,7 @@ public struct Walk: Sendable {
     public var pace: Float
     /// Half of a small turn takes this long, and no turn is faster than so many degrees a second.
     public var nimble: Float, spin: Float
-    private var compass: Spring<Float>
+    private var compass: Spring<Float>, goal: Float
 
     public init(at: V2 = .zero, heading: Float = 0, pace: Float = 80, nimble: Float = 0.09, spin: Float = 700) {
         self.at = at
@@ -134,12 +134,15 @@ public struct Walk: Sendable {
         self.nimble = nimble
         self.spin = spin
         compass = Spring(heading)
+        goal = heading
     }
 
     /// Degrees. 0 looks towards us, 90 to the right.
     public var heading: Float { wrapped(compass.value) }
     /// How fast the heading changes, for leaning.
     public var turning: Float { compass.speed }
+    /// Where the eyes go in a turn: ahead of the body, and home before it, so that the head doesn't swing past.
+    public var lead: Float { wrapped(goal - heading) - turning * 0.15 }
 
     public var isWalking: Bool { !path.isEmpty }
     /// How far it still is.
@@ -161,8 +164,16 @@ public struct Walk: Sendable {
             turn(to: facing ?? heading, dt)
             return false
         }
-        let off = goal - at, left = simd_length(off)
-        let rest = self.left
+        let off = goal - at, left = simd_length(off), rest = self.left
+        if speed < 4, left < 9 {
+            // One step is no walk. It goes sideways, without turning round.
+            speed = 0
+            at = glide(at, to: goal, halfLife: 0.07, dt)
+            turn(to: facing ?? heading, dt)
+            guard left < 0.5 else { return false }
+            path.removeFirst()
+            return path.isEmpty
+        }
         turn(to: atan2(off.x, off.y).degrees, dt)
         let ahead = simd_dot(off / max(0.001, left), V2(sin(heading.radians), cos(heading.radians)))
         // Slower in turns, and early enough before the end.
@@ -179,6 +190,7 @@ public struct Walk: Sendable {
     }
 
     private mutating func turn(to goal: Float, _ dt: Float) {
+        self.goal = goal
         var off = wrapped(goal - compass.value)
         // Half way round there's no telling which side is shorter. It keeps the one it has begun with.
         if abs(off) > 120, off * compass.speed < -1 { off -= off > 0 ? 360 : -360 }

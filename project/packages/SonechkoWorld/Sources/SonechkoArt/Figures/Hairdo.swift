@@ -19,6 +19,8 @@ public struct Hairdo: Sendable {
     /// Hair covers everything above it.
     public var edge: [V3]
     public var locks: [Lock] = []
+    /// Whether the ears can be seen.
+    public var ears = true
     /// Fine lines from the crown down, in the same measures.
     public var strands: [[V2]]
     /// Balls of hair, like a bun: where, and how big.
@@ -37,6 +39,7 @@ extension Hairdo {
             V3(-30, 11, 1), V3(-8, 19, 1), V3(8, 17.5, 1), V3(22.5, 14, 1), V3(48, 6, 1), V3(56, 0.5, 1), V3(63, -6.5, 0.8), V3(72, -7, 0.6), V3(79, -15, 0.2), V3(84, -24, 0), V3(98, -27, 0),
             V3(120, -27.5, 0), V3(150, -27, 0),
         ],
+        ears: false,
         strands: [[V2(-14, 31), V2(-24, 24), V2(-36, 16), V2(-45, 8)], [V2(14, 31), V2(30, 24), V2(44, 15), V2(54, 5)], [V2(110, 24), V2(112, 8), V2(108, -10)], [V2(152, 26), V2(146, 8), V2(148, -12)],
                   [V2(-168, 26), V2(-176, 6), V2(-172, -16)], [V2(-125, 25), V2(-120, 6), V2(-124, -12)]]
     )
@@ -48,7 +51,7 @@ extension Hairdo {
             V3(20, 5, 0.8), V3(32, 10, 1), V3(51, 7, 1), V3(62, 1, 1), V3(73, -5, 0.8), V3(84, -1, 1), V3(98, -3, 1), V3(110, -13, 1), V3(128, -17, 0.8), V3(150, -21, 0.6),
         ],
         locks: [
-            Lock(round: -90, up: 12, height: 5.5), Lock(round: 90, up: 19, height: 7), Lock(round: -145, up: 14, height: 6), Lock(round: 145, up: 17, height: 6.5), Lock(round: 180, up: 88, height: 9.5, spread: 15, long: 1),
+            Lock(round: -90, up: 12, height: 5.5), Lock(round: 90, up: 19, height: 7), Lock(round: -145, up: 14, height: 6), Lock(round: 145, up: 17, height: 6.5), Lock(round: 90, up: 86, height: 9, spread: 16, long: 2.2),
             Lock(round: -90, up: 52, height: 11), Lock(round: 90, up: 57, height: 10.5), Lock(round: -30, up: 50, height: 8), Lock(round: 30, up: 54, height: 8), Lock(round: -150, up: 54, height: 9.5), Lock(round: 150, up: 51, height: 10),
         ],
         strands: [[V2(-8, 30), V2(-14, 24), V2(-20, 16)], [V2(20, 29), V2(27, 22), V2(27, 11)], [V2(160, 24), V2(166, 10), V2(160, -6)], [V2(-150, 24), V2(-146, 10), V2(-152, -4)]]

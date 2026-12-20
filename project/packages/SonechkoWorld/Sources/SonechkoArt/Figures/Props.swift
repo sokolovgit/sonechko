@@ -71,13 +71,14 @@ extension PropPapers {
     /// - Parameters:
     ///   - right: the hand on our right, `left` the other one.
     ///   - body: where the person stands and looks.
+    ///   - tip: degrees a mug is tipped towards the mouth.
     ///   - t: seconds, for steam and drops.
-    func solids(_ prop: Prop, left: V3, right: V3, chest: Frame, body: Frame, t: Float) -> [Solid] {
+    func solids(_ prop: Prop, left: V3, right: V3, chest: Frame, body: Frame, tip: Float = 0, t: Float) -> [Solid] {
         let up = body.axes.columns.1, ahead = body.axes.columns.2, aside = body.axes.columns.0
         switch prop {
         case .none: return []
         case .mug:
-            let f = Frame(right + up * 1.5 + ahead * 3.5 - aside * 1.5, axes: body.axes)
+            let f = Frame(right + up * 1.5 + ahead * 2 - aside * 8, axes: body.axes).turned(nod: -tip, about: V3(0, 5, -6))
             let cup = Profile([V2(6.8, 6.4), V2(6.6, 1), V2(5.4, -5)], rows: 5, depth: 1), brew = Profile([V2(0.4, 6), V2(5.4, 5.6)], rows: 3, depth: 1)
             var out = [round(70, cup, f, cream, order: 1, wraps: true), round(71, brew, f, tea, order: 1.5, shade: 0)]
             out[1].ink = nil
@@ -93,7 +94,7 @@ extension PropPapers {
             return out
         case .book:
             let middle: V3 = (left + right) / 2, tip: V3 = up * 12.5 - ahead * 5, wide: V3 = simd_normalize(right - left)
-            let spine: V3 = middle + up * 2 + ahead * 5
+            let spine: V3 = middle + up * 3 + ahead * 2
             var out: [Solid] = []
             for s in [-1, 1] as [Float] {
                 // Open towards the reader, so the spine is the point that's furthest away.
@@ -101,7 +102,8 @@ extension PropPapers {
                 let cover: [V3] = [a + tip, b + tip, b - tip, a - tip], nearer: V3 = ahead * -1.6
                 let pages = cover.map { (c: V3) -> V3 in c + nearer + (middle - c) * 0.07 }
                 let id = s < 0 ? 70 : 72
-                out += [card(id, cover, terracotta, order: 1), card(id + 1, pages, page, order: 0.5, line: 0.9)]
+                // Behind the fingers. Only the reader sees the pages.
+                out += [card(id, cover, terracotta, order: -6), card(id + 1, [pages[1], pages[0], pages[3], pages[2]], page, order: -5, line: 0.9)]
             }
             return out
         case .spoon:

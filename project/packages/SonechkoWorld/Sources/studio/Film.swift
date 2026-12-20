@@ -99,30 +99,21 @@ enum Scenes {
             finger.position = CGPoint(x: c.position.x + CGFloat(x) * catUnit, y: c.position.y + 88 * catUnit)
         }
 
-        set.at(4.0) { person.go(to: pf(250, 384), via: [pf(204, 338), pf(296, 336), pf(322, 356), pf(300, 380)], heading: -60) }
-        set.at(9.3) { person.turn(to: -178) }
-        set.at(9.95) { person.turn(to: 0) }
+        set.at(3.6) { person.go(to: pf(252, 384), via: [pf(212, 344), pf(292, 342), pf(312, 360), pf(296, 380)], heading: -60) }
+        set.at(9.5) { person.turn(to: 180) }
+        set.at(9.85) { person.turn(to: 0) }
         set.at(10.7) { person.sit(at: pf(252, 356), height: lift(356, 336, personUnit), from: pf(252, 384), .tea) }
 
         set.at(8.4) { cat.interest = .nothing; cat.go(to: cf(232, 403), then: .walk) }
         set.at(10.4) { cat.go(to: cf(178, 356), via: [cf(196, 398)], then: .sit) }
         set.at(13.2) { cat.jump(to: cf(146, 340), height: lift(340, 298, catUnit), heading: -80, then: .sleep) }
 
-        set.at(15.2) { goal = bed; person.sit(at: pf(82, 342), height: lift(342, 292, personUnit), via: [pf(196, 380)], from: pf(84, 368), .sleep) }
-        // The blanket comes up over whoever lies down, and their breath lifts it.
-        let blanket = set.piece("bed+"), right = blanket.position.x + blanket.size.width / 2
-        blanket.zPosition = set.depth(bed.y) + 0.4
-        blanket.anchorPoint.x = 1
-        blanket.position.x = right
-        blanket.isHidden = true
-        var up: Float = 0
-        let finish = set.each
+        set.at(15.2) { goal = bed; person.sit(at: pf(82, 342), height: lift(342, 308, personUnit), via: [pf(196, 380)], from: pf(84, 368), .sleep) }
+        let blanket = Blanket(set.piece("bed+")), stroke = set.each
+        blanket.sprite.zPosition = set.depth(bed.y) + 0.4
         set.each = { dt in
-            finish(dt)
-            up = min(1, max(0, up + (person.lying > 0.55 ? dt / 0.6 : -dt / 0.3)))
-            blanket.isHidden = up == 0
-            blanket.xScale = CGFloat(0.4 + 0.6 * eased(up))
-            blanket.yScale = 1 + 0.02 * CGFloat(person.breathing * up)
+            stroke(dt)
+            blanket.live(dt, covers: person.lying > 0.55, breath: person.breathing)
         }
         return (set, 21.5)
     }
