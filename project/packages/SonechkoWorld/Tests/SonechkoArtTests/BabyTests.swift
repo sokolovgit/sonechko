@@ -1,3 +1,4 @@
+import CoreGraphics
 import HearthFigure
 import HearthPuppet
 import SonechkoArt
@@ -150,6 +151,40 @@ private let acts: [PersonAct] = [.idle, .walk, .sleep, .cheer, .wave, .dance]
             one.turn(to: 0)
             #expect(one.act == .wave)
         }
+    }
+
+    @Test func keepsItsHandsBesideItsFaceWhenItCheers() {
+        for act in [PersonAct.cheer, .wave] {
+            let baby = BabyLife(look)
+            baby.settle(at: .zero, act)
+            var clear = 0
+            for frame in 0..<300 {
+                _ = baby.live(1 / 60)
+                let head = baby.joints[2], hand = baby.joints[4]
+                // As far out as half the head and half a fist.
+                if frame > 30, abs(hand.x - head.x) > 31 { clear += 1 }
+            }
+            #expect(clear > 250, "\(act): \(clear) of 270 frames")
+        }
+    }
+
+    @MainActor @Test func standsOnFeetThatCanBeSeen() throws {
+        let baby = BabyLife(look)
+        baby.settle(at: .zero)
+        baby.play(.stand)
+        for _ in 0..<150 { _ = baby.live(1 / 60) }
+        #expect(baby.joints[2].y > 68)
+        // Skin, and not only ink, where the feet are.
+        let picture = try #require(Portrait.image(baby, box: CGRect(x: -20, y: -3, width: 40, height: 8), width: 40, scale: 2))
+        var px = [UInt8](repeating: 0, count: picture.width * picture.height * 4)
+        let paper = try #require(CGContext(data: &px, width: picture.width, height: picture.height, bitsPerComponent: 8, bytesPerRow: picture.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        paper.draw(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height))
+        var skin = 0
+        for i in stride(from: 0, to: px.count, by: 4) where px[i + 3] > 250 {
+            let off = [Int(px[i]) - 0xE9, Int(px[i + 1]) - 0xB8, Int(px[i + 2]) - 0x8F].map(abs).max()!
+            if off < 30 { skin += 1 }
+        }
+        #expect(skin > 120, "\(skin) pixels of skin")
     }
 
     @Test func swaysButStaysOnItsBottom() {
