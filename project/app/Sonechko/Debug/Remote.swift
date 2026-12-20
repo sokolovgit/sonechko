@@ -115,6 +115,7 @@ enum Remote {
             store.remoteControl?(words)
         case "keep": store.closeRemark(words.dropFirst().joined(separator: " "))
         case "save": store.save()
+        case "music": store.sound.skip() // on to the next piece, rest or small sound
         default: break
         }
     }
@@ -167,7 +168,7 @@ enum Remote {
             return c.cover == .covered ? "[]" : c.cover == .wrapped ? "(\(id))" : id
         }
         let out: [String: Any] = [
-            "hits": hits, "storage": e.state.storage.map { $0?.item.rawValue ?? "-" }, "selected": store.selected ?? -1, "screen": store.screen.rawValue, "moment": store.moment.map { "\($0)".prefix(60).description } ?? "", "sheet": store.sheet.map { "\($0)" } ?? "",
+            "hits": hits, "storage": e.state.storage.map { $0?.item.rawValue ?? "-" }, "selected": store.selected ?? -1, "screen": store.screen.rawValue, "music": store.sound.nowPlaying, "moment": store.moment.map { "\($0)".prefix(60).description } ?? "", "sheet": store.sheet.map { "\($0)" } ?? "",
             "energy": e.state.energy, "coins": e.state.coins, "gems": e.state.gems, "xp": e.state.xp, "level": e.state.level, "chapter": e.state.chapter,
             "placed": e.state.placed.keys.map(\.rawValue).sorted(), "merges": e.state.stats.merges, "doorstep": e.state.doorstep.map(\.item.rawValue),
             "board": stride(from: 0, to: 63, by: 7).map { board[$0..<$0 + 7].joined(separator: " ") },

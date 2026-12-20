@@ -24,6 +24,7 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
         #expect(save.state.stats.merges == 862)
         #expect(save.family.names[.cat] == "Biscuit")
         #expect(save.progress.created == [.a, .b, .cat])
+        #expect(save.music == .init())
         #expect(save.version == SaveFile.version)
     }
 
@@ -37,6 +38,7 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
         let save = try SaveFile(data: JSONSerialization.data(withJSONObject: json))
         #expect(save.settings.music == 0.2)
         #expect(save.settings.haptics == GameSettings().haptics)
+        #expect(save.settings.pace == .nowAndThen)
         #expect(save.state.stats.merges == 5)
         #expect(save.state.stats.taps == 0)
         #expect(!save.state.storage.isEmpty)

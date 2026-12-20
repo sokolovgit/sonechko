@@ -1,5 +1,6 @@
 import HearthCore
 import HearthDiary
+import HearthSound
 import HearthStage
 import Observation
 import SonechkoArt
@@ -51,10 +52,11 @@ final class GameStore: BoardHost {
         didSet {
             guard sheet != oldValue else { return }
             if let sheet { diary.event("open", sheet.name) } else if let oldValue { diary.event("close", oldValue.name) }
+            hush()
         }
     }
     private(set) var remark: Remark?
-    private(set) var moments: [Moment] = []
+    private(set) var moments: [Moment] = [] { didSet { hush() } }
     private(set) var toasts: [Toast] = []
     /// Rewards still flying through the air, so counters tick up when they land.
     private(set) var inFlight: [Currency: Int] = [:]
@@ -67,6 +69,7 @@ final class GameStore: BoardHost {
     @ObservationIgnored let art = ArtStore.shared
     @ObservationIgnored let haptics = Haptics()
     @ObservationIgnored let sound = SoundBox()
+    @ObservationIgnored private var programme: Programme
     @ObservationIgnored let diary = Diary()
     @ObservationIgnored private(set) lazy var board: BoardScene = {
         let scene = BoardScene(art: art)
@@ -106,6 +109,7 @@ final class GameStore: BoardHost {
         family = save.family
         settings = save.settings
         progress = save.progress
+        programme = Programme(memory: save.music, seed: .random(in: 1...UInt64.max))
         moments = [.title]
     }
 
@@ -113,11 +117,11 @@ final class GameStore: BoardHost {
         haptics.start()
         applySettings()
         let sound = sound
+        sound.programme = { [weak self] in self?.nextTurn() ?? .rest(60, then: nil) }
         Task {
             let effects = await Task.detached(priority: .userInitiated) { Effects.render() }.value
             for (name, samples) in effects { sound.load(name, samples) }
             sound.start()
-            startMusic()
         }
         diary.place = { [weak self] in self.map { $0.moment != nil ? "moment" : $0.sheet?.name ?? $0.screen.rawValue } ?? "" }
         diary.isOn = settings.diary
@@ -134,6 +138,7 @@ final class GameStore: BoardHost {
     private func applySettings() {
         sound.effectVolume = settings.effects
         sound.musicVolume = settings.music
+        programme.pace = settings.pace
         haptics.strength = settings.haptics
         if diary.isOn != settings.diary, heart != nil {
             diary.isOn = settings.diary
@@ -142,10 +147,15 @@ final class GameStore: BoardHost {
         scheduleSave()
     }
 
-    func startMusic() {
-        let hour = Calendar.current.component(.hour, from: now), names = hour < 7 || hour >= 19 ? ["evening", "home", "board"] : ["home", "board", "evening"]
-        sound.playMusic(names.compactMap { Bundle.main.url(forResource: $0, withExtension: "m4a") })
+    /// What the music does next depends on where she is and what time it is.
+    private func nextTurn() -> Turn {
+        let turn = programme.next(in: .init(time: now, hour: Calendar.current.component(.hour, from: now), chapter: state.chapter, isAtBoard: screen == .board))
+        if case .play = turn { scheduleSave() }
+        return turn
     }
+
+    /// The music steps back for sheets and stories. Not for the title, and not where she sets its volume.
+    private func hush() { sound.isHushed = ![nil, .settings].contains(sheet) || ![nil, .title].contains(moments.first) }
 
     // MARK: Time
 
@@ -486,7 +496,7 @@ final class GameStore: BoardHost {
         }
     }
 
-    func save() { saves.write(SaveFile(state: state, family: family, settings: settings, progress: progress)) }
+    func save() { saves.write(SaveFile(state: state, family: family, settings: settings, progress: progress, music: programme.memory)) }
 
     func startOver() {
         saves.erase()
