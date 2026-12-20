@@ -1,0 +1,694 @@
+import Foundation
+import simd
+
+/// Turns solids into strips of drawn paper: a fill, what is drawn on it, a soft shadow at the lower right, and an ink line round it.
+/// The shadow belongs to the light, so it stays where it is while the solid turns.
+public struct Tracer: Sendable {
+    /// A point on the outline, on its way round clockwise.
+    struct Rim {
+        var at: V2
+        var z: Float = 0
+        /// Where on the surface it is.
+        var phi: Float = 0, row: Float = 0
+        /// Keeps the wobble of the line in its place, 0 to 1 round the outline.
+        var mark: Float = 0
+        /// How much of a line there is here.
+        var edge: Float = 1
+    }
+    /// An outline in two halves from one end of the solid to the other.
+    struct Loop {
+        var points: [Rim]
+        var half: Int
+        /// What a long solid consists of, to find the places where it lies on itself.
+        fileprivate var beads: [Bead] = []
+    }
+
+    public private(set) var strips: Strips
+    public var tiles: [Tile]
+    /// How far we look down on the figure, in degrees.
+    public var pitch: Float = 12
+    /// Widths of all outlines, if somebody wants to measure them.
+    public private(set) var pens: [Float]?
+    public mutating func measurePens() { pens = [] }
+    private var order: [Int] = []
+    private var lengths: [Int: Float] = [:]
+
+    public init(corner: V2, size: V2, tiles: [Tile] = []) {
+        strips = Strips(corner: corner, size: size)
+        self.tiles = tiles
+    }
+
+    public var view: simd_float3x3 { Frame.rotation(0, nod: pitch) }
+
+    public mutating func trace(_ solids: [Solid]) {
+        strips.clear()
+        let view = view, posed = solids.map { s in s.rings.map { Ring(view * $0.at, side: view * $0.side, front: view * $0.front) } }
+        let place = Dictionary(uniqueKeysWithValues: solids.indices.map { (solids[$0].id, $0) })
+        var rooms: [Int: Volume] = [:]
+        sort(solids)
+        for id in order {
+            guard let i = place[id], !posed[i].isEmpty else { continue }
+            let around = solids[i].melts.compactMap { m -> (Volume, Float)? in
+                guard m.strength > 0.01, let k = place[m.id] else { return nil }
+                let room = rooms[k] ?? Volume(posed[k], ends: solids[k].form == .tube ? solids[k].ends : .zero)
+                rooms[k] = room
+                return (room, m.strength)
+            }
+            draw(solids[i], posed[i], melting: around)
+        }
+    }
+
+    /// Solids at nearly the same depth keep the order they had, so they can't flicker.
+    private mutating func sort(_ solids: [Solid]) {
+        let depth = Dictionary(uniqueKeysWithValues: solids.map { ($0.id, $0.order) })
+        let known = Set(order)
+        order = order.filter { depth[$0] != nil } + solids.filter { !known.contains($0.id) }.sorted { $0.order < $1.order }.map(\.id)
+        for i in order.indices.dropFirst() {
+            var k = i
+            while k > 0, depth[order[k - 1]]! > depth[order[k]]! + (known.contains(order[k]) ? 0.6 : 0) {
+                order.swapAt(k - 1, k)
+                k -= 1
+            }
+        }
+    }
+
+    // MARK: One solid
+
+    private mutating func draw(_ s: Solid, _ rings: [Ring], melting around: [(Volume, Float)]) {
+        if s.form == .card { return card(s, rings) }
+        if s.form == .line { return line(s, rings) }
+        var loops: [Loop]
+        if s.form == .tube { loops = [tube(rings, ends: s.ends)] } else { loops = [egg(rings, s.tufts)] }
+        if let cut = s.cut { loops = shells(hugged(loops[0], rings, cut), rings, cut) }
+        loops = loops.enumerated().compactMap { trim($1, seed: s.ink?.seed ?? s.id, key: s.id * 4 + $0, around, root: s.grows) }
+        for loop in loops { fill(loop, tiles[s.fill]) }
+        if let wrap = s.wrap { unroll(s, rings, tiles[wrap]) }
+        for p in s.patches where p.under { pin(p, s, rings) }
+        if let shade = s.shade { for loop in loops { shadow(loop, tiles[shade.cutout], shade.depth, thin: s.cut != nil) } }
+        for p in s.patches where !p.under { pin(p, s, rings) }
+        for line in s.strokes { stroke(line, s, rings) }
+        if let ink = s.ink { for loop in loops { outline(loop, ink) } }
+    }
+
+    private mutating func card(_ s: Solid, _ r: [Ring]) {
+        let a = (r[0].at - r[0].side).xy, b = (r[0].at + r[0].side).xy, c = (r[1].at + r[1].side).xy, d = (r[1].at - r[1].side).xy
+        // Turned away, we'd see the back of the paper.
+        let facing = (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x)
+        guard facing < -0.5 else { return }
+        let tile = tiles[s.fill]
+        strips.begin()
+        strips.row(a, tile.at(0.02, 0.02), b, tile.at(0.98, 0.02))
+        strips.row(d, tile.at(0.02, 0.98), c, tile.at(0.98, 0.98))
+        guard let ink = s.ink else { return }
+        let z = r[0].at.z, corners = [a, b, c, d]
+        var points: [Rim] = []
+        for k in 0..<12 {
+            let t = Float(k % 3) / 3, at: V2 = mix(corners[k / 3], corners[(k / 3 + 1) % 4], t)
+            points.append(Rim(at: at, z: z, mark: Float(k) / 12))
+        }
+        if let loop = trim(Loop(points: points, half: 6), seed: ink.seed, key: s.id * 4, []) { outline(loop, ink) }
+    }
+
+    private mutating func line(_ s: Solid, _ r: [Ring]) {
+        guard let ink = s.ink, ink.width > 0.2 else { return }
+        strips.begin()
+        for i in r.indices {
+            let way = (r[min(r.count - 1, i + 1)].at - r[max(0, i - 1)].at).xy, l = simd_length(way), end = i == 0 || i == r.count - 1
+            guard l > 0.001 else { continue }
+            let out = V2(-way.y, way.x) / l * (ink.width * 0.5 * Ribbon.bleed * (end ? 0.4 : 1))
+            strips.row(r[i].at.xy + out, tiles[ink.cutout].at(0, 0.5), r[i].at.xy - out, tiles[ink.cutout].at(1, 0.5))
+        }
+    }
+
+    // MARK: Outlines
+
+    /// The outline of a solid that's round all over: in every direction, the point that lies furthest out.
+    private func egg(_ r: [Ring], _ tufts: [Tuft]) -> Loop {
+        let n = r.count, axis = (r[0].at - r[n - 1].at).xy, up = simd_length(axis) > 0.5 ? simd_normalize(axis) : V2(0, 1)
+        let right = V2(up.y, -up.x)
+        let round = 2 * Float.pi
+        let sides = max(16, min(48, 4 * (n - 1)))
+        var angles = (0..<sides).map { (k: Int) -> Float in round * Float(k) / Float(sides) }
+        let middle = (r[0].at + r[n - 1].at) / 2
+        let locks = tufts.map { (out: view * $0.out, along: view * $0.along, tuft: $0) }
+        for (out, _, lock) in locks where abs(out.z) < min(0.9, 0.4 * lock.stretch) {
+            let a = atan2(simd_dot(out.xy, right), simd_dot(out.xy, up))
+            for k in [-0.9, -0.5, -0.2, 0, 0.2, 0.5, 0.9] as [Float] {
+                let b = a + k * lock.spread.radians
+                angles.append(b < 0 ? b + round : b >= round ? b - round : b)
+            }
+        }
+        if !tufts.isEmpty { angles.sort() }
+        var points: [Rim] = []
+        points.reserveCapacity(angles.count)
+        let flat = r.map { (at: $0.at.xy, side: $0.side.xy, front: $0.front.xy) }
+        func far(_ j: Int, _ d: V2) -> Float {
+            let q = flat[j], a = simd_dot(q.side, d), b = simd_dot(q.front, d)
+            return simd_dot(q.at, d) + (a * a + b * b).squareRoot()
+        }
+        var best = 0
+        for a in angles {
+            let d = up * cos(a) + right * sin(a)
+            while best < n - 1, far(best + 1, d) >= far(best, d) { best += 1 }
+            while best > 0, far(best - 1, d) > far(best, d) { best -= 1 }
+            // Between two rings the true edge lies a little further out.
+            var ring = r[best], row = Float(best)
+            if best > 0, best < n - 1 {
+                let l = far(best - 1, d), m = far(best, d), h = far(best + 1, d), bend = l - 2 * m + h
+                let t = bend < -0.0001 ? min(0.5, max(-0.5, 0.5 * (l - h) / bend)) : 0
+                func bow(_ p: V3, _ q: V3, _ s: V3) -> V3 {
+                    let slope = (s - p) * (t / 2), swell = (p - q * 2 + s) * (t * t / 2)
+                    return q + slope + swell
+                }
+                ring = Ring(bow(r[best - 1].at, r[best].at, r[best + 1].at), side: bow(r[best - 1].side, r[best].side, r[best + 1].side), front: bow(r[best - 1].front, r[best].front, r[best + 1].front))
+                row += t
+            }
+            let x = simd_dot(ring.side.xy, d), y = simd_dot(ring.front.xy, d), h = max(0.0001, (x * x + y * y).squareRoot())
+            let p = ring.at + (ring.side * x + ring.front * y) / h
+            var rim = Rim(at: p.xy, z: p.z, phi: atan2(x, y), row: row / Float(max(1, n - 1)), mark: a / round)
+            if !locks.isEmpty {
+                let out = simd_normalize(p - middle)
+                let high = locks.reduce(Float(0)) { high, l in
+                    let off = out - l.out, run = simd_dot(off, l.along), away = simd_length(off - l.along * (run * (1 - 1 / l.tuft.stretch))).degrees / l.tuft.spread
+                    return away < 1 && simd_dot(out, l.out) > 0 ? max(high, l.tuft.height * (1 - away) * (1 - away) * (1 + 1.6 * away)) : high
+                }
+                rim.at += d * high
+            }
+            points.append(rim)
+        }
+        return Loop(points: points, half: points.lastIndex { $0.mark <= 0.5 } ?? points.count / 2)
+    }
+
+    /// The outline of something long: both sides, and a round or flat end at each tip.
+    private func tube(_ r: [Ring], ends: V2) -> Loop {
+        let n = r.count, steps = 5
+        var sides: ([Rim], [Rim]) = ([], [])
+        sides.0.reserveCapacity(n)
+        sides.1.reserveCapacity(n)
+        let whole = (r[n - 1].at - r[0].at).xy, far = simd_length(whole)
+        let general = far > 0.5 ? whole / far : V2(0, -1)
+        var along = general, first = general
+        func side(_ p: Ring, _ d: V2, _ mark: Float) -> Rim {
+            let x = simd_dot(p.side.xy, d), y = simd_dot(p.front.xy, d), h = max(0.0001, (x * x + y * y).squareRoot()), q = p.at + (p.side * x + p.front * y) / h
+            return Rim(at: q.xy, z: q.z, mark: mark)
+        }
+        for j in 0..<n {
+            let way = (r[min(n - 1, j + 1)].at - r[max(0, j - 1)].at).xy, l = simd_length(way)
+            // Where it points at us it has no direction of its own, so it takes the one of the whole.
+            let own = ramp(l / max(0.01, simd_length(r[j].side)), 0.12, 0.5), d = general * (1 - own) + (l > 0.001 ? way / l * own : .zero)
+            if simd_length(d) > 0.1 { along = simd_normalize(d) }
+            if j == 0 { first = along }
+            let left = V2(-along.y, along.x), k = 0.1 + 0.3 * Float(j) / Float(max(1, n - 1))
+            sides.0.append(side(r[j], left, k))
+            sides.1.append(side(r[j], -left, 1 - k))
+        }
+        let root = cap(r[0], n > 1 ? r[0].at - r[1].at : V3(0, 1, 0), ends.x, -first, steps), tip = cap(r[n - 1], n > 1 ? r[n - 1].at - r[n - 2].at : V3(0, -1, 0), ends.y, along, steps)
+        // Clockwise: the tip of the root end, its left side, along, round the far end, and back on the right.
+        var points: [Rim] = []
+        points.reserveCapacity(2 * n + 4 * steps)
+        for (i, p) in root.right.reversed().enumerated() { points.append(p.marked(0.1 * Float(i) / Float(steps))) }
+        points += sides.0
+        for (i, p) in tip.left.enumerated() { points.append(p.marked(0.4 + 0.1 * Float(i + 1) / Float(steps))) }
+        let half = points.count - 1
+        for (i, p) in tip.right.reversed().dropFirst().enumerated() { points.append(p.marked(0.5 + 0.1 * Float(i + 1) / Float(steps))) }
+        points += sides.1.reversed()
+        for (i, p) in root.left.dropLast().enumerated() { points.append(p.marked(0.9 + 0.1 * Float(i + 1) / Float(steps))) }
+        guard n > 2 else { return Loop(points: points, half: half) }
+        // No bead may stick out of the ends.
+        let from = ends.x * simd_length(r[0].side), to = ends.y * simd_length(r[n - 1].side)
+        let beads = r.indices.map { j in Bead(r, j, reach: min(simd_distance(r[j].at, r[0].at) + from, simd_distance(r[j].at, r[n - 1].at) + to)) }
+        if folded(r) { return heap(r, beads) }
+        for i in points.indices { for _ in 0..<2 { for b in beads { points[i].at = b.push(points[i].at) } } }
+        return Loop(points: points, half: half, beads: beads)
+    }
+
+    /// Does it double back and cover itself, seen from here?
+    private func folded(_ r: [Ring]) -> Bool {
+        var path: [Float] = [0]
+        for j in r.indices.dropFirst() { path.append(path[j - 1] + simd_distance(r[j].at, r[j - 1].at)) }
+        for i in r.indices {
+            let size = simd_length(r[i].side)
+            for j in r.indices.dropFirst(i + 2) where path[j] - path[i] > size * 2.2 && simd_distance(r[i].at.xy, r[j].at.xy) < size * 0.8 { return true }
+        }
+        return false
+    }
+
+    /// The outline of something rolled up: a line pulled tight round all of its beads.
+    private func heap(_ r: [Ring], _ beads: [Bead]) -> Loop {
+        let count = 40
+        let points = (0..<count).map { (k: Int) -> Rim in
+            let mark = Float(k) / Float(count), a = mark * 2 * .pi, d = V2(sin(a), cos(a))
+            let j = beads.indices.max { beads[$0].far(d) < beads[$1].far(d) }!
+            return Rim(at: beads[j].edge(d), z: r[j].at.z, mark: mark)
+        }
+        return Loop(points: points, half: count / 2)
+    }
+
+    /// A quarter turn from each side of a ring to the tip beyond it. `left` and `right` as seen when looking towards the tip.
+    private func cap(_ r: Ring, _ way: V3, _ reach: Float, _ along: V2, _ steps: Int) -> (left: [Rim], right: [Rim]) {
+        let far = simd_length(way) > 0.001 ? simd_normalize(way) * (reach * (simd_length(r.side) + simd_length(r.front)) / 2) : .zero
+        let m = Oval(r, far), left = V2(-along.y, along.x)
+        let a = simd_normalize(m.root * left)
+        var b = V2(-a.y, a.x)
+        if simd_dot(m.root * b, along) < 0 { b = -b }
+        func at(_ u: V2) -> Rim {
+            let w = m.back * u, x = simd_dot(r.side.xy, w), y = simd_dot(r.front.xy, w), z = simd_dot(far.xy, w)
+            return Rim(at: r.at.xy + m.root * u, z: r.at.z + r.side.z * x + r.front.z * y + far.z * z)
+        }
+        let turn = (1...steps).map { Float.pi / 2 * Float($0) / Float(steps) }
+        return (turn.map { at(a * cos($0) + b * sin($0)) }, turn.map { at(-a * cos($0) + b * sin($0)) })
+    }
+
+    /// A shell gets thinner towards a border that lies close, like a fringe on a forehead.
+    private func hugged(_ whole: Loop, _ r: [Ring], _ cut: Cut) -> Loop {
+        guard cut.hug < 1 else { return whole }
+        let middle = ((r[0].at + r[r.count - 1].at) / 2).xy, high = simd_distance(r[0].at, r[r.count - 1].at)
+        var out = whole
+        for i in out.points.indices { out.points[i].at = middle + (out.points[i].at - middle) * cut.squeeze(cut.end(out.points[i].phi), out.points[i].row, high) }
+        return out
+    }
+
+    /// The parts of an outline that a shell covers, closed by its border.
+    private func shells(_ whole: Loop, _ r: [Ring], _ cut: Cut) -> [Loop] {
+        let near = cut.half == .near
+        // The covered side is on the right when walking this way, seen from us.
+        let path = near ? cut.edge.reversed() : cut.edge, middle = (r[0].at + r[r.count - 1].at) / 2
+        let n = path.count, last = Float(r.count - 1)
+        var seen: [(at: V3, out: V3)] = []
+        seen.reserveCapacity(n)
+        for p in path {
+            var q = Surface(r, p.y * last).point(p.x)
+            q.at = middle + (q.at - middle) * (1 - (1 - cut.hug) * p.z)
+            seen.append(q)
+        }
+        func shows(_ i: Int) -> Float { near ? seen[i % n].out.z : -seen[i % n].out.z }
+        struct Run { var points: [Rim]; var enter: Float, leave: Float }
+        let axis = (r[0].at - r[r.count - 1].at).xy, up = simd_length(axis) > 0.5 ? simd_normalize(axis) : V2(0, 1), right = V2(up.y, -up.x)
+        let rim = whole.points
+        /// Where the border meets the outline: near the point that looks the same way, and there the closest one.
+        func crossing(_ i: Int) -> Float {
+            let a = shows(i), b = shows(i + 1), t = a / (a - b), p = seen[i % n], q = seen[(i + 1) % n], o = p.out + (q.out - p.out) * t, at = (p.at + (q.at - p.at) * t).xy
+            let turn = atan2(simd_dot(o.xy, right), simd_dot(o.xy, up)) / (2 * .pi)
+            var best = (far: Float.infinity, mark: turn < 0 ? turn + 1 : turn)
+            for k in rim.indices where abs(rim[k].mark - turn - (rim[k].mark - turn).rounded()) < 0.14 {
+                let from = rim[k], to = rim[(k + 1) % rim.count], way = to.at - from.at, u = min(1, max(0, simd_dot(at - from.at, way) / max(0.0001, simd_length_squared(way))))
+                let far = simd_distance_squared(at, from.at + way * u)
+                if far < best.far { best = (far, (from.mark + ((to.mark > from.mark ? to.mark : 1) - from.mark) * u).truncatingRemainder(dividingBy: 1)) }
+            }
+            return best.mark
+        }
+        func onRim(_ mark: Float) -> Rim {
+            let i = rim.lastIndex { $0.mark <= mark } ?? rim.count - 1, a = rim[i], b = rim[(i + 1) % rim.count]
+            let t = (mark - a.mark) / max(0.0001, (b.mark > a.mark ? b.mark : 1) - a.mark)
+            return Rim(at: a.at + (b.at - a.at) * t, z: a.z + (b.z - a.z) * t, phi: a.phi, row: a.row, mark: mark)
+        }
+        var runs: [Run] = []
+        if let start = (0..<n).first(where: { shows($0) <= 0 && shows($0 + 1) > 0 }) {
+            var i = start
+            while i < start + n {
+                guard shows(i) <= 0, shows(i + 1) > 0 else { i += 1; continue }
+                var run = Run(points: [], enter: crossing(i), leave: 0)
+                i += 1
+                while shows(i) > 0 {
+                    let p = path[i % n]
+                    run.points.append(Rim(at: seen[i % n].at.xy, z: seen[i % n].at.z, phi: p.x, row: p.y, mark: 2 + Float(i % n) / Float(n)))
+                    i += 1
+                }
+                run.leave = crossing(i - 1)
+                runs.append(run)
+            }
+        } else if shows(0) > 0 {
+            return []
+        }
+        if runs.isEmpty {
+            let top = rim[rim.count / 4]
+            return top.row <= cut.end(top.phi).row ? [whole] : []
+        }
+        var loops: [Loop] = [], left = Set(runs.indices)
+        while let first = left.min() {
+            var k = first, points: [Rim] = [], half: Int?
+            repeat {
+                left.remove(k)
+                points.append(onRim(runs[k].enter))
+                points += runs[k].points
+                points.append(onRim(runs[k].leave))
+                if half == nil { half = points.count - 1 }
+                func ahead(_ mark: Float) -> Float { let d = mark - runs[k].leave; return d < 0 ? d + 1 : d }
+                let next = runs.indices.filter { $0 == first || left.contains($0) }.min { ahead(runs[$0].enter) < ahead(runs[$1].enter) }!
+                let stop = ahead(runs[next].enter)
+                points += rim.filter { ahead($0.mark) > 0.004 && ahead($0.mark) < stop - 0.004 }.sorted { ahead($0.mark) < ahead($1.mark) }
+                k = next
+            } while k != first
+            // Slivers at the very edge would only be a blot.
+            var area: Float = 0, round: Float = 0
+            for i in points.indices {
+                let a = points[i].at, b = points[(i + 1) % points.count].at
+                area += a.x * b.y - a.y * b.x
+                round += simd_distance(a, b)
+            }
+            guard points.count > 3, abs(area) > round * 1.7 else { continue }
+            // Where the border runs into the outline it may go a little too far and come back. That would be a thorn.
+            var middle = half ?? points.count / 2, i = 0
+            while i < points.count, points.count > 4 {
+                let a = points[(i + points.count - 1) % points.count].at, b = points[i].at, c = points[(i + 1) % points.count].at
+                guard simd_dot(b - a, c - b) < -0.7 * simd_distance(a, b) * simd_distance(b, c) else { i += 1; continue }
+                points.remove(at: i)
+                if i < middle { middle -= 1 }
+                i = max(0, i - 1)
+            }
+            loops.append(Loop(points: points, half: middle))
+        }
+        return loops
+    }
+
+    // MARK: Paper
+
+    /// Fills an outline with a ladder between its two halves, always taking the shorter next rung.
+    private mutating func fill(_ loop: Loop, _ tile: Tile) {
+        let p = loop.points, n = p.count, na = loop.half, nb = n - loop.half, skip = 1
+        func left(_ i: Int) -> V2 { p[min(na, i)].at }
+        func right(_ i: Int) -> V2 { p[(n - min(nb, i)) % n].at }
+        var a = 0, b = 0
+        strips.begin()
+        while true {
+            let t = 0.06 + 0.88 * (Float(a) / Float(max(1, na)) + Float(b) / Float(max(1, nb))) / 2
+            strips.row(left(a), tile.at(0.06, t), right(b), tile.at(0.94, t))
+            if a >= na, b >= nb { break }
+            let both = simd_distance_squared(left(a + skip), right(b + skip)), one = simd_distance_squared(left(a + skip), right(b)), two = simd_distance_squared(left(a), right(b + skip))
+            if b >= nb { a += skip } else if a >= na { b += skip } else if both <= max(one, two) * 1.3 { a += skip; b += skip } else if one <= two { a += skip } else { b += skip }
+        }
+    }
+
+    /// A crescent of shade along the edges that look to the lower right. Shells can be thinner than it is deep.
+    private mutating func shadow(_ loop: Loop, _ tile: Tile, _ depth: Float, thin: Bool) {
+        let p = loop.points, n = p.count, way = V2(depth, -depth * 1.15), long = simd_length(way)
+        strips.begin()
+        var open = false
+        for i in stride(from: 0, through: n, by: n > 22 ? 2 : 1) {
+            let here = p[i % n].at, along = p[(i + 1) % n].at - p[(i + n - 1) % n].at, l = simd_length(along)
+            let out = l > 0.001 ? V2(-along.y, along.x) / l : V2(0, 1)
+            var deep = max(0, simd_dot(out, way) - long * 0.12) * p[i % n].edge
+            if thin, deep > 0 { deep = through(p, i % n, -out, deep) }
+            if deep > 0 || open { strips.row(here, tile.at(1, 0.5), here - out * deep, tile.at(0, 0.5)) } else { strips.begin() }
+            open = deep > 0
+        }
+    }
+
+    /// How far it is from a point on the edge to the other side, if that's less than `most`.
+    private func through(_ p: [Rim], _ i: Int, _ way: V2, _ most: Float) -> Float {
+        var best = most
+        for k in p.indices where k != i && (k + 1) % p.count != i {
+            let a = p[k].at - p[i].at, b = p[(k + 1) % p.count].at - p[i].at, ca = way.x * a.y - way.y * a.x, cb = way.x * b.y - way.y * b.x
+            guard (ca <= 0) != (cb <= 0) else { continue }
+            let hit = simd_dot(a + (b - a) * (ca / (ca - cb)), way)
+            if hit > 0.05 { best = min(best, hit) }
+        }
+        return best
+    }
+
+    /// Lays the unrolled drawing round the side of the solid that we see.
+    private mutating func unroll(_ s: Solid, _ rings: [Ring], _ tile: Tile) {
+        var all = rings, from: Float = 0, to: Float = 1
+        if s.form == .tube {
+            // The round ends take an eighth of the drawing each.
+            func tips(_ r: Ring, _ way: V3, _ reach: Float) -> [Ring] {
+                let far = way * (reach * (simd_length(r.side) + simd_length(r.front)) / 2 / max(0.001, simd_length(way)))
+                return [Float(1), 0.85, 0.5].map { let k = max(0.02, (1 - $0 * $0).squareRoot()); return Ring(r.at + far * $0, side: r.side * k, front: r.front * k) }
+            }
+            let n = rings.count
+            if s.ends.x > 0 { all = tips(rings[0], rings[0].at - rings[1].at, s.ends.x) + all; from = 0.125 }
+            if s.ends.y > 0 { all += tips(rings[n - 1], rings[n - 1].at - rings[n - 2].at, s.ends.y).reversed(); to = 0.875 }
+        }
+        let lead = s.form == .tube && s.ends.x > 0 ? 3 : 0, n = all.count
+        let rows: [Float] = (0..<n).map { i in
+            if i < lead { return from * Float(i) / Float(lead) }
+            let k = Float(i - lead) / Float(max(1, rings.count - 1))
+            return k <= 1 ? from + (to - from) * k : to + (1 - to) * Float(i - lead - rings.count + 1) / 3
+        }
+        let spans = all.indices.map { Surface(all, Float($0)).seen }
+        let wide = s.form == .egg ? 10 : simd_length(rings[rings.count / 2].side) < 8 ? 4 : 8
+        let turn = 2 * Float.pi
+        func u(_ phi: Float) -> Float { (0.5 + tile.spare + phi / turn) / (1 + 2 * tile.spare) }
+        let middle = (rings[0].at + rings[rings.count - 1].at) / 2, high = simd_distance(rings[0].at, rings[rings.count - 1].at)
+        func spot(_ j: Int, _ phi: Float) -> (V2, Float) {
+            guard let cut = s.cut else { return (all[j].point(phi).xy, rows[j]) }
+            let end = cut.end(phi), row = min(end.row, rows[j]), at = row < rows[j] ? Surface(all, row * Float(n - 1)).point(phi).at : all[j].point(phi)
+            return ((middle + (at - middle) * cut.squeeze(end, row, high)).xy, row)
+        }
+        /// One slice of a shell, cut wherever its border has a corner.
+        func shelled(_ cut: Cut, _ j: Int, _ one: (phi: Float, half: Float), _ two: (phi: Float, half: Float)) {
+            let low = min(one.phi - one.half, two.phi - two.half), high = max(one.phi + one.half, two.phi + two.half)
+            var angles = [low, high]
+            for p in cut.edge { for k in -1...1 { let a = p.x + turn * Float(k); if a > low, a < high { angles.append(a) } } }
+            angles.sort()
+            let covers = angles.map { cut.end($0).row > rows[j] + 0.0001 }
+            strips.begin()
+            for (i, a) in angles.enumerated() {
+                guard covers[i] || covers[max(0, i - 1)] || covers[min(angles.count - 1, i + 1)] else { strips.begin(); continue }
+                let p = spot(j, min(one.phi + one.half, max(one.phi - one.half, a))), q = spot(j + 1, min(two.phi + two.half, max(two.phi - two.half, a)))
+                let x = a - turn * (a / turn).rounded()
+                strips.row(p.0, tile.at(u(x), p.1), q.0, tile.at(u(x), q.1))
+            }
+        }
+        // Slice by slice, the nearest one last, so that it covers itself rightly when it bends or points at us.
+        let slices = (0..<(n - 1)).filter { spans[$0].half > 0.001 || spans[$0 + 1].half > 0.001 }.sorted { all[$0].at.z + all[$0 + 1].at.z < all[$1].at.z + all[$1 + 1].at.z }
+        for j in slices {
+            let one = spans[j], two = (phi: spans[j + 1].phi + turn * ((spans[j].phi - spans[j + 1].phi) / turn).rounded(), half: spans[j + 1].half)
+            if let cut = s.cut { shelled(cut, j, one, two); continue }
+            func shift(_ x: Float) -> Float { turn * (((one.phi + two.phi) / 2 + (one.half + two.half) / 2 * x) / turn).rounded() }
+            var last = shift(-1)
+            strips.begin()
+            for c in 0...wide {
+                let x = 2 * Float(c) / Float(wide) - 1, a = one.phi + one.half * x * 0.985, b = two.phi + two.half * x * 0.985, p = spot(j, a), q = spot(j + 1, b)
+                strips.row(p.0, tile.at(u(a - last), p.1), q.0, tile.at(u(b - last), q.1))
+                let next = shift(x)
+                if next != last, c < wide {
+                    // Past half a turn the drawing starts again.
+                    last = next
+                    strips.begin()
+                    strips.row(p.0, tile.at(u(a - last), p.1), q.0, tile.at(u(b - last), q.1))
+                }
+            }
+        }
+    }
+
+    private mutating func pin(_ p: Patch, _ s: Solid, _ rings: [Ring]) {
+        let tile = tiles[p.cutout], last = Float(rings.count - 1), wide = p.wide > 0.3 ? 4 : 2, tall = p.tall > 0.12 ? 4 : 2
+        let rows = (0...tall).map { i -> (Surface, Float, Float) in
+            let t = Float(i) / Float(tall), r = Surface(rings, min(last, max(0, (p.row + p.tall * (2 * t - 1)) * last)))
+            return (r, t, r.seen.phi)
+        }
+        let turn = 2 * Float.pi * ((rows[tall / 2].2 - p.phi) / (2 * .pi)).rounded(), phi = p.phi + turn
+        for c in 0..<wide {
+            let x0 = 2 * Float(c) / Float(wide) - 1, x1 = 2 * Float(c + 1) / Float(wide) - 1
+            strips.begin()
+            for (r, t, _) in rows {
+                let seen = r.seen, low = seen.phi - seen.half, high = seen.phi + seen.half
+                let a = min(high, max(low, phi + p.wide * x0)), b = min(high, max(low, phi + p.wide * x1))
+                guard b - a > 0.0001 else { strips.begin(); continue }
+                let sa = ((a - phi) / p.wide + 1) / 2, sb = ((b - phi) / p.wide + 1) / 2
+                strips.row(r.point(a).at.xy, tile.at(sa, t), r.point(b).at.xy, tile.at(sb, t))
+            }
+        }
+    }
+
+    // MARK: Ink
+
+    private mutating func stroke(_ line: Stroke, _ s: Solid, _ rings: [Ring]) {
+        let last = Float(rings.count - 1), n = line.points.count, middle = (rings[0].at + rings[rings.count - 1].at) / 2, high = simd_distance(rings[0].at, rings[rings.count - 1].at)
+        let pts = line.points.map { p -> (V2, Float) in
+            var q = Surface(rings, p.y * last).point(p.x)
+            if let cut = s.cut { q.at = middle + (q.at - middle) * cut.squeeze(cut.end(p.x), p.y, high) }
+            return ((q.at + q.out * line.lift).xy, ramp(q.out.z, 0.08, 0.36))
+        }
+        strips.begin()
+        for i in 0..<n {
+            let along = pts[min(n - 1, i + 1)].0 - pts[max(0, i - 1)].0, l = simd_length(along)
+            let w = line.width * 0.5 * Ribbon.bleed * pts[i].1 * (0.9 + 0.2 * Wobble.at(Float(i) * 0.7, s.id))
+            guard l > 0.001, w > 0.05 else { strips.begin(); continue }
+            let out = V2(-along.y, along.x) / l * w
+            strips.row(pts[i].0 + out, tiles[line.ink].at(0, 0.5), pts[i].0 - out, tiles[line.ink].at(1, 0.5))
+        }
+    }
+
+    /// One pen line round the outline. It swells and thins a little, always at the same places, and runs past its own start.
+    private mutating func outline(_ loop: Loop, _ ink: Solid.Ink) {
+        let pts = loop.points, m = pts.count
+        // The pen starts somewhere else on every solid.
+        let start = (ink.seed * 7 + 3) % m, over = min(4, m / 4)
+        func step(_ i: Int) -> Float { simd_distance(pts[(i + m) % m].at, pts[(i + m - 1) % m].at) }
+        let total = (1...(m + over)).reduce(Float(0)) { $0 + step(start + $1) }, taper = min(total * 0.2, ink.width * 3.2)
+        let tile = tiles[ink.cutout]
+        strips.begin()
+        var run: Float = 0
+        for i in 0...(m + over) {
+            let k = (start + i) % m, q = pts[k]
+            if i > 0 { run += step(k) }
+            let before = simd_normalize(q.at - pts[(k + m - 1) % m].at), after = simd_normalize(pts[(k + 1) % m].at - q.at)
+            var way = before + after
+            way = simd_length(way) > 0.2 ? simd_normalize(way) : before
+            let out = V2(-way.y, way.x), miter = min(1.35, 1 / max(0.5, simd_dot(way, before)))
+            let edge = min(1, min(run, max(0, total - run)) / max(0.01, taper))
+            let w = ink.width * 0.5 * (0.95 + 0.36 * Wobble.at(q.mark / 11, ink.seed + 5)) * (0.3 + 0.7 * edge) * q.edge
+            guard w > 0.17 else { strips.begin(); continue }
+            pens?.append(w * 2)
+            let h = out * (w * miter * Ribbon.bleed)
+            strips.row(q.at + h, tile.at(0, 0.5), q.at - h, tile.at(1, 0.5))
+        }
+    }
+
+    /// Makes an outline ready for the scissors and the pen: no steps back, no long straight bits, and a little uneven.
+    /// From here on `mark` is a length along the line, so the unevenness stays in its place while the solid moves.
+    private mutating func trim(_ loop: Loop, seed: Int, key: Int, _ around: [(Volume, Float)], root: Solid.End? = nil) -> Loop? {
+        let raw = loop.points, n = raw.count
+        guard n > 4 else { return nil }
+        // Where a side meets a round end the points may step back a little. A pen wouldn't.
+        let good = (0..<n).filter { i in
+            let a = raw[(i + n - 1) % n].at, b = raw[i].at, c = raw[(i + 1) % n].at, ab = simd_distance(a, b), bc = simd_distance(b, c)
+            return i == 0 || i == loop.half || (ab > 0.2 && (simd_dot(b - a, c - b) > -0.2 * ab * bc || min(ab, bc) > 2.5))
+        }
+        let m = good.count
+        guard m > 4 else { return nil }
+        var length = lengths[key] ?? 0
+        if length == 0 {
+            length = (0..<m).reduce(0) { $0 + simd_distance(raw[good[$1]].at, raw[good[($1 + 1) % m]].at) }
+            lengths[key] = length
+        }
+        var out: [Rim] = [], half = 0
+        out.reserveCapacity(m * 2 + 24)
+        for i in 0..<m {
+            let a = raw[good[i]], b = raw[good[(i + 1) % m]], gap = simd_distance(a.at, b.at)
+            if good[i] == loop.half { half = out.count }
+            out.append(a)
+            let cuts = min(5, Int(gap / 4.2) + 1)
+            guard cuts > 1 else { continue }
+            let before = raw[good[(i + m - 1) % m]].at, after = raw[good[(i + 2) % m]].at, way = b.at - a.at
+            // A sharp corner stays sharp.
+            let soft = simd_dot(way, a.at - before) > 0 && simd_dot(after - b.at, way) > 0 && simd_distance(a.at, before) > gap * 0.2 && simd_distance(after, b.at) > gap * 0.2
+            for k in 1..<cuts {
+                let t = Float(k) / Float(cuts), next = b.mark - a.mark
+                out.append(Rim(at: soft ? curve(before, a.at, b.at, after, t) : a.at + way * t, z: a.z + (b.z - a.z) * t, mark: a.mark + (abs(next) < 0.5 ? next : next + 1) * t))
+            }
+        }
+        let count = out.count, still = out
+        for i in 0..<count {
+            let way = still[(i + 1) % count].at - still[(i + count - 1) % count].at, l = simd_length(way), s = still[i].mark * length
+            out[i].mark = s
+            let m = still[i].mark
+            if root == .first && (m < 0.1 || m > 0.9) || root == .last && m > 0.4 && m < 0.6 { out[i].edge = 0 }
+            // Where it lies on what it grows out of there's no edge to draw. Where it stands off, or reaches the outline below, there is.
+            for (body, strength) in around {
+                if let skin = body.surface(out[i].at) { out[i].edge *= 1 - strength * (1 - max(ramp(out[i].z - skin.front, 0, 3.5), 1 - ramp(skin.depth, 1, 3.5))) }
+            }
+            if loop.beads.contains(where: { $0.depth(out[i].at) > 0.9 }) { out[i].edge = 0 }
+            if l > 0.001 { out[i].at += V2(-way.y, way.x) / l * ((Wobble.at(s / 15, seed) + 0.28 * Wobble.at(s / 4.2, seed + 9)) * 0.5) }
+        }
+        return Loop(points: out, half: half)
+    }
+}
+
+/// Lines get a soft border in their drawing, so their ribbon is cut a little wider than the line.
+public enum Ribbon { public static let bleed: Float = 1.23 }
+
+// MARK: Geometry
+
+/// The surface at one row of a solid.
+private struct Surface {
+    let ring: Ring
+    /// The part of the angle that faces us: `phi` in the middle, `half` to each side.
+    let seen: (phi: Float, half: Float)
+    private let s: V3, f: V3, t: V3, a: Float, b: Float
+
+    init(_ r: [Ring], _ row: Float) {
+        let n = r.count, i = min(max(0, n - 2), max(0, Int(row))), k = row - Float(i)
+        if n == 1 || k < 0.001 { ring = r[min(n - 1, i)] } else if k > 0.999 { ring = r[i + 1] } else { ring = .between(r[max(0, i - 1)], r[i], r[i + 1], r[min(n - 1, i + 2)], k) }
+        a = max(0.0001, simd_length(ring.side))
+        b = max(0.0001, simd_length(ring.front))
+        s = ring.side / a
+        f = ring.front / b
+        // How fast it gets wider along its axis tilts the surface.
+        let lo = r[max(0, k < 0.5 ? i - 1 : i)], hi = r[min(n - 1, k < 0.5 ? i + 1 : i + 2)], way = hi.at - lo.at, long = simd_length(way)
+        t = long > 0.0001 ? way / long * ((simd_length(lo.side) * simd_length(lo.front) - simd_length(hi.side) * simd_length(hi.front)) / (2 * long)) : .zero
+        let x = b * s.z, y = a * f.z, r = (x * x + y * y).squareRoot()
+        let c = r > 0.00001 ? t.z / r : t.z > 0 ? 2 : -2
+        seen = (atan2(x, y), acos(min(1, max(-1, -c))))
+    }
+
+    func point(_ phi: Float) -> (at: V3, out: V3) {
+        let x = sin(phi), y = cos(phi), out = s * (b * x) + f * (a * y) + t
+        return (ring.at + ring.side * x + ring.front * y, out / max(0.00001, simd_length(out)))
+    }
+}
+
+/// The outline of a squashed ball: a circle, stretched.
+private struct Oval {
+    var root: simd_float2x2, back: simd_float2x2
+    init(_ r: Ring, _ far: V3) {
+        let s = r.side.xy, f = r.front.xy, e = far.xy
+        let xx = s.x * s.x + f.x * f.x + e.x * e.x + 0.0025, yy = s.y * s.y + f.y * f.y + e.y * e.y + 0.0025, xy = s.x * s.y + f.x * f.y + e.x * e.y
+        let d = max(0.0000001, xx * yy - xy * xy).squareRoot(), k = 1 / (xx + yy + 2 * d).squareRoot()
+        root = simd_float2x2(V2((xx + d) * k, xy * k), V2(xy * k, (yy + d) * k))
+        back = root.inverse
+    }
+}
+
+/// One bead of a string, to push outlines out of it where a tube bends sharply.
+private struct Bead: Sendable {
+    var at: V2, root: simd_float2x2, back: simd_float2x2, size: Float
+    init(_ r: [Ring], _ i: Int, reach: Float) {
+        at = r[i].at.xy
+        size = min(simd_length(r[i].side), simd_length(r[i].front))
+        let way = r[min(r.count - 1, i + 1)].at - r[max(0, i - 1)].at, l = simd_length(way)
+        let oval = Oval(r[i], l > 0.001 ? way / l * min(reach, size * 0.95) : .zero)
+        root = oval.root
+        back = oval.back
+    }
+    /// How far it reaches in a direction, and the point that does.
+    func far(_ d: V2) -> Float { simd_dot(at, d) + simd_length(root * d) }
+    func edge(_ d: V2) -> V2 { let v = root * d; return at + root * v / max(0.0001, simd_length(v)) }
+    func push(_ p: V2) -> V2 {
+        let u = back * (p - at), l = simd_length(u)
+        return l < 0.97 && l > 0.01 ? at + (p - at) / l : p
+    }
+    /// How far inside a point lies, roughly.
+    func depth(_ p: V2) -> Float { (1 - simd_length(back * (p - at))) * size }
+}
+
+/// The room a solid takes up, as a string of squashed balls.
+public struct Volume: Sendable {
+    private let beads: [(at: V3, s: V3, f: V3, t: V3, small: Float)]
+
+    /// - Parameter ends: how far the round ends reach beyond the first and last ring, in half widths.
+    public init(_ r: [Ring], ends: V2 = .zero) {
+        let last = r[r.count - 1], from = ends.x * simd_length(r[0].side), to = ends.y * simd_length(last.side)
+        beads = r.indices.compactMap { i in
+            let a = simd_length(r[i].side), b = simd_length(r[i].front)
+            guard a > 0.3, b > 0.3 else { return nil }
+            let way = r[min(r.count - 1, i + 1)].at - r[max(0, i - 1)].at, l = simd_length(way)
+            // No bead may stick out of the ends.
+            let reach = max(0.5, min(a, b, simd_distance(r[i].at, r[0].at) + from, simd_distance(r[i].at, last.at) + to))
+            return (r[i].at, r[i].side / (a * a), r[i].front / (b * b), l > 0.001 ? way / (l * reach) : .zero, min(a, b, reach))
+        }
+    }
+
+    /// How near to us the surface is at a point of the picture. Nothing where the solid isn't.
+    public func front(_ p: V2) -> Float? { surface(p)?.front }
+
+    /// `depth` is how far behind the outline the point lies, in figure units.
+    func surface(_ p: V2) -> (front: Float, depth: Float)? {
+        var best: (front: Float, depth: Float)?
+        for b in beads {
+            let q = p - b.at.xy, x = simd_dot(q, b.s.xy), y = simd_dot(q, b.f.xy), z = simd_dot(q, b.t.xy)
+            let a = b.s.z * b.s.z + b.f.z * b.f.z + b.t.z * b.t.z, h = b.s.z * x + b.f.z * y + b.t.z * z, c = x * x + y * y + z * z - 1, d = h * h - a * c
+            guard d >= 0, a > 0.0000001 else { continue }
+            let near = b.at.z + (d.squareRoot() - h) / a
+            // Along the way to the middle the sum of squares grows from 0 to 1, and so does the distance, about as its root.
+            let deep = (1 - (1 - min(1, d / a)).squareRoot()) * min(b.small, 12)
+            best = (max(best?.front ?? near, near), max(best?.depth ?? 0, deep))
+        }
+        return best
+    }
+}
+
+extension V3 { public var xy: V2 { V2(x, y) } }
+extension Tracer.Rim { fileprivate func marked(_ m: Float) -> Self { var r = self; r.mark = m; return r } }

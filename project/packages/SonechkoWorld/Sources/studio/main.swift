@@ -89,6 +89,7 @@ case "music":
     }
 case "diary": readDiary(Array(arguments.dropFirst()))
 case "replay": replay(arguments[1], at: arguments[2], to: arguments[3])
+case "figure": figure(Array(arguments.dropFirst()))
 case "play":
     // studio play CHAPTER PART OUT.json [SEED]   a game as the bot would have it at the start of that part, both counted from 1
     let chapter = (arguments.dropFirst(1).first.flatMap { Int($0) } ?? 1) - 1, part = (arguments.dropFirst(2).first.flatMap { Int($0) } ?? 1) - 1
@@ -121,6 +122,7 @@ default:
       sim [GAMES] [short] [evenings] [nohugs] [manner=generous] [thanks=1 gap=4 rows=5,6,7,8,9 …]   three kinds of players go through the whole game; prints pacing
       chains          every chain with costs
       art OUT WHAT    contact sheet: chain ids, cat, people, baby, looks, icons, board, room0 to room4
+      figure ...      the living figures: sheets, turns, films and measurements. Alone it lists them
       home OUT ROOM   a furnished room, or all, or stage0 to stage4
       music FOLDER    render the music
       icon OUT        the app icon
