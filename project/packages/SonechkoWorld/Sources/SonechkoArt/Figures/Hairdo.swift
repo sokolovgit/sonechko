@@ -11,6 +11,8 @@ public struct Hairdo: Sendable {
         var height: Float, spread: Float = 17
         /// How far it runs along the head.
         var long: Float = 1.8
+        /// Rolled over, like a quiff, instead of ending in a point.
+        var isRolled = false
     }
     /// Half width and height, from the crown down.
     public var mass: [V2]
@@ -177,14 +179,16 @@ extension Hairdo {
     static let quiff = Hairdo(
         mass: [V2(0, 36), V2(19, 32), V2(30.6, 15), V2(31.4, 0), V2(27.6, -14), V2(15, -23), V2(0, -25)], back: 0.6,
         edge: [V3(-180, -16, 1), V3(-140, -15, 1), V3(-108, -7, 1), V3(-92, 2, 1), V3(-76, 0, 1), V3(-58, 12, 1), V3(-30, 19, 1), V3(0, 21, 1), V3(30, 18, 1), V3(58, 11, 1), V3(76, 0, 1), V3(92, 2, 1), V3(108, -7, 1), V3(140, -15, 1)],
-        locks: [Lock(round: 24, up: 70, height: 19, spread: 36, long: 1.6), Lock(round: -50, up: 72, height: 9, spread: 28, long: 1.5), Lock(round: 84, up: 58, height: 7, spread: 20)],
+        // A point that high is a horn from behind.
+        locks: [Lock(round: 24, up: 70, height: 13, spread: 36, long: 1.7, isRolled: true), Lock(round: -50, up: 72, height: 9, spread: 28, long: 1.5), Lock(round: 84, up: 58, height: 7, spread: 20)],
         strands: [[V2(-40, 22), V2(-30, 30), V2(10, 35)], [V2(-12, 22), V2(0, 30), V2(40, 34)], [V2(18, 21), V2(30, 28), V2(70, 31)], [V2(170, 26), V2(164, 8), V2(168, -8)], [V2(-150, 24), V2(-146, 6), V2(-150, -8)]]
     )
     /// Braided round the head like a crown.
     static let crownBraid = Hairdo(
         mass: pulled, back: 1, edge: swept,
         strands: [[V2(0, 33), V2(0, 27), V2(0, 22)], [V2(60, 31), V2(60, 26), V2(62, 20)], [V2(-60, 31), V2(-60, 26), V2(-62, 20)], [V2(180, 2), V2(176, -8), V2(178, -16)], [V2(140, 0), V2(136, -8), V2(138, -14)], [V2(-140, 0), V2(-136, -8), V2(-138, -14)]],
-        garland: (18, 6.6, 15)
+        // Close enough to lie on each other, or it's a string of beads.
+        garland: (18, 6.6, 18)
     )
 
     // MARK: What several of them share

@@ -323,7 +323,7 @@ struct PersonDrawing {
         let head = bones.head, hairdo = figure.hairdo
         let locks = hairdo.locks.map { l -> Tuft in
             let a = l.round.radians, b = l.up.radians
-            return Tuft(head.axes * V3(sin(a) * cos(b), sin(b), cos(a) * cos(b)), height: l.height * big, spread: l.spread, along: head.axes * V3(cos(a), 0, -sin(a)), stretch: l.long)
+            return Tuft(head.axes * V3(sin(a) * cos(b), sin(b), cos(a) * cos(b)), height: l.height * big, spread: l.spread, along: head.axes * V3(cos(a), 0, -sin(a)), stretch: l.long, isRound: l.isRolled)
         }
         var far = Solid(Part.hairBack, .egg, mass, order: -45, fill: paper.hairBack), near = Solid(Part.hair, .egg, mass, order: Self.top + 5, fill: paper.hair)
         far.cut = Cut(figure.hair.border, half: .far, hug: 0.9)
