@@ -7,7 +7,7 @@ import Testing
 import simd
 
 /// The furthest a joint goes in one frame while somebody changes from one thing to another, and the furthest a standing foot slides.
-private func follow(_ life: Puppet, slides: () -> [Float], seconds: Float = 4, change: () -> Void) -> (jump: Float, slide: Float) {
+func follow(_ life: Puppet, slides: () -> [Float], seconds: Float = 4, change: () -> Void) -> (jump: Float, slide: Float) {
     var last: [V3] = [], jump: Float = 0, slide: Float = 0
     for i in 0..<Int(seconds * 60) {
         if i == 60 { change() }
@@ -20,7 +20,7 @@ private func follow(_ life: Puppet, slides: () -> [Float], seconds: Float = 4, c
 }
 
 /// How many quads a moment takes, and whether every point of it is a number.
-private func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
+func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
     var tracer = Tracer(corner: .zero, size: V2(1, 1), tiles: life.cutouts.map { _ in Tile(corner: .zero, size: V2(1, 1)) })
     tracer.trace(solids)
     return (tracer.strips.rows, tracer.strips.target.allSatisfy { $0.x.isFinite && $0.y.isFinite })
