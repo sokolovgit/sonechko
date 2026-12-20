@@ -120,7 +120,7 @@ extension Pen {
             let nook = path { p in p.move(to: CGPoint(x: 10, y: 92)); p.addLine(to: CGPoint(x: 10, y: 28)); p.addQuadCurve(to: CGPoint(x: 30, y: 10), control: CGPoint(x: 10, y: 10)); p.addLine(to: CGPoint(x: r - 30, y: 10)); p.addQuadCurve(to: CGPoint(x: r - 10, y: 28), control: CGPoint(x: r - 10, y: 10)); p.addLine(to: CGPoint(x: r - 10, y: 92)); p.closeSubpath() }
             cloth(nook, fab.insideOut, scale: 1.1, shade: 0); clipped(nook) { wash(box(8, 8, 124, 40, 0), d.paint.deep.alpha(0.55), d.paint.deep.alpha(0)) }; outline(nook)
             wood(box(82, 43, 33, 4, 1), d.paint.light, grain: 0); for (i, hi) in [11, 13, 10].enumerated() { book(84.5 + CGFloat(i) * 6, 43 - CGFloat(hi), 6, CGFloat(hi), Pen.spines[i * 3]) }; pot(108, 43, 8, 7, d.trim); leafAt(108, 37, -120, 8); leafAt(108, 37, -60, 8)
-            fairyLights([(20, 19), (44, 28), (72, 20), (98, 25), (119, 18)], 0.55)
+            bulbs([(20, 19), (44, 28), (72, 20), (98, 25), (119, 18)], 9, 3.4)
             shape(box(11, 70, r - 22, 24, 4), Hue.cream, shade: 0.08); shape(blob([(17, 60), (42, 51), (63, 59), (62, 77), (36, 83), (16, 78)]), Hue.white, shade: 0.1)
             furniture("attbed+", finish)
             wood(blob([(5, 84), (38, 88), (70, 91), (102, 88), (r - 5, 84), (r - 5, 121), (5, 121)], tension: 0.25), d.paint, grain: 0); for x in [11, 73] as [CGFloat] { shape(box(x, 97, 55, 18, 3), d.paint.light, shade: 0.08, line: 0.8); dot(x + 14, 106, 2.4, Hue.brass); dot(x + 41, 106, 2.4, Hue.brass) }
@@ -235,6 +235,16 @@ extension Pen {
                 shape(blob([(x + a * 0.2, y), (x + a * 0.8, y + 0.4), (x + a, y + b * 0.3), (x + a - 0.4, y + b * 0.75), (x + a * 0.78, y + b), (x + a * 0.22, y + b - 0.4), (x, y + b * 0.72), (x + 0.4, y + b * 0.28)], tension: 0.7), [t, t.light.mixed(t, 0.5), t.mixed(t.shade, 0.5)][(r * 5 + c * 2) % 3], shade: 0.1, line: 0.8)
                 x += a
             }
+        }
+    }
+
+    /// Little lights on a wire.
+    private func bulbs(_ pts: [(CGFloat, CGFloat)], _ n: Int, _ r: CGFloat) {
+        line(pts, 0.7, Hue.moss.deep)
+        let flat = Rough.flatten(blob(pts, closed: false), step: 1).first?.points ?? []
+        for i in 0..<n {
+            let p = flat[(2 * i + 1) * flat.count / (2 * n)], y = p.y + r * 1.1
+            glow(p.x, y, r * 2.6, Hue.sunshine, 0.5); shape(oval(p.x, y, r * 0.8, r), [Hue.sunshine, Hue.terracotta, Hue.honey, Hue.rose][i % 4], shade: 0, line: 0.6)
         }
     }
 
