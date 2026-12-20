@@ -45,7 +45,11 @@ public struct Tracer: Sendable {
     public mutating func trace(_ solids: [Solid]) {
         strips.clear()
         let view = view, posed = solids.map { s in s.rings.map { Ring(view * $0.at, side: view * $0.side, front: view * $0.front) } }
-        let place = Dictionary(uniqueKeysWithValues: solids.indices.map { (solids[$0].id, $0) })
+        // Two solids with one id are a mistake, but one that only hides a part.
+        let place = Dictionary(solids.indices.map { (solids[$0].id, $0) }) { first, _ in
+            assertionFailure("two solids share the id \(solids[first].id)")
+            return first
+        }
         var rooms: [Int: Volume] = [:]
         sort(solids)
         for id in order {
@@ -62,7 +66,7 @@ public struct Tracer: Sendable {
 
     /// Solids at nearly the same depth keep the order they had, so they can't flicker.
     private mutating func sort(_ solids: [Solid]) {
-        let depth = Dictionary(uniqueKeysWithValues: solids.map { ($0.id, $0.order) })
+        let depth = Dictionary(solids.map { ($0.id, $0.order) }) { first, _ in first }
         let known = Set(order)
         order = order.filter { depth[$0] != nil } + solids.filter { !known.contains($0.id) }.sorted { $0.order < $1.order }.map(\.id)
         for i in order.indices.dropFirst() {
@@ -600,8 +604,9 @@ public struct Tracer: Sendable {
     /// One pen line round the outline. It swells and thins a little, always at the same places, and runs past its own start.
     private mutating func outline(_ loop: Loop, _ ink: Solid.Ink) {
         let pts = loop.points, m = pts.count
-        // The pen starts somewhere else on every solid.
-        let start = (ink.seed * 7 + 3) % m, over = min(4, m / 4)
+        // The pen starts somewhere else on every solid, and always at the same place on the line, however many points it has.
+        let way = pts.reduce(0) { max($0, $1.mark) } * (Float(ink.seed) * 0.618).truncatingRemainder(dividingBy: 1)
+        let start = pts.firstIndex { $0.mark >= way } ?? 0, over = min(4, m / 4)
         func step(_ i: Int) -> Float { simd_distance(pts[(i + m) % m].at, pts[(i + m - 1) % m].at) }
         let total = (1...(m + over)).reduce(Float(0)) { $0 + step(start + $1) }, taper = min(total * 0.2, ink.width * 3.2)
         let tile = tiles[ink.cutout]

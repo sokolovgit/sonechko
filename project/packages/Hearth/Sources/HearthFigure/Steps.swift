@@ -47,7 +47,8 @@ public struct Steps: Sendable {
     ///   - rest: where each foot would stand under a body at rest.
     ///   - way: how the body moves over the floor, in units a second, and how far it still goes.
     ///   - held: feet that something else is using, like a paw being washed.
-    public mutating func move(_ rest: [V2], way: V2, left: Float = .infinity, gait: Gait, held: [Bool] = [], _ dt: Float) {
+    ///   - strained: feet further from the body than their leg likes to reach. They step at once, whatever the others do.
+    public mutating func move(_ rest: [V2], way: V2, left: Float = .infinity, gait: Gait, held: [Bool] = [], strained: [Bool] = [], _ dt: Float) {
         guard feet.count == rest.count else { return stand(rest) }
         let speed = simd_length(way), along = speed > 1 ? way / speed : .zero, goes = speed > 6
         if goes, !walking {
@@ -65,9 +66,12 @@ public struct Steps: Sendable {
             }
             let p = (phase + gait.beats[i]).truncatingRemainder(dividingBy: 1), off = rest[i] - feet[i].at, flies = p >= gait.stance
             if feet[i].swing == nil {
-                let others = feet.indices.contains { $0 != i && feet[$0].swing != nil && abs($0 - i) != 2 }
-                let late = goes && simd_dot(off, along) > reach * 1.3
-                if goes ? (flies || late) : (simd_length(off) > 1.6 && !others) {
+                // Four feet go in diagonal pairs. Two never leave the floor together.
+                let others = feet.indices.contains { $0 != i && feet[$0].swing != nil && $0 + i != 3 }
+                let late = goes && simd_dot(off, along) > reach * 1.3, strain = strained.count > i && strained[i]
+                // When the body has gone far, all four catch up at once.
+                let hurry = feet.count > 2 && (strain || simd_length(off) > gait.stride * 0.5)
+                if goes ? (flies || late || strain) : (simd_length(off) > 1.6 && (!others || hurry)) {
                     feet[i].swing = 0
                     feet[i].high = goes ? 1 : min(1, 0.35 + simd_length(off) / 20)
                 }

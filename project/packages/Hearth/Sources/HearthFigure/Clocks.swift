@@ -15,7 +15,7 @@ public struct Dice: Sendable {
 
 /// Eyelids: 1 is open. Blinks come at uneven gaps and now and then in pairs.
 public struct Blink: Sendable {
-    private var next: Float, t: Float = 9, long: Float = 0.13
+    private var next: Float, t: Float = 9, long: Float = 0.13, lids: Float = 1
     private var dice: Dice
     public var gaps: ClosedRange<Float>
     /// Cats also close their eyes slowly at someone they like.
@@ -29,8 +29,10 @@ public struct Blink: Sendable {
     }
 
     public mutating func blink(slowly: Bool = false) {
-        t = 0
         long = slowly ? 1.1 : 0.15
+        // Eyes that are half shut go on closing from there, and the next blink waits until they're open again. Neither may snap them open.
+        t = 0.35 * long * (0.5 - sin(asin(1 - 2 * (1 - lids)) / 3))
+        next = max(next, long + 0.3)
     }
 
     public mutating func move(_ dt: Float) -> Float {
@@ -42,7 +44,8 @@ public struct Blink: Sendable {
         }
         let u = t / long
         // Shuts faster than it opens.
-        return u >= 1 ? 1 : u < 0.35 ? 1 - eased(u / 0.35) : u < 0.5 ? 0 : eased((u - 0.5) / 0.5)
+        lids = u >= 1 ? 1 : u < 0.35 ? 1 - eased(u / 0.35) : u < 0.5 ? 0 : eased((u - 0.5) / 0.5)
+        return lids
     }
 }
 
@@ -126,7 +129,7 @@ public struct Chain: Sendable {
             let k = Float(i) / Float(goal.count - 1), before = points[i].value
             points[i].swing(goal[i], rate: rate.root + (rate.tip - rate.root) * k, damping: damping, dt)
             let off = points[i].value - points[i - 1].value, l = simd_length(off), long = simd_distance(goal[i], goal[i - 1])
-            if l > 0.001 { points[i].value = points[i - 1].value + off * (mix(long, l, 0.15) / l) }
+            if l > 0.001 { points[i].value = points[i - 1].value + off * (mix(long, l, pow(0.15, dt * 60)) / l) }
             let go = points[i].value - before - along, far = simd_length(go)
             if far > quick * dt { points[i].value = before + along + go * (quick * dt / far) }
         }
