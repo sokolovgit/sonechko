@@ -5,31 +5,16 @@ import HearthInk
 import HearthPuppet
 import simd
 
-/// One bead of the cat's spine: where it is, half its width and half its depth.
-struct Bead: Numbers {
-    var x: Float = 0, y: Float = 0, z: Float = 0, wide: Float = 0, deep: Float = 0
-    init() {}
-    init(_ y: Float, _ z: Float, _ wide: Float, _ deep: Float, x: Float = 0) { (self.x, self.y, self.z, self.wide, self.deep) = (x, y, z, wide, deep) }
-}
-
-/// Everything that can move in a cat. x is its left side, y is up from the floor and z is where it's heading.
-struct CatPose: Numbers {
-    var rump = Bead(9.5, -10, 24, 18.5), loin = Bead(20, -8, 26, 18.5), back = Bead(33, -4, 21.5, 15.5), chest = Bead(44, 0, 15.5, 12.5), neck = Bead(52, 3, 9, 9)
-    var head = Spot(0, 65.5, 7), turn: Float = 0, nod: Float = -11, tilt: Float = 0
-    var frontLeft = Spot(10, 3.8, 12), frontRight = Spot(-10, 3.8, 12), backLeft = Spot(11.5, 3.8, 4), backRight = Spot(-11.5, 3.8, 4)
-    var tail0 = Spot(16, 7, -14), tail1 = Spot(38, 7, -14), tail2 = Spot(42, 24, -12), tail3 = Spot(33, 38, -11)
-    init() {}
-}
-
-public struct CatFigure {
+/// What the cat is made of. How it moves is in `CatLife`.
+public struct CatFigure: Sendable {
     public let look: CatLook
     public init(_ look: CatLook) { self.look = look }
 
-    enum Paper: Int, CaseIterable { case coat, sock, nose, ink, coatShade, sockShade, body, skull, tail, innerEar, muzzle, mouth, eye, shut, happy, cheek }
+    enum Paper: Int, CaseIterable { case coat, sock, nose, ink, coatShade, sockShade, body, skull, tail, innerEar, muzzle, mouth, yawn, eye, shut, cheek }
     enum Part: Int { case body, tail, head, nose, leftEar, rightEar, leg = 10, paw = 20 }
 
-    /// The muzzle pushes the lower half of the face forward.
-    static let skull = Profile([V2(0, 16.5), V2(17, 11), V2(23.5, -3), V2(16, -14.5), V2(0, -17)], rows: 13, depth: 0.8) { y in 4 * ramp(y, 4, -7) - 1.5 * ramp(y, -10, -17) }
+    /// A round forehead, a short muzzle and a chin that steps back.
+    static let skull = Profile([V2(0, 16.5), V2(17, 11), V2(23.5, -3), V2(16, -14.5), V2(0, -17)], rows: 13, depth: 0.8) { y in 2 + 2 * ramp(y, 0, -7) - 1.5 * ramp(y, -10, -17) }
     static let nose = Profile([V2(0, 1.3), V2(1.9, 0), V2(0, -1.3)], rows: 5, depth: 0.8)
 
     public var cutouts: [Cutout] {
@@ -43,14 +28,13 @@ public struct CatFigure {
             case .ink: .line(Hue.ink)
             case .coatShade: .shade(coat)
             case .sockShade: .shade(sock)
-            case .body: .wrapped(around: 150, 70) { pen in
+            case .body: .wrapped(around: 150, 70, on: coat) { pen in
                 let turn: CGFloat = 150
                 if patches { pen.paint(pen.oval(turn * 0.2, 48, 25, 17), mark) }
                 if stripes {
-                    for (y, long) in [(16, 0.16), (26, 0.18), (36, 0.2)] as [(CGFloat, CGFloat)] {
+                    for (y, long) in [(17, 0.14), (26, 0.19), (35, 0.16), (45, 0.36), (54, 0.36)] as [(CGFloat, CGFloat)] {
                         pen.line([(turn * (0.5 - long), y + 1.5), (turn * (0.5 - long * 0.5), y + 0.4), (turn * 0.5, y), (turn * (0.5 + long * 0.5), y + 0.4), (turn * (0.5 + long), y + 1.5)], 1.5, mark)
                     }
-                    for y in [44, 53] as [CGFloat] { for s in [-1, 1] as [CGFloat] { pen.line([(s * turn * 0.23, y), (s * turn * 0.12, y + 1)], 1.5, mark) } }
                 }
                 pen.paint(pen.oval(0, 45, 13, 17), belly.alpha(0.9))
             }
@@ -68,9 +52,13 @@ public struct CatFigure {
             case .innerEar: .drawing(16, 16) { pen in pen.paint(pen.blob([(-6.5, 7), (-0.5, -7), (6, 7)], tension: 0.3), Hue.blush.alpha(0.8)) }
             case .muzzle: .drawing(24, 17) { pen in pen.paint(pen.oval(0, 0, 11.5, 8), belly.alpha(0.9)) }
             case .mouth: .drawing(11, 6, fine: 2) { pen in pen.line([(-4, 0.3), (-1.8, 1.1), (0, -1.7), (1.8, 1.1), (4, 0.3)], 0.65) }
+            case .yawn: .drawing(11, 12, fine: 2) { pen in
+                let open = pen.blob([(-4, -4), (0, -5), (4, -4), (4.4, 1), (0, 5), (-4.4, 1)])
+                pen.shape(open, Hue.brick, shade: 0, line: 0.5) { pen.paint(pen.oval(0, 4, 3, 3.4), Hue.rose) }
+                for x in [-2.4, 2.4] as [CGFloat] { pen.paint(pen.poly([(x - 0.8, -4.4), (x + 0.8, -4.4), (x, -2.4)]), Hue.white) }
+            }
             case .eye: .drawing(6, 7, fine: 2) { pen in pen.paint(pen.oval(0, 0, 2.3, 2.9), Hue.ink.deep) }
             case .shut: .drawing(10, 5, fine: 2) { pen in pen.line([(-4, -1), (0, 1.1), (3.5, -1)], 0.95) }
-            case .happy: .drawing(10, 5, fine: 2) { pen in pen.line([(-4, 1.5), (0, -1.5), (3.5, 1.5)], 0.95) }
             case .cheek: .drawing(8, 5) { pen in pen.paint(pen.oval(0, 0, 3.6, 2.1), Hue.rose.alpha(0.5)) }
             }
         }
@@ -84,9 +72,10 @@ public struct CatFigure {
         return s
     }
 
-    /// The cat as solids. `root` stands on the floor and looks where the cat is heading.
+    /// The cat as solids. `root` stands on the floor and looks where the cat is heading; paws and tail are already in place.
+    /// `free` says which paws are off the floor and busy.
     /// The body is 0 in the painter's order and the head 50 in front of or behind it. Everything else finds its place between them.
-    func solids(_ p: CatPose, _ root: Frame, view: simd_float3x3) -> [Solid] {
+    func solids(_ p: CatPose, _ root: Frame, paws: [V3], free: [Float] = [0, 0, 0, 0], tail line: [V3], view: simd_float3x3) -> [Solid] {
         let pen: Float = 2.2
         func seen(_ rings: [Ring]) -> [Ring] { rings.map { Ring(view * $0.at, side: view * $0.side, front: view * $0.front) } }
         var out: [Solid] = []
@@ -95,13 +84,13 @@ public struct CatFigure {
         let beads = [p.neck, p.chest, p.back, p.loin, p.rump]
         let spine = [Ring].along(beads.map { root($0.x, $0.y, $0.z) }, beads.map { V2($0.wide, $0.deep) }, cuts: 2, side: -root.axes.columns.0).map { Ring($0.at, side: -$0.side, front: $0.front) }
         var body = Solid(Part.body.rawValue, .tube, spine, order: 0, fill: Paper.coat.rawValue)
-        body.ends = V2(0.6, 0.42)
+        body.ends = V2(0.6, p.round)
         body.wrap = Paper.body.rawValue
         out.append(shaded(body, .coatShade, 6, ink: pen))
         let trunk = Volume(seen(spine), ends: body.ends), middle = (view * spine[4].at).z
 
         let head = Frame(root(p.head.v), axes: root.axes).turned(p.turn, nod: p.nod, tilt: p.tilt)
-        let face = Volume(seen(Self.skull.rings(head)), ends: .zero), top: Float = (view * (head.at - spine[2].at)).z > -12 ? 50 : -50
+        let face = Volume(seen(Self.skull.rings(head))), top: Float = (view * (head.at - spine[2].at)).z > -12 ? 50 : -50
         /// Where something of this size at this point comes in the painter's order.
         func place(_ at: V3, _ size: Float, under: Float = 0) -> Float {
             let c = view * at, d = c.z + size - (trunk.front(c.xy).map { $0 + under } ?? middle), order = min(40, max(-40, d))
@@ -109,20 +98,20 @@ public struct CatFigure {
             return top + 5 + min(40, c.z + size - cheek)
         }
 
-        let t = [p.tail0, p.tail1, p.tail2, p.tail3].map { root($0.v) }
-        var tail = Solid(Part.tail.rawValue, .tube, .along(t, [4.9, 4.8, 4.7, 4.6].map { V2($0, $0) }, cuts: 3, side: root.axes.columns.1), order: place((t[1] + t[2]) / 2, 2), fill: Paper.coat.rawValue)
+        var tail = Solid(Part.tail.rawValue, .tube, .along(line, [4.9, 4.8, 4.7, 4.6].map { V2($0, $0) }, cuts: 3, side: root.axes.columns.1), order: place((line[1] + line[2]) / 2, 2), fill: Paper.coat.rawValue)
         tail.wrap = Paper.tail.rawValue
         out.append(shaded(tail, .coatShade, 3.6, ink: pen * 0.95, [(.body, 1)]))
 
-        for (i, paw) in [p.frontLeft, p.frontRight, p.backLeft, p.backRight].enumerated() {
-            let s: Float = i % 2 == 0 ? 1 : -1, front = i < 2, hold = front ? p.chest : p.rump, foot = root(paw.v)
-            let hip = root(hold.x + s * hold.wide * 0.5, hold.y - (front ? 6 : 0), hold.z + (front ? 2 : 0))
-            let bend = reach(from: hip, to: foot + V3(0, 1, 0), 15, 15, hint: root.axes * V3(s * 0.3, 0, front ? -1 : 1))
-            let sizes: [Float] = front ? [5.6, 5, 4.6] : [9, 7, 4.8]
+        for (i, foot) in paws.enumerated() {
+            let s: Float = i % 2 == 0 ? 1 : -1, front = i < 2, hold = front ? p.chest : p.rump
+            let hip = root(hold.x + s * hold.wide * 0.52, hold.y - (front ? 5 : 2), hold.z + (front ? 2 : 1))
+            let bend = reach(from: hip, to: foot + V3(0, 1, 0), 14, 14, hint: root.axes * V3(s * 0.15, 0, front ? -1 : 1), stretch: 1.6)
+            let sizes: [Float] = front ? [6, 5, 4.6] : [8.5, 6, 4.7]
             // Legs that hardly stand out from the body stay behind it, like the front ones of a sitting cat.
-            let leg = Solid(Part.leg.rawValue + i, .tube, .along([hip, bend.middle, bend.end], sizes.map { V2($0, $0) }, cuts: 3, side: root.axes.columns.0), order: place((bend.middle + bend.end) / 2, 4.5, under: 9), fill: Paper.coat.rawValue)
-            out.append(shaded(leg, .coatShade, 2.4, ink: pen * 0.95, [(.body, 1)]))
-            out.append(shaded(Solid(Part.paw.rawValue + i, .egg, Self.toes.rings(Frame(foot, axes: root.axes)), order: place(foot, 6) + 1, fill: Paper.sock.rawValue), .sockShade, 1, ink: pen * 0.85))
+            let leg = Solid(Part.leg.rawValue + i, .tube, .along([hip, bend.middle, bend.end], sizes.map { V2($0, $0) }, cuts: 3, side: root.axes.columns.0), order: place((bend.middle + bend.end) / 2, 4.5, under: 9 - 13 * free[i]), fill: (look.marks == 3 ? Paper.sock : .coat).rawValue)
+            out.append(shaded(leg, look.marks == 3 ? .sockShade : .coatShade, 2.4, ink: pen * 0.95, [(.body, 1)]))
+            let sole = Frame(foot + root.axes.columns.2 * 1.5, axes: root.axes).turned(nod: min(50, max(0, foot.y - 4) * 4))
+            out.append(shaded(Solid(Part.paw.rawValue + i, .egg, Self.toes.rings(sole), order: max(place(foot, 6), leg.order) + 1, fill: Paper.sock.rawValue), .sockShade, 1, ink: pen * 0.85))
         }
 
         // Head
@@ -135,35 +124,33 @@ public struct CatFigure {
             p.phi += slide * share
             return p
         }
-        skull.patches = [feature(.muzzle, 0, -11, 12, 8.5, under: true, 0.5), feature(.mouth, 0, -10, 5.5, 3, 0.8)]
-        for s in [-1, 1] as [Float] { skull.patches += [feature(.cheek, s * 15.5, -8, 4, 2.5), feature(.eye, s * 9, -2.5, 3, 3.5)] }
-        out.append(shaded(skull, .coatShade, 3, ink: pen))
-        if (view * head.axes.columns.2).z > -0.1 {
-            out.append(Solid(Part.nose.rawValue, .egg, Self.nose.rings(head.moved(V3(0, -7, 21.2))), order: top + 2, fill: Paper.nose.rawValue))
-        }
+        skull.patches = [feature(.muzzle, 0, -11, 12, 8.5, under: true, 0.5)]
+        skull.patches.append(p.yawn < 0.15 ? feature(.mouth, 0, -10, 5.5, 3, 0.8) : feature(.yawn, 0, -10.5 - 1.5 * p.yawn, 4 + 1.5 * p.yawn, 6 * p.yawn, 0.6))
+        let open = p.lids > 0.28
         for s in [-1, 1] as [Float] {
+            skull.patches += [feature(.cheek, s * 15.5, -8, 4, 2.5), open ? feature(.eye, s * 9 + p.look.x, -2.5 + p.look.y, 3, 3.5 * p.lids) : feature(.shut, s * 9, -3.4, 5, 2.5)]
+        }
+        out.append(shaded(skull, .coatShade, 3, ink: pen))
+        if looks.z > -0.1 {
+            out.append(Solid(Part.nose.rawValue, .egg, Self.nose.rings(head.moved(V3(0, -7 + 1.5 * p.yawn, 20.8))), order: top + 2, fill: Paper.nose.rawValue))
+        }
+        for (s, ear) in [(1, p.earLeft), (-1, p.earRight)] as [(Float, Ear)] {
             let near = (view * (head.axes * simd_normalize(V3(s * 0.6, 0.8, -0.12)))).z
-            let base = V3(s * 12, 8.6, -0.5), tip = V3(s * 19.3, 23, -2), wide = V3(7.8, -5.6 * s, -3 * s), deep = V3(s * 2.4, 0, 6)
-            let ear = [1, 0.86, 0.62, 0.32, 0].map { (u: Float) -> Ring in
+            // Folding an ear lays it back and out; turning it shows its inside to the side.
+            let base = head.moved(V3(s * 12, 8.6, -0.5)).turned(s * ear.turn), lean = V3(s * 7.3, 14.4, -1.5)
+            let tip = lean * (1 - 0.3 * ear.fold) + V3(s * 7, -9, -9) * ear.fold
+            let wide = V3(7.8, -5.6 * s, -3 * s) * (1 - 0.15 * ear.fold), deep = V3(s * 2.4, 0, 6)
+            let cone = [1, 0.86, 0.62, 0.32, 0].map { (u: Float) -> Ring in
                 let k = 1 - u * 0.86
-                return Ring(head(base + (tip - base) * u), side: head.axes * (wide * k), front: head.axes * (deep * k))
+                return Ring(base(tip * u), side: base.axes * (wide * k), front: base.axes * (deep * k))
             }
-            var cone = Solid((s > 0 ? Part.leftEar : .rightEar).rawValue, .tube, ear, order: top + (near > 0 ? 3 : -3), fill: Paper.coat.rawValue)
-            cone.ends = V2(0.9, 0.2)
-            cone.patches = [Patch(Paper.innerEar.rawValue, phi: 0, row: 0.5, wide: 0.95, tall: 0.45, under: true)]
-            out.append(shaded(cone, .coatShade, 0.1, ink: pen * 0.95, [(.head, ramp(near, 0.02, 0.3))]))
+            var solid = Solid((s > 0 ? Part.leftEar : .rightEar).rawValue, .tube, cone, order: top + (near > 0 ? 3 : -3), fill: Paper.coat.rawValue)
+            solid.ends = V2(0.9, 0.2)
+            solid.patches = [Patch(Paper.innerEar.rawValue, phi: 0, row: 0.5, wide: 0.95, tall: 0.45, under: true)]
+            out.append(shaded(solid, .coatShade, 0.1, ink: pen * 0.95, [(.head, ramp(near, 0, 0.12))]))
         }
         return out
     }
 
     static let toes = Profile([V2(0, 4.8), V2(5, 2.9), V2(6.2, 0), V2(4.6, -3.6), V2(0, -4.6)], rows: 7, depth: 1.15)
-
-    /// For looking at the model before it can move.
-    public func standIn(turn: Float, pitch: Float = 12) -> [Solid] {
-        solids(CatPose().with { p in
-            // The tail lies where we can see it: beside a cat that faces us, behind one that looks to the side.
-            let k = pow(sin(turn.radians), 2) * 85
-            for t in [\CatPose.tail0, \.tail1, \.tail2, \.tail3] { p[keyPath: t] = Spot(Frame().moved(V3(0, 0, -9)).turned(k)(p[keyPath: t].v - V3(0, 0, -9))) }
-        }, Frame().turned(turn), view: Frame.rotation(0, nod: pitch))
-    }
 }

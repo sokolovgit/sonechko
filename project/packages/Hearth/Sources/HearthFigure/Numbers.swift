@@ -31,6 +31,7 @@ extension Numbers {
     public static func + (a: Self, b: Self) -> Self { a.joined(b) { $0 + $1 } }
     public static func - (a: Self, b: Self) -> Self { a.joined(b) { $0 - $1 } }
     public static func * (a: Self, k: Float) -> Self { a.joined(a) { x, _ in x * k } }
+    public static func += (a: inout Self, b: Self) { a = a + b }
 
     /// The same pose with a few numbers changed.
     public func with(_ change: (inout Self) -> Void) -> Self {

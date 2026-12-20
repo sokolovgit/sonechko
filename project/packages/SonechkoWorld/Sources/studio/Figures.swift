@@ -36,23 +36,68 @@ func writePNG(_ image: CGImage?, to path: String) {
     writePNG(c.makeImage(), to: path)
 }
 
+/// A row of moments from a scene that plays by itself.
+@MainActor func moments(_ life: Puppet, cell: CGSize, feet: CGPoint, scale: CGFloat, columns: Int, at times: [Float], follow: Bool = true, to path: String, _ cue: (Float) -> Void = { _ in }) {
+    let sheet = Sheet(life.cutouts, density: 4), node = FigureNode(sheet)
+    var now: Float = 0, solids = life.live(0)
+    writeGrid(times.count, columns: columns, cell: cell, scale: scale, to: path) { k in
+        while now < times[k] - 0.001 {
+            now += 1 / 60
+            cue(now)
+            solids = life.live(1 / 60)
+        }
+        node.removeFromParent()
+        let off = follow ? V2.zero : life.place
+        node.position = CGPoint(x: feet.x + CGFloat(off.x), y: feet.y - CGFloat(off.y * Floor.slope) + CGFloat(life.height))
+        node.show(solids)
+        return node
+    }
+}
+
 @MainActor func figure(_ words: [String]) {
+    let cell = CGSize(width: 150, height: 130), feet = CGPoint(x: 75, y: 22)
     switch words.first {
     case "turn":
-        // studio figure turn OUT.png cat [ANGLE...]   24 angles, or only the given ones but bigger
-        let cat = CatFigure(CatLook()), sheet = Sheet(cat.cutouts, density: 4), cell = CGSize(width: 130, height: 120)
-        let few = words.dropFirst(3).compactMap { Float($0) }, angles = few.isEmpty ? (0..<24).map { Float($0) * 15 } : few
+        // studio figure turn OUT.png cat [ACT] [ANGLE...]   24 angles, or only the given ones but bigger
+        let rest = words.dropFirst(3), act = rest.first.flatMap { CatAct(rawValue: $0) } ?? .sit
+        let few = rest.compactMap { Float($0) }, angles = few.isEmpty ? (0..<24).map { Float($0) * 15 } : few
+        let cat = CatLife(CatLook()), sheet = Sheet(cat.cutouts, density: 4)
         writeGrid(angles.count, columns: few.isEmpty ? 8 : min(4, few.count), cell: cell, scale: few.isEmpty ? 2 : 4, to: words[1]) { k in
-            let node = FigureNode(sheet)
-            node.position = CGPoint(x: cell.width / 2, y: 14)
-            node.show(cat.standIn(turn: angles[k]))
+            let node = FigureNode(sheet), one = CatLife(CatLook())
+            one.settle(at: .zero, heading: angles[k], act)
+            for _ in 0..<40 { _ = one.live(1 / 60) }
+            node.position = feet
+            node.show(one.live(1 / 60))
             if k % 6 == 0 { print("\(angles[k]) degrees: \(node.quads) quads") }
             return node
         }
+    case "sheet":
+        // studio figure sheet OUT.png cat ACT [HEADING] [FROM] [TO]   12 moments
+        let cat = CatLife(CatLook()), act = CatAct(rawValue: words[3]) ?? .sit, n = words.dropFirst(4).compactMap { Float($0) }
+        let from = n.count > 1 ? n[1] : 0, to = n.count > 2 ? n[2] : from + 3
+        cat.settle(at: .zero, heading: n.first ?? 0, act == .walk ? .sit : act)
+        if act == .walk { cat.go(to: V2(sin((n.first ?? 90).radians), cos((n.first ?? 90).radians)) * 3000) }
+        moments(cat, cell: cell, feet: feet, scale: 3, columns: 4, at: (0..<12).map { from + (to - from) * Float($0) / 11 }, to: words[1])
+    case "moves":
+        // studio figure moves OUT.png NAME   a cat that gets from one thing to another, frame by frame
+        let cat = CatLife(CatLook()), wide = CGSize(width: 190, height: 170)
+        var cues: [(Float, () -> Void)] = [], from: Float = 0, to: Float = 2
+        switch words[2] {
+        case "run": cat.settle(at: V2(-220, 0), heading: 90); cues = [(0.1, { cat.go(to: V2(600, 0), run: true) })]; (from, to) = (0.9, 1.35)
+        case "jump": cat.settle(at: V2(-50, 0), heading: 80); cues = [(0.1, { cat.jump(to: V2(50, 0), height: 55) })]; (from, to) = (0.1, 1.6)
+        case "down": cat.settle(at: V2(-50, 0), height: 55, heading: 80); cues = [(0.1, { cat.jump(to: V2(50, 20), height: 0) })]; (from, to) = (0.1, 1.6)
+        case "sleep": cat.settle(at: .zero, heading: -60); cues = [(0.1, { cat.begin(.sleep) })]; (from, to) = (0.1, 1.9)
+        case "wake": cat.settle(at: .zero, heading: -80, .sleep); cues = [(0.1, { cat.begin(.sit) })]; (from, to) = (0.1, 3.6)
+        case "uturn": cat.settle(at: V2(-20, 0), heading: 90, .walk); cues = [(0.05, { cat.go(to: V2(60, 0), via: [], then: .walk) }), (0.9, { cat.go(to: V2(-300, -60), then: .sit) })]; (from, to) = (0.8, 1.6)
+        default: cat.settle(at: .zero, heading: -20); cues = [(0.1, { cat.finger = V3(-12, 92, 14) }), (1.2, { cat.finger = V3(10, 92, 14) }), (2.2, { cat.finger = nil })]; (from, to) = (0.1, 3)
+        }
+        moments(cat, cell: wide, feet: CGPoint(x: 95, y: 24), scale: 2.4, columns: 6, at: (0..<18).map { from + (to - from) * Float($0) / 17 }, follow: ["run"].contains(words[2]), to: words[1]) { t in
+            for (at, act) in cues where abs(at - t) < 1 / 121 { act() }
+        }
     case "overlap":
         // studio figure overlap OUT.png   today's drawing, the new figure, and both on top of each other
-        let cat = CatFigure(CatLook()), sheet = Sheet(cat.cutouts, density: 4), node = FigureNode(sheet)
-        node.show(cat.standIn(turn: 0))
+        let cat = CatLife(CatLook()), node = FigureNode(Sheet(cat.cutouts, density: 4))
+        node.show(cat.live(0))
         compare(.cat(CatLook(), .sit, 0), node, feet: CGPoint(x: 60, y: 100), to: words[1])
     default: print("studio figure turn|sheet|film OUT ...")
     }

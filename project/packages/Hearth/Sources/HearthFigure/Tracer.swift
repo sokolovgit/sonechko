@@ -12,11 +12,15 @@ public struct Tracer: Sendable {
         var phi: Float = 0, row: Float = 0
         /// Keeps the wobble of the line in its place, 0 to 1 round the outline.
         var mark: Float = 0
+        /// How much of a line there is here.
+        var edge: Float = 1
     }
     /// An outline in two halves from one end of the solid to the other.
     struct Loop {
         var points: [Rim]
         var half: Int
+        /// What a long solid consists of, to find the places where it lies on itself.
+        fileprivate var beads: [Bead] = []
     }
 
     public private(set) var strips: Strips
@@ -67,14 +71,14 @@ public struct Tracer: Sendable {
         var loops: [Loop]
         if s.form == .tube { loops = [tube(rings, ends: s.ends)] } else { loops = [egg(rings, s.tufts)] }
         if let cut = s.cut { loops = shells(loops[0], rings, cut) }
-        loops = loops.enumerated().compactMap { trim($1, seed: s.ink?.seed ?? s.id, key: s.id * 4 + $0) }
+        loops = loops.enumerated().compactMap { trim($1, seed: s.ink?.seed ?? s.id, key: s.id * 4 + $0, around) }
         for loop in loops { fill(loop, tiles[s.fill]) }
         if let wrap = s.wrap { unroll(s, rings, tiles[wrap]) }
         for p in s.patches where p.under { pin(p, s, rings) }
         if let shade = s.shade { for loop in loops { shadow(loop, tiles[shade.cutout], shade.depth) } }
         for p in s.patches where !p.under { pin(p, s, rings) }
         for line in s.strokes { stroke(line, s, rings) }
-        if let ink = s.ink { for loop in loops { outline(loop, ink, around) } }
+        if let ink = s.ink { for loop in loops { outline(loop, ink) } }
     }
 
     // MARK: Outlines
@@ -136,35 +140,27 @@ public struct Tracer: Sendable {
     private func tube(_ r: [Ring], ends: V2) -> Loop {
         let n = r.count, steps = 5
         var sides: ([Rim], [Rim]) = ([], [])
-        let whole = (r[n - 1].at - r[0].at).xy
-        var along = simd_length(whole) > 0.01 ? simd_normalize(whole) : V2(0, -1)
-        var first = along
+        let whole = (r[n - 1].at - r[0].at).xy, far = simd_length(whole)
+        let general = far > 0.5 ? whole / far : V2(0, -1)
+        var along = general, first = general
         func side(_ p: Ring, _ d: V2, _ mark: Float) -> Rim {
             let x = simd_dot(p.side.xy, d), y = simd_dot(p.front.xy, d), h = max(0.0001, (x * x + y * y).squareRoot()), q = p.at + (p.side * x + p.front * y) / h
             return Rim(at: q.xy, z: q.z, mark: mark)
         }
         for j in 0..<n {
-            let way = (r[min(n - 1, j + 1)].at - r[max(0, j - 1)].at).xy
-            if simd_length(way) > 0.05 { along = simd_normalize(way) }
+            let way = (r[min(n - 1, j + 1)].at - r[max(0, j - 1)].at).xy, l = simd_length(way)
+            // Where it points at us it has no direction of its own, so it takes the one of the whole.
+            let own = ramp(l / max(0.01, simd_length(r[j].side)), 0.12, 0.5), d = general * (1 - own) + (l > 0.001 ? way / l * own : .zero)
+            if simd_length(d) > 0.1 { along = simd_normalize(d) }
             if j == 0 { first = along }
             let left = V2(-along.y, along.x), k = 0.1 + 0.3 * Float(j) / Float(max(1, n - 1))
             sides.0.append(side(r[j], left, k))
             sides.1.append(side(r[j], -left, 1 - k))
         }
-        if n > 2 {
-            let body = r.enumerated().map { j, p in Bead(p, reach: (j == 0 && ends.x == 0) || (j == n - 1 && ends.y == 0) ? 0 : 0.95, r) }
-            for i in 0..<n {
-                for _ in 0..<2 {
-                    for b in body {
-                        sides.0[i].at = b.push(sides.0[i].at)
-                        sides.1[i].at = b.push(sides.1[i].at)
-                    }
-                }
-            }
-        }
         let root = cap(r[0], n > 1 ? r[0].at - r[1].at : V3(0, 1, 0), ends.x, -first, steps), tip = cap(r[n - 1], n > 1 ? r[n - 1].at - r[n - 2].at : V3(0, -1, 0), ends.y, along, steps)
         // Clockwise: the tip of the root end, its left side, along, round the far end, and back on the right.
         var points: [Rim] = []
+        points.reserveCapacity(2 * n + 4 * steps)
         for (i, p) in root.right.reversed().enumerated() { points.append(p.marked(0.1 * Float(i) / Float(steps))) }
         points += sides.0
         for (i, p) in tip.left.enumerated() { points.append(p.marked(0.4 + 0.1 * Float(i + 1) / Float(steps))) }
@@ -172,7 +168,33 @@ public struct Tracer: Sendable {
         for (i, p) in tip.right.reversed().dropFirst().enumerated() { points.append(p.marked(0.5 + 0.1 * Float(i + 1) / Float(steps))) }
         points += sides.1.reversed()
         for (i, p) in root.left.dropLast().enumerated() { points.append(p.marked(0.9 + 0.1 * Float(i + 1) / Float(steps))) }
-        return Loop(points: points, half: half)
+        guard n > 2 else { return Loop(points: points, half: half) }
+        let beads = r.indices.map { j in Bead(r, j, reach: (j == 0 && ends.x == 0) || (j == n - 1 && ends.y == 0) ? 0 : 0.95) }
+        if folded(r) { return heap(r, beads) }
+        for i in points.indices { for _ in 0..<2 { for b in beads { points[i].at = b.push(points[i].at) } } }
+        return Loop(points: points, half: half, beads: beads)
+    }
+
+    /// Does it double back and cover itself, seen from here?
+    private func folded(_ r: [Ring]) -> Bool {
+        var path: [Float] = [0]
+        for j in r.indices.dropFirst() { path.append(path[j - 1] + simd_distance(r[j].at, r[j - 1].at)) }
+        for i in r.indices {
+            let size = simd_length(r[i].side)
+            for j in r.indices.dropFirst(i + 2) where path[j] - path[i] > size * 2.2 && simd_distance(r[i].at.xy, r[j].at.xy) < size * 0.8 { return true }
+        }
+        return false
+    }
+
+    /// The outline of something rolled up: a line pulled tight round all of its beads.
+    private func heap(_ r: [Ring], _ beads: [Bead]) -> Loop {
+        let count = 40
+        let points = (0..<count).map { (k: Int) -> Rim in
+            let mark = Float(k) / Float(count), a = mark * 2 * .pi, d = V2(sin(a), cos(a))
+            let j = beads.indices.max { beads[$0].far(d) < beads[$1].far(d) }!
+            return Rim(at: beads[j].edge(d), z: r[j].at.z, mark: mark)
+        }
+        return Loop(points: points, half: count / 2)
     }
 
     /// A quarter turn from each side of a ring to the tip beyond it. `left` and `right` as seen when looking towards the tip.
@@ -281,7 +303,7 @@ public struct Tracer: Sendable {
         for i in stride(from: 0, through: n, by: n > 22 ? 2 : 1) {
             let here = p[i % n].at, along = p[(i + 1) % n].at - p[(i + n - 1) % n].at, l = simd_length(along)
             let out = l > 0.001 ? V2(-along.y, along.x) / l : V2(0, 1)
-            let deep = max(0, simd_dot(out, way) - long * 0.12)
+            let deep = max(0, simd_dot(out, way) - long * 0.12) * p[i % n].edge
             if deep > 0 || open { strips.row(here, tile.at(1, 0.5), here - out * deep, tile.at(0, 0.5)) } else { strips.begin() }
             open = deep > 0
         }
@@ -308,22 +330,28 @@ public struct Tracer: Sendable {
         }
         let spans = all.indices.map { Surface(all, Float($0)).seen }
         let wide = s.form == .egg ? 10 : simd_length(rings[rings.count / 2].side) < 8 ? 4 : 8
-        // Drawn from the far end to the near one, so a tube that points at us covers itself rightly.
-        let turned = all[n - 1].at.z < all[0].at.z
-        for c in 0..<wide {
-            let x0 = 2 * Float(c) / Float(wide) - 1, x1 = 2 * Float(c + 1) / Float(wide) - 1
-            let mid = spans[n / 2], shift = 2 * Float.pi * ((mid.phi + mid.half * (x0 + x1) / 2) / (2 * .pi)).rounded()
+        let turn = 2 * Float.pi
+        func u(_ phi: Float) -> Float { (0.5 + tile.spare + phi / turn) / (1 + 2 * tile.spare) }
+        func spot(_ j: Int, _ phi: Float) -> (V2, Float) {
+            guard let end = s.cut?.end(phi), end < rows[j] else { return (all[j].point(phi).xy, rows[j]) }
+            return (Surface(all, end * Float(n - 1)).point(phi).at.xy, end)
+        }
+        // Slice by slice, the nearest one last, so that it covers itself rightly when it bends or points at us.
+        let slices = (0..<(n - 1)).filter { spans[$0].half > 0.001 || spans[$0 + 1].half > 0.001 }.sorted { all[$0].at.z + all[$0 + 1].at.z < all[$1].at.z + all[$1 + 1].at.z }
+        for j in slices {
+            let one = spans[j], two = (phi: spans[j + 1].phi + turn * ((spans[j].phi - spans[j + 1].phi) / turn).rounded(), half: spans[j + 1].half)
+            func shift(_ x: Float) -> Float { turn * (((one.phi + two.phi) / 2 + (one.half + two.half) / 2 * x) / turn).rounded() }
+            var last = shift(-1)
             strips.begin()
-            for i in 0..<n {
-                let j = turned ? n - 1 - i : i, span = spans[j]
-                let a = span.phi + span.half * x0 * 0.985, b = span.phi + span.half * x1 * 0.985
-                let limit = s.cut.map { min(rows[j], $0.end((a + b) / 2)) } ?? rows[j]
-                func u(_ phi: Float) -> Float { (0.5 + tile.spare + (phi - shift) / (2 * .pi)) / (1 + 2 * tile.spare) }
-                if limit < rows[j] {
-                    let r = Surface(all, limit * Float(n - 1))
-                    strips.row(r.point(a).at.xy, tile.at(u(a), limit), r.point(b).at.xy, tile.at(u(b), limit))
-                } else {
-                    strips.row(all[j].point(a).xy, tile.at(u(a), rows[j]), all[j].point(b).xy, tile.at(u(b), rows[j]))
+            for c in 0...wide {
+                let x = 2 * Float(c) / Float(wide) - 1, a = one.phi + one.half * x * 0.985, b = two.phi + two.half * x * 0.985, p = spot(j, a), q = spot(j + 1, b)
+                strips.row(p.0, tile.at(u(a - last), p.1), q.0, tile.at(u(b - last), q.1))
+                let next = shift(x)
+                if next != last, c < wide {
+                    // Past half a turn the drawing starts again.
+                    last = next
+                    strips.begin()
+                    strips.row(p.0, tile.at(u(a - last), p.1), q.0, tile.at(u(b - last), q.1))
                 }
             }
         }
@@ -368,7 +396,7 @@ public struct Tracer: Sendable {
     }
 
     /// One pen line round the outline. It swells and thins a little, always at the same places, and runs past its own start.
-    private mutating func outline(_ loop: Loop, _ ink: Solid.Ink, _ around: [(Volume, Float)]) {
+    private mutating func outline(_ loop: Loop, _ ink: Solid.Ink) {
         let pts = loop.points, m = pts.count
         // The pen starts somewhere else on every solid.
         let start = (ink.seed * 7 + 3) % m, over = min(4, m / 4)
@@ -385,12 +413,8 @@ public struct Tracer: Sendable {
             way = simd_length(way) > 0.2 ? simd_normalize(way) : before
             let out = V2(-way.y, way.x), miter = min(1.35, 1 / max(0.5, simd_dot(way, before)))
             let edge = min(1, min(run, max(0, total - run)) / max(0.01, taper))
-            var w = ink.width * 0.5 * (0.95 + 0.36 * Wobble.at(q.mark / 11, ink.seed + 5)) * (0.3 + 0.7 * edge)
-            // Where it lies on what it grows out of there's no edge to draw. Where it stands off, or reaches the outline below, there is.
-            for (body, strength) in around {
-                if let skin = body.surface(q.at) { w *= 1 - strength * (1 - max(ramp(q.z - skin.front, 0, 3.5), 1 - ramp(skin.depth, 1, 3.5))) }
-            }
-            guard w > 0.06 else { strips.begin(); continue }
+            let w = ink.width * 0.5 * (0.95 + 0.36 * Wobble.at(q.mark / 11, ink.seed + 5)) * (0.3 + 0.7 * edge) * q.edge
+            guard w > 0.17 else { strips.begin(); continue }
             let h = out * (w * miter * Ribbon.bleed)
             strips.row(q.at + h, tile.at(0, 0.5), q.at - h, tile.at(1, 0.5))
         }
@@ -398,7 +422,7 @@ public struct Tracer: Sendable {
 
     /// Makes an outline ready for the scissors and the pen: no steps back, no long straight bits, and a little uneven.
     /// From here on `mark` is a length along the line, so the unevenness stays in its place while the solid moves.
-    private mutating func trim(_ loop: Loop, seed: Int, key: Int) -> Loop? {
+    private mutating func trim(_ loop: Loop, seed: Int, key: Int, _ around: [(Volume, Float)]) -> Loop? {
         let raw = loop.points, n = raw.count
         guard n > 4 else { return nil }
         // Where a side meets a round end the points may step back a little. A pen wouldn't.
@@ -433,6 +457,11 @@ public struct Tracer: Sendable {
         for i in 0..<count {
             let way = still[(i + 1) % count].at - still[(i + count - 1) % count].at, l = simd_length(way), s = still[i].mark * length
             out[i].mark = s
+            // Where it lies on what it grows out of there's no edge to draw. Where it stands off, or reaches the outline below, there is.
+            for (body, strength) in around {
+                if let skin = body.surface(out[i].at) { out[i].edge *= 1 - strength * (1 - max(ramp(out[i].z - skin.front, 0, 3.5), 1 - ramp(skin.depth, 1, 3.5))) }
+            }
+            if loop.beads.contains(where: { $0.depth(out[i].at) > 0.9 }) { out[i].edge = 0 }
             if l > 0.001 { out[i].at += V2(-way.y, way.x) / l * ((Wobble.at(s / 15, seed) + 0.28 * Wobble.at(s / 4.2, seed + 9)) * 0.5) }
         }
         return Loop(points: out, half: half)
@@ -485,17 +514,25 @@ private struct Oval {
 }
 
 /// One bead of a string, to push outlines out of it where a tube bends sharply.
-private struct Bead {
-    var at: V2, back: simd_float2x2
-    init(_ r: Ring, reach: Float, _ all: [Ring]) {
-        at = r.at.xy
-        let n = all.count, i = all.firstIndex { $0.at == r.at } ?? 0, way = all[min(n - 1, i + 1)].at - all[max(0, i - 1)].at, l = simd_length(way)
-        back = Oval(r, l > 0.001 ? way / l * (reach * min(simd_length(r.side), simd_length(r.front))) : .zero).back
+private struct Bead: Sendable {
+    var at: V2, root: simd_float2x2, back: simd_float2x2, size: Float
+    init(_ r: [Ring], _ i: Int, reach: Float) {
+        at = r[i].at.xy
+        size = min(simd_length(r[i].side), simd_length(r[i].front))
+        let way = r[min(r.count - 1, i + 1)].at - r[max(0, i - 1)].at, l = simd_length(way)
+        let oval = Oval(r[i], l > 0.001 ? way / l * (reach * size) : .zero)
+        root = oval.root
+        back = oval.back
     }
+    /// How far it reaches in a direction, and the point that does.
+    func far(_ d: V2) -> Float { simd_dot(at, d) + simd_length(root * d) }
+    func edge(_ d: V2) -> V2 { let v = root * d; return at + root * v / max(0.0001, simd_length(v)) }
     func push(_ p: V2) -> V2 {
         let u = back * (p - at), l = simd_length(u)
         return l < 0.97 && l > 0.01 ? at + (p - at) / l : p
     }
+    /// How far inside a point lies, roughly.
+    func depth(_ p: V2) -> Float { (1 - simd_length(back * (p - at))) * size }
 }
 
 /// The room a solid takes up, as a string of squashed balls.

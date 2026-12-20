@@ -1,7 +1,7 @@
 import HearthFigure
 import SpriteKit
 
-/// Shows a figure made of solids as a single sprite.
+/// Shows a puppet as a single sprite.
 public final class FigureNode: SKNode {
     /// The part of figure space that can be seen, in figure units. The figure stands at (0, 0).
     public static let stage = CGRect(x: -150, y: -60, width: 300, height: 260)
