@@ -12,7 +12,7 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 
 switch arguments.first {
 case "check": exit(check())
-case "sim": simulate(games: arguments.dropFirst().first.flatMap { Int($0) } ?? 12)
+case "sim": simulate(games: arguments.dropFirst().first.flatMap { Int($0) } ?? 12, habits: arguments.contains("evenings") ? .longEvenings : .init())
 case "chains": listChains()
 case "art":
     // studio art OUT.png WHAT...   where WHAT is a chain id, or cat
@@ -29,6 +29,10 @@ case "art":
         if what == "board" { list += [.cover(0), .cover(1), .cover(2), .cover(3), .tissue, .mat(ready: true), .mat(ready: false), .bubble, .ladybug(open: 0, 0), .ladybug(open: 10, 2)].map(sheetEntry) }
         if what.hasPrefix("room") { let r = Int(what.dropFirst(4)) ?? 0; for f in Furnishing.all where f.room == r { list += (0..<3).map { sheetEntry(.furniture(f.project, style: $0, 0)) } } }
         if what == "icons" { list += Icon.allCases.map { sheetEntry(.icon($0)) } + ([.shadow, .spark, .petal, .ring, .selection, .tick, .sleep, .dial(7), .dial(20), .sunBadge, .growBadge, .halo, .postbox(mail: true), .postbox(mail: false)] as [Ornament]).map { sheetEntry(.ornament($0)) } }
+        if what == "extras" {
+            let warm: [Extra] = [0, 1, 8, 16, 24].map { .warmth($0) }, boxes: [Extra] = (1...5).flatMap { [.box(4, chapter: $0), .box(5, chapter: $0)] }
+            list += (warm + [.lamplight, .butterfly(0), .butterfly(1), .butterfly(2), .doubleBadge, .freeBadge, .paws] + boxes).map { sheetEntry(.extra($0)) }
+        }
         if what == "tray" { list.append(sheetEntry(.ornament(.tray(columns: 7, rows: 9)))) }
         if what == "cat" { for act in CatAct.allCases { list += stride(from: 0, to: act.frames, by: max(1, act.frames / 4)).prefix(4).map { sheetEntry(.cat(CatLook(), act, $0)) } } }
     }
@@ -84,14 +88,20 @@ case "music":
 case "diary": readDiary(Array(arguments.dropFirst()))
 case "replay": replay(arguments[1], at: arguments[2], to: arguments[3])
 case "trace":
-    var player = Player(book: World.book, seed: 17)
+    // studio trace [SEED] [DAYS]   one bot game: every day, then the last moves and the board
+    var habits = Player.Habits()
+    habits.maxDays = arguments.dropFirst(2).first.flatMap { Int($0) } ?? habits.maxDays
+    var player = Player(book: World.book, seed: arguments.dropFirst().first.flatMap { UInt64($0) } ?? 17, habits: habits)
     player.trace = true
+    player.keepsDiary = true
     _ = player.playThrough()
+    player.diary.suffix(40).forEach { print($0.what) }
+    print(player.snapshot)
 default:
     print("""
     studio: tools for making Sonechko
       check           find mistakes in the content
-      sim [games]     a bot plays the whole game; prints pacing
+      sim [games] [evenings]   a bot plays the whole game, in short sittings or in long evenings; prints pacing
       chains          every chain with costs
       art OUT WHAT    contact sheet: chain ids, cat, people, baby, looks, icons, board, room0 to room4
       home OUT ROOM   a furnished room, or all, or stage0 to stage4
@@ -99,7 +109,7 @@ default:
       icon OUT        the app icon
       sounds          length and loudness of every sound effect
       speed           how long drawing takes
-      trace           one bot game, move by move
+      trace [SEED] [DAYS]      one bot game, day by day, with its last moves
       diary FILES     what happened in recorded sessions; takes files or folders
       replay FILE MINUTES:SECONDS OUT   the board as it was at that moment
     """)
@@ -118,40 +128,4 @@ func listChains() {
         let chain = World.book.chains[id]!
         print("\(id): " + chain.items.map { "\(World.book[$0].name) (\(Int(World.book[$0].cost.rounded())))" }.joined(separator: " → "))
     }
-}
-
-func simulate(games: Int) {
-    let book = World.book
-    nonisolated(unsafe) var slots = [Player.Report](repeating: .init(), count: games)
-    let lock = NSLock()
-    nonisolated(unsafe) var stuck: String?
-    DispatchQueue.concurrentPerform(iterations: games) { i in
-        var player = Player(book: book, seed: UInt64(i) &* 7919 &+ 17)
-        let report = player.playThrough()
-        lock.withLock {
-            slots[i] = report
-            if !report.finished, stuck == nil { stuck = "game \(i) never finished:\n" + player.snapshot }
-        }
-    }
-    let reports = slots
-    if let stuck { print(stuck) }
-    func median<T: Comparable>(_ a: [T]) -> T? { a.isEmpty ? nil : a.sorted()[a.count / 2] }
-    print("\(games) games, \(reports.filter(\.finished).count) finished")
-    for c in World.book.chapters.indices {
-        let days = reports.compactMap { $0.chapterDays.indices.contains(c) ? $0.chapterDays[c] : nil }
-        let hours = reports.compactMap { $0.chapterMinutes.indices.contains(c) ? $0.chapterMinutes[c] / 60 : nil }
-        let levels = reports.compactMap { $0.chapterLevels.indices.contains(c) ? $0.chapterLevels[c] : nil }
-        guard let d = median(days), let h = median(hours), let l = median(levels) else { print("  chapter \(c + 1): not reached"); continue }
-        print(String(format: "  chapter %d done on day %2d (%d–%d), after %4.1f h of play, level %d", c + 1, d, days.min()!, days.max()!, h, l))
-    }
-    let free = reports.flatMap(\.freeCells)
-    let histogram = [0...2, 3...6, 7...12, 13...20, 21...63].map { r in "\(r.lowerBound)-\(r.upperBound): \(free.filter(r.contains).count * 100 / max(1, free.count))%" }
-    print("  free cells while playing: median \(median(free) ?? 0) | " + histogram.joined(separator: "  "))
-    let sessions = reports.flatMap(\.sessionLengths)
-    print(String(format: "  sessions: median %.1f min, longest %.0f | ends: ", median(sessions) ?? 0, sessions.max() ?? 0) + Dictionary(reports.flatMap { $0.endings.map { ($0.key, $0.value) } }, uniquingKeysWith: +).sorted { $0.value > $1.value }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))
-    print("  best run \(median(reports.map(\.bestRun)) ?? 0), lucky minutes \(median(reports.map(\.luckyMinutes)) ?? 0), sold \(median(reports.map(\.sold)) ?? 0), longest wait for a project \(Int((median(reports.map(\.longestProjectGap)) ?? 0) / 60)) min of play")
-    let r = reports[0]
-    print("  first day: " + r.firstSession.prefix(14).joined(separator: " · "))
-    print("  day by day (game 1): " + r.days.enumerated().filter { $0.offset % 3 == 0 }.map { "d\($0.offset + 1) ch\($0.element.chapter + 1) L\($0.element.level) p\($0.element.projects) w\($0.element.wishes) ¢\($0.element.coins) ◆\($0.element.gems)" }.joined(separator: " | "))
-    print("  best producers at the end (game 1): " + r.producerTiers.sorted { $0.key < $1.key }.map { "\($0.key).\($0.value)" }.joined(separator: " "))
 }

@@ -25,6 +25,6 @@ let package = Package(
             "SonechkoArt", "SonechkoContent",
             .product(name: "HearthCore", package: "Hearth"), .product(name: "HearthDiary", package: "Hearth"), .product(name: "HearthLab", package: "Hearth"),
         ]),
-        .testTarget(name: "SonechkoSaveTests", dependencies: ["SonechkoSave", .product(name: "HearthCore", package: "Hearth")], resources: [.copy("Saves")]),
+        .testTarget(name: "SonechkoSaveTests", dependencies: ["SonechkoContent", "SonechkoSave", .product(name: "HearthCore", package: "Hearth")], resources: [.copy("Saves")]),
     ]
 )

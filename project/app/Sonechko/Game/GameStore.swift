@@ -12,7 +12,7 @@ enum Screen: String { case home, board }
 
 /// Something she opened herself.
 enum Sheets: Equatable {
-    case legend(ItemID), wish(Int), album, shop, energy, settings, family, daily, project(ProjectID)
+    case legend(ItemID), wish(Int), album, shop, energy, settings, family, daily, road, project(ProjectID)
 
     /// Without what's inside, for the play diary.
     var name: String { String("\(self)".prefix { $0 != "(" }) }
@@ -24,12 +24,15 @@ enum Moment: Equatable {
     case create(PersonID)
     case talk([Line])
     case place(ProjectID)
+    /// A new part of the story: these producers go to rest, these come back.
+    case recast([ChainID], [ChainID])
+    case lesson(Trick)
     case levelUp(Int, Reward)
     case finale(Int)
     case note(Int)
 }
 
-enum AnchorID: Hashable { case coins, gems, energy, xp, storage, doorstep, wish(Int), project(ProjectID), board, home }
+enum AnchorID: Hashable { case coins, energy, xp, storage, doorstep, wish(Int), project(ProjectID), board, home, belt, table }
 
 struct Toast: Identifiable, Equatable {
     let id = UUID()
@@ -41,7 +44,15 @@ struct Toast: Identifiable, Equatable {
 @Observable
 final class GameStore: BoardHost {
     private(set) var engine: Engine
-    var family: Family { didSet { if family != oldValue { scheduleSave(); home.familyChanged() } } }
+    var family: Family {
+        didSet {
+            guard family != oldValue else { return }
+            scheduleSave()
+            art.cat = family.cat.look
+            home.familyChanged()
+        }
+    }
+    var house: House { didSet { if house != oldValue { scheduleSave() } } }
     var settings: GameSettings { didSet { applySettings() } }
     var progress: StoryProgress { didSet { if progress != oldValue { scheduleSave() } } }
 
@@ -77,7 +88,6 @@ final class GameStore: BoardHost {
     @ObservationIgnored let fx = FxScene()
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var heart: Task<Void, Never>?
-    @ObservationIgnored private var lastLuckyTick = 0
     /// Set by screens that the debug remote can press buttons on.
     @ObservationIgnored var remoteControl: (([String]) -> Void)?
     /// Moves the game's clock forward. Only the debug remote changes it.
@@ -104,9 +114,11 @@ final class GameStore: BoardHost {
         }
         engine = Engine(book: World.book, state: save.state)
         family = save.family
+        house = save.house
         settings = save.settings
         progress = save.progress
         moments = [.title]
+        art.cat = family.cat.look
     }
 
     func start() {
@@ -159,11 +171,6 @@ final class GameStore: BoardHost {
             react(happened)
         }
         diary.flush()
-        if let until = engine.state.luckyUntil {
-            let left = Int(until.timeIntervalSince(now).rounded(.up))
-            if left != lastLuckyTick, left <= 10, left > 0 { fire(.luckyTick(secondsLeft: left)) }
-            lastLuckyTick = left
-        }
     }
 
     func appear(active: Bool) {
@@ -176,9 +183,7 @@ final class GameStore: BoardHost {
             sound.start()
             send(.tick)
             if moment == nil || moment == .title { home.relight() }
-            if screen == .board { send(.resumeLucky) }
         } else {
-            send(.pauseLucky)
             haptics.stop()
             sound.stop()
             diary.pause(at: now)
@@ -191,6 +196,7 @@ final class GameStore: BoardHost {
     func send(_ action: HearthCore.Action) {
         let now = now, happened = engine.perform(action, at: now)
         diary.move(action, at: now)
+        if let plate, engine.item(at: plate).map({ engine.isLoose(plate) && $0.isGood }) != true { self.plate = nil }
         react(happened)
         scheduleSave()
     }
@@ -208,7 +214,7 @@ final class GameStore: BoardHost {
         var origin: CGPoint?
         for h in happened {
             switch h {
-            case let .collected(kind, amount, nil): earned[kind, default: 0] += amount
+            case let .earned(kind, amount, nil): earned[kind, default: 0] += amount
             case let .projectDone(project, _):
                 origin = anchors[.project(project.id)].map { CGPoint(x: $0.midX, y: $0.midY) }
                 let id = project.id
@@ -223,12 +229,14 @@ final class GameStore: BoardHost {
                     if let spot { self.fx.hearts(self.art.texture(.icon(.heart), 22), at: spot, count: 4) }
                 }
             case let .leveledUp(level, reward): enqueue(.levelUp(level, reward))
+            case let .learned(trick): enqueue(.lesson(trick))
+            case let .recast(resting, back): if !state.placed.isEmpty { enqueue(.recast(resting, back)) }
+            case let .served(dish, isNew, _): supper(dish, isNew)
             case let .chapterFinished(i): enqueue(.finale(i))
             case let .bought(what): if what == "daily" { fire(.gift); home.postChanged() } else if what.hasPrefix("deal") { fire(.coin) } else { fire(.gift) }
             case .slotBought: fire(.gift)
             case let .refused(why, nil): refuse(why)
             case .refused(.noEnergy, _): after(0.6) { if self.sheet == nil, self.moment == nil { self.sheet = .energy } }
-            case .styled, .decorated: fire(.restyle)
             default: break
             }
         }
@@ -236,11 +244,37 @@ final class GameStore: BoardHost {
         let levelUps = happened.compactMap { if case let .leveledUp(_, r) = $0 { r } else { nil } }
         for r in levelUps {
             earned[.coins, default: 0] -= r.coins
-            earned[.gems, default: 0] -= r.gems
             earned[.energy, default: 0] -= r.energy
         }
         let start = origin ?? CGPoint(x: screenSize.width / 2, y: screenSize.height * 0.45)
         for (kind, amount) in earned where amount > 0 { flyReward(kind, amount, from: start, after: origin == nil ? 0 : 0.4) }
+    }
+
+    private func supper(_ dish: Int, _ isNew: Bool) {
+        after(0.36) { self.fire(.supper) }
+        toast(nil, isNew ? "New on the table: \(World.dishes[dish])" : World.dishes[dish])
+    }
+
+    // MARK: The house
+
+    /// The style of a piece of furniture, or nil if it isn't there yet.
+    func style(of id: ProjectID) -> Int? { engine.isPlaced(id) ? house.styles[id] ?? 0 : nil }
+
+    func restyle(_ id: ProjectID, _ style: Int) {
+        guard house.styles[id] != style else { return }
+        house.styles[id] = style
+        diary.event("restyle", id.rawValue)
+        fire(.restyle)
+        home.restyled(id)
+    }
+
+    /// Wallpaper or floor of the room that came with this chapter.
+    func decorate(_ room: ChapterID, wall: Int? = nil, floor: Int? = nil) {
+        if let wall { house.walls[room] = wall }
+        if let floor { house.floors[room] = floor }
+        diary.event("decorate", room.rawValue)
+        fire(.restyle)
+        home.decorChanged(room)
     }
 
     private func refuse(_ why: Refusal) {
@@ -256,7 +290,6 @@ final class GameStore: BoardHost {
 
     // MARK: Remarks
 
-    /// Takes the picture first, then stops the clock of a lucky minute while she writes.
     func openRemark() {
         let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
         let picture = window.map { window in
@@ -264,7 +297,6 @@ final class GameStore: BoardHost {
             format.scale = 1
             return UIGraphicsImageRenderer(size: window.bounds.size, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: false) }
         }
-        send(.pauseLucky)
         remark = Remark(picture: picture)
     }
 
@@ -274,7 +306,6 @@ final class GameStore: BoardHost {
             toast(nil, "Noted. Thank you!")
         }
         remark = nil
-        if screen == .board { send(.resumeLucky) }
     }
 
     // MARK: Flying rewards
@@ -289,7 +320,6 @@ final class GameStore: BoardHost {
     func shown(_ kind: Currency) -> Int {
         let real = switch kind {
         case .coins: state.coins
-        case .gems: state.gems
         case .energy: state.energy
         case .xp: state.xp
         }
@@ -300,14 +330,12 @@ final class GameStore: BoardHost {
     func flyReward(_ kind: Currency, _ amount: Int, from point: CGPoint, after delay: TimeInterval = 0) {
         let id: AnchorID = switch kind {
         case .coins: .coins
-        case .gems: .gems
         case .energy: .energy
         case .xp: .xp
         }
         guard amount > 0, let target = anchors[id] else { return }
         let icon: Icon = switch kind {
         case .coins: .coins
-        case .gems: .gems
         case .energy: .energy
         case .xp: .star
         }
@@ -321,7 +349,7 @@ final class GameStore: BoardHost {
                 guard let self else { return }
                 inFlight[kind, default: 0] -= share
                 if i % 2 == 0 {
-                    fire(kind == .coins ? .coin : kind == .gems ? .gem : kind == .energy ? .energy : .xp)
+                    fire(kind == .coins ? .coin : kind == .energy ? .energy : .xp)
                 }
             }
         }
@@ -329,6 +357,11 @@ final class GameStore: BoardHost {
 
     func collected(_ kind: Currency, _ amount: Int, from point: CGPoint) {
         flyReward(kind, amount, from: CGPoint(x: point.x, y: board.size.height - point.y))
+    }
+
+    func gained(_ booster: Booster, from point: CGPoint) {
+        guard let belt = anchors[.belt] else { return }
+        fx.fly(art.texture(booster.picture, 34), from: CGPoint(x: point.x, y: board.size.height - point.y), to: CGPoint(x: belt.midX, y: belt.midY), delay: 0) { [weak self] in self?.fire(.gift) }
     }
 
     func toast(_ item: ItemID?, _ text: String) {
@@ -350,15 +383,15 @@ final class GameStore: BoardHost {
     func enqueue(_ moment: Moment) {
         // Several levels at once are one celebration.
         if case let .levelUp(level, more) = moment, moments.count > 1, case let .levelUp(_, reward) = moments[moments.count - 1] {
-            moments[moments.count - 1] = .levelUp(level, Reward(coins: reward.coins + more.coins, gems: reward.gems + more.gems, energy: reward.energy + more.energy, items: reward.items + more.items))
+            moments[moments.count - 1] = .levelUp(level, reward + more)
         } else {
             moments.append(moment)
         }
     }
 
     private func place(_ id: ProjectID, after delay: TimeInterval) {
-        // Placing comes before any level-up or finale that the same action caused.
-        let i = moments.firstIndex { if case .levelUp = $0 { true } else if case .finale = $0 { true } else { false } } ?? moments.endIndex
+        // Placing comes before everything else that the same action caused.
+        let i = moments.firstIndex { switch $0 { case .levelUp, .finale, .lesson, .recast: true; default: false } } ?? moments.endIndex
         moments.insert(.place(id), at: i)
         held += 1
         after(delay) {
@@ -373,7 +406,7 @@ final class GameStore: BoardHost {
         selected = nil
         withAnimation(.easeInOut(duration: 0.4)) { screen = to }
         fire(.open)
-        send(to == .board ? .resumeLucky : .pauseLucky)
+        board.aiming = nil
     }
 
     /// Ends the current moment and works out what the story needs next.
@@ -439,11 +472,6 @@ final class GameStore: BoardHost {
         if hasPost { sheet = .daily } else { toast(nil, "Nothing new in the postbox.") }
     }
 
-    /// Things found for the first time whose present hasn't been opened.
-    var unopened: [ItemID] { state.seen.filter { !state.claimed.contains($0) && !book.specialChains.contains(book[$0].chain) } }
-
-    func openAllFinds() { for id in unopened { send(.claimDiscovery(id)) } }
-
     /// Family members who live here by now.
     var residents: [PersonID] {
         var list: [PersonID] = []
@@ -457,11 +485,32 @@ final class GameStore: BoardHost {
 
     func dropped(_ spot: Spot, at point: CGPoint) -> Bool {
         let p = CGPoint(x: point.x, y: board.size.height - point.y)
+        if let table = anchors[.table], table.insetBy(dx: -14, dy: -14).contains(p) { return setTable(spot) }
         guard let cupboard = anchors[.storage], cupboard.insetBy(dx: -30, dy: -34).contains(p) else { return false }
         guard state.storage.contains(where: { $0 == nil }) else { return false }
         send(.stow(spot, slot: nil))
         return true
     }
+
+    /// What waits on the tray for its other half. The things stay on the board until supper is served.
+    private(set) var plate: Spot?
+
+    /// Something for supper. The second thing that fits serves it.
+    @discardableResult
+    func setTable(_ spot: Spot) -> Bool {
+        guard engine.canServe, let item = engine.item(at: spot) else { return false }
+        if let other = plate, other != spot, let first = engine.item(at: other) {
+            if engine.dish(first.id, item.id) != nil { send(.serve(vessel: other, taste: spot)); plate = nil; return true }
+            if engine.dish(item.id, first.id) != nil { send(.serve(vessel: spot, taste: other)); plate = nil; return true }
+        }
+        let kitchen = book.kitchen!, fits = (kitchen.vessels + kitchen.tastes).contains { $0.contains(item.id) }
+        guard fits else { refuse(.notPossible); return false }
+        plate = spot
+        fire(.drop)
+        return false
+    }
+
+    func clearPlate() { plate = nil }
 
     func anchor(_ place: BoardAnchor) -> CGPoint {
         let id: AnchorID = switch place {
@@ -470,6 +519,8 @@ final class GameStore: BoardHost {
         case let .wish(i): .wish(i)
         case let .project(p): .project(p)
         case .coins: .coins
+        case .home: .home
+        case .table: .table
         }
         let rect = anchors[id] ?? CGRect(x: board.size.width / 2, y: 60, width: 1, height: 1)
         return CGPoint(x: rect.midX, y: board.size.height - rect.midY)
@@ -486,12 +537,13 @@ final class GameStore: BoardHost {
         }
     }
 
-    func save() { saves.write(SaveFile(state: state, family: family, settings: settings, progress: progress)) }
+    func save() { saves.write(SaveFile(state: state, family: family, house: house, settings: settings, progress: progress)) }
 
     func startOver() {
         saves.erase()
         engine = Engine(book: World.book, seed: UInt64.random(in: 1...UInt64.max), now: now)
         family = Family()
+        house = House()
         progress = StoryProgress()
         inFlight = [:]
         selected = nil
@@ -508,10 +560,10 @@ final class GameStore: BoardHost {
         var state = engine.state
         for name in items {
             let id = ItemID(name.replacingOccurrences(of: "~", with: ""))
-            guard let spot = state.cells.indices.first(where: { state.cells[$0].cover == .open && state.cells[$0].piece == nil }) ?? state.cells.indices.first(where: { state.cells[$0].cover == .covered }) else { return }
+            guard let spot = state.cells.indices.first(where: { state.cells[$0].cover == .open && state.cells[$0].piece == nil }) ?? state.cells.indices.first(where: { !state.cells[$0].shows }) else { return }
             let charges = engine.maxCharges(id)
             state.cells[spot] = CellState(cover: .open, piece: Piece(id: state.nextID, item: id, charges: charges))
-            if name.hasPrefix("~") { state.cells[spot].piece?.bubbleUntil = now.addingTimeInterval(book.balance.bubbleLife) }
+            if name.hasPrefix("~") { state.cells[spot].piece?.bubble = book.balance.bubbleLife }
             state.nextID += 1
         }
         engine = Engine(book: book, state: state)
@@ -519,10 +571,29 @@ final class GameStore: BoardHost {
         diary.begin(state, at: now)
     }
 
+    /// For scenarios: a booster out of thin air, and warmth without merging.
+    func grantBooster(_ booster: Booster) {
+        var state = engine.state
+        state.belt[booster, default: 0] += 1
+        engine = Engine(book: book, state: state)
+        diary.begin(state, at: now)
+    }
+
+    func warm(_ spot: Spot, _ amount: Int) {
+        var state = engine.state
+        state.cells[spot].piece?.warmth += amount
+        state.cells[spot].warmth += amount
+        engine = Engine(book: book, state: state)
+        diary.begin(state, at: now)
+        send(.tick)
+        board.rebuild()
+    }
+
     /// Replaces the whole game, for scenarios and tests.
     func load(_ save: SaveFile) {
         engine = Engine(book: World.book, state: save.state)
         family = save.family
+        house = save.house
         progress = save.progress
         inFlight = [:]
         selected = nil

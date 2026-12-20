@@ -71,6 +71,12 @@ enum Remote {
         case "use": store.send(.use(from: spot(word(1)), on: spot(word(2))))
         case "give": store.conjure(Array(words.dropFirst()))
         case "undo": store.send(.undo)
+        case "double": store.send(.setDouble(!store.state.isDouble))
+        case "boost": // boost joker 12, boost paws
+            if let booster = Booster(rawValue: word(1)) { store.grantBooster(booster); store.send(.useBooster(booster, on: words.count > 2 ? spot(word(2)) : nil)) }
+        case "belt": for booster in Booster.allCases { store.grantBooster(booster) }
+        case "warm": store.warm(spot(word(1)), Int(word(2)) ?? 10)
+        case "serve": store.send(.serve(vessel: spot(word(1)), taste: spot(word(2))))
         case "state": break // only prints
         case "sell": store.send(.sell(spot(word(1))))
         case "stow": store.send(.stow(spot(word(1)), slot: nil))
@@ -93,6 +99,7 @@ enum Remote {
             case "settings": .settings
             case "family": .family
             case "daily": .daily
+            case "road": .road
             case "project": .project(ProjectID(word(2)))
             default: nil
             }
@@ -102,10 +109,12 @@ enum Remote {
         case "moment":
             let i = Int(word(2)) ?? 0
             switch word(1) {
-            case "level": store.enqueue(.levelUp(7, Reward(coins: 48, gems: 2, energy: 30, items: ["parcel.2", "scissors.1"])))
+            case "level": store.enqueue(.levelUp(7, Reward(coins: 48, energy: 60, items: ["parcel.2"], boosters: [.paws])))
             case "finale": store.enqueue(.finale(i))
             case "note": store.enqueue(.note(i))
             case "create": store.enqueue(.create(PersonID(word(2))))
+            case "recast": store.enqueue(.recast(["light"], ["oven", "can"]))
+            case "lesson": store.enqueue(.lesson(World.book.chapters.flatMap(\.projects).compactMap(\.teaches)[i]))
             default: store.enqueue(.title)
             }
         case "tab": store.remoteControl?(words)
@@ -128,7 +137,7 @@ enum Remote {
                 store.send(.merge(from: a, to: b))
             } else if let w = e.state.wishes.first(where: { e.spots(for: $0.needs) != nil }) {
                 store.send(.giveWish(w.id))
-            } else if let s = cells.filter({ e.item(at: $0)?.isProducer == true && e.piece(at: $0)?.readyAt == nil }).randomElement(), !e.freeSpots.isEmpty {
+            } else if let s = cells.filter({ e.item(at: $0)?.isProducer == true }).randomElement(), !e.freeSpots.isEmpty {
                 store.send(.tap(s))
             }
             try? await Task.sleep(for: .seconds(0.32))
@@ -139,17 +148,17 @@ enum Remote {
     private static func scene(_ store: GameStore, _ chapter: String, _ done: Int) {
         let c = Int(chapter) ?? 0, book = World.book
         var engine = Engine(book: book, seed: 7, now: store.now)
-        var state = engine.state
+        var state = engine.state, house = House()
         for (i, ch) in book.chapters.enumerated() {
-            for (k, p) in ch.projects.enumerated() where i < c || (i == c && k < done) { state.placed[p.id] = (k + i) % 3 }
+            for (k, p) in ch.projects.enumerated() where i < c || (i == c && k < done) { state.placed.append(p.id); house.styles[p.id] = (k + i) % 3 }
         }
         state.chapter = c
         state.chaptersFinished = c
         state.level = 1 + c * 8 + done
         state.coins = 340 + c * 400
-        state.gems = 25 + c * 10
         for id in book.items.keys where book[id].tier <= 4 + c { state.seen.insert(id) }
         engine = Engine(book: book, state: state)
+        engine.catchUp()
         var progress = StoryProgress()
         progress.opened = c + 1
         progress.finales = c
@@ -157,19 +166,19 @@ enum Remote {
         progress.coachDone = true
         var family = store.family
         family.child.look.build = c >= 4 ? .child : .baby
-        store.load(SaveFile(state: engine.state, family: family, settings: store.settings, progress: progress))
+        store.load(SaveFile(state: engine.state, family: family, house: house, settings: store.settings, progress: progress))
     }
 
     private static func report(_ store: GameStore) {
         let e = store.engine
         let board = e.state.cells.enumerated().map { i, c in
             let id = c.piece?.item.rawValue ?? "."
-            return c.cover == .covered ? "[]" : c.cover == .wrapped ? "(\(id))" : id
+            return c.cover == .shut ? "##" : c.cover == .covered ? "[\(c.warmth)]" : c.cover == .wrapped ? "(\(id))" : id + ((c.piece?.warmth ?? 0) > 0 ? "~\(c.piece!.warmth)" : "")
         }
         let out: [String: Any] = [
             "hits": hits, "storage": e.state.storage.map { $0?.item.rawValue ?? "-" }, "selected": store.selected ?? -1, "screen": store.screen.rawValue, "moment": store.moment.map { "\($0)".prefix(60).description } ?? "", "sheet": store.sheet.map { "\($0)" } ?? "",
-            "energy": e.state.energy, "coins": e.state.coins, "gems": e.state.gems, "xp": e.state.xp, "level": e.state.level, "chapter": e.state.chapter,
-            "placed": e.state.placed.keys.map(\.rawValue).sorted(), "merges": e.state.stats.merges, "doorstep": e.state.doorstep.map(\.item.rawValue),
+            "energy": e.state.energy, "coins": e.state.coins, "xp": e.state.xp, "level": e.state.level, "chapter": e.state.chapter,
+            "placed": e.state.placed.map(\.rawValue), "merges": e.state.stats.merges, "part": e.state.part + 1, "free": e.freeSpots.count, "belt": e.state.belt.map { "\($0.key) \($0.value)" }, "cast": e.cast.map(\.rawValue).sorted(), "shelf": e.state.shelf.map(\.item.rawValue), "tricks": e.tricks.count, "doorstep": e.state.doorstep.map(\.item.rawValue),
             "board": stride(from: 0, to: 63, by: 7).map { board[$0..<$0 + 7].joined(separator: " ") },
             "wishes": e.state.wishes.map { "\($0.person): \($0.needs.map(\.rawValue).joined(separator: " "))" },
             "projects": e.openProjects.map { "\($0.id): \($0.needs.map(\.rawValue).joined(separator: " "))" },

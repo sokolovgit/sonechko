@@ -28,14 +28,15 @@ func boardPicture(_ engine: Engine, at now: Date, scale: CGFloat = 2) -> CGImage
         tray.draw(in: c)
         for (spot, cell) in engine.state.cells.enumerated() {
             let x = 33 + CGFloat(spot % columns) * 50, y = 32 + CGFloat(spot / columns) * 49.8
-            if cell.cover == .covered { put(.cover((spot * 13 + spot / columns * 7) % 20), x, y, 50); continue }
+            if cell.cover == .shut { put(.extra(.box((spot * 13 + spot / columns * 7) % 20, chapter: engine.chapterOpening(spot))), x, y, 50); continue }
+            if !cell.shows { put(.cover((spot * 13 + spot / columns * 7) % 20), x, y, 50); continue }
             guard let piece = cell.piece else { continue }
-            let item = engine.book[piece.item], wrapped = cell.cover == .wrapped, resting = item.isProducer && piece.isWaiting(at: now)
-            if item.isProducer { put(.mat(ready: !resting), x, y, 49) } else { put(.ornament(.shadow), x, y + 18, 39) }
-            put(.item(item.id.rawValue), x, y, 50 * (item.isProducer ? 0.94 : 0.88) * (wrapped ? 0.8 : piece.isBubble ? 0.76 : 1), alpha: wrapped ? 0.82 : resting ? 0.6 : 1)
+            let item = engine.book[piece.item], wrapped = cell.cover == .wrapped
+            if item.isProducer { put(.mat(ready: true), x, y, 49) } else { put(.ornament(.shadow), x, y + 18, 39) }
+            put(.item(item.id.rawValue), x, y, 50 * (item.isProducer ? 0.94 : 0.88) * (wrapped ? 0.8 : piece.isBubble ? 0.76 : 1), alpha: wrapped ? 0.82 : 1)
             if wrapped { put(.tissue, x, y, 49) }
             if piece.isBubble { put(.bubble, x, y, 50) }
-            if item.isProducer, !resting { put(.ornament(.sunBadge), x + 16.5, y + 15, 17) }
+            if item.isProducer { put(.ornament(.sunBadge), x + 16.5, y + 15, 17) }
             if wanted.contains(item.id), cell.cover == .open, !piece.isBubble { put(.ornament(.tick), x - 16, y - 16, 16) }
         }
     }

@@ -13,6 +13,8 @@ final class ArtStore: BoardArt {
     private var images: [Key: CGImage] = [:]
     private var textures: [Key: SKTexture] = [:]
     let scale: CGFloat = 3
+    /// The family's own cat also walks on the board.
+    var cat = CatLook()
 
     func cgImage(_ sprite: Sprite, _ points: CGFloat, boil: Int = 0, keep: Bool = true) -> CGImage? {
         let key = Key(sprite: sprite, pixels: Int((points * scale).rounded()), boil: boil)
@@ -56,7 +58,9 @@ final class ArtStore: BoardArt {
         case let .item(id, boil): texture(Sprite.item(id.rawValue), points, boil: boil)
         case let .cover(v): texture(Sprite.cover(v), points)
         case .tissue: texture(Sprite.tissue, points)
-        case let .mat(ready): texture(Sprite.mat(ready: ready), points)
+        case let .mat(_, ready): texture(Sprite.mat(ready: ready), points)
+        case .doily: texture(Sprite.mat(ready: false), points)
+        case let .shut(variant, chapter): texture(Sprite.extra(.box(variant, chapter: chapter)), points)
         case .bubble: texture(Sprite.bubble, points)
         case let .ladybug(open, frame): texture(Sprite.ladybug(open: open, frame), points)
         case let .tray(columns, rows): texture(Sprite.ornament(.tray(columns: columns, rows: rows)), points)
@@ -70,7 +74,13 @@ final class ArtStore: BoardArt {
         case .glow: texture(Sprite.ornament(.halo), points)
         case let .dial(step): texture(Sprite.ornament(.dial(step)), points)
         case .sunBadge: texture(Sprite.ornament(.sunBadge), points)
-        case .growBadge: texture(Sprite.ornament(.growBadge), points)
+        case .doubleBadge: texture(Sprite.extra(.doubleBadge), points)
+        case .freeBadge: texture(Sprite.extra(.freeBadge), points)
+        case let .warmth(step): texture(Sprite.extra(.warmth(step)), points)
+        case let .sunlight(rows): texture(Sprite.extra(.sunlight(rows: rows)), points)
+        case .lamplight: texture(Sprite.extra(.lamplight), points)
+        case let .butterfly(frame): texture(Sprite.extra(.butterfly(frame)), points)
+        case let .cat(act, frame): texture(Sprite.cat(cat, act == .walk ? .walk : .sleep, frame), points)
         }
     }
 
@@ -120,6 +130,33 @@ enum Lettering {
         let made = UIFont(descriptor: descriptor, size: size)
         cache[key] = made
         return made
+    }
+}
+
+extension Booster {
+    var picture: Sprite {
+        switch self {
+        case .joker: .item("joker.1")
+        case .scissors: .item("scissors.1")
+        case .paws: .extra(.paws)
+        case .jar: .item("ladybug.1")
+        }
+    }
+    var name: String {
+        switch self {
+        case .joker: "Rainbow thread"
+        case .scissors: "Scissors"
+        case .paws: "Helping paws"
+        case .jar: "Ladybug jar"
+        }
+    }
+    var note: String {
+        switch self {
+        case .joker: "Raises any one thing by a level."
+        case .scissors: "Cut a thing into two of the level below."
+        case .paws: "The cat walks over the board and merges up to 40 pairs."
+        case .jar: "40 taps that cost nothing and give one level more."
+        }
     }
 }
 

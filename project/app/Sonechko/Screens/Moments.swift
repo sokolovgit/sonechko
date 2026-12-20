@@ -163,7 +163,7 @@ struct PlaceView: View {
 
 private extension PlaceView {
     func build() {
-        store.send(.setStyle(id, style))
+        store.restyle(id, style)
         withAnimation(.easeIn(duration: 0.2)) { step = .build }
         Task {
             await store.home.build(id, by: store.book.projects[id]?.person ?? .a)
@@ -214,7 +214,6 @@ struct LevelUpView: View {
         withAnimation(.easeIn(duration: 0.22)) { leaving = true; shown = false }
         let middle = CGPoint(x: store.screenSize.width / 2, y: store.screenSize.height * 0.58)
         store.flyReward(.coins, reward.coins, from: middle)
-        store.flyReward(.gems, reward.gems, from: middle, after: 0.1)
         store.flyReward(.energy, reward.energy, from: middle, after: 0.2)
         store.after(0.24) { store.finishMoment() }
     }
@@ -306,17 +305,17 @@ struct RoomPicture: View {
     var body: some View {
         let size = Place.size(room), k = width / size.width
         let season: Season = [.spring, .summer, .autumn, .winter, .spring][room]
-        let placed = Furnishing.all.filter { $0.room == room && store.state.placed[ProjectID($0.project)] != nil && $0.project != "wallpaper" }
+        let placed = Furnishing.all.filter { $0.room == room && store.engine.isPlaced(ProjectID($0.project)) && $0.project != "wallpaper" }
         let order = placed.sorted { rank($0) < rank($1) }
         ZStack(alignment: .topLeading) {
             if room == 4 {
                 Color(0xA9D3E0 as Tone)
                 Art(.garden(season, .day, stage: 9), width)
             } else {
-                Art(.room(room, wall: room == 2 ? 100 + (store.state.placed["wallpaper"] ?? 0) : 0, floor: 0, season, .day), width)
+                Art(.room(room, wall: room == 2 ? 100 + (store.style(of: "wallpaper") ?? 0) : 0, floor: 0, season, .day), width)
             }
             ForEach(order, id: \.project) { f in
-                Art(.furniture(f.project, style: store.state.placed[ProjectID(f.project)] ?? 0, 0), f.canvas.width * k)
+                Art(.furniture(f.project, style: store.style(of: ProjectID(f.project)) ?? 0, 0), f.canvas.width * k)
                     .offset(x: (f.x - f.canvas.width / 2) * k, y: (f.y - f.canvas.height + f.bleed) * k)
             }
             ForEach(Array(cast.enumerated()), id: \.offset) { i, who in

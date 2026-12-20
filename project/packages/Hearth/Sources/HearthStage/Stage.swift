@@ -7,13 +7,29 @@ import SwiftUI
 public enum BoardPicture: Hashable, Sendable {
     /// `boil` is 0 ..< 3: the same drawing with a fresh line, for things that should look alive.
     case item(ItemID, boil: Int)
-    case cover(Int), tissue, mat(ready: Bool), bubble
+    case cover(Int), tissue, bubble
+    /// A box for a room that comes with a later chapter.
+    case shut(Int, chapter: Int)
+    /// What a producer stands on, and what treats lie on.
+    case mat(ItemID, ready: Bool), doily
     case ladybug(open: Int, frame: Int)
     case tray(columns: Int, rows: Int)
     case shadow, spark, petal, ring, selection, tick, sleep, glow
     /// A round gauge, 0 to 24 filled.
     case dial(Int)
-    case sunBadge, growBadge
+    /// Warmth around a thing, 0 to 24 filled.
+    case warmth(Int)
+    case sunBadge, doubleBadge, freeBadge
+    /// Light that falls on the tray: over a column, and around a lamp.
+    case sunlight(rows: Int), lamplight
+    case butterfly(Int)
+    case cat(BoardCat, Int)
+}
+
+/// What the cat does on the board. Every act loops through `frames` pictures.
+public enum BoardCat: Hashable, Sendable {
+    case walk, sleep
+    public var frames: Int { self == .walk ? 8 : 10 }
 }
 
 public protocol BoardArt: AnyObject {
@@ -39,9 +55,10 @@ public protocol BoardHost: AnyObject {
     func anchor(_ place: BoardAnchor) -> CGPoint
     /// An animation wants rewards to fly from here.
     func collected(_ kind: Currency, _ amount: Int, from point: CGPoint)
+    func gained(_ booster: Booster, from point: CGPoint)
 }
 
-public enum BoardAnchor: Hashable, Sendable { case storage, doorstep, wish(Int), project(ProjectID), coins }
+public enum BoardAnchor: Hashable, Sendable { case storage, doorstep, wish(Int), project(ProjectID), coins, home, table }
 
 /// An SKView that only takes touches inside `hotArea`, so it can lie over other controls.
 public final class StageView: SKView {

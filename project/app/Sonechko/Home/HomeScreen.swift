@@ -46,7 +46,7 @@ struct HomeScreen: View {
 private struct ChapterTag: View {
     @Environment(GameStore.self) private var store
     var body: some View {
-        let chapter = store.book.chapters[store.state.chapter], done = chapter.projects.filter { store.state.placed[$0.id] != nil }.count
+        let chapter = store.book.chapters[store.state.chapter], done = chapter.projects.filter { store.engine.isPlaced($0.id) }.count
         VStack(alignment: .leading, spacing: 4) {
             Text(chapter.title).font(.ui(17, 800)).foregroundStyle(Color.ink)
             HStack(spacing: 3) {
@@ -88,9 +88,8 @@ private struct RoomTabs: View {
 private struct HomeBar: View {
     @Environment(GameStore.self) private var store
     var body: some View {
-        let unclaimed = store.unopened.count
         HStack(alignment: .bottom, spacing: 12) {
-            side(.album, "Album", badge: unclaimed) { store.sheet = .album }
+            side(.album, "Album", badge: 0) { store.sheet = .album }
             Button { store.go(.board) } label: {
                 HStack(spacing: 8) {
                     Art(.board, 42)
@@ -132,8 +131,8 @@ struct ProjectSheet: View {
     var body: some View {
         if let project = store.book.projects[id], let story = Story.projects[id] {
             Sheet(title: project.title, tall: false, onClose: onClose) {
-                if let style = store.state.placed[id] {
-                    StylePicker(id: id, selected: style) { store.send(.setStyle(id, $0)) }
+                if let style = store.style(of: id) {
+                    StylePicker(id: id, selected: style) { store.restyle(id, $0) }
                         .padding(.horizontal, 16).padding(.bottom, 22)
                 } else {
                     wish(project, story)

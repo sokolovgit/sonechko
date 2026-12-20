@@ -209,12 +209,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         weather = emitter
     }
 
-    private func decor(_ slot: String, _ room: Int) -> Int {
-        let key = ["one", "two", "three", "four"][min(room, 3)]
-        return store.state.shownDecor["\(slot).\(key)"].flatMap { Int($0.split(separator: ".").last ?? "0") } ?? 0
-    }
-
-    private func doneCount(_ room: Int) -> Int { store.book.chapters[room].projects.filter { store.state.placed[$0.id] != nil && $0.id.rawValue != pending }.count }
+    private func doneCount(_ room: Int) -> Int { store.book.chapters[room].projects.filter { store.engine.isPlaced($0.id) && $0.id.rawValue != pending }.count }
 
     private func buildRoom(_ room: Int) {
         shells[room]?.removeFromParent()
@@ -223,9 +218,10 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         if room == 4 {
             group.addChild(sprite(.garden(season, light, stage: done), z: -15))
         } else {
-            var wall = decor("wall", room)
-            if room == 2, wall == 0, pending != "wallpaper", let style = store.state.placed["wallpaper"] { wall = 100 + style }
-            group.addChild(sprite(.room(room, wall: wall, floor: decor("floor", room), season, light), z: 0))
+            let chapter = store.book.chapters[room].id
+            var wall = store.house.walls[chapter] ?? 0
+            if room == 2, wall == 0, pending != "wallpaper", let style = store.style(of: "wallpaper") { wall = 100 + style }
+            group.addChild(sprite(.room(room, wall: wall, floor: store.house.floors[chapter] ?? 0, season, light), z: 0))
             if done < 6 { group.addChild(sprite(.shabby(room, stage: done), z: 1)) }
         }
         let veil = SKSpriteNode(color: .clear, size: size)
@@ -310,7 +306,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         let open = Set(store.engine.openProjects.map(\.id.rawValue))
         for f in Furnishing.all where f.room <= builtStage {
             let id = ProjectID(f.project)
-            if let style = store.state.placed[id], f.project != pending {
+            if let style = store.style(of: id), f.project != pending {
                 if furniture[f.project] == nil { addFurniture(f, style: style) }
             }
             if open.contains(f.project), ghosts[f.project] == nil, f.project != "wallpaper" {
@@ -387,7 +383,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         let isCat = who.who == .cat, baby = store.family[who.who].look.build == .baby && !isCat
         let taken = Set(people.values.filter { $0 !== who }.compactMap { $0.goal?.key })
         var choices: [(Resident.Goal, Double)] = []
-        for f in Furnishing.all where f.room <= builtStage && store.state.placed[ProjectID(f.project)] != nil && f.project != pending {
+        for f in Furnishing.all where f.room <= builtStage && store.engine.isPlaced(ProjectID(f.project)) && f.project != pending {
             for (i, seat) in f.seats.enumerated() {
                 let key = "\(f.project).\(i)"
                 guard !taken.contains(key), !taken.contains("\(f.project).\(1 - i)") || i > 1 || f.seats.count < 2 else { continue }
@@ -472,7 +468,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         preview?.removeFromParent()
         let node: SKSpriteNode
         if f.project == "wallpaper" {
-            node = sprite(.room(2, wall: 100 + style, floor: decor("floor", 2), season, light), z: 1.5)
+            node = sprite(.room(2, wall: 100 + style, floor: store.house.floors["three"] ?? 0, season, light), z: 1.5)
             node.position = point(2, 200, 210)
             node.alpha = 0.9
         } else {
@@ -511,7 +507,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         if f.project == "wallpaper" {
             buildRoom(2)
         } else {
-            addFurniture(f, style: store.state.placed[id] ?? 0)
+            addFurniture(f, style: store.style(of: id) ?? 0)
             drop(f)
             try? await Task.sleep(for: .seconds(0.15))
         }
@@ -635,8 +631,14 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         }
     }
 
-    func decorChanged(_ slot: String) {
-        if let name = slot.split(separator: ".").last, let room = ["one", "two", "three", "four"].firstIndex(of: String(name)), room <= builtStage { buildRoom(room) }
+    func decorChanged(_ chapter: ChapterID) {
+        if let room = store.book.chapters.firstIndex(where: { $0.id == chapter }), room <= builtStage { buildRoom(room) }
+    }
+
+    func restyled(_ id: ProjectID) {
+        guard id.rawValue != pending, let f = Furnishing.byProject[id.rawValue] else { return }
+        if f.project == "wallpaper" { buildRoom(2) } else { addFurniture(f, style: store.style(of: id) ?? 0) }
+        furniture[f.project]?.run(.squash)
     }
 
     func play(_ happened: [Happening]) {
@@ -645,12 +647,6 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         for h in happened {
             switch h {
             case let .projectDone(project, _): pending = project.id.rawValue; changed = true
-            case let .styled(id, style):
-                if id.rawValue == pending { break }
-                guard let f = Furnishing.byProject[id.rawValue] else { break }
-                if f.project == "wallpaper" { buildRoom(2) } else { addFurniture(f, style: style) }
-                furniture[f.project]?.run(.squash)
-            case let .decorated(slot, _): decorChanged(slot)
             case .merged, .spawned, .sold, .undone, .tookFromDoorstep, .unstowed, .stowed, .wishGranted: changed = true
             default: break
             }

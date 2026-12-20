@@ -32,17 +32,19 @@ public struct StoryProgress: Codable, Equatable, Sendable {
 /// Everything that's remembered between sessions.
 public struct SaveFile: Codable, Equatable, Sendable {
     /// Raise it when old saves need more than missing fields filled in, and add the step to `Upgrade.steps`.
-    public static let version = 2
+    public static let version = 3
 
     public var version = SaveFile.version
     public var state: GameState
     public var family: Family
+    public var house: House
     public var settings: GameSettings
     public var progress: StoryProgress
 
-    public init(state: GameState, family: Family = Family(), settings: GameSettings = GameSettings(), progress: StoryProgress = StoryProgress()) {
+    public init(state: GameState, family: Family = Family(), house: House = House(), settings: GameSettings = GameSettings(), progress: StoryProgress = StoryProgress()) {
         self.state = state
         self.family = family
+        self.house = house
         self.settings = settings
         self.progress = progress
     }
@@ -58,5 +60,9 @@ public struct SaveFile: Codable, Equatable, Sendable {
         guard let old = try JSONSerialization.jsonObject(with: data) as? Upgrade.JSON else { throw Upgrade.Failure.notASave }
         let fresh = try JSONSerialization.jsonObject(with: Self.fresh().data()) as? Upgrade.JSON ?? [:]
         self = try JSONDecoder().decode(SaveFile.self, from: JSONSerialization.data(withJSONObject: Upgrade.run(old, fresh: fresh)))
+        // Recipes and families can change between versions too.
+        var engine = Engine(book: World.book, state: state)
+        engine.catchUp()
+        state = engine.state
     }
 }

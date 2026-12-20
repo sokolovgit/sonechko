@@ -80,15 +80,13 @@ public struct DiaryReport {
     }
 
     private static func look(_ engine: Engine) -> Minute {
-        var m = Minute(free: engine.freeSpots.count), count: [ItemID: Int] = [:], families: Set<ChainID> = []
-        for cell in engine.state.cells where cell.cover != .covered {
+        var m = Minute(free: engine.freeSpots.count, pairs: engine.pairs.count), families: Set<ChainID> = []
+        for cell in engine.state.cells where cell.shows {
             guard let piece = cell.piece, !piece.isBubble else { continue }
             let item = engine.book[piece.item]
-            count[item.id, default: 0] += 1
             if cell.cover == .open, !item.isProducer { m.loose += 1; families.insert(item.chain) }
         }
         m.families = families.count
-        m.pairs = count.reduce(0) { $0 + (engine.book[$1.key].next == nil ? 0 : $1.value / 2) }
         return m
     }
 

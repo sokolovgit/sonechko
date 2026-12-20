@@ -1,5 +1,6 @@
 import Foundation
 import HearthCore
+import SonechkoContent
 @testable import SonechkoSave
 import Testing
 
@@ -19,12 +20,28 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
     @Test func theFirstPlaytestStillOpens() throws {
         let save = try SaveFile(data: old(1))
         #expect(save.state.level == 9)
-        #expect(save.state.placed.count == 10)
-        #expect(save.state.coins == 1574)
-        #expect(save.state.stats.merges == 862)
+        #expect(save.state.placed.count == 10 && save.state.placed.last == "sink")
+        #expect(save.state.stats.merges == 862 && save.state.stats.ladybugs == 2)
         #expect(save.family.names[.cat] == "Biscuit")
         #expect(save.progress.created == [.a, .b, .cat])
         #expect(save.version == SaveFile.version)
+    }
+
+    /// The board from the first playtest: 44 loose things of 16 families, coins and stars in between.
+    @Test func itsBoardIsTidyNow() throws {
+        let save = try SaveFile(data: old(1)), book = World.book, engine = Engine(book: book, state: save.state)
+        #expect(save.state.chapter == 1 && save.state.part == 0)
+        #expect(save.state.coins == 1574 + 110 * 10 + 2 + 6 + 15 + 36)
+        #expect(save.state.energy == 74 + 5 + 12)
+        #expect(save.state.belt == [.scissors: 3])
+        let pieces = save.state.cells.compactMap { $0.cover == .open ? $0.piece : nil }
+        #expect(pieces.allSatisfy { book[$0.item].isGood ? engine.cast.contains(book[$0.item].chain) : true })
+        for producer in ["sew.5", "bench.5", "pot.5", "hutch.4"] as [ItemID] { #expect(engine.spots(holding: producer).count == 1, "\(producer)") }
+        #expect(save.state.shelf.map(\.item) == ["can.4"] && Set(save.state.baskets.keys) == ["toy", "wool", "green", "berry", "can"])
+        #expect(save.state.doorstep.map(\.item) == ["bench.1", "hutch.1", "pot.1"])
+        #expect(save.state.wishes.count == 4)
+        #expect(save.house.styles["curtains"] == 2 && save.house.styles.count == 10)
+        #expect(engine.freeSpots.count > 20)
     }
 
     @Test func missingFieldsGetTheirDefaults() throws {

@@ -1,0 +1,378 @@
+import Foundation
+
+extension Engine {
+    // MARK: Time
+
+    /// Brings the world up to `now`: sunshine, slow warmth, a new day. Nothing else waits for a clock.
+    mutating func pass(_ now: Date) {
+        if state.energy >= rules.energyCap {
+            state.energyDate = now
+        } else {
+            let gained = Int(now.timeIntervalSince(state.energyDate) / rules.energyEvery)
+            if gained > 0 {
+                state.energy = min(rules.energyCap, state.energy + gained)
+                state.energyDate = state.energyDate.addingTimeInterval(Double(gained) * rules.energyEvery)
+            }
+        }
+        passWarmth(now)
+        wakeAll(now)
+        newDayIfNeeded(now)
+    }
+
+    mutating func newDayIfNeeded(_ now: Date) {
+        guard now >= state.dayEnds else { return }
+        let calendar = Calendar.current
+        state.dayEnds = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now.addingTimeInterval(86400)
+        state.boughtToday = [:]
+        state.dailyClaimedToday = false
+    }
+
+    // MARK: Coins, stars and levels
+
+    mutating func pay(_ coins: Int) -> Bool {
+        guard state.coins >= coins else {
+            refuse(.cantAfford)
+            return false
+        }
+        state.coins -= coins
+        return true
+    }
+
+    mutating func earn(_ kind: Currency, _ amount: Int, from spot: Spot? = nil) {
+        guard amount > 0 else { return }
+        switch kind {
+        case .coins: state.coins += amount
+        case .energy: state.energy += amount
+        case .xp: state.xp += amount
+        }
+        log.append(.earned(kind, amount, from: spot))
+        if kind == .xp { levelUpIfReady() }
+    }
+
+    mutating func grant(_ reward: Reward) {
+        earn(.coins, reward.coins)
+        earn(.energy, reward.energy)
+        deliver(reward.items.map { make($0) })
+        for booster in reward.boosters { gain(booster) }
+        earn(.xp, reward.xp)
+    }
+
+    /// What reaching this level brings. The road has no end: past the last stone, they begin again from its second half.
+    public func reward(forLevel level: Int) -> Reward {
+        let list = rules.levelRewards
+        guard level > 1, !list.isEmpty else { return Reward() }
+        let half = max(1, list.count / 2), i = level - 2
+        return i < list.count ? list[i] : list[list.count - half + (i - list.count) % half]
+    }
+
+    private mutating func levelUpIfReady() {
+        while let need = xpForNextLevel, need > 0, state.xp >= need {
+            state.xp -= need
+            state.level += 1
+            let reward = reward(forLevel: state.level)
+            log.append(.leveledUp(state.level, reward))
+            grant(reward)
+        }
+    }
+
+    mutating func buySlot() {
+        guard let price = nextSlotPrice else { return refuse(.soldOut) }
+        guard pay(price) else { return }
+        state.storage.append(nil)
+        log.append(.slotBought)
+    }
+
+    mutating func buyOffer(_ id: String) {
+        guard let offer = book.offers.first(where: { $0.id == id }) else { return refuse(.notPossible) }
+        guard state.boughtToday[id, default: 0] < offer.perDay else { return refuse(.soldOut) }
+        state.promises[offer.promise, default: 0] += 1
+        state.boughtToday[id, default: 0] += 1
+        log.append(.bought(id))
+        grant(offer.reward)
+    }
+
+    mutating func claimDaily() {
+        guard !state.dailyClaimedToday else { return refuse(.soldOut) }
+        state.dailyClaimedToday = true
+        log.append(.bought("daily"))
+        grant(book.dailyGift)
+    }
+
+    /// A piece for the producer of her choice.
+    mutating func buyPiece(_ producer: ChainID) {
+        guard let price = piecePrice(producer) else { return refuse(.soldOut) }
+        guard pay(price) else { return }
+        log.append(.bought("piece.\(producer)"))
+        deliver([make(book.chains[producer]!.item(1))])
+    }
+
+    // MARK: Market
+
+    mutating func refreshMarket() {
+        state.wishesToMarket = rules.marketEvery
+        let families = book.ordered(cast.filter { book.makerOf[$0] != nil })
+        guard !families.isEmpty else { return }
+        state.market = (0..<rules.marketSlots).map { i in
+            let chain = book.chains[families[(i + Int(state.random.next() % 2)) % families.count]]!
+            let item = book[chain.item(min(chain.top - 2, 2 + state.level / 6 + i / 2))]
+            return MarketDeal(item: item.id, coins: max(4, Int((item.cost * 1.4).rounded())), left: item.tier <= 3 ? 3 : 1)
+        }
+        log.append(.marketChanged)
+    }
+
+    mutating func buyDeal(_ i: Int) {
+        guard state.market.indices.contains(i), state.market[i].left > 0 else { return refuse(.soldOut) }
+        guard pay(state.market[i].coins) else { return }
+        state.market[i].left -= 1
+        log.append(.bought("deal.\(i)"))
+        deliver([make(state.market[i].item)])
+    }
+
+    // MARK: Wishes
+
+    mutating func fillWishes() {
+        for size in rules.wishTaps.indices where !state.wishes.contains(where: { $0.size == size }) {
+            guard let wish = newWish(size) else { continue }
+            state.wishes.insert(wish, at: min(size, state.wishes.count))
+            log.append(.wishArrived(wish))
+        }
+    }
+
+    private mutating func newWish(_ size: Int) -> Wish? {
+        let cast = cast, asking = Set(state.wishes.map(\.person))
+        let able = book.tastes.filter { $0.chapters.contains(state.chapter) && $0.chains.contains(where: cast.contains) }, fresh = able.filter { !asking.contains($0.person) }
+        guard var taste = state.random.pick(fresh.isEmpty ? able : fresh) else { return nil }
+        let budget = rules.wishTaps[size] * (0.8 + state.random.unit() * 0.4)
+        // Two wishes never compete for the same thing.
+        var taken = wanted
+
+        var needs: [ItemID] = []
+        if size < 2, state.random.chance(0.6), let found = somethingLyingAround(upTo: budget, not: taken) {
+            needs = [found]
+            let chain = book[found].chain
+            if !taste.chains.contains(chain), let fan = state.random.pick(able.filter { $0.chains.contains(chain) }) { taste = fan }
+        } else {
+            let liked = taste.chains.filter(cast.contains), busy = Set(state.wishes.flatMap(\.needs).map { book[$0].chain }), quiet = liked.filter { !busy.contains($0) }
+            guard let first = state.random.pick(quiet.isEmpty ? liked : quiet) else { return nil }
+            let second = size > 0 && state.random.chance(size == rules.wishTaps.count - 1 ? 0.6 : 0.4) ? state.random.pick(liked.filter { $0 != first }) : nil
+            // The first need takes the larger share, so a wish has one clear goal.
+            for (family, share) in [(first, second == nil ? 1 : 0.68), (second, 0.32)] {
+                guard let family, let need = best(of: family, for: budget * share, not: taken) else { continue }
+                needs.append(need)
+                taken.insert(need)
+            }
+        }
+        guard !needs.isEmpty else { return nil }
+
+        let effort = needs.reduce(0) { $0 + taps(for: $1) }
+        defer { state.nextID += 1 }
+        var wish = Wish(
+            id: state.nextID, person: taste.person, line: Int(state.random.next() % UInt64(max(1, taste.lines.count))), size: size, needs: needs,
+            reward: Reward(coins: Int((effort * 0.7 + 3).rounded()), energy: rules.wishSunshine[size], xp: Int((effort * 0.6 + 2).rounded())), ribbon: nil
+        )
+        if size == rules.wishTaps.count - 1, !rules.ribbons.isEmpty {
+            let prize = rules.ribbons[state.ribbons % rules.ribbons.count]
+            wish.ribbon = if case let .thing(id) = prize { .thing(resolve(id)) } else { prize }
+        }
+        return wish
+    }
+
+    /// The highest level this many taps can pay for.
+    private func best(of family: ChainID, for budget: Double, not taken: Set<ItemID>) -> ItemID? {
+        let options = book.chains[family]!.items.filter { book[$0].isGood && (2...rules.wishTop).contains(book[$0].tier) && !book.isHeirloom($0) && !taken.contains($0) }
+        return options.last { taps(for: $0) <= budget * 1.3 } ?? options.first
+    }
+
+    /// Small wishes like to ask for what's already there, or one merge away. So lonely things find somebody.
+    private mutating func somethingLyingAround(upTo budget: Double, not taken: Set<ItemID>) -> ItemID? {
+        let cast = cast
+        var found: [ItemID] = []
+        for spot in state.cells.indices where isLoose(spot) {
+            let item = item(at: spot)!
+            guard item.isGood, item.tier >= 3, cast.contains(item.chain) else { continue }
+            let choice = item.next.flatMap { state.random.chance(0.5) ? $0 : nil } ?? item.id
+            if !taken.contains(choice), book[choice].tier <= rules.wishTop, !book.isHeirloom(choice), taps(for: choice) <= budget * 1.6 { found.append(choice) }
+        }
+        return state.random.pick(found)
+    }
+
+    mutating func giveWish(_ id: Int) {
+        guard let i = state.wishes.firstIndex(where: { $0.id == id }), let spots = spots(for: state.wishes[i].needs) else { return refuse(.notPossible) }
+        let wish = state.wishes.remove(at: i)
+        for s in spots { state.cells[s].piece = nil }
+        state.stats.wishes += 1
+        log.append(.wishGranted(wish, from: spots))
+        grant(wish.reward)
+        if let ribbon = wish.ribbon {
+            state.ribbons += 1
+            switch ribbon {
+            case let .thing(id): deliver([make(id)])
+            case let .booster(booster): gain(booster)
+            case let .give(kind, amount): earn(kind, amount)
+            }
+        }
+        state.wishesToMarket -= 1
+        if state.wishesToMarket <= 0 { refreshMarket() }
+        replaceWish(wish.size, at: i)
+    }
+
+    mutating func swapWish(_ id: Int) {
+        guard let i = state.wishes.firstIndex(where: { $0.id == id }) else { return refuse(.notPossible) }
+        guard pay(swapPrice(state.wishes[i])) else { return }
+        replaceWish(state.wishes.remove(at: i).size, at: i)
+    }
+
+    private mutating func replaceWish(_ size: Int, at i: Int) {
+        guard let wish = newWish(size) else { return }
+        state.wishes.insert(wish, at: min(i, state.wishes.count))
+        log.append(.wishArrived(wish))
+    }
+
+    // MARK: Projects, parts and chapters
+
+    mutating func giveProject(_ id: ProjectID) {
+        guard let project = openProjects.first(where: { $0.id == id }), let spots = spots(for: project.needs) else { return refuse(.notPossible) }
+        for s in spots { state.cells[s].piece = nil }
+        state.placed.append(id)
+        log.append(.projectDone(project, from: spots))
+        if let trick = project.teaches {
+            tricks.append(trick)
+            log.append(.learned(trick))
+        }
+        grant(project.reward)
+        let chapter = book.chapters[state.chapter]
+        guard let part, part.projects.allSatisfy({ isPlaced($0.id) }) else { return }
+        if state.part + 1 < chapter.parts.count {
+            state.part += 1
+            beginPart()
+        } else if state.chaptersFinished == state.chapter {
+            state.chaptersFinished += 1
+            log.append(.chapterFinished(state.chapter))
+            grant(chapter.reward)
+            if storyDone { unpack(.max) }
+        }
+    }
+
+    mutating func startNextChapter() {
+        guard chapterDone, book.chapters.indices.contains(state.chapter + 1) else { return refuse(.notPossible) }
+        state.chapter += 1
+        state.part = 0
+        log.append(.chapterStarted(state.chapter))
+        unpack(rules.rowsByChapter[min(state.chapter, rules.rowsByChapter.count - 1)])
+        beginPart()
+    }
+
+    private mutating func unpack(_ rows: Int) {
+        for spot in state.cells.indices where state.cells[spot].cover == .shut && spot / rules.columns >= rules.rows - min(rows, rules.rows) { state.cells[spot].cover = .covered }
+    }
+
+    private mutating func beginPart() {
+        log.append(.partStarted(chapter: state.chapter, part: state.part))
+        for id in part?.arrives ?? [] { welcome(id) }
+        recast()
+        refreshMarket()
+    }
+
+    /// A producer comes to the house. If it's here already, it grows at least as far.
+    private mutating func welcome(_ id: ItemID) {
+        guard let mine = look(of: book[id].chain) else {
+            let producer = make(id)
+            guard let spot = nearestFree(to: front) else { return deliver([producer]) }
+            place(producer, at: spot)
+            return log.append(.appeared(producer, at: spot))
+        }
+        guard mine.tier < book[id].tier else { return }
+        let grown = book[id]
+        func grow(_ piece: Piece) -> Piece {
+            guard piece.item == mine.id else { return piece }
+            var p = piece
+            (p.item, p.fed) = (grown.id, 0)
+            return p
+        }
+        for spot in state.cells.indices {
+            guard let piece = state.cells[spot].piece, piece.item == mine.id else { continue }
+            state.cells[spot].piece = grow(piece)
+            log.append(.grew(spot, from: spot, grow(piece)))
+        }
+        state.storage = state.storage.map { $0.map(grow) }
+        state.shelf = state.shelf.map(grow)
+        state.doorstep = state.doorstep.map(grow)
+    }
+
+    /// Brings a game that was saved with other content in line with this one. A game that already is stays as it was.
+    public mutating func catchUp() {
+        defer { log = [] }
+        state.placed = state.placed.filter { book.projects[$0] != nil }
+        state.chapter = min(state.chapter, book.chapters.count - 1)
+        let parts = book.chapters[state.chapter].parts
+        state.part = parts.firstIndex { !$0.projects.allSatisfy { isPlaced($0.id) } } ?? parts.count - 1
+        tricks = state.placed.compactMap { book.projects[$0]?.teaches }
+        for (c, chapter) in book.chapters.enumerated() {
+            for (n, part) in chapter.parts.enumerated() where (c, n) <= (state.chapter, state.part) { part.arrives.forEach { welcome($0) } }
+        }
+        let open = storyDone ? rules.rows : rules.rowsByChapter[min(state.chapter, rules.rowsByChapter.count - 1)]
+        for spot in state.cells.indices where state.cells[spot].cover == .covered && spot / rules.columns < rules.rows - open { state.cells[spot].cover = .shut }
+        unpack(open)
+        recast()
+        if state.market.isEmpty || state.market.contains(where: { !cast.contains(book[$0.item].chain) }) { refreshMarket() }
+    }
+
+    /// One family of her choice may always stay out. After the story she picks them all.
+    public var mostFavourites: Int { storyDone ? 6 : 1 }
+
+    mutating func setFavourites(_ families: [ChainID]) {
+        guard families.count <= mostFavourites, families.allSatisfy({ book.makerOf[$0].map { look(of: $0) != nil } ?? (book.bundleOf[$0] != nil) }) else { return refuse(.notPossible) }
+        state.favourites = families
+        recast()
+    }
+
+    /// A moving evening: whatever the new part doesn't need goes to rest, and what it does need comes back with everything that went with it.
+    public mutating func recast() {
+        let cast = cast
+        func needed(_ producer: ChainID) -> Bool { book.firstLook(of: producer)?.workshop?.makes.contains(where: cast.contains) ?? true }
+        /// Which basket it belongs in, or nil if it stays.
+        func basket(_ piece: Piece) -> ChainID? {
+            let item = book[piece.item]
+            if item.isPart { return needed(item.chain) ? nil : item.chain }
+            return item.isGood && !cast.contains(item.chain) && !book.guests.contains(item.chain) ? item.chain : nil
+        }
+
+        var resting: [ChainID] = [], back: [ChainID] = []
+        for spot in state.cells.indices {
+            guard let piece = state.cells[spot].piece else { continue }
+            let item = book[piece.item]
+            switch state.cells[spot].cover {
+            case .open:
+                if item.isProducer, !needed(item.chain) {
+                    state.shelf.append(piece)
+                    state.cells[spot].piece = nil
+                    resting.append(item.chain)
+                } else if let basket = basket(piece), piece.id != state.nap?.on {
+                    state.baskets[basket, default: []].append(piece)
+                    state.cells[spot].piece = nil
+                }
+            case .wrapped: if item.isGood, !cast.contains(item.chain) { state.cells[spot].piece = make(ItemID("?good.\(item.tier)")) }
+            case .covered, .shut: break
+            }
+        }
+        let waiting = state.doorstep
+        for piece in waiting { if let basket = basket(piece) { state.baskets[basket, default: []].append(piece) } }
+        state.doorstep = waiting.filter { basket($0) == nil }
+
+        func comeBack(_ piece: Piece, _ e: inout Engine) {
+            if let spot = e.nearestFree(to: e.front), e.freeSpots.count > 8 || e.book[piece.item].isProducer { e.state.cells[spot].piece = piece } else { e.state.doorstep.append(piece) }
+        }
+        let shelf = state.shelf
+        state.shelf = shelf.filter { !needed(book[$0.item].chain) }
+        for piece in shelf where needed(book[piece.item].chain) {
+            comeBack(piece, &self)
+            back.append(book[piece.item].chain)
+        }
+        for family in book.ordered(Set(state.baskets.keys)) where cast.contains(family) || (book.producers.contains(family) && needed(family)) {
+            for piece in state.baskets.removeValue(forKey: family) ?? [] { comeBack(piece, &self) }
+        }
+        if !resting.isEmpty || !back.isEmpty { log.append(.recast(resting: resting, back: back)) }
+        state.wishes = state.wishes.filter { wish in wish.needs.allSatisfy { cast.contains(book[$0].chain) } }
+        fillWishes()
+    }
+}

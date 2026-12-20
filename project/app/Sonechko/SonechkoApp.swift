@@ -59,6 +59,7 @@ private struct SheetLayer: View {
             case .settings: SettingsSheet(onClose: close)
             case .family: FamilySheet(onClose: close)
             case .daily: DailySheet(onClose: close)
+            case .road: RoadSheet(onClose: close)
             case let .project(id): ProjectSheet(id: id, onClose: close).id(id)
             case nil: EmptyView()
             }
@@ -75,6 +76,8 @@ private struct MomentLayer: View {
             case let .create(who): CreateView(who: who) { store.finishMoment() }.id(who)
             case let .talk(lines): TalkView(lines: lines) { store.finishMoment() }
             case let .place(id): PlaceView(id: id).id(id)
+            case let .recast(resting, back): RecastView(resting: resting, back: back)
+            case let .lesson(trick): LessonView(trick: trick).id("\(trick)")
             case let .levelUp(level, reward): LevelUpView(level: level, reward: reward).id(level)
             case let .finale(i): FinaleView(chapter: i)
             case let .note(i): NoteView(chapter: i)

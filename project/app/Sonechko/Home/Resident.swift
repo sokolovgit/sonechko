@@ -81,7 +81,7 @@ final class Resident {
 
     private func pullUpBlanket(_ project: String, _ g: Goal) {
         guard let f = Furnishing.byProject[project] else { return }
-        let style = home.store.state.placed[ProjectID(project)] ?? 0
+        let style = home.store.style(of: ProjectID(project)) ?? 0
         let b = SKSpriteNode(texture: home.store.art.texture(.furniture(project + "+", style: style, 0), f.canvas.width), size: f.canvas)
         b.anchorPoint = CGPoint(x: 0.5, y: f.bleed / f.canvas.height)
         b.position = home.point(g.room, f.x, f.y)

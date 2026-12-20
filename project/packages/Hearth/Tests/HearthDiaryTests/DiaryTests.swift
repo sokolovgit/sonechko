@@ -9,15 +9,15 @@ private let book: Rulebook = {
     var b = Balance()
     b.rows = 3
     b.columns = 4
+    b.rowsByChapter = [3]
     let cells: [StartCell] = [.item("bag.1"), .item("yarn.1"), .item("yarn.1")] + Array(repeating: .empty, count: 9)
     return Rulebook(
         chains: [
             Chain("yarn", "Yarn", [.init("Fluff"), .init("Ball"), .init("Scarf"), .init("Jumper")]),
-            Chain("bag", "Bag", [.init("Bag", "", .producer(drops: DropTable([("yarn.1", 3), ("yarn.2", 1)]), capacity: 4, rest: 20))]),
-            Chain("coin", "Coin", special: true, [.init("Coin", "", .currency(.coins, 3))]),
+            Chain("bag", "Bag", [.init("Bag", "", .producer(Workshop(makes: ["yarn"], odds: [3, 1], growsAt: 0)))]),
         ],
-        chapters: [Chapter("a", "A", arrives: [], reward: Reward(), projects: [Project("rug", "Rug", by: "x", needs: ["yarn.4"], reward: Reward(xp: 10))])],
-        tastes: [Taste("x", from: 0, likes: ["yarn"], lines: ["Hi"])], offers: [], start: cells, balance: b, runGifts: DropTable([("coin.1", 1)]), dailyGifts: []
+        chapters: [Chapter("a", "A", reward: Reward(), parts: [Part(["yarn"], [Project("rug", "Rug", by: "x", needs: ["yarn.4"], reward: Reward(xp: 10))])])],
+        tastes: [Taste("x", from: 0, likes: ["yarn"], lines: ["Hi"])], start: cells, balance: b, runGifts: LootTable([(.give(.coins, 2), 1)])
     )
 }()
 

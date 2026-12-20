@@ -10,6 +10,16 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - A pencil button for writing a note at the moment something is annoying, confusing or lovely. It keeps a picture of the screen.
 - Undo, ten steps back and always free. The same tap gives the same thing again, so it can't be used to fish for better drops.
 - A counter that says how many pairs can be merged. Tapping it shows one, and when there's nothing left it says so.
+- **Warmth.** Every merge warms whatever lies beside it. Parcels open, producers give free taps and later boxes unpack when they're warm enough, so it matters where things are merged.
+- Nine tricks the board learns from new furniture: a strip of sun, lamps that hand warmth on, a cat that naps on cushions, dough that rises, plants that grow, a toy train, warm wool, a clock that strikes, and butterflies.
+- Producers grow through eight looks, with pieces from parcels, big wishes and the market. Grown ones have a switch for what they make.
+- A switch for double sunshine: two for a tap, everything one level better.
+- Helping paws: the cat walks over the board and merges up to 40 pairs.
+- A belt for boosters under the board. Tap one or drag it to where it's needed.
+- Longer families: up to 12 levels, with an heirloom at the top that nobody ever asks for.
+- The big wish wears a ribbon that shows its prize.
+- Supper: a cup or a bowl and something to eat make one of 25 dishes, and give sunshine.
+- The lane home: a road of levels that shows what's coming.
 
 ### Changed
 
@@ -17,8 +27,22 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - Bubbles can be kept for coins or popped for a few. One that nobody touches pays the same and leaves nothing on the board.
 - The postbox stands in front of the house instead of behind it. Its flag goes up when something has come, and tapping it opens the post.
 - The outlines of people and the cat no longer flicker.
+- **A calmer board.** Every part of the story has its own few families. All others rest on the shelf with everything that belongs to them and come back later.
+- The board grows with the house. It starts with four rows, and each new room unpacks another.
+- Only things lie on the board. Coins, stars and sunshine fly straight to their counters.
+- Producers never rest and prefer what somebody is waiting for. There's one of each kind.
+- Parcels, bubbles, the market and the ladybug wait for merges instead of minutes. The lucky minute became 40 free taps.
+- Small wishes like to ask for what already lies on the board.
+- More sunshine: a jar of 300 that fills twice as fast, and every wish brings some.
+- First finds pay at once, and nothing has to be claimed any more.
+- The child speaks in whole sentences once it has grown.
 - Far less wobbling. One pair hops after four quiet seconds, and nothing else moves while there's a pair to notice.
 - Updates keep the game she already has. If a save ever can't be opened, it's put aside instead of being replaced.
+
+### Removed
+
+- Dewdrops, the hourglass and everything they were for. Each dewdrop became ten coins.
+- Producer parts on the board. What was lying around became pieces.
 
 ## [0.0.1] - 2026-12-20
 

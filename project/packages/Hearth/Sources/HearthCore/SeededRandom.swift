@@ -14,4 +14,16 @@ public struct SeededRandom: RandomNumberGenerator, Codable, Sendable, Equatable 
     /// 0 ..< 1
     public mutating func unit() -> Double { Double(next() >> 11) * 0x1p-53 }
     public mutating func chance(_ p: Double) -> Bool { unit() < p }
+
+    /// An index, picked by weight.
+    public mutating func index(_ weights: [Double]) -> Int {
+        var roll = unit() * weights.reduce(0, +)
+        for (i, w) in weights.enumerated() {
+            roll -= w
+            if roll < 0 { return i }
+        }
+        return weights.count - 1
+    }
+
+    public mutating func pick<T>(_ list: [T]) -> T? { list.isEmpty ? nil : list[Int(next() % UInt64(list.count))] }
 }

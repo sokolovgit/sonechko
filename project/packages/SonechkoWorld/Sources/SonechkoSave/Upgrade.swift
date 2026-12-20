@@ -9,6 +9,7 @@ public enum Upgrade {
     static let steps: [Int: @Sendable (inout JSON) -> Void] = [
         // Version 2 only added fields.
         1: { _ in },
+        2: { OldBoard.upgrade(&$0) },
     ]
 
     static func run(_ save: JSON, fresh: JSON) throws -> JSON {

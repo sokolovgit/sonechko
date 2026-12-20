@@ -18,11 +18,13 @@ public enum Sprite: Hashable, Sendable {
     case cover(Int), tissue, mat(ready: Bool), bubble
     /// Wings open from 0 to 10, frame 0 ..< 8.
     case ladybug(open: Int, Int)
+    case extra(Extra)
 
     public var canvas: CGSize {
         switch self {
         case .item, .cover, .tissue, .mat, .bubble, .ladybug, .icon: CGSize(width: 100, height: 100)
         case let .ornament(o): o.canvas
+        case let .extra(e): e.canvas
         case .cat: CGSize(width: 120, height: 110)
         case let .furniture(id, _, _): Furnishing.byProject[id.replacingOccurrences(of: "+", with: "")]?.canvas ?? CGSize(width: 100, height: 100)
         case .person: CGSize(width: 150, height: 190)
@@ -39,7 +41,7 @@ public enum Sprite: Hashable, Sendable {
         case let .item(id): id.utf8.reduce(5381) { ($0 << 5) &+ $0 &+ UInt64($1) }
         // One line for every frame. A fresh one each time makes the whole figure flicker.
         case .cat, .person: 2
-        case .portrait, .tissue, .mat, .bubble, .icon, .ornament: 7
+        case .portrait, .tissue, .mat, .bubble, .icon, .ornament, .extra: 7
         case .room, .shabby, .garden, .house, .beams, .outdoors: 5
         case let .cover(v): UInt64(v + 40)
         case let .furniture(id, _, _): id.utf8.filter { $0 != 43 }.reduce(99) { $0 &* 33 &+ UInt64($1) }
@@ -67,13 +69,14 @@ public enum Sprite: Hashable, Sendable {
         case .tissue: pen.tissue()
         case let .mat(ready): pen.mat(ready: ready)
         case .bubble: pen.bubble()
+        case let .extra(e): pen.extra(e)
         case let .ladybug(open, frame): pen.moved(50, 54) { pen.ladybug(CGFloat(frame) / 8, open: CGFloat(open) / 10) }
         }
     }
 
     /// Tinted or see-through shapes get no paper grain.
     private var isFlat: Bool {
-        switch self { case .ornament(.shadow), .ornament(.spark), .ornament(.petal), .ornament(.ring), .ornament(.cloud), .ornament(.dust), .ornament(.leafFall), .ornament(.snow), .ornament(.halo): true; default: false }
+        switch self { case .ornament(.shadow), .ornament(.spark), .ornament(.petal), .ornament(.ring), .ornament(.cloud), .ornament(.dust), .ornament(.leafFall), .ornament(.snow), .ornament(.halo): true; case let .extra(e): e.isFlat; default: false }
     }
 
     /// Renders at `points` wide.
@@ -86,7 +89,7 @@ public enum Sprite: Hashable, Sendable {
 extension Pen {
     func item(_ id: String) {
         let parts = id.split(separator: ".")
-        let tier = parts.count > 1 ? Int(parts[1]) ?? 1 : 1
+        let tier = min(parts.count > 1 ? Int(parts[1]) ?? 1 : 1, ["sew", "bench", "pot", "hutch", "oven", "can", "trunk", "fun"].contains(parts[0]) ? 8 : .max)
         switch parts[0] {
         case "cloth": clothItem(tier)
         case "sew": sewProducer(tier)
@@ -109,6 +112,9 @@ extension Pen {
         case "can": canProducer(tier)
         case "trunk": trunkProducer(tier)
         case "fun": funProducer(tier)
+        case "pattern": patternItem()
+        case "cut": cutItem(tier)
+        case "patch": patchItem(tier)
         case "coin", "sun", "gem", "star", "parcel", "joker", "scissors", "glass", "ladybug": special(String(parts[0]), tier)
         default: shape(box(20, 20, 60, 60, 8), Hue.oat)
         }

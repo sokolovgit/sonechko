@@ -40,7 +40,7 @@ private let allLines = Story.chapters.flatMap { $0.opening + $0.welcome + $0.fin
     }
     for taste in World.book.tastes {
         let arrival = Story.chapters.firstIndex { $0.arrives.contains(taste.person) }!
-        #expect(taste.from >= arrival, "\(taste.person) wishes too early")
+        #expect(taste.chapters.lowerBound >= arrival, "\(taste.person) wishes too early")
     }
 }
 

@@ -1,0 +1,141 @@
+import HearthCore
+import HearthInk
+import SonechkoArt
+import SonechkoContent
+import SonechkoSave
+import SwiftUI
+
+/// What's selected, what it does, and what can be done with it.
+struct InfoBar: View {
+    @Environment(GameStore.self) private var store
+
+    var body: some View {
+        Group {
+            if let spot = store.selected, !store.state.cells[spot].shows {
+                message(boxed(spot))
+            } else if let spot = store.selected, let piece = store.state.cells[spot].piece {
+                details(spot, piece, store.book[piece.item])
+            } else {
+                message("Tap something to see what it is.")
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 68, maxHeight: 68)
+        .paper(.paper, radius: 18)
+    }
+
+    private func boxed(_ spot: Spot) -> String {
+        let chapter = store.engine.chapterOpening(spot)
+        guard store.state.cells[spot].cover == .shut else {
+            guard let ring = store.engine.ring(at: spot, store.now) else { return "Still packed. Merge something next to it to open it." }
+            return "Still packed. Merge beside it: \(store.engine.warmth(at: spot)) of \(ring) warm."
+        }
+        return store.book.chapters.indices.contains(chapter) ? "Packed for later. The label says: \(Story.boxLabels[chapter])." : "Packed for much later. The label only has a heart on it."
+    }
+
+    private func message(_ text: String) -> some View {
+        Text(text).font(.ui(14, 500)).foregroundStyle(Color.soft).multilineTextAlignment(.center).padding(.horizontal, 12)
+    }
+
+    private func details(_ spot: Spot, _ piece: Piece, _ item: Item) -> some View {
+        HStack(spacing: 6) {
+            Button { store.fire(.tap); store.sheet = .legend(item.id) } label: {
+                HStack(spacing: 6) {
+                    Art(item.id, 42).overlay(alignment: .bottomTrailing) { Art(.info, 17).offset(x: 3, y: 2) }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(item.name).font(.ui(15, 800)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(hint(spot, piece, item)).font(.ui(11.5, 500)).foregroundStyle(Color.soft).lineLimit(3).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(Squish(depth: 0.97))
+            Spacer(minLength: 0)
+            tools(spot, piece, item)
+        }
+        .padding(.horizontal, 8)
+    }
+
+    private func hint(_ spot: Spot, _ piece: Piece, _ item: Item) -> String {
+        let engine = store.engine, warmth = engine.ring(at: spot, store.now).map { "\(piece.warmth) of \($0) warm" }
+        if store.state.cells[spot].cover == .wrapped { return "Wrapped. Drag another \(item.name.lowercased()) here." }
+        if let left = piece.bubble { return "A second one, in a bubble! Keep it, or pop it for coins. It drifts off in \(left) merges." }
+        if let nap = store.state.nap, nap.on == piece.id { return store.family.fill("{cat} is asleep on it. \(nap.mergesLeft) merges to go.") }
+        switch item.role {
+        case let .producer(shop):
+            if piece.free > 0 { return "Warm! The next \(piece.free) taps are free." }
+            let grows = item.grown == nil ? "It can't get any better." : "\(piece.fed) of \(shop.growsAt) pieces to its next look."
+            return "Tap it. \(grows)"
+        case .parcel: return piece.isOpen ? "Tap! \(piece.charges) things inside." : "Merge beside it to open it: \(warmth ?? "")."
+        case .bundle: return engine.bears(item) ? "Tap it for berries. \(piece.charges) left." : "No berries right now. Merge it instead."
+        case .part: return "Drop it on your \(engine.look(of: item.chain)?.name.lowercased() ?? "producer"), or find its twin first."
+        case .plain: break
+        }
+        if engine.wanted.contains(item.id) { return "Somebody's waiting for this one!" }
+        if store.book.isHeirloom(item.id) { return "An heirloom. Nobody will ever ask for it, it's yours." }
+        if let warmth, let does = does(item) { return "\(does) \(warmth.prefix(1).uppercased() + warmth.dropFirst())." }
+        if engine.isLamp(spot) { return "Hands the warmth it gets to its other neighbours." }
+        if engine.isTrain(item) { return "Tap it twice: it merges every pair in its row." }
+        return item.next == nil ? "The very best of its kind." : "Level \(item.tier). \(item.note)"
+    }
+
+    /// What happens when its ring is full.
+    private func does(_ item: Item) -> String? {
+        for trick in store.engine.tricks {
+            switch trick {
+            case .strikes(item.id): return "When it strikes, everything gets warmer."
+            case .butterflies(item.chain, _): return "Warm flowers call a butterfly."
+            case .rises(item.chain, _): return "It's rising beside the oven."
+            case .growsInLight(item.chain): return "It's growing in the light."
+            case .catNap(item.chain, _): return store.family.fill("{cat} likes the look of it.")
+            default: continue
+            }
+        }
+        return nil
+    }
+
+    @ViewBuilder private func tools(_ spot: Spot, _ piece: Piece, _ item: Item) -> some View {
+        if store.state.cells[spot].cover == .open, store.state.nap?.on != piece.id {
+            if piece.isBubble {
+                SmallButton(icon: .coins, title: "\(store.engine.bubblePrice(item.id))", caption: "Keep") { store.send(.keepBubble(spot)) }
+                SmallButton(icon: .coins, title: "+\(store.engine.popWorth(item.id))", caption: "Pop") {
+                    store.send(.popBubble(spot))
+                    store.selected = nil
+                }
+            } else if store.engine.canChoose(spot) {
+                FamilySwitch(spot: spot, piece: piece, item: item)
+            } else if !item.isProducer, let coins = store.engine.sellPrice(item.id) {
+                SmallButton(icon: .coins, title: "+\(coins)", caption: "Sell") {
+                    store.send(.sell(spot))
+                    store.selected = nil
+                }
+            }
+        }
+    }
+}
+
+/// Which of its two families a producer makes: one, the other, or whatever is needed.
+private struct FamilySwitch: View {
+    @Environment(GameStore.self) private var store
+    let spot: Spot, piece: Piece, item: Item
+    var body: some View {
+        let made = item.workshop!.makes.filter(store.engine.cast.contains)
+        HStack(spacing: 4) {
+            ForEach(made, id: \.self) { family in choice(Art(store.book.chains[family]!.item(3), 28), family, store.book.chains[family]!.name) }
+            choice(HStack(spacing: -9) { ForEach(made, id: \.self) { Art(store.book.chains[$0]!.item(3), 22) } }, nil, "Both, whatever is needed")
+        }
+        .fixedSize()
+    }
+
+    private func choice(_ picture: some View, _ family: ChainID?, _ label: String) -> some View {
+        let on = piece.only == family
+        return Button {
+            store.fire(.tap)
+            store.send(.choose(spot, family))
+        } label: {
+            picture.frame(width: 37, height: 42).paper(on ? Color(0xFFD982 as Tone) : .linen, radius: 11, weight: on ? 1.8 : 1.1, lift: on ? 0 : 1)
+        }
+        .buttonStyle(Squish())
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}

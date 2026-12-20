@@ -12,18 +12,14 @@ struct ShopSheet: View {
     var body: some View {
         Sheet(title: "Corner shop", icon: .shop, onClose: onClose) {
             VStack(spacing: 10) {
-                Tabs(titles: ["Market", "Hug counter", "Paint & paper"], selection: $tab).padding(.horizontal, 14)
-                HStack(spacing: 14) {
-                    HStack(spacing: 3) { Art(.coins, 20); Text("\(store.state.coins)") }
-                    HStack(spacing: 3) { Art(.gems, 20); Text("\(store.state.gems)") }
-                }
+                Tabs(titles: ["Market", "Hug counter"], selection: $tab).padding(.horizontal, 14)
+                HStack(spacing: 3) { Art(.coins, 20); Text("\(store.state.coins)") }
                 .font(.ui(16, 800)).foregroundStyle(Color.ink).contentTransition(.numericText())
                 ScrollView {
                     Group {
                         switch tab {
                         case 0: MarketTab()
-                        case 1: HugTab()
-                        default: DecorTab()
+                        default: HugTab()
                         }
                     }
                     .padding(.horizontal, 14).padding(.bottom, 40).padding(.top, 4)
@@ -31,7 +27,7 @@ struct ShopSheet: View {
                 .scrollIndicators(.hidden)
             }
             .onAppear { store.remoteControl = { tab = Int($0.last ?? "") ?? 0 } }
-            .onChange(of: tab) { store.diary.event("open", ["market", "hugs", "decor"][tab]) }
+            .onChange(of: tab) { store.diary.event("open", ["market", "hugs"][tab]) }
         }
     }
 }
@@ -40,10 +36,7 @@ private struct MarketTab: View {
     @Environment(GameStore.self) private var store
     var body: some View {
         VStack(spacing: 14) {
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                let left = max(0, store.book.balance.marketEvery - store.now.timeIntervalSince(store.state.marketDate))
-                Text("New things in \(Duration.seconds(left).formatted(.time(pattern: .hourMinuteSecond)))").font(.ui(13, 600)).foregroundStyle(Color.soft).monospacedDigit()
-            }
+            Text("New things after \(store.state.wishesToMarket == 1 ? "one more wish" : "\(store.state.wishesToMarket) more wishes").").font(.ui(13, 600)).foregroundStyle(Color.soft)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
                 ForEach(Array(store.state.market.enumerated()), id: \.offset) { i, deal in
                     let sold = deal.left == 0
@@ -51,7 +44,7 @@ private struct MarketTab: View {
                         VStack(spacing: 4) {
                             Art(deal.item, 66).opacity(sold ? 0.3 : 1)
                             Text(store.book[deal.item].name).font(.ui(13, 600)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.7)
-                            if sold { Text("Sold").font(.ui(14, 700)).foregroundStyle(Color.soft) } else { PriceTag(price: .coins(deal.coins), size: 15) }
+                            if sold { Text("Sold").font(.ui(14, 700)).foregroundStyle(Color.soft) } else { PriceTag(coins: deal.coins, size: 15) }
                         }
                         .padding(8).frame(maxWidth: .infinity)
                         .paper(sold ? .linen : .paper, radius: 18, weight: 1.5, lift: sold ? 0 : 3)
@@ -62,7 +55,40 @@ private struct MarketTab: View {
                     .accessibilityLabel("\(store.book[deal.item].name), \(deal.coins) coins")
                 }
             }
+            Pieces()
             Text("Bought things wait on the doorstep.").font(.note(19)).foregroundStyle(Color.soft)
+        }
+    }
+}
+
+/// A piece for the producer of her choice. This is what slow growth can be hurried with.
+private struct Pieces: View {
+    @Environment(GameStore.self) private var store
+    var body: some View {
+        let out = store.book.chainOrder.filter { p in store.state.cells.contains { $0.cover == .open && $0.piece?.item == store.engine.look(of: p)?.id } && store.engine.piecePrice(p) != nil }
+        if !out.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Made to order").font(.ui(17, 800)).foregroundStyle(Color.ink)
+                Text("A piece for one of your producers. Enough pieces, and it changes its look.").font(.ui(13, 500)).foregroundStyle(Color.soft)
+                ForEach(out, id: \.self) { producer in
+                    let look = store.engine.look(of: producer)!, fed = store.state.cells.compactMap(\.piece).first { $0.item == look.id }?.fed ?? 0
+                    Button { store.send(.buyPiece(producer)) } label: {
+                        HStack(spacing: 10) {
+                            Art(look.id, 48)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(look.name).font(.ui(15, 700)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.75)
+                                Text("\(fed) of \(look.workshop!.growsAt) pieces").font(.ui(12.5, 500)).foregroundStyle(Color.soft)
+                            }
+                            Spacer(minLength: 0)
+                            Art(store.book.chains[producer]!.item(1), 30)
+                            PriceTag(coins: store.engine.piecePrice(producer)!, size: 15)
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 7).paper(.paper, radius: 17, weight: 1.4, lift: 2)
+                    }
+                    .buttonStyle(Squish(depth: 0.98))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
         }
     }
 }
@@ -79,7 +105,8 @@ private struct HugTab: View {
                 let left = offer.perDay - store.state.boughtToday[offer.id, default: 0]
                 Button {
                     store.send(.buyOffer(offer.id))
-                    guard left > 0, case let .promise(what) = offer.price else { return }
+                    guard left > 0 else { return }
+                    let what = offer.promise
                     withAnimation { thanks = ["One \(what), noted. No refunds.", "Sold! That's one \(what).", "A pleasure. One \(what) on the tab.", "Wrapped with care. One \(what) owed."].randomElement() }
                 } label: {
                     VStack(alignment: .leading, spacing: 6) {
@@ -90,10 +117,10 @@ private struct HugTab: View {
                                 Text(offer.blurb).font(.ui(13, 500)).foregroundStyle(Color.soft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer(minLength: 0)
-                            if left > 0, case let .promise(what) = offer.price {
+                            if left > 0 {
                                 VStack(spacing: 0) {
                                     Art(.hug, 24)
-                                    Text("1 \(what)").font(.ui(12.5, 700)).foregroundStyle(Color.ink).multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                                    Text("1 \(offer.promise)").font(.ui(12.5, 700)).foregroundStyle(Color.ink).multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                                 }
                                 .padding(.horizontal, 6).padding(.vertical, 5).frame(width: 92).paper(Color(0xF6CFC6 as Tone), radius: 13, weight: 1.4, lift: 2)
                             } else {
@@ -115,7 +142,7 @@ private struct HugTab: View {
         switch offer.id {
         case "hug": .item("sun.3")
         case "compliment": .item("coin.3")
-        case "kiss": .item("gem.3")
+        case "kiss": .item("joker.1")
         case "dance": .item("ladybug.1")
         case "massage": .item("parcel.3")
         default: .item("parcel.4")
@@ -146,75 +173,27 @@ private struct HugTab: View {
     }
 }
 
-private struct DecorTab: View {
-    @Environment(GameStore.self) private var store
-    @State private var room = 0
-    private let keys = ["one", "two", "three", "four"]
-    var body: some View {
-        let last = min(3, store.state.chapter)
-        VStack(spacing: 14) {
-            if last > 0 { Tabs(titles: (0...last).map { Place.names[$0].replacingOccurrences(of: "The ", with: "") }, selection: $room) }
-            group("Wallpaper", "wall.\(keys[room])", extra: room == 2 && store.state.placed["wallpaper"] != nil)
-            group("Floor", "floor.\(keys[room])", extra: false)
-        }
-    }
-
-    private func group(_ title: String, _ slot: String, extra: Bool) -> some View {
-        let list = store.book.decor.filter { $0.slot == slot }, shown = store.state.shownDecor[slot] ?? "\(slot).0"
-        return VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.ui(17, 800)).foregroundStyle(Color.ink)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
-                ForEach(Array(list.enumerated()), id: \.element.id) { i, d in
-                    let mine = d.coins == 0 || store.state.ownedDecor.contains(d.id)
-                    Button { store.send(.useDecor(d.id)) } label: {
-                        VStack(spacing: 4) {
-                            sample(slot.hasPrefix("wall"), i, extra: extra)
-                                .frame(height: 62).clipShape(RoundedRectangle(cornerRadius: 10)).overlay(InkEdge(radius: 10, weight: 1.2).fill(Color.ink))
-                            Text(i == 0 && extra ? "Nursery paper" : d.title).font(.ui(12.5, 600)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.7)
-                            if d.id == shown { Text("In use").font(.ui(13, 700)).foregroundStyle(Color(Hue.moss.deep)) } else if mine { Text("Use").font(.ui(13, 700)).foregroundStyle(Color.ink) } else { PriceTag(price: .coins(d.coins), size: 13) }
-                        }
-                        .padding(7).frame(maxWidth: .infinity)
-                        .paper(d.id == shown ? Color(0xDCE8C2 as Tone) : .paper, radius: 16, weight: 1.4, lift: d.id == shown ? 0 : 3)
-                    }
-                    .buttonStyle(Squish())
-                }
-            }
-        }
-    }
-
-    private func sample(_ isWall: Bool, _ i: Int, extra: Bool) -> some View {
-        let wall = isWall ? (i == 0 && extra ? 100 + (store.state.placed["wallpaper"] ?? 0) : i) : 0
-        return Art(.room(room, wall: wall, floor: isWall ? 0 : i, .summer, .day), 260)
-            .offset(x: isWall ? -8 : -80, y: isWall ? -127 : -199)
-            .frame(width: 96, height: 62, alignment: .topLeading)
-            .clipped()
-    }
-}
-
 // MARK: Sunshine
 
 struct EnergySheet: View {
     @Environment(GameStore.self) private var store
     let onClose: () -> Void
     var body: some View {
+        let hugs = store.book.offers.first { $0.id == "hug" }!, left = hugs.perDay - store.state.boughtToday["hug", default: 0]
         Sheet(title: "Sunshine", icon: .energy, tall: false, onClose: onClose) {
             VStack(spacing: 14) {
-                TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    let wait = store.engine.energyWait(at: store.now), missing = max(0, store.book.balance.energyCap - store.state.energy - 1)
-                    VStack(spacing: 4) {
-                        Text("\(store.state.energy) of \(store.book.balance.energyCap)").font(.ui(28, 800)).foregroundStyle(Color.ink)
-                        if let wait {
-                            Text("Next one in \(Duration.seconds(wait).formatted(.time(pattern: .minuteSecond))). Full in \(Duration.seconds(wait + Double(missing) * store.book.balance.energyEvery).formatted(.units(allowed: [.hours, .minutes], width: .wide))).").font(.ui(14, 500)).foregroundStyle(Color.soft).multilineTextAlignment(.center)
-                        } else {
-                            Text("All full. Go and make something!").font(.ui(14, 500)).foregroundStyle(Color.soft)
+                Text("\(store.state.energy) of \(store.book.balance.energyCap)").font(.ui(28, 800)).foregroundStyle(Color.ink).contentTransition(.numericText())
+                Text("It comes back by itself, faster while you're at home. Wishes, levels and suppers bring some too. Merging is always free.").font(.ui(14, 500)).foregroundStyle(Color.soft).multilineTextAlignment(.center)
+                HStack(spacing: 12) {
+                    if left > 0 { InkButton(title: "+\(hugs.reward.energy) for a hug", icon: .hug, kind: .warm, size: 17) { store.send(.buyOffer("hug")) } }
+                    if store.screen == .board {
+                        InkButton(title: "Go home", icon: .house, size: 17) {
+                            onClose()
+                            store.go(.home)
                         }
                     }
                 }
-                HStack(spacing: 12) {
-                    InkButton(title: "+\(store.book.balance.energyCap) for \(store.engine.energyPrice)", icon: .gems, kind: .warm, size: 17) { store.send(.buyEnergy) }
-                    InkButton(title: "For a hug", icon: .hug, size: 17) { store.send(.buyOffer("hug")) }
-                }
-                Text("Each tap on a workbench or basket takes a little sunshine. Merging is always free.").font(.note(20)).foregroundStyle(Color.ink).multilineTextAlignment(.center)
+                if store.engine.canServe { Text("And supper is ready when you are.").font(.note(20)).foregroundStyle(Color.ink) }
             }
             .padding(.horizontal, 20).padding(.bottom, 26)
         }
@@ -227,23 +206,12 @@ struct DailySheet: View {
     @Environment(GameStore.self) private var store
     let onClose: () -> Void
     var body: some View {
-        let day = store.state.dailyClaims % store.book.dailyGifts.count
-        Sheet(title: "A little something", icon: .gift, tall: false, onClose: onClose) {
+        Sheet(title: "In the postbox", icon: .gift, tall: false, onClose: onClose) {
             VStack(spacing: 16) {
-                Text("One present a day. Miss as many days as you like, they wait for you.").font(.note(21)).foregroundStyle(Color.ink).multilineTextAlignment(.center)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
-                    ForEach(store.book.dailyGifts.indices, id: \.self) { i in
-                        let gift = store.book.dailyGifts[i], past = i < day, today = i == day
-                        VStack(spacing: 4) {
-                            Text("\(i + 1)").font(.ui(13, 800)).foregroundStyle(Color.soft)
-                            if let item = gift.items.first { Art(item.rawValue.hasPrefix("?") ? .icon(.gift) : .item(item.rawValue), 44) } else { Art(gift.gems > 0 ? .gems : .coins, 44) }
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 78).opacity(past ? 0.4 : 1)
-                        .paper(today ? Color(0xFFE5A6 as Tone) : .linen, radius: 15, weight: today ? 2.2 : 1.2, lift: today ? 3 : 0)
-                        .overlay { if past { Art(.ornament(.tick), 30) } }
-                    }
-                }
-                InkButton(title: "Open today's", icon: .gift, size: 20, cue: .gift) {
+                Art(.item("parcel.2"), 120)
+                RewardStrip(reward: store.book.dailyGift, size: 26)
+                Text("One every day. If you're away, nobody counts.").font(.note(21)).foregroundStyle(Color.ink).multilineTextAlignment(.center)
+                InkButton(title: "Take it in", icon: .gift, size: 20, cue: .gift) {
                     store.send(.claimDaily)
                     onClose()
                 }

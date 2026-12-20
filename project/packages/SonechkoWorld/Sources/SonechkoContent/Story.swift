@@ -35,6 +35,12 @@ public struct ChapterStory: Sendable {
     public let caption: String
 }
 
+/// A new trick of the board, told by somebody at home.
+public struct Lesson: Sendable {
+    public let title: String
+    public let line: Line
+}
+
 public enum Story {
     private static func a(_ mood: String, _ t: String) -> Line { Line(.a, mood, t) }
     private static func b(_ mood: String, _ t: String) -> Line { Line(.b, mood, t) }
@@ -241,14 +247,32 @@ public enum Story {
 
     // MARK: The first minutes
 
-    public enum Coach: String, Sendable, CaseIterable { case merge, wrapped, tap, deliver, house }
+    public enum Coach: String, Sendable, CaseIterable { case merge, wrapped, tap, deliver, warmth, house }
     public static let coaching: [Coach: Line] = [
         .merge: a("happy", "Drag one onto the other. Two of the same make something better."),
         .wrapped: b("happy", "Some things are still wrapped. Match them to open them up."),
         .tap: a("happy", "Tap the workbench or the sewing basket. Each tap takes a little sunshine."),
         .deliver: b("love", "That's exactly what we needed! Tap the green button to hand it over."),
+        .warmth: b("thinking", "That parcel likes company. Merge right beside it, and it warms up and opens."),
         .house: b("happy", "Shall we see how it looks?"),
     ]
+
+    /// What the moving boxes say that wait for a later room. No room gives itself away.
+    public static let boxLabels = ["first things", "kitchen", "something small, careful", "attic", "garden"]
+
+    public static func lesson(_ trick: Trick) -> Lesson {
+        switch trick {
+        case .sunnyColumn: Lesson(title: "A strip of sun", line: b("love", "Look, the sun comes in! Whatever we merge in the light warms its neighbours twice as much. It moves with the day."))
+        case .passesOn: Lesson(title: "Light travels", line: b("happy", "Put a light between two things and it hands the warmth on. After dark it reaches even further."))
+        case .catNap: Lesson(title: "Somebody soft-hearted", line: a("happy", "{cat} likes a warm cushion with a bit of room beside it. And {cat} never leaves without a thank you."))
+        case .rises: Lesson(title: "Dough by the oven", line: b("proud", "Anything we bake rises by itself if it stands beside the oven and is kept warm."))
+        case .growsInLight: Lesson(title: "Green thumbs", line: b("happy", "Plants grow on their own in the sun, or beside a lamp. Merge next to them, they like it warm."))
+        case .train: Lesson(title: "All aboard", line: a("proud", "Tap a toy train twice. It drives along its row and puts every pair together, a little better than we would."))
+        case .fuel: Lesson(title: "Wool keeps things warm", line: gran("calm", "Put something woollen on whatever feels cold, darling. A parcel, a box, anything. The wool won't mind."))
+        case .strikes: Lesson(title: "It strikes!", line: gran("surprised", "Keep the tall clock warm. When it strikes, everything in the house hears it and warms up a little."))
+        case .butterflies: Lesson(title: "Guests in the flowers", line: child("love", "If the flowers are warm enough, a butterfly comes! And then whatever is next to them gets better. I saw it."))
+        }
+    }
 
     /// Shown when there's no private note text on this machine.
     public static let missingNote = "There's a note here, but the handwriting is too small to read."
