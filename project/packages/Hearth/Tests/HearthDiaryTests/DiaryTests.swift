@@ -77,6 +77,19 @@ private func inEmptyFolder(_ body: (URL) async throws -> Void) async rethrows {
     #expect(!read.saidGoodbye)
 }
 
+@Test func aSessionFromBeforeANewRuleStillOpens() throws {
+    let (session, _) = game(moves: 20)
+    var opening = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(session.opening)) as? [String: Any])
+    var state = try #require(opening["state"] as? [String: Any])
+    state["lately"] = nil
+    opening["state"] = state
+    var data = try JSONSerialization.data(withJSONObject: opening)
+    for e in session.entries { data.append(UInt8(ascii: "\n")); data.append(try JSONEncoder().encode(e)) }
+    #expect(throws: (any Error).self) { try Session(data: data) }
+    let read = try Session(data: data, fresh: Engine(book: book, seed: 1, now: t0).state)
+    #expect(read.opening.state.lately == [] && read.entries == session.entries)
+}
+
 @Test func theOldestSessionsMakeRoom() async throws {
     try await inEmptyFolder { folder in
         let writer = DiaryWriter(folder: folder, limit: 3000)

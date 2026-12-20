@@ -14,11 +14,25 @@ public struct Session: Sendable {
     }
 
     /// A crash can cut the last line short, so lines that can't be read are skipped.
-    public init(data: Data) throws {
+    /// A sitting from before a rule was added opens when `fresh`, a new game's state, lends it the fields it doesn't have.
+    public init(data: Data, fresh: GameState? = nil) throws {
         let lines = data.split(separator: UInt8(ascii: "\n")), decoder = JSONDecoder()
         guard let first = lines.first else { throw Failure.empty }
-        opening = try decoder.decode(Opening.self, from: Data(first))
+        var head = Data(first)
+        if let fresh, var json = try JSONSerialization.jsonObject(with: head) as? [String: Any], let state = json["state"] as? [String: Any],
+           let new = try JSONSerialization.jsonObject(with: JSONEncoder().encode(fresh)) as? [String: Any] {
+            json["state"] = Self.fill(state, from: new)
+            head = try JSONSerialization.data(withJSONObject: json)
+        }
+        opening = try decoder.decode(Opening.self, from: head)
         entries = lines.dropFirst().compactMap { try? decoder.decode(Entry.self, from: Data($0)) }
+    }
+
+    /// Adds the fields an old state doesn't have yet. Lists stay as they are.
+    private static func fill(_ old: [String: Any], from new: [String: Any]) -> [String: Any] {
+        old.merging(new) { mine, fresh in
+            if let mine = mine as? [String: Any], let fresh = fresh as? [String: Any] { fill(mine, from: fresh) } else { mine }
+        }
     }
 
     public var end: Date { entries.last?.time ?? opening.time }

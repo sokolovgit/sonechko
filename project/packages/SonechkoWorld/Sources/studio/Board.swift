@@ -85,8 +85,9 @@ private func sessions(_ paths: [String]) -> [Session] {
         guard (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { return [url] }
         return (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)) ?? []
     }
+    let fresh = Engine(book: World.book, seed: 1, now: Date()).state
     return urls.filter { $0.pathExtension == "jsonl" }.compactMap { url in
-        do { return try Session(data: Data(contentsOf: url)) } catch { print("✘ \(url.lastPathComponent): \(error)"); return nil }
+        do { return try Session(data: Data(contentsOf: url), fresh: fresh) } catch { print("✘ \(url.lastPathComponent): \(error)"); return nil }
     }
 }
 
