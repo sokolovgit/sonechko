@@ -21,6 +21,8 @@ struct PersonDrawing {
         static let body = 0, trim = 10, leg = 20, shoe = 24, sleeve = 30, fist = 40, head = 50, ear = 51, earring = 53, hairBack = 55, hair = 56, knot = 60, strand = 80, hat = 100
     }
     private static let top: Float = 50
+    static func isCloth(_ id: Int) -> Bool { id < Part.fist || id >= Part.strand }
+    static func isLeg(_ id: Int) -> Bool { id == Part.leg || id == Part.leg + 1 }
     private static let fist = Profile([V2(0, 5.2), V2(4.4, 3), V2(5.3, -0.4), V2(4, -3.8), V2(0, -5.1)], rows: 7, depth: 0.95)
     private static let shoe = Profile([V2(0, 5.2), V2(5.6, 3.6), V2(8.1, -0.6), V2(6, -4.1), V2(0, -5.2)], rows: 7, depth: 1.28)
     private static let lobe = Profile([V2(0, 6), V2(4, 3.6), V2(5, 0), V2(4, -3.6), V2(0, -6)], rows: 6, depth: 0.9)

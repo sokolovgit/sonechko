@@ -847,6 +847,12 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
             store.fire(.page)
             return store.openPost()
         }
+        if let hanger = world.childNode(withName: "hanger"), let who = hanger.userData?["who"] as? String, hypot(hanger.position.x - p.x, hanger.position.y - p.y) < 30 {
+            hanger.removeFromParent()
+            store.fire(.open)
+            store.sheet = .person(PersonID(who))
+            return
+        }
         let near = somebody(at: p)
         if let near { return pet(near, at: g.location(in: nil)) }
         // A finished piece: change its look.
@@ -864,7 +870,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
 
     private func somebody(at p: CGPoint) -> Resident? { people.values.filter { $0.box.contains(p) }.max { $0.node.zPosition < $1.node.zPosition } }
 
-    private func pet(_ who: Resident, at screen: CGPoint) {
+    func pet(_ who: Resident, at screen: CGPoint) {
         who.greet()
         store.fx.hearts(store.art.texture(.icon(.heart), 22), at: screen)
         if who.who == .cat {
@@ -874,6 +880,30 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
             store.fire(.heart)
         }
         speak(who)
+        offerHanger(who)
+    }
+
+    /// The way to the wardrobe, for as long as they're talking.
+    private func offerHanger(_ who: Resident) {
+        world.childNode(withName: "hanger")?.removeFromParent()
+        let n = SKNode(), k = eye.xScale, side: CGFloat = who.box.midX > eye.position.x ? -1 : 1
+        n.name = "hanger"
+        n.userData = ["who": who.who.rawValue]
+        let round = CGSize(width: 46, height: 46), paper = UIGraphicsImageRenderer(size: round).image { r in
+            let rect = CGRect(origin: .zero, size: round).insetBy(dx: 2, dy: 2)
+            UIColor(Color.paper).setFill()
+            UIBezierPath(ovalIn: rect).fill()
+            r.cgContext.addPath(InkEdge(radius: 21, weight: 1.8, seed: 5).path(in: rect).cgPath)
+            UIColor(Color.ink).setFill()
+            r.cgContext.fillPath()
+        }
+        n.addChild(SKSpriteNode(texture: SKTexture(image: paper), size: round))
+        n.addChild(sprite(.icon(.hanger), 30, z: 1))
+        n.position = CGPoint(x: who.box.midX + side * (who.box.width / 2 + 26 * k), y: who.box.midY)
+        n.zPosition = 121
+        n.setScale(0)
+        n.run(.sequence([.wait(forDuration: 0.25), .scale(to: 1.15 * k, duration: 0.12).eased(.easeOut), .scale(to: k, duration: 0.08), .wait(forDuration: 4), .scale(to: 0, duration: 0.15), .removeFromParent()]))
+        world.addChild(n)
     }
 
     // MARK: Frame

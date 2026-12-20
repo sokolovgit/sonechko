@@ -32,6 +32,7 @@ public struct PersonLook: Hashable, Codable, Sendable {
     public static let skins: [Tone] = [0xFCE3CF, 0xF7D2B2, 0xE9B88F, 0xD09A70, 0xAE7957, 0x8B6049]
     public static let hairs: [Tone] = [0x4B3B3B, 0x7A523F, 0xA96C45, 0xD58A4E, 0xEBC77F, 0xBDB7B5, 0xF3EEE6, 0xE3A0A8, 0x7FA9AE]
     public static let cloths: [Tone] = [0xDC8466, 0x7DB0AB, 0xEDBE66, 0xB0C397, 0xC0AACB, 0xE8A49C, 0x7F95AE, 0xFAF0DC]
+    static let trousers: [Tone] = [0x7F95AE, 0xA67A55, 0xB9A18A, 0x8A7F88]
     public static let hairNames = ["Tousled", "Bob", "Long", "Bun", "Curls", "Ponytail", "Side part", "Braids", "Cropped", "Waves"]
     public static let outfitNames = ["Jumper", "Dungarees", "Dress", "Cardigan", "Stripes", "Hoodie"]
 
@@ -51,7 +52,11 @@ public struct PersonLook: Hashable, Codable, Sendable {
 
     var skinTone: Tone { Self.skins[skin % Self.skins.count] }
     var hairTone: Tone { Self.hairs[hairColor % Self.hairs.count] }
-    var cloth: Tone { Self.cloths[color % Self.cloths.count] }
+    public var cloth: Tone { Self.cloths[color % Self.cloths.count] }
+    var legs: Tone { Self.trousers[color % Self.trousers.count] }
+    /// Their own colours as paints, for clothes that can be changed.
+    public var topPaint: Int { Paint.top(self) }
+    public var legsPaint: Int { Paint.legs(self) }
 }
 
 public enum Mood: String, Hashable, Codable, Sendable, CaseIterable { case calm, happy, love, surprised, sleepy, thinking, proud, oops }

@@ -12,7 +12,7 @@ enum Screen: String { case home, board }
 
 /// Something she opened herself.
 enum Sheets: Equatable {
-    case legend(ItemID), wish(Int), album, shop, energy, settings, family, post, road, project(ProjectID)
+    case legend(ItemID), wish(Int), album, shop, energy, settings, family, post, road, project(ProjectID), person(PersonID)
 
     /// Without what's inside, for the play diary.
     var name: String { String("\(self)".prefix { $0 != "(" }) }

@@ -6,7 +6,7 @@ import HearthInk
 public enum Icon: String, Sendable, CaseIterable {
     case coins, energy, star, heart
     case house, board, cupboard, album, shop, market, gear, gift, paint, letter, calendar, people
-    case lock, check, cross, plus, info, undo, next, back, swap, speaker, buzz, note, question, pencil, hug, twins
+    case lock, check, cross, plus, info, undo, next, back, swap, speaker, buzz, note, question, pencil, hanger, hug, twins
 }
 
 public enum Ornament: Hashable, Sendable {
@@ -159,6 +159,10 @@ extension Pen {
         case .buzz: rotated(-10, 50, 50) { shape(box(33, 16, 34, 68, 7), Hue.sea); paint(box(38, 24, 24, 46, 2), Hue.sky.light) }; line([(16, 34), (11, 50), (17, 66)], 1.6); line([(84, 34), (89, 50), (83, 66)], 1.6)
         case .note: line([(40, 72), (40, 22), (76, 14), (76, 62)], 1.9, smooth: false); shape(oval(30, 73, 13, 10), Hue.plum); shape(oval(66, 64, 13, 10), Hue.plum)
         case .question: line([(34, 34), (40, 20), (56, 18), (66, 30), (60, 44), (50, 52), (50, 64)], 4, Hue.sand.deep); dot(50, 80, 6.5, Hue.sand.deep)
+        case .hanger:
+            outline(blob([(50, 40), (50, 32), (60, 26), (56, 15), (44, 17)], closed: false), 2.6, Hue.slate)
+            shape(blob([(50, 40), (90, 68), (86, 78), (50, 78), (14, 78), (10, 68)], tension: 0.3), Hue.wood)
+            paint(blob([(50, 52), (70, 68), (30, 68)], tension: 0.2), 0xFFF8E8)
         case .pencil: rotated(40, 50, 50) { shape(box(41, 12, 18, 58, 2), Hue.honey); shape(box(41, 8, 18, 12, 3), Hue.rose, shade: 0); shape(poly([(41, 70), (59, 70), (50, 92)]), Hue.cream, shade: 0); dot(50, 88, 2.6) }
         case .twins:
             glow(50, 50, 48, 0xFFD45E, 0.9)

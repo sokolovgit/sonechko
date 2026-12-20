@@ -11,8 +11,14 @@ public enum Paint {
         ("Stone", 0xA39C96), ("Caramel", 0xB98A5C), ("Mustard", 0xD9A545), ("Terracotta", 0xDC8466), ("Raspberry", 0xC8717A), ("Plum", 0x9E7388), ("Teal", 0x7DB0AB), ("Moss", 0x7F9A66),
         ("Iron", 0x6B6670), ("Cocoa", 0x7B5647), ("Amber", 0xA8762F), ("Brick", 0xA9513F), ("Cherry", 0x93465A), ("Aubergine", 0x6A5070), ("Sea", 0x4F7886), ("Forest", 0x4F6E4C),
     ]
-    public static func tone(_ i: Int) -> Tone { all[min(max(i, 0), all.count - 1)].tone }
+    public static func tone(_ i: Int) -> Tone { i >= arrived ? brought[min(i - arrived, brought.count - 1)] : all[min(max(i, 0), all.count - 1)].tone }
     static func index(_ name: String) -> Int { all.firstIndex { $0.name == name }! }
+
+    /// From here on come the colours people arrive in. They aren't in the box, but nothing may change its colour on the way into the wardrobe.
+    static let arrived = 100
+    private static let brought = PersonLook.cloths + PersonLook.trousers
+    static func top(_ look: PersonLook) -> Int { arrived + look.color % PersonLook.cloths.count }
+    static func legs(_ look: PersonLook) -> Int { arrived + PersonLook.cloths.count + look.color % PersonLook.trousers.count }
 }
 
 /// Woods match everywhere, because there's only one set of them.

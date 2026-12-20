@@ -25,6 +25,8 @@ class Resident {
         var heading: Float = 0
         /// The bed has been turned around, so the head lies on the other side.
         var isFlipped = false
+        /// What's worn for it, if it isn't clear from the place.
+        var dress: Occasion?
     }
 
     let who: PersonID
@@ -80,6 +82,8 @@ class Resident {
 /// A body that can turn, walk and sit down.
 final class FigureResident: Resident {
     private var figure: FigureNode
+    /// Who's shown, and in which clothes.
+    private var model: Model, occasion: Occasion
     private(set) var person: PersonLife?
     private(set) var cat: CatLife?
     /// Set while they're on their way. Called once, when they've arrived and started.
@@ -114,19 +118,47 @@ final class FigureResident: Resident {
     }
 
     override init(_ who: PersonID, home: HomeScene) {
-        (figure, person, cat) = Self.body(who, home)
+        occasion = .home
+        model = home.store.family.model(who, occasion)
+        (figure, person, cat) = Self.body(who, model)
         super.init(who, home: home)
         wake()
     }
 
-    private static func body(_ who: PersonID, _ home: HomeScene) -> (FigureNode, PersonLife?, CatLife?) {
-        let seed = 3 + (order.firstIndex(of: who) ?? 0) * 7
-        if who == .cat {
-            let cat = CatLife(home.store.family.cat.look, seed: seed)
-            return (FigureNode(cat, unit: catUnit), nil, cat)
-        }
-        let person = PersonLife(home.store.family[who].look, seed: seed)
-        return (FigureNode(person, unit: personUnit), person, nil)
+    private static func body(_ who: PersonID, _ model: Model) -> (FigureNode, PersonLife?, CatLife?) {
+        let puppet = model.puppet(seed: 3 + (order.firstIndex(of: who) ?? 0) * 7)
+        return (FigureNode(puppet, unit: who == .cat ? catUnit : personUnit), puppet as? PersonLife, puppet as? CatLife)
+    }
+
+    // MARK: Clothes
+
+    private func suits(_ g: Goal) -> Occasion { g.dress ?? (g.act == .sleep ? .bed : g.room == 4 ? .out : .home) }
+
+    /// Gets a new body in other clothes. Whoever calls this puts it in its place.
+    private func dress(_ new: Occasion) {
+        occasion = new
+        let next = home.store.family.model(who, new)
+        guard next != model else { return }
+        model = next
+        figure.removeFromParent()
+        (figure, person, cat) = Self.body(who, next)
+        wake()
+    }
+
+    /// Once round, and they're in their other clothes.
+    private func spin(into new: Occasion, _ then: @escaping () -> Void) {
+        guard let person, home.store.family.model(who, new) != model else { return then() }
+        person.turn(to: person.heading + 170)
+        figure.run(.sequence([.wait(forDuration: 0.32), .run { [weak self] in
+            guard let self, let before = self.person else { return }
+            let at = before.place, turned = before.heading
+            dress(new)
+            self.person?.settle(at: at, heading: turned + 8)
+            self.person?.turn(to: 0)
+            figure.live(0)
+            home.twinkle(at: CGPoint(x: box.midX, y: box.minY), width: 44)
+            figure.run(.sequence([.wait(forDuration: 0.5), .run(then)]), withKey: "spin")
+        }]), withKey: "spin")
     }
 
     private func wake() {
@@ -155,6 +187,7 @@ final class FigureResident: Resident {
         goal = g
         host = nil
         (isOnTheWay, arrived) = (false, nil)
+        dress(suits(g))
         move(into: g.room)
         let height = Float(max(0, (g.floor ?? g.y) - g.y) / scale), at = spot(g.x, g.floor ?? g.y)
         person?.settle(at: at, height: height, heading: g.heading, g.act)
@@ -235,23 +268,40 @@ final class FigureResident: Resident {
     func go(to next: Goal, carrying: Bool, running: Bool = false, then done: (() -> Void)? = nil) {
         giveUp()
         getUp()
+        let before = goal
         goal = next
         host = nil
         let finish = done ?? { [weak self] in self?.relax(after: .random(in: 9...24)) }
-        guard next.room != room else { return walk(to: next, carrying, running, finish) }
+        guard next.room != room else { return cross(to: next, from: before, carrying, running, finish) }
         let (exit, entry) = Self.doors(to: next.room)
         stroll(to: exit, carrying, running) { [weak self] in
             guard let self else { return }
             figure.fade(to: 0, duration: 0.2)
             figure.run(.sequence([.wait(forDuration: 0.22), .run { [weak self] in
                 guard let self, goal?.key == next.key else { return }
+                // Behind a door nobody needs to spin. Only for the night they change beside the bed.
+                dress(suits(next) == .bed ? .home : suits(next))
+                figure.fade(to: 0, duration: 0)
                 move(into: next.room)
                 person?.settle(at: spot(entry.x, entry.y), heading: entry.x < 200 ? 80 : -80, .idle)
                 cat?.settle(at: spot(entry.x, entry.y), heading: entry.x < 200 ? 80 : -80)
                 figure.live(0)
                 figure.fade(to: 1, duration: 0.2)
-                walk(to: next, carrying, running, finish)
+                cross(to: next, from: nil, carrying, running, finish)
             }]), withKey: "door")
+        }
+    }
+
+    /// Goes there inside this room. If that needs other clothes, they change beside the bed first.
+    private func cross(to next: Goal, from before: Goal?, _ carrying: Bool, _ running: Bool, _ finish: @escaping () -> Void) {
+        guard person != nil, suits(next) != occasion else { return walk(to: next, carrying, running, finish) }
+        let bed = suits(next) == .bed ? next : before ?? next, at = front(bed)
+        stroll(to: CGPoint(x: at.x + (bed.act == .sleep ? 56 : 0), y: at.y), false, false) { [weak self] in
+            guard let self, goal?.key == next.key else { return }
+            spin(into: suits(next)) { [weak self] in
+                guard let self, goal?.key == next.key else { return }
+                walk(to: next, carrying, running, finish)
+            }
         }
     }
 
@@ -465,13 +515,10 @@ final class FigureResident: Resident {
     }
 
     override func lookChanged() {
-        let g = goal, old = figure
-        (figure, person, cat) = Self.body(who, home)
-        old.removeFromParent()
+        guard home.store.family.model(who, occasion) != model else { return }
         blanket?.sprite.removeFromParent()
         blanket = nil
-        wake()
-        if let g { appear(at: g) }
+        if let goal { appear(at: goal) } else { dress(occasion) }
         relax(after: .random(in: 6...14))
     }
 

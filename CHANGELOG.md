@@ -28,6 +28,8 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - **People and the cat move smoothly.** They turn, walk, sit down, get into bed and look at you when you touch them.
 - They do things together: dance, read to each other, play hide and seek, chase the cat, drink tea. The cat likes laps.
 - Stroke the cat with a finger.
+- **A wardrobe for everybody.** Four outfits each: every day, for best, in bed, out and about. Any garment in any of your cloths. They change by themselves.
+- Freckles, beards, moustaches, lashes, earrings and four builds. Tap somebody and then the hanger.
 - Whoever got something new carries it in when you come home.
 - Furniture takes its parts one at a time. Bring a thing as soon as it's ready, and watch the outline at home get clearer.
 - Whoever gets something gives something back: a smaller thing that a project still needs.

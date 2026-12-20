@@ -7,6 +7,18 @@ public struct Family: Codable, Equatable, Sendable {
     public struct Member: Codable, Equatable, Sendable {
         public var name: String
         public var look: PersonLook
+        public var wardrobe = Wardrobe()
+
+        public init(name: String, look: PersonLook) {
+            self.name = name
+            self.look = look
+        }
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            name = try c.decode(String.self, forKey: .name)
+            look = try c.decode(PersonLook.self, forKey: .look)
+            wardrobe = try c.decodeIfPresent(Wardrobe.self, forKey: .wardrobe) ?? Wardrobe()
+        }
     }
     public struct Cat: Codable, Equatable, Sendable {
         public var name: String

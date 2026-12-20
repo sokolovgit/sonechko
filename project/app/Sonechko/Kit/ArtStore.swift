@@ -1,5 +1,6 @@
 import HearthCore
 import HearthInk
+import HearthPuppet
 import HearthStage
 import SonechkoArt
 import SpriteKit
@@ -10,7 +11,8 @@ final class ArtStore: BoardArt {
     static let shared = ArtStore()
 
     private struct Key: Hashable { let sprite: Sprite, pixels: Int, boil: Int }
-    private var images = Shelf<Key, CGImage>(), textures = Shelf<Key, SKTexture>()
+    private struct StillKey: Hashable { let subject: Still.Subject, pixels: Int }
+    private var images = Shelf<Key, CGImage>(), textures = Shelf<Key, SKTexture>(), stills = Shelf<StillKey, CGImage>()
     let scale: CGFloat = 3
     /// The family's own cat also walks on the board.
     var cat = CatLook()
@@ -51,8 +53,35 @@ final class ArtStore: BoardArt {
     /// CGImage never changes once made, so it's safe to hand between threads.
     private struct Drawn: @unchecked Sendable { let image: CGImage? }
 
+    /// A picture of a living figure, made of the same solids as the figure itself.
+    func still(_ subject: Still.Subject, _ points: CGFloat) -> CGImage? {
+        let key = StillKey(subject: subject, pixels: Int((points * scale).rounded()))
+        if let hit = stills[key] { return hit }
+        let image: CGImage?
+        switch subject {
+        case let .clothes(c):
+            image = Portrait.image(Mannequin([c]), box: Mannequin.box(c.slot ?? .top), width: points, scale: scale)
+        case let .somebody(model, mood, heading, crop):
+            let puppet = model.puppet()
+            if let person = puppet as? PersonLife {
+                person.mood = mood
+                person.interest = .us
+                person.settle(at: .zero, heading: Float(heading))
+            }
+            if let cat = puppet as? CatLife {
+                cat.interest = .us
+                cat.settle(at: .zero, heading: Float(heading) - 25)
+            }
+            for _ in 0..<30 { _ = puppet.live(1 / 60) }
+            image = Portrait.image(puppet, box: crop.box(model), width: points, scale: scale)
+        }
+        if let image { stills.put(image, for: key, pixels: image.width * image.height) }
+        return image
+    }
+
     /// Drops everything nobody is showing right now.
     func forget() {
+        stills = Shelf()
         images = Shelf()
         textures = Shelf()
     }
