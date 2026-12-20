@@ -138,7 +138,7 @@ struct SideButton: View {
         Button { store.fire(.open); action() } label: {
             VStack(spacing: 0) {
                 Art(icon, 40)
-                Text(title).font(.ui(13, 700)).foregroundStyle(Color.ink)
+                Text(title).font(.ui(13, 700)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 5)
             }
             .frame(width: 68, height: 72)
             .paper(.paper, radius: 20)

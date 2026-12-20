@@ -23,7 +23,7 @@ struct NewsView: View {
                     }
                     .opacity(i < shown ? 1 : 0).offset(x: i < shown ? 0 : -24)
                 }
-                InkButton(title: "Let's go in", icon: .house, size: 19) { withAnimation { store.finishMoment() } }.padding(.top, 4)
+                InkButton(title: "Let's have a look", icon: .house, size: 19) { withAnimation { store.finishMoment() } }.padding(.top, 4)
             }
             .padding(20).paper(.paper, radius: 28, weight: 2, lift: 4).padding(.horizontal, 14)
         }

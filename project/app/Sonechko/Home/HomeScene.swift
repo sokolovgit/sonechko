@@ -223,7 +223,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         emitter.particleScaleRange = size * 0.5
         emitter.particleRotationRange = .pi
         emitter.particleRotationSpeed = season == .winter ? 0 : 0.8
-        emitter.particleAlpha = season == .summer ? 0.5 : 0.9
+        emitter.particleAlpha = season == .summer ? 0.5 : light == .night && season != .winter ? 0.6 : 0.9
         emitter.position = CGPoint(x: 400, y: 1000)
         emitter.zPosition = -60
         world.addChild(emitter)
