@@ -17,9 +17,14 @@ Two people move into a tiny one-room house. Merge scraps into furniture, choose 
 3. **Native Swift**, with no image or sound files: every picture, sound and tune is made by code. No backend, no real payments.
 
 ```
-Packages/Hearth/          our merge-game engine: rules, ink drawing, sound synthesis, a bot player, the board
-Packages/SonechkoWorld/   this game's world: items, story, art, music, and the `studio` tool
-App/                      the iPhone app
+docs/                        what the game is and why, and the build plan
+project/
+  app/                       the iPhone app
+  packages/Hearth/           our merge-game engine: rules, ink drawing, sound synthesis, a bot player, the board
+  packages/SonechkoWorld/    this game's world: items, story, art, music, and the `studio` tool
+  prototypes/                the first experiment with how merging feels
+  scripts/                   what the `just` recipes call
+justfile                     every command
 ```
 
 Run `just` to see everything it can do. You need Xcode 26, [`just`](https://just.systems) and `jq`. Then:
@@ -30,7 +35,7 @@ just test       # rules, content, story, and a bot that plays the whole game
 just sim 16     # how the pacing feels, in numbers
 ```
 
-To put it on an iPhone, create `App/Local.xcconfig` with `DEVELOPMENT_TEAM = XXXXXXXXXX`, connect the phone and run `just install`.
+To put it on an iPhone, create `project/app/Local.xcconfig` with `DEVELOPMENT_TEAM = XXXXXXXXXX`, connect the phone and run `just install`.
 
 Run `claude` in this folder. When you trust the folder, Claude Code offers to install the project plugins.
 
@@ -42,4 +47,4 @@ git config core.hooksPath .githooks
 
 ## License
 
-The game itself is all rights reserved. The typefaces Shantell Sans and Caveat are under the SIL Open Font License (see `App/Sonechko/Resources/Fonts`). The bundled third-party skills keep their own MIT licenses (see `LICENSE.txt` in each skill folder).
+The game itself is all rights reserved. The typefaces Shantell Sans and Caveat are under the SIL Open Font License (see `project/app/Sonechko/Resources/Fonts`). The bundled third-party skills keep their own MIT licenses (see `LICENSE.txt` in each skill folder).

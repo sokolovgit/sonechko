@@ -1,6 +1,6 @@
 # Items
 
-The full lists, with names, notes and odds, are in `Packages/SonechkoWorld/Sources/SonechkoContent/Chains.swift`. `just art /tmp/a.png cloth wood …` draws them.
+The full lists, with names, notes and odds, are in `project/packages/SonechkoWorld/Sources/SonechkoContent/Chains.swift`. `just art /tmp/a.png cloth wood …` draws them.
 
 | Family | Levels | From | Goal |
 |---|---|---|---|

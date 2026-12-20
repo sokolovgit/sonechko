@@ -1,5 +1,5 @@
 #!/bin/sh
-# remote.sh SIMULATOR COMMAND...   sends commands to the running app (see App/Sonechko/Debug/Remote.swift)
+# remote.sh SIMULATOR COMMAND...   sends commands to the running app (see project/app/Sonechko/Debug/Remote.swift)
 set -e
 sim=$1; shift
 dir="$(xcrun simctl get_app_container "$sim" dev.sonechko.game data)/Documents/remote"

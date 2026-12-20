@@ -1,9 +1,9 @@
 #!/bin/sh
 # Builds the game and installs it on the connected iPhone.
 set -e
-cd "$(dirname "$0")/../App"
+cd "$(dirname "$0")/../app"
 build="$HOME/Library/Developer/Xcode/DerivedData/Sonechko-just"
-[ -f Local.xcconfig ] || { echo "Create App/Local.xcconfig with your team: DEVELOPMENT_TEAM = XXXXXXXXXX"; exit 1; }
+[ -f Local.xcconfig ] || { echo "Create project/app/Local.xcconfig with your team: DEVELOPMENT_TEAM = XXXXXXXXXX"; exit 1; }
 info=$(mktemp)
 xcrun devicectl list devices --json-output "$info" >/dev/null 2>&1 || true
 udid=$(jq -r '[.result.devices[] | select(.hardwareProperties.platform == "iOS" and .connectionProperties.pairingState == "paired" and .connectionProperties.tunnelState != "unavailable")][0].hardwareProperties.udid // empty' "$info")

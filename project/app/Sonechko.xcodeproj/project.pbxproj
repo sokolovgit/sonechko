@@ -27,8 +27,8 @@
 		B00000000000000000000013 = {isa = XCBuildConfiguration; baseConfigurationReference = B00000000000000000000014; buildSettings = {IPHONEOS_DEPLOYMENT_TARGET = 26.0; SDKROOT = iphoneos; ENABLE_USER_SCRIPT_SANDBOXING = YES; ALWAYS_SEARCH_USER_PATHS = NO; ONLY_ACTIVE_ARCH = YES; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; SWIFT_OPTIMIZATION_LEVEL = "-O"; }; name = Debug; };
 		B00000000000000000000016 = {isa = XCBuildConfiguration; baseConfigurationReference = B00000000000000000000014; buildSettings = {IPHONEOS_DEPLOYMENT_TARGET = 26.0; SDKROOT = iphoneos; ENABLE_USER_SCRIPT_SANDBOXING = YES; ALWAYS_SEARCH_USER_PATHS = NO; ONLY_ACTIVE_ARCH = YES; SWIFT_COMPILATION_MODE = wholemodule; SWIFT_OPTIMIZATION_LEVEL = "-O"; }; name = Release; };
 		B00000000000000000000012 = {isa = XCConfigurationList; buildConfigurations = (B00000000000000000000013, B00000000000000000000016); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-		B00000000000000000000020 = {isa = XCLocalSwiftPackageReference; relativePath = ../Packages/Hearth; };
-		B00000000000000000000021 = {isa = XCLocalSwiftPackageReference; relativePath = ../Packages/SonechkoWorld; };
+		B00000000000000000000020 = {isa = XCLocalSwiftPackageReference; relativePath = ../packages/Hearth; };
+		B00000000000000000000021 = {isa = XCLocalSwiftPackageReference; relativePath = ../packages/SonechkoWorld; };
 		B00000000000000000000120 = {isa = XCSwiftPackageProductDependency; package = B00000000000000000000020; productName = HearthCore; };
 		B00000000000000000000121 = {isa = XCSwiftPackageProductDependency; package = B00000000000000000000020; productName = HearthInk; };
 		B00000000000000000000122 = {isa = XCSwiftPackageProductDependency; package = B00000000000000000000020; productName = HearthStage; };

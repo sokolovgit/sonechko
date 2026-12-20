@@ -1,19 +1,19 @@
 # Build the game
 
-Goal: turn the approved vision and setting into a finished, polished game. The prototype in `prototypes/merge-feel/` proved the merge feel (vibration especially). Verdict on it as a game: too easy, missing depth, producers hard to tell apart, needs life and animation.
+Goal: turn the approved vision and setting into a finished, polished game. The prototype in `project/prototypes/merge-feel/` proved the merge feel (vibration especially). Verdict on it as a game: too easy, missing depth, producers hard to tell apart, needs life and animation.
 
 ## Shape
 
 ```
-Packages/Hearth/            our merge engine, knows nothing about Sonechko
-  HearthCore                rules: content model, state, actions in → happenings out, seeded random, timers
-  HearthInk                 drawing in code: Pen, fabrics, sticker outlines, rasterising (Mac and iPhone)
-  HearthSound               offline synth: instruments, reverb, sequencing, file writing
-  HearthLab                 bot player, pacing reports, content checks
-  HearthStage               SpriteKit board, effects, haptics and sound playback (iPhone only)
-Packages/SonechkoWorld/     the game's content: chains, chapters, story, art, music; plus the `studio` tool
-App/                        the iPhone app: screens, home scene, saves
-justfile                    every command, for people and agents
+project/packages/Hearth/         our merge engine, knows nothing about Sonechko
+  HearthCore                     rules: content model, state, actions in → happenings out, seeded random, timers
+  HearthInk                      drawing in code: Pen, fabrics, sticker outlines, rasterising (Mac and iPhone)
+  HearthSound                    offline synth: instruments, reverb, sequencing, file writing
+  HearthLab                      bot player, pacing reports, content checks
+  HearthStage                    SpriteKit board, effects, haptics and sound playback (iPhone only)
+project/packages/SonechkoWorld/  the game's content: chains, chapters, story, art, music; plus the `studio` tool
+project/app/                     the iPhone app: screens, home scene, saves
+justfile                         every command, for people and agents
 ```
 
 Rules of the architecture:
@@ -32,7 +32,7 @@ Rules of the architecture:
 - [x] 6. Music and sound
 - [x] 7. Debug remote control and screenshot tour
 - [ ] 8. Polish passes on chapter 1, then chapters 2 to 5
-- [ ] 9. Design docs brought up to date (done), installed on the iPhone (waiting for the phone)
+- [x] 9. Design docs brought up to date (done), installed on the iPhone (done)
 
 ## Log
 
@@ -44,3 +44,4 @@ Rules of the architecture:
 - Checked: 27 tests, 16 of 16 bot games finish, 640 automatic moves without a crash, layout on iPhone SE, 17 and 17 Pro Max, device build compiles.
 - Not checked yet: vibration, sound and speed on a real iPhone, and `just touch`, which needs a normal terminal.
 - 2026-12-20 (early morning): walked through all four chapter changes and the ending in the simulator. Fixed the finale flashing up before the last piece was placed, and the title sitting on the roof after a cold start. Build products moved out of `~/Documents`, because `simctl install` hung on apps stored there.
+- 2026-12-20: installed on the iPhone, playtest started. Code moved into `project/`: `app`, `packages`, `prototypes`, `scripts`.

@@ -10,16 +10,16 @@ A cozy merge-2 game for iPhone (native Swift), made as a personal gift for one p
 
 | Where | What |
 |---|---|
-| `Packages/Hearth/Sources/HearthCore` | The rules. Deterministic: `perform(Action, at:)` returns `[Happening]`. No clocks, no UI |
+| `project/packages/Hearth/Sources/HearthCore` | The rules. Deterministic: `perform(Action, at:)` returns `[Happening]`. No clocks, no UI |
 | `…/HearthInk` | The pen that draws everything |
 | `…/HearthSound` | Offline synth and mixer |
 | `…/HearthLab` | Bot player and content checks |
 | `…/HearthStage` | iPhone only: board scene, effects, vibration, sound playback. `Cue` names every moment worth feeling |
-| `Packages/SonechkoWorld/Sources/SonechkoContent` | Items, chapters, balance, story |
+| `project/packages/SonechkoWorld/Sources/SonechkoContent` | Items, chapters, balance, story |
 | `…/SonechkoArt` | All drawings. `Sprite` lists them |
 | `…/SonechkoScore` | Sound effects and music |
 | `…/studio` | Command-line tool behind most `just` recipes |
-| `App/Sonechko` | The app. `GameStore` owns the game; screens send it actions |
+| `project/app/Sonechko` | The app. `GameStore` owns the game; screens send it actions |
 
 Rules of the architecture: content never touches the engine; animation, sound and vibration react to happenings; every cue has one owner.
 
@@ -27,7 +27,7 @@ Rules of the architecture: content never touches the engine; animation, sound an
 
 - `just test` after changing rules, content or story. `just sim 16` after changing numbers.
 - **Look at what you draw:** `just art /tmp/a.png cloth cat`, `just room /tmp/r.png 2`, then read the image.
-- **Drive the real app:** `just run`, then `just do "scene 2 6" "go board" "auto 20"`. It prints the game state. Commands are in `App/Sonechko/Debug/Remote.swift`. `just shots` photographs every screen.
+- **Drive the real app:** `just run`, then `just do "scene 2 6" "go board" "auto 20"`. It prints the game state. Commands are in `project/app/Sonechko/Debug/Remote.swift`. `just shots` photographs every screen.
 - Take screenshots with `xcrun simctl io "iPhone 17" screenshot /tmp/s.png`.
 - Always build in Release. Drawing in Debug is about 30 times slower.
 - The notes' text comes from `private/notes.json`, copied into the app by `just notes`. Never print or quote it in public files.
@@ -41,6 +41,7 @@ Rules of the architecture: content never touches the engine; animation, sound an
 
 ## Where things go
 
+- **Code:** `project/`, split into `app`, `packages`, `prototypes` and `scripts`. The root holds only `docs/`, `project/`, `private/`, the `justfile` and config for tools and agents.
 - **Design docs:** `docs/design/`, with the index and status in `docs/design/README.md`. Superpowers design docs go here too, not in `docs/superpowers/`.
 - **Implementation plans:** `docs/plans/YYYY-MM-DD-<topic>.md`, not `docs/superpowers/plans/`.
 - **Personal content:** `private/` (gitignored).

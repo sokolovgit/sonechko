@@ -1,6 +1,6 @@
 # Characters
 
-She creates everyone. We write how they behave. The lines live in `Packages/SonechkoWorld/Sources/SonechkoContent/Story.swift`.
+She creates everyone. We write how they behave. The lines live in `project/packages/SonechkoWorld/Sources/SonechkoContent/Story.swift`.
 
 | Who | Arrives | Habits | Wishes for |
 |---|---|---|---|

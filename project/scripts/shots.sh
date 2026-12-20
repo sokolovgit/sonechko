@@ -1,9 +1,9 @@
 #!/bin/sh
 # shots.sh SIMULATOR FOLDER   walks through the game and photographs every screen
 set -e
-cd "$(dirname "$0")/.."
+here=$(dirname "$0")
 sim=$1; out=$2; mkdir -p "$out"
-say() { scripts/remote.sh "$sim" "$@" > /dev/null; }
+say() { "$here/remote.sh" "$sim" "$@" > /dev/null; }
 shot() { xcrun simctl io "$sim" screenshot "$out/$1.png" > /dev/null 2>&1; echo "$out/$1.png"; }
 say skip "go home" "wait 1"
 for c in ${CHAPTERS:-0 1 2 3 4}; do
