@@ -56,6 +56,21 @@ import Testing
         #expect(save.house.front == Front() && save.house.frontShapes.isEmpty)
         #expect(!save.progress.plate && save.progress.room == nil)
     }
+
+    /// Every evening in the album keeps a house of its own, and that one may be older than the front too.
+    @Test func anEveningFromBeforeTheFrontStillOpens() throws {
+        var save = SaveFile.fresh()
+        save.progress.evenings[0] = Evening(house: save.house, family: save.family)
+        var json = try #require(JSONSerialization.jsonObject(with: save.data()) as? Upgrade.JSON)
+        var progress = try #require(json["progress"] as? Upgrade.JSON), evenings = try #require(progress["evenings"] as? Upgrade.JSON)
+        var evening = try #require(evenings["0"] as? Upgrade.JSON), house = try #require(evening["house"] as? Upgrade.JSON)
+        for field in ["front", "frontShapes"] { house[field] = nil }
+        evening["house"] = house
+        evenings["0"] = evening
+        progress["evenings"] = evenings
+        json["progress"] = progress
+        #expect(try SaveFile(data: JSONSerialization.data(withJSONObject: json)).progress.evenings == save.progress.evenings)
+    }
 }
 
 @Suite struct Plates {
