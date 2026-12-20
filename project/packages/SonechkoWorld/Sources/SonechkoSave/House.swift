@@ -8,9 +8,9 @@ public struct House: Codable, Equatable, Sendable {
     public var finishes: [ProjectID: Finish] = [:]
     /// Shapes she has bought, by piece. The first two are always hers.
     public var shapes: [ProjectID: Set<Int>] = [:]
-    /// Walls and floors of each room, by the chapter that built it.
-    public var walls: [ChapterID: Wall] = [:]
-    public var floors: [ChapterID: Floor] = [:]
+    /// Walls and floors by room. Rooms are numbered in the order they were built, and a later chapter can come back to one.
+    public var walls: [Int: Wall] = [:]
+    public var floors: [Int: Floor] = [:]
     /// How far she slid each piece from its first place.
     public var shifts: [ProjectID: Shift] = [:]
     /// Everything that has moved in, in the order it came.
@@ -18,8 +18,8 @@ public struct House: Codable, Equatable, Sendable {
     public init() {}
 
     public func finish(_ piece: Furnishing) -> Finish { finishes[ProjectID(piece.project)] ?? piece.offers[0] }
-    public func wall(_ chapter: ChapterID, room: Int) -> Wall { walls[chapter] ?? .first(in: room) }
-    public func floor(_ chapter: ChapterID) -> Floor { floors[chapter] ?? .first }
+    public func wall(_ room: Int) -> Wall { walls[room] ?? .first(in: room) }
+    public func floor(_ room: Int) -> Floor { floors[room] ?? .first }
     /// Where a piece stands now, in the coordinates of its room.
     public func spot(_ piece: Furnishing) -> CGPoint {
         let s = shifts[ProjectID(piece.project)] ?? Shift()

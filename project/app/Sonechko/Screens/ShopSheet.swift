@@ -190,6 +190,7 @@ struct SettingsSheet: View {
                     .buttonStyle(Squish())
                 }
                 .padding(14).paper(.linen, radius: 18, weight: 1.4, lift: 0)
+                HouseCopies()
                 InkButton(title: "Change the family", icon: .people, kind: .warm, size: 17) { store.sheet = .family }
                 if asking {
                     VStack(spacing: 10) {

@@ -28,6 +28,8 @@ public struct StoryProgress: Codable, Equatable, Sendable {
     public var pictures: [Int: Date] = [:]
     /// Each evening at the end of a chapter, as it was.
     public var evenings: [Int: Evening] = [:]
+    /// The last page of news she has read. Only a house from before a big change gets one.
+    public var newsRead = 0
     /// The ladybug's notes she has read, by chapter.
     public var notes: Set<Int> = []
     /// The last things she did at home, oldest first.
@@ -73,7 +75,7 @@ public struct SaveFile: Codable, Equatable, Sendable {
 
     /// Opens a save from any earlier version.
     public init(data: Data) throws {
-        guard let old = try JSONSerialization.jsonObject(with: data) as? Upgrade.JSON else { throw Upgrade.Failure.notASave }
+        guard let old = try JSONSerialization.jsonObject(with: data) as? Upgrade.JSON, old["state"] is Upgrade.JSON else { throw Upgrade.Failure.notASave }
         let fresh = try JSONSerialization.jsonObject(with: Self.fresh().data()) as? Upgrade.JSON ?? [:]
         self = try JSONDecoder().decode(SaveFile.self, from: JSONSerialization.data(withJSONObject: Upgrade.run(old, fresh: fresh)))
         // Recipes and families can change between versions too.

@@ -133,6 +133,7 @@ enum Remote {
             case "level": store.enqueue(.levelUp(7, Reward(coins: 48, energy: 60, items: ["parcel.2"], boosters: [.paws])))
             case "finale": store.enqueue(.finale(i))
             case "note": store.enqueue(.note(i))
+            case "news": store.enqueue(.news)
             case "create": store.enqueue(.create(PersonID(word(2))))
             case "recast": store.enqueue(.recast(["light"], ["oven", "can"]))
             case "lesson": store.enqueue(.lesson(World.book.chapters.flatMap(\.projects).compactMap(\.teaches)[i]))

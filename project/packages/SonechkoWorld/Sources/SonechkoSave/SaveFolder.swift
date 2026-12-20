@@ -45,6 +45,12 @@ public struct SaveFolder: Sendable {
         try? data.write(to: file, options: .atomic)
     }
 
+    /// Another house moves in. The one that was here stays in a file of its own.
+    public func swap(for save: SaveFile, now: Date = Date()) {
+        if FileManager.default.fileExists(atPath: file.path) { try? FileManager.default.copyItem(at: file, to: folder.appending(path: "swapped-\(Self.stamp(now)).json")) }
+        write(save)
+    }
+
     /// Starting over still keeps one copy of the game that was given up.
     public func erase(now: Date = Date()) {
         let files = FileManager.default

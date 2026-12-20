@@ -319,7 +319,7 @@ struct RoomPicture: View {
                 Color(0xA9D3E0 as Tone)
                 Art(.garden(season, .day, stage: 9), width)
             } else {
-                Art(.room(room, house.wall(store.book.chapters[room].id, room: room), house.floor(store.book.chapters[room].id), season, .day), width)
+                Art(.room(room, house.wall(room), house.floor(room), season, .day), width)
             }
             ForEach(order, id: \.project) { f in
                 Art(.furniture(f.project, house.finish(f), 0, bare: house.bare(f)), f.canvas.width * k)

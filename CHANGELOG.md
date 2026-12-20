@@ -25,6 +25,8 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - **Things move in.** The first of everything she gives to somebody stays in the house for good: on shelves, sills, tables, on the floor or hanging. The little props step aside, and she can put things anywhere or keep them in a basket.
 - Furniture takes its parts one at a time. Bring a thing as soon as it's ready, and watch the outline at home get clearer.
 - Whoever gets something gives something back: a smaller thing that a project still needs.
+- A copy of the whole house can be kept in a file and opened again, for a new phone or just to be safe (Settings).
+- Every new pattern says hello when it comes.
 - The album is one book now: things, patterns, suppers, evenings and notes.
 - People at home remember what she did: what she gave them, painted, moved and cooked. Tap somebody to hear about it.
 - The game starts with a merge: two buttons on a moving box. Then the family moves in.

@@ -101,7 +101,7 @@ case "play":
     progress.created = Set(Story.chapters.prefix(chapter + 1).flatMap(\.arrives))
     progress.coachDone = true
     family.child.look.build = chapter >= 4 ? .child : .baby
-    for (i, id) in player.engine.state.placed.enumerated() { if let f = Furnishing.byProject[id.rawValue] { house.finishes[id] = f.offers[i % 3]; if f.project == "wallpaper" { house.walls["three"] = Wall(f.offers[i % 3]) } } }
+    for (i, id) in player.engine.state.placed.enumerated() { if let f = Furnishing.byProject[id.rawValue] { house.finishes[id] = f.offers[i % 3]; if f.project == "wallpaper" { house.walls[2] = Wall(f.offers[i % 3]) } } }
     try SaveFile(state: player.engine.state, family: family, house: house, progress: progress).data().write(to: URL(filePath: arguments[3]))
 case "trace":
     // studio trace [SEED] [DAYS] [generous]   one bot game: every day, then the last moves and the board
