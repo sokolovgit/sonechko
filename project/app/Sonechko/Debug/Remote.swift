@@ -139,6 +139,7 @@ enum Remote {
             case "lesson": store.enqueue(.lesson(World.book.chapters.flatMap(\.projects).compactMap(\.teaches)[i]))
             default: store.enqueue(.title)
             }
+        case "pad": store.isDrawing = true
         case "tab": store.remoteControl?(words)
         case "remark": // remark TEXT...: writes a note the way a finger would
             store.openRemark()

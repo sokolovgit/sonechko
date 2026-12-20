@@ -148,4 +148,18 @@ extension GameStore {
             (a.prop == nil ? 0 : 1, abs(a.width - w)) < (b.prop == nil ? 0 : 1, abs(b.width - w))
         }
     }
+
+    // MARK: Her drawings
+
+    /// Puts a new drawing on the wall of the room she's looking at. She can move it from there.
+    func hangUp(_ drawing: Drawing?) {
+        withAnimation(.easeInOut(duration: 0.3)) { isDrawing = false }
+        guard let drawing, house.pictures.count < Picture.most else { return }
+        let room = min(home.focus, state.chapter), spot = house.freeWall(in: room, built: state.placed)
+        let picture = Picture(id: (house.pictures.map(\.id).max() ?? 0) + 1, drawing: drawing, room: room, x: spot.x, y: spot.y)
+        change("draw", "\(room)") { $0.pictures.append(picture) }
+        remember(.drawn)
+        fire(.hammer)
+        home.picturesChanged()
+    }
 }

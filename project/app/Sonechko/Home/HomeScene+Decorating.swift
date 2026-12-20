@@ -9,6 +9,9 @@ import SwiftUI
 // MARK: Things that have moved in
 
 extension HomeScene {
+    /// Her own drawings on the walls.
+    func picturesChanged() {}
+
     private func depth(of perch: Perch) -> CGFloat {
         if perch.kind == .hang { return 61 }
         guard let f = perch.project.flatMap({ Furnishing.byProject[$0] }) else { return perch.kind == .floor ? depth(perch.room, perch.y) : 3 }
