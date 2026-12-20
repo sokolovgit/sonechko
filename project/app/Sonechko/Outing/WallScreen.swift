@@ -154,7 +154,7 @@ private struct AskBubble: View {
         GeometryReader { g in
             Button { day.touch(request) } label: {
                 VStack(spacing: 5) {
-                    if talks { Text(line).font(.ui(isSmall ? 12 : 13.5, 600)).foregroundStyle(Color.ink).multilineTextAlignment(.center).lineLimit(6).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true) }
+                    if talks { Text(line).font(.ui(isSmall ? 12 : 13.5, 600)).foregroundStyle(Color.ink).multilineTextAlignment(.center).lineLimit(6).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true).transition(.opacity.animation(.easeOut(duration: 0.1))) }
                     HStack(spacing: 5) {
                         ForEach(Array(zip(request.needs, have).enumerated()), id: \.offset) { _, need in NeedTile(item: need.0, have: need.1 ? .here : .missing, size: isSmall ? 36 : 42) }
                         if ready { Text("Give").font(.ui(16, 800)).foregroundStyle(Color.ink).padding(.horizontal, 10).frame(height: 34).paper(Color(0xA9C77F as Tone), radius: 12, weight: 1.5, lift: 2).transition(.scale) }
