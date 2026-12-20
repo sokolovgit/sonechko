@@ -10,8 +10,9 @@ import SwiftUI
 extension HomeScene {
     /// What's around the house besides the hills: old trees, the path, the sun or the moon, and smoke once there's a stove.
     func yard() -> [SKNode] {
-        let plan = FrontPlan(stage: builtStage), f = FrontArt.yardFrame, sky = plan.sky
-        let ground = SKSpriteNode(texture: SKTexture(cgImage: store.art.cgImage(.front(.yard(stage: builtStage, season, light)), f.width / 3, keep: false)!), size: f.size)
+        let plan = FrontPlan(stage: builtStage), f = plan.yard, sky = plan.sky(light)
+        // Sharp when the whole house is in view.
+        let ground = SKSpriteNode(texture: SKTexture(cgImage: store.art.cgImage(.front(.yard(stage: builtStage, season, light)), f.width / plan.view(on: store.screenSize).scale, keep: false)!), size: f.size)
         ground.position = CGPoint(x: f.midX, y: -f.midY)
         ground.zPosition = -50
         let disc = SKSpriteNode(texture: store.art.texture(.front(.sky(light)), 330), size: CGSize(width: 400 * sky.scale, height: 400 * sky.scale))

@@ -21,7 +21,7 @@ struct TitleView: View {
     private var isFirst: Bool { store.progress.opened == 0 }
 
     var body: some View {
-        let letters: Color = light == .night ? .paper : .ink, halo: Color = light == .night ? .ink : .paper, door = doorOnScreen, isShort = store.screenSize.height < 760
+        let letters: Color = light == .night ? .paper : .ink, halo: Color = light == .night ? Color(Place.sky(store.home.season, light).top) : .paper, door = doorOnScreen, isShort = store.screenSize.height < 760
         ZStack(alignment: .top) {
             Color.clear.contentShape(Rectangle()).onTapGesture(perform: open)
             VStack(spacing: -13) {

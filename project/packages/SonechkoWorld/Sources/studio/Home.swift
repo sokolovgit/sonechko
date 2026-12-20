@@ -24,9 +24,9 @@ func writeHome(_ what: String, done: Int, style: Int, withThings: Bool = false, 
         c.restoreGState()
     }
     func yard(_ c: CGContext, _ stage: Int, _ season: Season, _ light: Daylight) {
-        let sky = FrontPlan(stage: stage).sky, f = FrontArt.yardFrame
+        let plan = FrontPlan(stage: stage), sky = plan.sky(light)
         place(c, .front(.sky(light)), sky.at.x - 200 * sky.scale, sky.at.y - 200 * sky.scale, scale: sky.scale)
-        place(c, .front(.yard(stage: stage, season, light)), f.minX, f.minY)
+        place(c, .front(.yard(stage: stage, season, light)), plan.yard.minX, plan.yard.minY)
     }
     func furnished(_ c: CGContext, _ r: Int, people: Bool = true) {
         let season = Season.winter, light = Daylight.day

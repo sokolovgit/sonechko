@@ -43,10 +43,10 @@ private func drawFront(_ c: CGContext, _ plan: FrontPlan, _ front: Front, _ seas
         c.draw(image, in: CGRect(origin: .zero, size: r.size))
         c.restoreGState()
     }
-    let sky = plan.sky, d = 400 * sky.scale
+    let sky = plan.sky(light), d = 400 * sky.scale
     put(.outdoors(season, light), CGRect(x: -650, y: -1335, width: 2100, height: 2550))
     put(.front(.sky(light)), CGRect(x: sky.at.x - d / 2, y: sky.at.y - d / 2, width: d, height: d))
-    put(.front(.yard(stage: plan.stage, season, light)), FrontArt.yardFrame)
+    put(.front(.yard(stage: plan.stage, season, light)), plan.yard)
     put(.house(front, stage: plan.stage, season, light), Place.houseFrame)
     if plan.stage == 4 {
         put(.garden(season, light, stage: 9), CGRect(origin: Place.origin(4), size: Place.size(4)))

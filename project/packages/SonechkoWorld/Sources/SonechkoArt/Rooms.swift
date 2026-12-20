@@ -165,8 +165,39 @@ extension Pen {
             return
         }
         let leaf: Tone = switch season { case .spring: 0xB5CE8C; case .summer: Hue.moss; default: 0xDB9A55 }
-        for (dx, dy, s) in [(-24, -84, 0.72), (24, -88, 0.72), (0, -112, 0.9), (0, -80, 0.62)] as [(CGFloat, CGFloat, CGFloat)] { bush(x + dx * k, y + dy * k, s * k, dim(leaf)) {} }
-        if season == .spring { for (dx, dy) in [(-30, -92), (-8, -122), (14, -104), (32, -84), (-4, -82)] as [(CGFloat, CGFloat)] { dot(x + dx * k, y + dy * k, 4 * k, dim(Hue.blush)) } }
+        foliage(x, y - 94 * k, 56 * k, 48 * k, dim(leaf)) {
+            if season == .spring { for (dx, dy) in [(-30, -92), (-8, -122), (14, -104), (32, -84), (-4, -82)] as [(CGFloat, CGFloat)] { dot(x + dx * k, y + dy * k, 4 * k, dim(Hue.blush)) } }
+        }
+    }
+
+    /// Leaves in one mass: round tufts with a single outline, lighter where the light falls.
+    func foliage(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ t: Tone, tufts n: Int = 10, _ inside: () -> Void = {}) {
+        let tufts = (0..<n).map { i in
+            let a = (CGFloat(i) + 0.3) / CGFloat(n) * 2 * .pi, r = min(rx, ry) * [0.42, 0.34, 0.46, 0.37][i % 4]
+            return (x: x + cos(a) * (rx - r), y: y + sin(a) * (ry - r), r: r)
+        }
+        shape(tufts.reduce(oval(x, y, rx * 0.74, ry * 0.74)) { $0.union(oval($1.x, $1.y, $1.r, $1.r)) }, t, shade: 0.09) {
+            for u in tufts { paint(oval(u.x - u.r * 0.2, u.y - u.r * 0.24, u.r * 0.62, u.r * 0.52), t.mixed(t.light, 0.6).alpha(0.6)) }
+            // Nobody sees the single leaves of something small.
+            if rx > 40 { for (i, u) in tufts.enumerated() {
+                let at = (x: x + (u.x - x) * [0.95, 0.5][i % 2], y: y + (u.y - y) * [0.95, 0.5][i % 2]), r = u.r * 0.42
+                line([(at.x - r, at.y - r * 0.1), (at.x - r * 0.5, at.y + r * 0.55), (at.x + r * 0.3, at.y + r * 0.6), (at.x + r, at.y)], 0.55, t.deep.alpha(0.6))
+            } }
+            inside()
+        }
+    }
+
+    /// A leaf with a tip, from its stalk.
+    func leaf(_ x: CGFloat, _ y: CGFloat, _ angle: CGFloat, _ size: CGFloat, _ t: Tone) {
+        rotated(angle, x, y) {
+            shape(blob([(x, y), (x + size * 0.32, y - size * 0.34), (x + size * 0.62, y - size * 0.22), (x + size, y), (x + size * 0.62, y + size * 0.22), (x + size * 0.32, y + size * 0.34)], tension: 0.5), t, shade: 0.12, line: 0.65)
+            line([(x - size * 0.3, y), (x + size * 0.75, y)], 0.5, t.deep)
+        }
+    }
+
+    /// Three blades of grass from one root.
+    func tuft(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat, _ t: Tone) {
+        for (dx, dy) in [(-9, -10), (-1, -17), (8, -12)] as [(CGFloat, CGFloat)] { line([(x + dx * 0.2 * k, y), (x + dx * 0.4 * k, y + dy * 0.6 * k), (x + dx * k, y + dy * k)], 0.65, t) }
     }
 
     private func window(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ season: Season, _ light: Daylight, round: Bool = false) {
@@ -292,22 +323,28 @@ extension Pen {
         let sky = Place.sky(season, light)
         wash(box(-5, -5, 1410, 1710, 0), sky.top, sky.horizon)
         let dim: (Tone) -> Tone = { light == .night ? $0.mixed(0x46528A, 0.5) : light == .evening ? $0.mixed(0xE99C70, 0.2) : $0 }
-        func cloud(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat) { paint(blob([(x - 90 * k, y + 16 * k), (x - 60 * k, y - 18 * k), (x - 20 * k, y - 34 * k), (x + 22 * k, y - 22 * k), (x + 62 * k, y - 12 * k), (x + 92 * k, y + 16 * k), (x, y + 24 * k)], tension: 0.9), (light == .night ? Tone(0x9AA0C6) : Hue.white).alpha(light == .night ? 0.35 : 0.8)) }
+        func cloud(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat) {
+            let puffs = [(-52, 0, 25), (-16, -17, 33), (28, -10, 28), (62, 3, 21)] as [(CGFloat, CGFloat, CGFloat)]
+            paint(puffs.reduce(box(x - 78 * k, y - 2 * k, 162 * k, 26 * k, 13 * k)) { $0.union(oval(x + $1.0 * k, y + $1.1 * k, $1.2 * k, $1.2 * k)) }, (light == .night ? Tone(0x9AA0C6) : Hue.white).alpha(light == .night ? 0.3 : 0.75))
+        }
         if light == .night { for i in 0..<90 { dot(CGFloat((i * 211 + 37) % 1400), CGFloat((i * 157 + 13) % 1000), i.isMultiple(of: 7) ? 3 : 1.7, Hue.cream.alpha(0.9)) } }
-        cloud(300, 240, 1.3); cloud(820, 160, 1); cloud(140, 560, 0.9); cloud(1240, 620, 1.2)
+        // One for every stage of the house, where its title leaves room.
+        for (x, y, k) in [(120, 420, 1.2), (560, 752, 0.5), (800, 560, 0.8), (770, 432, 0.55), (1180, 640, 1.2), (980, 250, 1), (330, 130, 1.3)] as [(CGFloat, CGFloat, CGFloat)] { cloud(x, y, k) }
         let hill: Tone = switch season { case .spring: 0xB9CF91; case .summer: 0xA7C27F; case .autumn: 0xD3A866; case .winter: 0xEEF1EE }
         shape(blob([(-40, 1760), (-40, 1070), (180, 990), (430, 1090), (700, 1010), (960, 1080), (1230, 980), (1440, 1060), (1440, 1760)], tension: 0.6), dim(hill.mixed(sky.horizon, 0.45)), shade: 0, line: 0.8)
         for (x, y, k) in [(90, 1120, 1.1), (1290, 1110, 1.2), (240, 1080, 0.8), (1150, 1080, 0.85)] as [(CGFloat, CGFloat, CGFloat)] { tree(x, y, k * 1.7, season, dim) }
         shape(blob([(-40, 1760), (-40, 1180), (240, 1140), (700, 1170), (1160, 1140), (1440, 1180), (1440, 1760)], tension: 0.6), dim(hill), shade: 0, line: 0.8)
         // Tufts, small flowers or leaves.
         let lawn = dim(hill)
+        weight = 1.5
         for i in 0..<90 {
             let x = CGFloat((i * 223 + 61) % 1390), y = 1180 + CGFloat((i * 137 + 29) % 500)
             if x > 400, x < 1000, y < 1500 { continue }
-            for d in [-5, 0, 6] as [CGFloat] { line([(x + d, y), (x + d * 1.5, y - 13)], 0.55, lawn.deep.alpha(0.55)) }
-            if season == .spring || season == .summer, i.isMultiple(of: 4) { for k in 0..<5 { let a = CGFloat(k) * 1.257; dot(x + 20 + cos(a) * 5, y - 6 + sin(a) * 5, 3.6, dim([Hue.white, Hue.blush, Hue.sunshine][i / 4 % 3])) }; dot(x + 20, y - 6, 2.6, dim(Hue.honey)) }
-            if season == .autumn, i.isMultiple(of: 3) { leafAt(x + 16, y, CGFloat(i * 40), 15, dim(i.isMultiple(of: 2) ? 0xC9743F : 0xE3B45C)) }
+            tuft(x, y, 0.75, lawn.deep.alpha(0.62))
+            if season == .spring || season == .summer, i.isMultiple(of: 4) { flower(x + 20, y - 6, 7, dim([Hue.white, Hue.blush, Hue.sunshine][i / 4 % 3]), petals: 5, heart: dim(Hue.honey)) }
+            if season == .autumn, i.isMultiple(of: 3) { leaf(x + 16, y, CGFloat(i * 40), 15, dim(i.isMultiple(of: 2) ? 0xC9743F : 0xE3B45C)) }
         }
+        weight = 2.6
         for (x, y, k) in [(40, 1330, 1.5), (1370, 1340, 1.5)] as [(CGFloat, CGFloat, CGFloat)] { tree(x, y, k * 1.7, season, dim) }
     }
 

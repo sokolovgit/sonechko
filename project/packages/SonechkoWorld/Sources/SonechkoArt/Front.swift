@@ -130,6 +130,9 @@ public struct FrontPlan: Sendable {
     /// The canvas of the wall, with room for the light around it.
     public var frame: CGRect { walls.reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -60, dy: -46) }
 
+    /// The canvas of the yard: the trees and everything on the lawn.
+    public var yard: CGRect { stage > 0 ? CGRect(x: -300, y: -320, width: 1400, height: 1640) : CGRect(x: -220, y: -190, width: 860, height: 1510) }
+
     /// The strips of wall right under a roof, as wide as what they carry.
     public var eaves: [CGRect] { walls.enumerated().map { i, r in i == 0 ? r : CGRect(x: walls[0].maxX, y: r.minY, width: r.maxX - walls[0].maxX, height: r.height) } }
     var outline: CGPath { walls.reduce(CGMutablePath() as CGPath) { $0.union(CGPath(rect: $1, transform: nil)) } }
@@ -164,13 +167,14 @@ public struct FrontPlan: Sendable {
         return list
     }
 
-    /// Where the sun and the moon are, and how big. Always beside the roof, so the hour shows at first sight.
-    public var sky: (at: CGPoint, scale: CGFloat) {
-        switch stage {
-        case 0: (CGPoint(x: 8, y: -164), 0.84)
-        case 1: (CGPoint(x: 210, y: -430), 1.5)
-        case 2: (CGPoint(x: 650, y: -400), 1.5)
-        default: (CGPoint(x: 14, y: -612), 1.25)
+    /// Where the sun or the moon is, and how big. Always in view, so the hour shows at first sight. In the evening it goes down behind the trees or the roof.
+    public func sky(_ light: Daylight) -> (at: CGPoint, scale: CGFloat) {
+        let evening = light == .evening
+        return switch stage {
+        case 0: (evening ? CGPoint(x: 96, y: -158) : CGPoint(x: 8, y: -164), 0.84)
+        case 1: (CGPoint(x: 214, y: evening ? -342 : -440), 1.5)
+        case 2: (CGPoint(x: 652, y: evening ? -302 : -410), 1.5)
+        default: (CGPoint(x: 86, y: evening ? -606 : -630), 1.2)
         }
     }
 
@@ -241,8 +245,6 @@ public enum FrontArt: Hashable, Sendable {
     case icon(Front)
 
     public static let frames = 10
-    /// The canvas of the yard, in home coordinates.
-    public static let yardFrame = CGRect(x: -300, y: -560, width: 1400, height: 1880)
 
     var canvas: CGSize {
         switch self {
@@ -253,7 +255,7 @@ public enum FrontArt: Hashable, Sendable {
         case .lamp: CGSize(width: 68, height: 88)
         case let .plate(_, w, _, _): CGSize(width: w, height: 48)
         case let .pane(w, h, _, _, _, _): CGSize(width: w, height: h)
-        case .yard: Self.yardFrame.size
+        case let .yard(stage, _, _): FrontPlan(stage: stage).yard.size
         case .sky: CGSize(width: 400, height: 400)
         case .spill: CGSize(width: 200, height: 150)
         case let .edge(h): CGSize(width: 16, height: h)

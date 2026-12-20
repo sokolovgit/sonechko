@@ -55,6 +55,10 @@ extension Pen {
         } else {
             glow(200, 200, 200, light == .evening ? 0xFFC36E : Hue.sunshine, 0.6)
             sun(200, 200, 46)
+            guard light == .evening else { return }
+            c.setBlendMode(.sourceAtop)
+            paint(box(0, 0, 400, 400, 0), Tone(0xF0804A, 0.36))
+            c.setBlendMode(.normal)
         }
     }
 
@@ -178,12 +182,16 @@ extension Pen {
         }
     }
 
-    /// Snow with a soft, uneven lower edge.
-    private func snow(_ x0: CGFloat, _ x1: CGFloat, _ y: CGFloat, _ deep: CGFloat) {
+    /// Snow that lies on something from `x0` to `x1` and hangs over its edge here and there.
+    func snow(_ x0: CGFloat, _ x1: CGFloat, _ y: CGFloat, _ deep: CGFloat) {
         let n = max(2, Int((x1 - x0) / (deep * 1.7 + 12))), step = (x1 - x0) / CGFloat(n), top = y - deep * 0.7
-        var edge: [(CGFloat, CGFloat)] = [(x0, top), (x0, y)]
-        for i in 1..<n { edge.append((x0 + CGFloat(i) * step, y + deep * [0.95, 0.5, 1.1, 0.4, 0.85][i % 5])) }
-        paint(blob(edge + [(x1, y), (x1, top)], tension: 0.8), Hue.white)
+        let drips = (1..<n).map { i in (x1 - CGFloat(i) * step, y + deep * [0.95, 0.5, 1.1, 0.4, 0.85][i % 5]) }
+        let p = blob([(x1, y)] + drips + [(x0, y)], closed: false, tension: 0.9).mutableCopy()!
+        p.addQuadCurve(to: CGPoint(x: x0 + deep, y: top), control: CGPoint(x: x0, y: top))
+        p.addLine(to: CGPoint(x: x1 - deep, y: top))
+        p.addQuadCurve(to: CGPoint(x: x1, y: y), control: CGPoint(x: x1, y: top))
+        p.closeSubpath()
+        shape(p, Hue.white, shade: 0, line: 0.6)
     }
 
     // MARK: The wall
@@ -209,7 +217,7 @@ extension Pen {
                 shape(box(g.minX - 9, g.minY - 9, g.width + 18, g.height + 18, 4), Hue.white, shade: 0)
                 wood(box(g.minX - 16, g.minY - 19, g.width + 32, 11, 2), Hue.white, grain: 0)
                 wood(box(g.minX - 17, g.maxY + 8, g.width + 34, 10, 2), Hue.white, grain: 0)
-                if winter { snow(g.minX - 15, g.maxX + 15, g.minY - 18, 7) }
+                if winter { snow(g.minX - 14, g.maxX + 14, g.minY - 18, 7) }
             }
             foot(plan, season)
 
@@ -307,28 +315,32 @@ extension Pen {
     /// What grows at the foot of the wall, and two pots beside the door.
     private func foot(_ plan: FrontPlan, _ season: Season) {
         let wide = plan.stage > 0, x = plan.door.x
-        let green: Tone = switch season { case .spring: 0xA9C684; case .summer: Hue.moss; case .autumn: 0xD39A55; case .winter: 0x93A890 }
+        let green: Tone = switch season { case .spring: 0xA9C684; case .summer: Hue.moss; case .autumn: 0xA9A667; case .winter: 0x93A890 }
         clipped(box(-18, 300, wide ? 836 : 436, 121, 0)) {
             let beds: [ClosedRange<CGFloat>] = wide ? [14...262, 538...786] : [14...176]
             for (b, bed) in beds.enumerated() {
                 for (i, at) in stride(from: bed.lowerBound, through: bed.upperBound, by: 41).enumerated() {
                     let k = [0.62, 0.5, 0.7, 0.54][(i + b) % 4] as CGFloat
                     if season == .summer, i.isMultiple(of: 2) { hollyhock(at + 20, 418, 92 - CGFloat((i + b) * 13 % 24), [Hue.rose, Hue.raspberry, Hue.cream][(i / 2 + b) % 3]) }
-                    bush(at, 412, k, green) {
-                        switch season {
-                        case .winter: snow(at - 34 * k, at + 34 * k, 412 - 24 * k, 12)
-                        case .autumn: for (dx, dy) in [(-14, -8), (8, -16), (20, 0)] as [(CGFloat, CGFloat)] { dot(at + dx * k * 1.4, 408 + dy * k, 3.4, Hue.brick) }
-                        default: for (dx, dy, t) in [(-16, -6, Hue.white), (4, -18, Hue.rose), (22, -4, Hue.white)] as [(CGFloat, CGFloat, Tone)] { flower(at + dx * k * 1.3, 406 + dy * k, 5.5, t, petals: 5) }
-                        }
+                    foliage(at, 412, 42 * k, 34 * k, green, tufts: 8)
+                    switch season {
+                    case .winter: foliage(at, 412 - 17 * k, 38 * k, 18 * k, Hue.white, tufts: 8)
+                    case .autumn: for (dx, dy) in [(-20, -8), (-4, -20), (10, -6), (24, -12)] as [(CGFloat, CGFloat)] { shape(oval(at + dx * k, 408 + dy * k, 3.6, 3.6), Hue.brick, shade: 0, line: 0.5) }
+                    default: for (dx, dy, t) in [(-21, -7, Hue.white), (5, -21, Hue.rose), (28, -5, Hue.white)] as [(CGFloat, CGFloat, Tone)] { flower(at + dx * k, 406 + dy * k, 5.5, t, petals: 5) }
                     }
                 }
             }
         }
         for px in wide ? [x - 92, x + 92] : [x + 88] {
-            if season == .winter {
-                for (j, w) in [26, 20, 13].enumerated() { let y = 392 - CGFloat(j) * 15; shape(poly([(px - CGFloat(w), y), (px, y - 26), (px + CGFloat(w), y)]), Hue.forest, shade: 0.12) { snow(px - 12, px + 12, y - 20, 9) } }
-            } else {
-                bush(px, 372, 0.56, season == .autumn ? 0xD98B4E : Hue.leaf) { for (dx, dy) in [(-12, -6), (2, -15), (13, -3), (-2, 5)] as [(CGFloat, CGFloat)] { season == .summer ? flower(px + dx, 372 + dy, 6, Hue.white, petals: 5) : dot(px + dx, 372 + dy, 3, season == .spring ? Hue.blush : Hue.brick) } }
+            switch season {
+            case .winter:
+                for (j, w) in [26, 20, 13].enumerated() { let y = 392 - CGFloat(j) * 15; shape(poly([(px - CGFloat(w), y), (px, y - 26), (px + CGFloat(w), y)]), Hue.forest, shade: 0.12) { snow(px - 16, px + 16, y - (j == 2 ? 20 : 15), 6) } }
+            case .autumn:
+                foliage(px, 374, 24, 21, 0xA9A667, tufts: 8)
+                for (j, (dx, dy)) in ([(-13, -3), (-4, -14), (9, -11), (15, 2), (1, 0), (-9, 9), (8, 10)] as [(CGFloat, CGFloat)]).enumerated() { flower(px + dx, 374 + dy, 7.5, [Hue.honey, Hue.terracotta, 0xE39A50][j % 3], petals: 8, heart: Hue.walnut) }
+            default:
+                foliage(px, 373, 23, 21, Hue.leaf, tufts: 8)
+                for (dx, dy) in [(-12, -5), (1, -14), (13, -3), (-1, 5)] as [(CGFloat, CGFloat)] { flower(px + dx, 373 + dy, 6.5, season == .spring ? Hue.blush : Hue.white, petals: 5) }
             }
             pot(px, 421, 36, 34)
         }
@@ -353,7 +365,7 @@ extension Pen {
             let still = Pen(c, ink: ink, weight: weight, wander: wander, seed: 31)
             if let cloth = room.curtains { still.curtains(cloth.fabric, w, h, lit: lit) }
             if !lit {
-                still.wash(glass, Tone(0xD5EBF1, 0.5), Tone(0xD5EBF1, 0.04))
+                still.wash(glass, Tone(0xD5EBF1, 0.36), Tone(0xD5EBF1, 0.02))
                 for (x, d) in [(0.1, 0.16), (0.32, 0.06)] as [(CGFloat, CGFloat)] { still.paint(still.poly([(w * x, h), (w * (x + d), h), (w * (x + d) + h * 0.5, 0), (w * x + h * 0.5, 0)]), Hue.white.alpha(0.16)) }
             }
             still.wash(still.box(0, 0, w, 12, 0), Hue.walnut.alpha(lit ? 0.16 : 0.34), Hue.walnut.alpha(0))
@@ -513,7 +525,7 @@ extension Pen {
         }
         wood(box(10, 50, w - 20, 24, 4), look.tone, grain: 1)
         if look.shape == 4 { for i in stride(from: 0, to: n, by: 1) { let x = 28 + CGFloat(i) * step * 0.94, y = 58 + CGFloat(i * 3 % 4) * 4; line([(x, 46), (x + 2, y - 6)], 0.7, Hue.moss); berry(x + 2, y, 6) } }
-        if season == .winter { snow(12, w * 0.4, 50, 8); snow(w * 0.56, w - 12, 50, 7) }
+        if season == .winter { snow(11, w - 11, 51, 8) }
     }
 
     /// Its light is at the middle of the canvas, 68 × 88.
@@ -577,61 +589,6 @@ extension Pen {
         c.textPosition = CGPoint(x: x - CTLineGetTypographicBounds(line, nil, nil, nil) / 2, y: y)
         CTLineDraw(line, c)
         c.restoreGState()
-    }
-
-    // MARK: The yard
-
-    private func yard(_ stage: Int, _ season: Season, _ light: Daylight) {
-        let f = FrontArt.yardFrame, x = FrontPlan(stage: stage).door.x, right: CGFloat = stage > 0 ? 800 : 400, lawn = Place.lawn(season, .day)
-        moved(-f.minX, -f.minY) {
-            // The house stands between old trees. Their trunks are behind it.
-            for (tx, ty, k) in [(8, 120, 1), (right - 4, 96, 1.1)] + (stage == 1 ? [(176, -150, 1.15), (566, -128, 1)] : stage == 2 ? [(640, -126, 1.1)] : []) as [(CGFloat, CGFloat, CGFloat)] {
-                if season == .winter { fir(tx, ty + 330, 560 * k) } else { crown(tx, ty, k, season) }
-            }
-            if stage < 4 {
-                let path: Tone = season == .winter ? 0xE2DED5 : 0xE5CFA8
-                shape(blob([(x - 46, 456), (x + 46, 456), (x + 52, 540), (x + 92, 660), (x + 160, 800), (x + 206, 980), (x + 226, 1330), (x + 20, 1330), (x + 26, 1010), (x - 14, 820), (x - 52, 660), (x - 56, 540)], tension: 0.6), path, shade: 0, line: 0.5)
-                for (dx, y, r) in [(0, 496, 23), (-3, 548, 24), (10, 602, 26), (32, 664, 28), (62, 736, 30), (94, 816, 33), (112, 904, 35), (122, 1000, 38), (126, 1104, 40), (124, 1214, 42)] as [(CGFloat, CGFloat, CGFloat)] { paint(oval(x + dx, y, r, r * 0.42), season == .winter ? 0xF3F0EA : 0xF1E2C2) }
-                for i in 0..<70 {
-                    let tx = -280 + CGFloat((i * 223 + 61) % 1360), ty = 480 + CGFloat((i * 137 + 29) % 640)
-                    if abs(tx - x - (ty - 480) * 0.2) < 96 { continue }
-                    for d in [-7, 0, 8] as [CGFloat] { line([(tx + d, ty), (tx + d * 1.5, ty - 18)], 0.5, lawn.deep.alpha(0.55)) }
-                    if season == .spring || season == .summer, i.isMultiple(of: 3) { flower(tx + 26, ty - 6, 11, [Hue.white, Hue.blush, Hue.sunshine][i / 3 % 3], petals: 5) }
-                    if season == .autumn, i.isMultiple(of: 2) { leafAt(tx + 22, ty, CGFloat(i * 40), 21, i.isMultiple(of: 4) ? 0xC9743F : 0xE3B45C) }
-                }
-            }
-            moved(f.minX, f.minY) { dusk(light, f.height) }
-            // Lamplight on the ground in front of the door.
-            if light != .day {
-                c.saveGState()
-                c.translateBy(x: 0, y: 490)
-                c.scaleBy(x: 1, y: 0.42)
-                glow(x, 0, 230, 0xFFCF7E, light == .night ? 0.6 : 0.4)
-                c.restoreGState()
-            }
-        }
-    }
-
-    /// The top of a big tree.
-    private func crown(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat, _ season: Season) {
-        let leaf: Tone = switch season { case .spring: 0xB5CE8C; case .summer: 0x8FAB73; default: 0xDB9A55 }
-        moved(x, y, scale: k) {
-            for (i, at) in [(-96, 6), (92, -2), (-52, -50), (50, -58), (0, -84), (-48, 34), (52, 38), (0, -8)].enumerated() as EnumeratedSequence<[(CGFloat, CGFloat)]> {
-                bush(at.0, at.1, [1.7, 1.75, 1.8, 1.85, 1.6, 1.6, 1.65, 1.9][i], i.isMultiple(of: 3) ? leaf.mixed(leaf.light, 0.35) : leaf) {
-                    guard season != .autumn else { return }
-                    for (dx, dy) in [(-30, -14), (12, -30), (28, 10), (-8, 14)] as [(CGFloat, CGFloat)] { season == .spring ? flower(at.0 + dx, at.1 + dy, 7, Hue.blush, petals: 5) : berry(at.0 + dx, at.1 + dy, 4.5) }
-                }
-            }
-        }
-    }
-
-    private func fir(_ x: CGFloat, _ y: CGFloat, _ h: CGFloat) {
-        for k in 0..<5 {
-            let f = CGFloat(k) / 5, low = y - h * 0.12 - h * 0.16 * CGFloat(k), w = h * 0.3 * (1 - f * 0.8)
-            let edge = (0...6).map { i in (x + w - CGFloat(i) / 3 * w, low + (i.isMultiple(of: 2) ? 8 : -6)) }
-            shape(poly([(x - w * 0.16, low - h * 0.24), (x + w * 0.16, low - h * 0.24)] + edge), k.isMultiple(of: 2) ? 0x6F8F78 : 0x7C9B83, shade: 0.06)
-            snow(x - w * 0.8, x + w * 0.8, low - 12, 16)
-        }
     }
 
     // MARK: For the panel
