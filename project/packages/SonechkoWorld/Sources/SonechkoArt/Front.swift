@@ -138,6 +138,8 @@ public struct FrontPlan: Sendable {
     var outline: CGPath { walls.reduce(CGMutablePath() as CGPath) { $0.union(CGPath(rect: $1, transform: nil)) } }
     private var shutterWidth: CGFloat { stage > 0 ? 40 : 30 }
     public var plate: CGRect { CGRect(x: door.x - porch + 6, y: 150, width: porch * 2 - 12, height: 48) }
+    /// The door with its little roof, the lamps and the pots beside it.
+    public var entrance: CGRect { CGRect(x: door.x - porch - 10, y: 88, width: porch * 2 + 20, height: 396) }
     public var doorFrame: CGRect { CGRect(x: door.x - Self.doorSize.width / 2, y: door.y - Self.doorSize.height, width: Self.doorSize.width, height: Self.doorSize.height) }
 
     /// Something that hangs on the wall, with its place.
@@ -210,10 +212,8 @@ public struct FrontPlan: Sendable {
     /// Where a part is, for the camera.
     public func frame(of part: Front.Part) -> CGRect {
         switch part {
-        case .roof: roofs.reduce(CGRect.null) { $0.union($1) }
-        case .walls: walls.reduce(CGRect.null) { $0.union($1) }
-        case .door: doorFrame
-        case .lamp: lamps.reduce(CGRect.null) { $0.union(CGRect(x: $1.x - 40, y: $1.y - 50, width: 80, height: 100)) }
+        case .roof, .walls: (roofs + walls).reduce(CGRect.null) { $0.union($1) }
+        case .door, .lamp: entrance
         case .shutters, .boxes: windows.prefix(stage > 0 ? 2 : 1).reduce(CGRect.null) { $0.union($1.glass.insetBy(dx: -56, dy: -40)) }
         }
     }

@@ -146,7 +146,7 @@ extension HomeScene {
         guard let plan = facade?.plan else { return }
         let screen = store.screenSize, whole = plan.view(on: screen)
         let (part, panel): (CGRect?, CGFloat) = switch yard {
-        case let .painting(part): (part == .roof || part == .walls ? plan.frame(of: .walls).union(plan.frame(of: .roof)) : part == .door || part == .lamp ? plan.doorFrame.insetBy(dx: -74, dy: -50) : plan.frame(of: part), FrontPanel.height)
+        case let .painting(part): (plan.frame(of: part), FrontPanel.height)
         case .naming: (plan.plate.insetBy(dx: -30, dy: -70), 430)
         default: (nil, 0)
         }
