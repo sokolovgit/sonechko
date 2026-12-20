@@ -11,12 +11,8 @@ import SpriteKit
     func share(_ a: [Float], _ k: Double) -> Float { a.isEmpty ? 0 : a.sorted()[min(a.count - 1, Int(Double(a.count) * k))] }
 
     // The same people as today
-    for (name, old, puppet, feet) in [
-        ("Cat", Sprite.cat(CatLook(), .sit, 0), CatLife(CatLook()) as Puppet, CGPoint(x: 60, y: 100)),
-        ("Adult, bob and dungarees", .person(studioLook("robin"), .idle, 0), PersonLife(studioLook("robin")), CGPoint(x: 75, y: 180)),
-        ("Adult, tousled and jumper", .person(studioLook("sam"), .idle, 0), PersonLife(studioLook("sam")), CGPoint(x: 75, y: 180)),
-    ] {
-        let k = overlap(old, FigureNode(puppet, sharpness: 4), feet: feet)
+    for (name, who) in [("Cat", "cat"), ("Adult, bob and dungarees", "robin"), ("Adult, tousled and jumper", "sam")] {
+        let k = overlap(Actor(who))
         row("\(name): overlap with today", "90%", String(format: "%.1f%%", k * 100), k >= 0.9)
     }
 

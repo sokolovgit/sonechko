@@ -116,6 +116,7 @@ public struct CatFigure: Sendable {
             // Legs that hardly stand out from the body stay behind it, like the front ones of a sitting cat.
             var leg = Solid(Part.leg.rawValue + i, .tube, .along([hip, bend.middle, bend.end], sizes.map { V2($0, $0) }, cuts: 3, side: root.axes.columns.0), order: place((bend.middle + bend.end) / 2, 4.5, under: 9 - 13 * free[i]), fill: Paper.coat.rawValue)
             if look.marks == 3 { leg.wrap = Paper.leg.rawValue }
+            leg.grows = free[i] > 0.02 ? .first : nil
             out.append(shaded(leg, 2.4, ink: pen * 0.95, [(.body, 1)]))
             let sole = Frame(foot + root.axes.columns.2 * 1.5, axes: root.axes).turned(nod: min(50, max(0, foot.y - 4) * 4))
             out.append(shaded(Solid(Part.paw.rawValue + i, .egg, Self.toes.rings(sole), order: max(place(foot, 6), leg.order) + 1, fill: Paper.sock.rawValue), 1, ink: pen * 0.85))
@@ -153,6 +154,7 @@ public struct CatFigure: Sendable {
             }
             var solid = Solid((s > 0 ? Part.leftEar : .rightEar).rawValue, .tube, cone, order: top + (near > 0 ? 3 : -3), fill: Paper.coat.rawValue)
             solid.ends = V2(0.9, 0.2)
+            solid.grows = near > 0 ? .last : nil
             solid.patches = [Patch(Paper.innerEar.rawValue, phi: 0, row: 0.58, wide: 0.72, tall: 0.36, under: true)]
             out.append(shaded(solid, 0.1, ink: pen * 0.95, [(.head, ramp(near, 0, 0.12))]))
         }

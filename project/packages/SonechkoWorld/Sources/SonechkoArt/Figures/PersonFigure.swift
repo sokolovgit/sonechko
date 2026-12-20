@@ -321,8 +321,9 @@ public struct PersonFigure: Sendable {
             // Elbows point back, and to the side when the hands are busy in front.
             let busy = ramp(chest.local(hands[i]).z, 8, 18) * (1 - tuck * 0.5), elbow = mix(V3(s * 0.6, -0.2, -0.75), V3(s, -0.5, 0), busy) + V3(-s * 0.3, -0.6, 0) * tuck
             let arm = reach(from: shoulder, to: hands[i], 12.5, 10.5, hint: chest.axes * simd_normalize(elbow), stretch: 1.75)
-            // In front of the head as soon as any part of it is, or hair would be caught in it.
-            let along = [mix(shoulder, arm.middle, 0.6), arm.middle, mix(arm.middle, arm.end, 0.35), mix(arm.middle, arm.end, 0.7), arm.end].map { max(place($0, 8), place($0 + V3(0, 5, 0), 8)) }.max()!
+            // A raised arm is in front of the head as soon as any part of it is, or hair would be caught in it.
+            let raised = 4 + 4 * ramp(arm.end.y - shoulder.y, -8, 8)
+            let along = [mix(shoulder, arm.middle, 0.6), arm.middle, mix(arm.middle, arm.end, 0.35), mix(arm.middle, arm.end, 0.7), arm.end].map { max(place($0, raised), place($0 + V3(0, 5, 0), raised)) }.max()!
             let order = along > top ? along : place((arm.middle + arm.end) / 2, 4), points = (view * simd_normalize(arm.end - arm.middle)).z
             for (layer, d) in sleeves.enumerated() {
                 let sleeve = d.garment.sleeve!, wrist = arm.end + (arm.middle - arm.end) * (1.2 - 0.82 * sleeve.reach)
@@ -343,7 +344,7 @@ public struct PersonFigure: Sendable {
             q.phi += slide
             return q
         }
-        let raised: Float = mask.eyes == .wide ? 3 : 0, shut = mask.lids < 0.3
+        let brows: Float = mask.eyes == .wide ? 3 : 0, shut = mask.lids < 0.3
         for s in [-1, 1] as [Float] {
             skull.patches.append(feature(cheek, s * 18, -13, 6, 3.5))
             let tile = face + (shut && [.open, .wide, .aside].contains(mask.eyes) ? Face.Eyes.shut : mask.eyes).rawValue, tall: Float = shut ? 1 : [.open, .wide, .aside].contains(mask.eyes) ? mask.lids : 1
@@ -351,7 +352,7 @@ public struct PersonFigure: Sendable {
             // The slanted eyes of an oops look at each other.
             if mask.eyes == .oops, s < 0 { eye.wide *= -1 }
             skull.patches.append(eye)
-            skull.patches.append(feature(brow, s * 11.5, 2 + raised + (mask.eyes == .aside && s > 0 ? 2.5 : 0) - (shut ? 0.6 : 0), 5, 2))
+            skull.patches.append(feature(brow, s * 11.5, 2 + brows + (mask.eyes == .aside && s > 0 ? 2.5 : 0) - (shut ? 0.6 : 0), 5, 2))
         }
         skull.patches.append(feature(mouths + mask.mouth.rawValue, 0, mask.mouth == .calm ? -15.3 : -15.8, 7, 4.5 * mask.lips))
         if look.glasses {

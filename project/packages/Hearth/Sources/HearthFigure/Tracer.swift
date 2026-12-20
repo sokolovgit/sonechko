@@ -80,11 +80,11 @@ public struct Tracer: Sendable {
         var loops: [Loop]
         if s.form == .tube { loops = [tube(rings, ends: s.ends)] } else { loops = [egg(rings, s.tufts)] }
         if let cut = s.cut { loops = shells(hugged(loops[0], rings, cut), rings, cut) }
-        loops = loops.enumerated().compactMap { trim($1, seed: s.ink?.seed ?? s.id, key: s.id * 4 + $0, around) }
+        loops = loops.enumerated().compactMap { trim($1, seed: s.ink?.seed ?? s.id, key: s.id * 4 + $0, around, root: s.grows) }
         for loop in loops { fill(loop, tiles[s.fill]) }
         if let wrap = s.wrap { unroll(s, rings, tiles[wrap]) }
         for p in s.patches where p.under { pin(p, s, rings) }
-        if let shade = s.shade { for loop in loops { shadow(loop, tiles[shade.cutout], shade.depth) } }
+        if let shade = s.shade { for loop in loops { shadow(loop, tiles[shade.cutout], shade.depth, thin: s.cut != nil) } }
         for p in s.patches where !p.under { pin(p, s, rings) }
         for line in s.strokes { stroke(line, s, rings) }
         if let ink = s.ink { for loop in loops { outline(loop, ink) } }
@@ -284,12 +284,19 @@ public struct Tracer: Sendable {
         func shows(_ i: Int) -> Float { near ? seen[i % n].out.z : -seen[i % n].out.z }
         struct Run { var points: [Rim]; var enter: Float, leave: Float }
         let axis = (r[0].at - r[r.count - 1].at).xy, up = simd_length(axis) > 0.5 ? simd_normalize(axis) : V2(0, 1), right = V2(up.y, -up.x)
-        func crossing(_ i: Int) -> Float {
-            let a = shows(i), b = shows(i + 1), t = a / (a - b), o = seen[i % n].out + (seen[(i + 1) % n].out - seen[i % n].out) * t
-            let turn = atan2(simd_dot(o.xy, right), simd_dot(o.xy, up)) / (2 * .pi)
-            return turn < 0 ? turn + 1 : turn
-        }
         let rim = whole.points
+        /// Where the border meets the outline: near the point that looks the same way, and there the closest one.
+        func crossing(_ i: Int) -> Float {
+            let a = shows(i), b = shows(i + 1), t = a / (a - b), p = seen[i % n], q = seen[(i + 1) % n], o = p.out + (q.out - p.out) * t, at = (p.at + (q.at - p.at) * t).xy
+            let turn = atan2(simd_dot(o.xy, right), simd_dot(o.xy, up)) / (2 * .pi)
+            var best = (far: Float.infinity, mark: turn < 0 ? turn + 1 : turn)
+            for k in rim.indices where abs(rim[k].mark - turn - (rim[k].mark - turn).rounded()) < 0.14 {
+                let from = rim[k], to = rim[(k + 1) % rim.count], way = to.at - from.at, u = min(1, max(0, simd_dot(at - from.at, way) / max(0.0001, simd_length_squared(way))))
+                let far = simd_distance_squared(at, from.at + way * u)
+                if far < best.far { best = (far, (from.mark + ((to.mark > from.mark ? to.mark : 1) - from.mark) * u).truncatingRemainder(dividingBy: 1)) }
+            }
+            return best.mark
+        }
         func onRim(_ mark: Float) -> Rim {
             let i = rim.lastIndex { $0.mark <= mark } ?? rim.count - 1, a = rim[i], b = rim[(i + 1) % rim.count]
             let t = (mark - a.mark) / max(0.0001, (b.mark > a.mark ? b.mark : 1) - a.mark)
@@ -339,7 +346,17 @@ public struct Tracer: Sendable {
                 area += a.x * b.y - a.y * b.x
                 round += simd_distance(a, b)
             }
-            if points.count > 3, abs(area) > round * 1.7 { loops.append(Loop(points: points, half: half ?? points.count / 2)) }
+            guard points.count > 3, abs(area) > round * 1.7 else { continue }
+            // Where the border runs into the outline it may go a little too far and come back. That would be a thorn.
+            var middle = half ?? points.count / 2, i = 0
+            while i < points.count, points.count > 4 {
+                let a = points[(i + points.count - 1) % points.count].at, b = points[i].at, c = points[(i + 1) % points.count].at
+                guard simd_dot(b - a, c - b) < -0.7 * simd_distance(a, b) * simd_distance(b, c) else { i += 1; continue }
+                points.remove(at: i)
+                if i < middle { middle -= 1 }
+                i = max(0, i - 1)
+            }
+            loops.append(Loop(points: points, half: middle))
         }
         return loops
     }
@@ -362,18 +379,31 @@ public struct Tracer: Sendable {
         }
     }
 
-    /// A crescent of shade along the edges that look to the lower right.
-    private mutating func shadow(_ loop: Loop, _ tile: Tile, _ depth: Float) {
+    /// A crescent of shade along the edges that look to the lower right. Shells can be thinner than it is deep.
+    private mutating func shadow(_ loop: Loop, _ tile: Tile, _ depth: Float, thin: Bool) {
         let p = loop.points, n = p.count, way = V2(depth, -depth * 1.15), long = simd_length(way)
         strips.begin()
         var open = false
         for i in stride(from: 0, through: n, by: n > 22 ? 2 : 1) {
             let here = p[i % n].at, along = p[(i + 1) % n].at - p[(i + n - 1) % n].at, l = simd_length(along)
             let out = l > 0.001 ? V2(-along.y, along.x) / l : V2(0, 1)
-            let deep = max(0, simd_dot(out, way) - long * 0.12) * p[i % n].edge
+            var deep = max(0, simd_dot(out, way) - long * 0.12) * p[i % n].edge
+            if thin, deep > 0 { deep = through(p, i % n, -out, deep) }
             if deep > 0 || open { strips.row(here, tile.at(1, 0.5), here - out * deep, tile.at(0, 0.5)) } else { strips.begin() }
             open = deep > 0
         }
+    }
+
+    /// How far it is from a point on the edge to the other side, if that's less than `most`.
+    private func through(_ p: [Rim], _ i: Int, _ way: V2, _ most: Float) -> Float {
+        var best = most
+        for k in p.indices where k != i && (k + 1) % p.count != i {
+            let a = p[k].at - p[i].at, b = p[(k + 1) % p.count].at - p[i].at, ca = way.x * a.y - way.y * a.x, cb = way.x * b.y - way.y * b.x
+            guard (ca <= 0) != (cb <= 0) else { continue }
+            let hit = simd_dot(a + (b - a) * (ca / (ca - cb)), way)
+            if hit > 0.05 { best = min(best, hit) }
+        }
+        return best
     }
 
     /// Lays the unrolled drawing round the side of the solid that we see.
@@ -465,9 +495,10 @@ public struct Tracer: Sendable {
     // MARK: Ink
 
     private mutating func stroke(_ line: Stroke, _ s: Solid, _ rings: [Ring]) {
-        let last = Float(rings.count - 1), n = line.points.count
+        let last = Float(rings.count - 1), n = line.points.count, middle = (rings[0].at + rings[rings.count - 1].at) / 2, high = simd_distance(rings[0].at, rings[rings.count - 1].at)
         let pts = line.points.map { p -> (V2, Float) in
-            let q = Surface(rings, p.y * last).point(p.x)
+            var q = Surface(rings, p.y * last).point(p.x)
+            if let cut = s.cut { q.at = middle + (q.at - middle) * cut.squeeze(cut.end(p.x), p.y, high) }
             return ((q.at + q.out * line.lift).xy, ramp(q.out.z, 0.08, 0.36))
         }
         strips.begin()
@@ -508,7 +539,7 @@ public struct Tracer: Sendable {
 
     /// Makes an outline ready for the scissors and the pen: no steps back, no long straight bits, and a little uneven.
     /// From here on `mark` is a length along the line, so the unevenness stays in its place while the solid moves.
-    private mutating func trim(_ loop: Loop, seed: Int, key: Int, _ around: [(Volume, Float)]) -> Loop? {
+    private mutating func trim(_ loop: Loop, seed: Int, key: Int, _ around: [(Volume, Float)], root: Solid.End? = nil) -> Loop? {
         let raw = loop.points, n = raw.count
         guard n > 4 else { return nil }
         // Where a side meets a round end the points may step back a little. A pen wouldn't.
@@ -543,6 +574,8 @@ public struct Tracer: Sendable {
         for i in 0..<count {
             let way = still[(i + 1) % count].at - still[(i + count - 1) % count].at, l = simd_length(way), s = still[i].mark * length
             out[i].mark = s
+            let m = still[i].mark
+            if root == .first && (m < 0.1 || m > 0.9) || root == .last && m > 0.4 && m < 0.6 { out[i].edge = 0 }
             // Where it lies on what it grows out of there's no edge to draw. Where it stands off, or reaches the outline below, there is.
             for (body, strength) in around {
                 if let skin = body.surface(out[i].at) { out[i].edge *= 1 - strength * (1 - max(ramp(out[i].z - skin.front, 0, 3.5), 1 - ramp(skin.depth, 1, 3.5))) }

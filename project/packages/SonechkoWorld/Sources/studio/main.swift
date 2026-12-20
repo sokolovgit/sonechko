@@ -95,6 +95,7 @@ default:
       sim [games]     a bot plays the whole game; prints pacing
       chains          every chain with costs
       art OUT WHAT    contact sheet: chain ids, cat, people, baby, looks, icons, board, room0 to room4
+      figure ...      the living figures: sheets, turns, films and measurements. Alone it lists them
       home OUT ROOM   a furnished room, or all, or stage0 to stage4
       music FOLDER    render the music
       icon OUT        the app icon

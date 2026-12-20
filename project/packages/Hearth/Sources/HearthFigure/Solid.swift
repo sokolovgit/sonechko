@@ -170,6 +170,9 @@ public struct Solid: Sendable {
     public var ink: Ink?
     /// Solids this one grows out of, and how much: the line lifts where it goes into them.
     public var melts: [(id: Int, strength: Float)] = []
+    /// The end of a tube that's inside something else, so there's no line round it.
+    public var grows: End?
+    public enum End: Sendable { case first, last }
     public var cut: Cut?
     public var tufts: [Tuft] = []
     public var patches: [Patch] = []
