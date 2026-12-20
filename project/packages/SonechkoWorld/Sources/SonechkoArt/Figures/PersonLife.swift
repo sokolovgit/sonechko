@@ -16,6 +16,7 @@ public final class PersonLife: Somebody {
     public var heading: Float { walk.heading }
     public private(set) var height: Float = 0
     public private(set) var act = PersonAct.idle
+    public var hurries = false { didSet { walk.pace = figure.stature.pace * (hurries ? 1.7 : 1) } }
     public private(set) var joints: [V3] = []
     /// How far each foot on the floor moved since the last frame, in figure units.
     public private(set) var slides: [Float] = []
@@ -241,7 +242,7 @@ public final class PersonLife: Somebody {
         }
         let top = behind(&hair, bones.head.at, rate: 2.6, 0.8, most: 5), low = behind(&hem, bones.hips(0, 15, 0), rate: 2.3, 0.7, most: 6)
         let ends = figure.hang(bones, lie: p.lie).enumerated().map { i, line in
-            figure.lay(chains[i].follow(line.map { $0 + here }, dt).map { $0 - here }, i, on: bones)
+            figure.soft[i].strand.stiff ? line : figure.lay(chains[i].follow(line.map { $0 + here }, dt).map { $0 - here }, i, on: bones)
         }
         return (V2(low.x, low.z), top, ends)
     }

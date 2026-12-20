@@ -87,8 +87,9 @@ struct SewingView: View {
                 }
             }
             .padding(.horizontal, 16)
-            ClothPicker(cloth: cloth, room: store.home.focus) { cloth = $0; store.fire(.restyle) }
-            Spacer(minLength: 0)
+            // On a small phone the colours scroll, and the button stays.
+            ScrollView { ClothPicker(cloth: cloth, room: store.home.focus) { cloth = $0; store.fire(.restyle) } }
+                .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
             InkButton(title: "Sew it", icon: .check, size: 20, cue: .snip, action: sew)
         }
     }
@@ -107,8 +108,7 @@ struct SewingView: View {
     private func open() { if !page.contains(garment) { garment = page.first ?? "" } }
 
     private func sew() {
-        guard !garment.isEmpty else { return }
-        store.sew(Clothes(garment, cloth), for: who)
+        guard !garment.isEmpty, store.sew(Clothes(garment, cloth), for: who) else { return onClose() }
         store.fire(.wish)
         withAnimation(.spring(duration: 0.45, bounce: 0.2)) { thanks = Story.sewn.randomElement() }
     }

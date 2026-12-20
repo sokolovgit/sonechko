@@ -37,6 +37,10 @@ extension Family.Member {
         case "blouse": Cloth(.plain, 0)
         case "pyjamas": Cloth(.stripes, mine, 0)
         case "coat": Cloth(.herringbone, mine, 0)
+        case "shorts", "satchel": Cloth(.plain, 17)
+        case "nightgown": Cloth(.dots, mine, 0)
+        case "slippers": Cloth(.plain, 12)
+        case "beads", "wreath", "headscarf": Cloth(.plain, 27)
         default: Cloth(.plain, mine)
         }
     }
@@ -56,7 +60,8 @@ extension Family.Member {
 
     private func usual(_ occasion: Occasion) -> [Clothes] {
         let mine = look.topPaint, plain = Cloth(.plain, mine), dark = Cloth(.plain, look.legsPaint), boots = Clothes("boots", Cloth(.plain, 25))
-        let home = [look.outfit == 2 ? nil : Clothes("trousers", look.outfit == 1 ? plain : dark), look.outfit == 2 ? Clothes("shoes", Cloth(.plain, 27)) : boots, Clothes(["jumper", "dungarees", "dress", "cardigan", "stripes", "hoodie"][look.outfit % 6], plain)].compactMap { $0 }
+        // A dress and dungarees have no trousers under them.
+        let home = [[1, 2].contains(look.outfit) ? nil : Clothes("trousers", dark), look.outfit == 2 ? Clothes("shoes", Cloth(.plain, 27)) : boots, Clothes(["jumper", "dungarees", "dress", "cardigan", "stripes", "hoodie"][look.outfit % 6], plain)].compactMap { $0 }
         return switch occasion {
         case .home: home
         case .best: look.outfit == 2

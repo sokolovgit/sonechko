@@ -136,7 +136,7 @@ extension BabyPose {
     static let stretch = sit.with {
         $0.chest.y += 1; $0.neck.y += 1.5
         $0.head = Point3(0, 49, -2); $0.nod = -20; $0.tilt = -5; $0.tip = -4
-        $0.hands = Both(27, 58, 5); $0.open = Each(0.8)
+        $0.hands = Both(34, 55, 0); $0.open = Each(0.8)
         $0.yawn = 0.8
     }
 
@@ -147,7 +147,7 @@ extension BabyPose {
         $0.head = Point3(-19, 37, 2); $0.tilt = -30; $0.nod = -6
         $0.hands.left = Point3(-29, 5, 9); $0.hands.right = Point3(8, 26, 18)
         $0.knees = Both(19, 11, 10); $0.feet = Both(23, 9, 14)
-        $0.knees.left.x = -4; $0.feet.left.x = -2; $0.knees.right.x = 27; $0.feet.right.x = 34
+        $0.knees.left = Point3(5, 9, 14); $0.feet.left = Point3(17, 6, 17); $0.knees.right.x = 27; $0.feet.right.x = 34
         $0.lie = 0.4
     }
     /// On its back and a little towards us, with the thumb where it belongs. One foot is always too warm.

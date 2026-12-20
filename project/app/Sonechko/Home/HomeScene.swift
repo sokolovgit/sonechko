@@ -749,11 +749,14 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
 
     func roomChanged(_ room: Int) {
         if room <= builtStage { buildRoom(room) }
+        // The dolls' house wears the walls.
+        refreshThings()
     }
 
     func restyled(_ id: ProjectID) {
         guard id.rawValue != pending, let f = Furnishing.byProject[id.rawValue] else { return }
         if f.project == "wallpaper" { buildRoom(2) } else { addFurniture(f) }
+        if f.project == "cot" { people[.child]?.lookChanged() }
         furniture[f.project]?.run(.sequence([.scaleY(to: 0.94, duration: 0.06).eased(.easeOut), .scaleY(to: 1.04, duration: 0.08).eased(), .scaleY(to: 1, duration: 0.08).eased()]))
         refreshThings()
     }

@@ -75,7 +75,8 @@ final class ArtStore: BoardArt {
         let image: CGImage?
         switch subject {
         case let .clothes(c):
-            image = Portrait.image(Mannequin([c]), box: Mannequin.box(c.slot ?? .top), width: points, scale: scale)
+            let doll = Mannequin([c])
+            image = Portrait.image(doll, box: doll.box, width: points, scale: scale)
         case let .somebody(model, mood, heading, crop, act):
             let puppet = model.puppet()
             if let person = puppet as? any Somebody {

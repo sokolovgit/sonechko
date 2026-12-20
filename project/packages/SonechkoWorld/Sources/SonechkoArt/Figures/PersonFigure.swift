@@ -70,23 +70,39 @@ public struct PersonFigure: Sendable {
     public let look: PersonLook, stature: Stature, wearing: [Garment], hairdo: Hairdo
     public let cutouts: [Cutout]
 
+    /// A piece of plain cloth, and the same with something drawn on it.
+    struct Paper { var plain = 0, wrap: Int? }
+    /// A part of a garment that lies round the body.
+    struct Wrap { var cut: Garment.Body, profile: Profile, edge: [V3], paper: Paper }
     /// A garment with its drawings.
     struct Dressed {
-        var garment: Garment, profile: Profile?, trims: [(profile: Profile, cloth: Int)] = [], cap: Cap?
-        var cloth = 0, plain = 0, lining = 0, cover = 0, sleeve = 0, sleeveWrap: Int?, leg = 0, legWrap: Int?, shoe = 0
-        init(_ garment: Garment) { self.garment = garment }
+        var garment: Garment, order: Float, body: Wrap?, trims: [Wrap] = [], arm: Garment.Tube?, cap: Cap?, brim: Wrap?
+        var sleeve = Paper(), leg = Paper(), shoe = Paper(), shaft = Paper(), hand = Paper(), hat = Paper(), lining = 0
+        init(_ garment: Garment, _ order: Float) { (self.garment, self.order) = (garment, order) }
+    }
+    /// Something that hangs and swings, on the head or on the body.
+    struct Soft { var strand: Strand, onHead: Bool, isRibbon = false, paper: Paper, tie: Int }
+    /// A flower on the hair: where it is, seen from the middle of the head, and where it looks.
+    struct Bloom {
+        enum Kind { case flower, leaf, braid }
+        var at: V3, round: Float, size: Float, petals: Int, kind: Kind, plain: Int, drawing: Int?
     }
     /// Something hollow on the head, with its border ready for use: hair, a hat, a hood.
     struct Cap {
         var mass: Profile, border: [V3]
 
-        init(_ mass: [V2], depth: Float, back: Float, fall: (depth: Float, back: Float)? = nil, edge: [V3]) {
+        init(_ mass: [V2], rows: Int? = nil, depth: Float, back: Float, fall: (depth: Float, back: Float)? = nil, edge: [V3]) {
             func down(_ y: Float) -> Float { ramp(y, -14, -42) }
-            let m = Profile(mass, rows: fall == nil ? 14 : 18, depth: { depth + ((fall?.depth ?? depth) - depth) * down($0) }, ahead: { -back - ((fall?.back ?? back) - back) * down($0) })
+            let m = Profile(mass, rows: rows ?? (fall == nil ? 14 : 18), depth: { depth + ((fall?.depth ?? depth) - depth) * down($0) }, ahead: { -back - ((fall?.back ?? back) - back) * down($0) })
             self.mass = m
-            let edge = edge.map { V3($0.x.radians, m.row($0.y), $0.z) }, n = edge.count
+            border = Self.border(edge.map { V3($0.x.radians, m.row($0.y), $0.z) })
+        }
+
+        /// A soft line through the points of a border, once round.
+        static func border(_ edge: [V3]) -> [V3] {
+            let n = edge.count
             func at(_ i: Int) -> V3 { edge[(i + n) % n] + V3(i < 0 ? -2 * .pi : i >= n ? 2 * .pi : 0, 0, 0) }
-            border = edge.indices.flatMap { i -> [V3] in
+            return edge.indices.flatMap { i -> [V3] in
                 let cuts = max(1, min(3, Int(simd_length((at(i + 1) - at(i)) * V3(32, 60, 0)) / 5) + 1))
                 return (0..<cuts).map { curve(at(i - 1), at(i), at(i + 1), at(i + 2), Float($0) / Float(cuts)) }
             }
@@ -94,21 +110,26 @@ public struct PersonFigure: Sendable {
     }
     /// The drawings everybody needs, by their place in the list. All eyes and all mouths follow each other.
     struct Papers { var skin = 0, shade = 0, ink = 0, eyes = 0, mouths = 0, brow = 0, cheek = 0, hair = 0, hairBack = 0, hairLine = 0, rim = 0, beard: Int?, moustache: Int?, freckles: Int?, spot: Int?, lashes: Int?, earring: Int? }
-    let papers: Papers, dressed: [Dressed], hair: Cap, combed: [[V2]], props: PropPapers
-    /// What hangs and swings, on the head or on the body.
-    let soft: [(strand: Strand, onHead: Bool, paper: Int, tie: Int)]
+    let papers: Papers, dressed: [Dressed], hair: Cap, combed: [[V2]], soft: [Soft], blooms: [Bloom], props: PropPapers
+    /// Shoulders that nothing covers.
+    let shoulders: Profile?
+    /// The colour of whatever is tied into the hair.
+    let ribbon: Int
+    /// The painter's order of the first thing that's in front of all clothes.
+    let front: Float
 
     static let skull = Profile([V2(0, 28), V2(20, 23), V2(29.5, 4), V2(27, -14), V2(14, -25), V2(0, -27.5)], rows: 13, depth: 0.93)
 
     public init(_ look: PersonLook, wearing: [Garment]? = nil) {
         self.look = look
         stature = .of(look.build)
-        self.wearing = (wearing ?? Garment.outfit(look)).sorted { $0.slot.rawValue < $1.slot.rawValue }
-        hairdo = .of(look)
-        var list: [Cutout] = [], papers = Papers()
+        self.wearing = Garment.hoodsDown((wearing ?? Garment.outfit(look)).sorted { $0.slot.rawValue < $1.slot.rawValue })
+        hairdo = Hairdo.of(look).under(self.wearing.compactMap(\.shell))
+        var list: [Cutout] = [], papers = Papers(), plains: [Tone: Int] = [:]
         func add(_ c: Cutout) -> Int { list.append(c); return list.count - 1 }
+        func plain(_ t: Tone) -> Int { plains[t] ?? { let i = add(.plain(t)); plains[t] = i; return i }() }
 
-        let dark = look.skin % 6 > 3, pupil: Tone = dark ? 0x33201D : Hue.ink.deep, pen: Tone = dark ? 0x4A2E27 : Hue.ink, hairs = look.hairTone
+        let dark = look.isDark, pupil: Tone = dark ? 0x33201D : Hue.ink.deep, pen: Tone = dark ? 0x4A2E27 : Hue.ink, hairs = look.hairTone
         papers.skin = add(.plain(look.skinTone))
         papers.shade = add(.shade)
         papers.ink = add(.line(Hue.ink))
@@ -164,54 +185,88 @@ public struct PersonFigure: Sendable {
         }
         papers.earring = look.extras.contains(.earrings) ? add(.plain(Hue.honey)) : nil
 
-        let chosen = look.cloth, frame = look.body
-        dressed = self.wearing.map { g in
-            let hue = g.fabric?.base ?? chosen, pattern = g.fabric.flatMap { $0.pattern == .plain ? nil : $0 }
-            /// Along a limb. Plain cloth needs no drawing.
-            func tube(_ t: Garment.Tube) -> (plain: Int, wrap: Int?) {
-                let cut = Profile([V2(t.wide.x, 30), V2(t.wide.y, 0)], rows: 6), cloth = Unrolled(tone: hue, around: 33, height: 30, profile: cut, fabric: t.tone == nil ? pattern : nil)
-                guard t.draw != nil || cloth.fabric != nil else { return (add(.plain(t.tone ?? hue)), nil) }
-                return (add(.plain(t.tone ?? hue)), add(.wrapped(around: 33, 30, on: t.tone ?? hue) { cloth.weave($0); t.draw?($0, cloth) }))
-            }
-            var d = Dressed(g)
-            d.plain = add(.plain(g.body?.base ?? g.shell?.tone ?? hue))
-            if let body = g.body {
-                let profile = Profile(body.widths.map { frame.widened($0) }, rows: 10, depth: body.depth), wide = CGFloat(profile.rows.map(\.wide).max() ?? 22)
-                let cloth = Unrolled(tone: hue, around: 2 * .pi * wide, height: CGFloat(body.widths[0].y - body.widths.last!.y), profile: profile, fabric: pattern)
-                d.profile = profile
-                d.cloth = add(.wrapped(around: cloth.around, cloth.height, on: body.base ?? hue) {
-                    if body.base == nil { cloth.weave($0) }
-                    body.draw($0, cloth)
-                })
-            }
-            d.trims = g.trims.map { trim in
-                let profile = Profile(trim.widths.map { frame.widened($0) }, rows: 5, depth: trim.depth), wide = CGFloat(profile.rows.map(\.wide).max() ?? 22), tone = trim.base ?? hue.light
-                let cloth = Unrolled(tone: hue, around: 2 * .pi * wide, height: CGFloat(trim.widths[0].y - trim.widths.last!.y), profile: profile)
-                return (profile, add(.wrapped(around: cloth.around, cloth.height, on: tone) { trim.draw($0, cloth) }))
-            }
-            if let sleeve = g.sleeve { (d.sleeve, d.sleeveWrap) = tube(sleeve) }
-            if let leg = g.leg { (d.leg, d.legWrap) = tube(leg) }
-            if let shoe = g.shoe { d.shoe = add(.plain(g.fabric == nil ? shoe : hue)) }
-            if let shell = g.shell {
-                let cap = Cap(shell.mass, depth: shell.depth, back: shell.back, edge: shell.edge), tone = shell.tone ?? hue, cloth = Unrolled(tone: tone, around: 220, height: 72, profile: cap.mass, fabric: shell.tone == nil ? pattern : nil)
-                d.cap = cap
-                d.lining = add(.plain(tone.shade))
-                d.cover = add(.wrapped(around: cloth.around, cloth.height, on: tone) { cloth.weave($0); shell.draw($0, cloth) })
-            }
-            return d
-        }
         let cap = Cap(hairdo.mass, depth: hairdo.depth, back: hairdo.back, fall: hairdo.fall, edge: hairdo.edge)
         hair = cap
         combed = hairdo.strands.map { line in
             let p = line.map { V2($0.x.radians, cap.mass.row($0.y)) }, last = p.count - 1
             return (0...(last * 3)).map { k in let i = min(last - 1, k / 3); return curve(p[max(0, i - 1)], p[i], p[i + 1], p[min(last, i + 2)], Float(k - i * 3) / 3) }
         }
-        let hue = self.wearing.last { $0.body != nil }?.fabric?.base ?? chosen, ribbon = add(.plain(hue)), locks = papers.hairBack
-        soft = hairdo.tails.map { s in (s, true, s.tone.map { add(.plain($0)) } ?? locks, ribbon) } + self.wearing.flatMap { g in g.ends.map { s in (s, false, add(.plain(s.tone ?? g.fabric?.base ?? chosen)), ribbon) } }
+
+        /// A point on the hair: degrees from the front, and the height.
+        func lying(_ round: Float, _ up: Float) -> V3 {
+            let r = cap.mass.rows.min { abs($0.y - up) < abs($1.y - up) }!, wide = cap.mass.wide(up), a = round.radians
+            return V3(sin(a) * wide, up, cos(a) * wide * r.deep / max(0.1, r.wide) + r.ahead)
+        }
+        ribbon = plain(self.wearing.last { $0.body != nil }?.fabric?.base ?? look.cloth)
+        let fit = Fitting(self.wearing, look.body)
+        var order: Float = 0, clothes: [Dressed] = [], blooms: [Bloom] = [], soft: [Soft] = []
+        for t in hairdo.tails { soft.append(Soft(strand: t, onHead: true, paper: Paper(plain: t.tone.map(plain) ?? papers.hairBack), tie: ribbon)) }
+        if let g = hairdo.garland {
+            let strand = add(.drawing(16, 16) { p in for y in [-3.4, 0.4, 4] as [CGFloat] { p.line([(-7.6, y + 1.6), (0, y), (7.6, y + 1)], 0.5, hairs.deep.alpha(0.6)) } })
+            for k in 0..<g.turns {
+                let a = Float(k) / Float(g.turns) * 360
+                blooms.append(Bloom(at: lying(a, g.up - 5 * (1 - cos(a.radians))), round: a, size: g.size, petals: 0, kind: .braid, plain: papers.hair, drawing: strand))
+            }
+        }
+        for (i, g) in self.wearing.enumerated() {
+            let hue = g.fabric?.base ?? g.shoe ?? look.cloth, print = g.fabric.flatMap { $0.pattern == .plain ? nil : $0 }, second = print?.accent ?? hue.deep
+            /// In the cloth, or in a colour of its own. Plain cloth needs no drawing.
+            func sew(_ own: Tone?, _ shape: Profile, around: Float, long: Float? = nil, _ draw: Garment.Drawing?) -> Paper {
+                let c = Unrolled(tone: hue, second: second, around: CGFloat(around), height: CGFloat(long ?? shape.rows[0].y - shape.rows.last!.y), profile: shape, fabric: print)
+                guard draw != nil || own == nil && print != nil else { return Paper(plain: plain(own ?? hue)) }
+                return Paper(plain: plain(own ?? hue), wrap: add(.wrapped(around: c.around, c.height, on: own ?? hue) { if own == nil { c.weave($0) }; draw?($0, c) }))
+            }
+            func round(_ b: Garment.Body, _ shape: Profile, _ own: Tone?) -> Wrap {
+                let edge = b.edge.map { V3($0.x.radians, shape.row($0.y), 0) }
+                return Wrap(cut: b, profile: shape, edge: edge.isEmpty ? [] : Cap.border(edge), paper: sew(own, shape, around: 2 * .pi * (shape.rows.map(\.wide).max() ?? 22), b.draw))
+            }
+            func tube(_ t: Garment.Tube) -> Paper {
+                let long = max(9, 30 * t.reach)
+                return sew(t.tone, Profile([V2(t.wide.x, long), V2(t.wide.y, 0)], rows: 6), around: 2 * .pi * max(t.wide.x, t.wide.y, t.middle ?? 0), t.draw)
+            }
+            func strand(_ s: Strand, onHead: Bool) -> Soft {
+                let wide = s.wide.max() ?? 4, long = zip(s.path, s.path.dropFirst()).reduce(Float(0)) { $0 + simd_distance($1.0, $1.1) }
+                return Soft(strand: s, onHead: onHead, isRibbon: onHead, paper: sew(s.dye?(hue, second) ?? s.tone, Profile([V2(wide, long), V2(wide, 0)], rows: 4), around: 2 * .pi * wide, s.draw), tie: plain(s.dye?(hue, second) ?? s.tone ?? hue))
+            }
+            if g.drapes != nil { order += 3.5 }
+            var d = Dressed(g, order)
+            order += 1
+            if !fit.isHidden[i] {
+                d.body = fit.bodies[i].map { round(g.body!, $0, g.body!.base) }
+                d.trims = zip(g.trims, fit.trims[i]).map { round($0, $1, $0.base ?? hue.light) }
+            }
+            d.arm = fit.sleeveIsHidden[i] ? nil : fit.sleeves[i]
+            if let arm = d.arm { d.sleeve = tube(arm) }
+            // Nobody sees a plain hem inside a boot.
+            if let leg = g.leg { d.leg = print == nil && leg.reach >= 1 && leg.wide.y < 8.5 && self.wearing.contains { ($0.shaft?.reach ?? 0) >= 0.5 } ? Paper(plain: plain(leg.tone ?? hue)) : tube(leg) }
+            if let shaft = g.shaft { d.shaft = tube(shaft) }
+            if g.shoe != nil { d.shoe = sew(nil, PersonDrawing.shoe, around: 51, long: 21, g.toe) }
+            if let hand = g.hand { d.hand = sew(g.fabric == nil ? hand : nil, PersonDrawing.mitten, around: 34, long: 16) { pen, c in for y in [10.4, 12.4] as [CGFloat] { pen.paint(pen.box(-17, y, 34, 1, 0), c.second.alpha(0.85)) } } }
+            d.lining = plain((g.shell?.tone ?? hue).shade)
+            if let shell = g.shell {
+                let cap = Cap(shell.mass, rows: 12, depth: shell.depth, back: shell.back, edge: shell.edge)
+                d.cap = cap
+                d.hat = sew(shell.tone, cap.mass, around: 220, long: 72, shell.draw)
+                d.brim = shell.brim.map { b in
+                    let p = Profile(b.widths, rows: 7, depth: b.depth)
+                    return Wrap(cut: b, profile: p, edge: [], paper: sew(b.base, p, around: 170, long: 60, b.draw))
+                }
+            }
+            for b in g.blooms?(hue, second) ?? [] {
+                let drawing = b.heart.map { heart in add(.drawing(11, 11, fine: 1.6) { $0.bloom(b, heart) }) }
+                blooms.append(Bloom(at: lying(b.round, b.up), round: b.round, size: b.size, petals: b.petals, kind: b.heart == nil ? .leaf : .flower, plain: plain(b.tone), drawing: drawing))
+            }
+            soft += g.ends.map { strand($0, onHead: false) } + g.ribbons.map { strand($0, onHead: true) }
+            clothes.append(d)
+        }
+        (dressed, self.soft, self.blooms, shoulders, front) = (clothes, soft, blooms, fit.shoulders, max(4, order))
         props = PropPapers(add, ink: papers.ink, shade: papers.shade)
         self.papers = papers
         cutouts = list
     }
+
+    /// The inside of the garment that's drawn as this solid, if one can look into it when nobody is in it.
+    func lining(_ id: Int) -> Int? { PersonDrawing.isShaft(id) ? dressed.last { $0.garment.shaft != nil }?.lining : dressed.indices.contains(id) ? dressed[id].lining : nil }
 
     /// Where the parts of the skeleton are for a pose.
     struct Skeleton { var root: Frame, hips: Frame, chest: Frame, neck: Frame, head: Frame }
@@ -227,7 +282,7 @@ public struct PersonFigure: Sendable {
     /// Where everything soft would hang if nobody moved: straight down from where it's tied on.
     func hang(_ bones: Skeleton, lie: Float) -> [[V3]] {
         soft.map { s in
-            let from = s.onHead ? bones.head : bones.chest, big = s.onHead ? stature.head : 1, start = from(s.strand.path[0] * big), down = lie > 0.5 ? from.axes : Self.upright(from)
+            let from = s.onHead ? bones.head : bones.chest, big = s.onHead ? stature.head : 1, start = from(s.strand.path[0] * big), down = lie > 0.5 || s.strand.stiff ? from.axes : Self.upright(from)
             return s.strand.path.map { start + down * (($0 - s.strand.path[0]) * big) }
         }
     }
@@ -248,7 +303,7 @@ public struct PersonFigure: Sendable {
     func outside(_ p: V3, by r: Float = 3) -> V3 {
         var q = p
         for d in dressed {
-            guard let profile = d.profile, p.y < profile.rows[0].y, let low = profile.rows.last, p.y > low.y - 4 else { continue }
+            guard let profile = d.body?.profile, p.y < profile.rows[0].y, let low = profile.rows.last, d.garment.drapes == nil || abs(p.x) < 21, p.y > low.y - 4 else { continue }
             let row = profile.row(p.y) * Float(profile.rows.count - 1), i = min(profile.rows.count - 2, Int(row)), a = profile.rows[i], b = profile.rows[i + 1], t = row - Float(i)
             let wide = a.wide + (b.wide - a.wide) * t + r, deep = a.deep + (b.deep - a.deep) * t + r, k = simd_length(V2(q.x / wide, q.z / deep))
             if k < 1 { q = k > 0.1 ? V3(q.x / k, q.y, q.z / k) : V3(q.x, q.y, deep) }

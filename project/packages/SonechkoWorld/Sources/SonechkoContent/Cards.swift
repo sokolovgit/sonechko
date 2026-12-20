@@ -74,7 +74,7 @@ extension Story {
     /// What's said when everybody has sat down. `{it}` is the dish.
     public static let atTable = [
         "{it}! Who do I have to hug?", "Nobody talk for a minute. I'm eating with my whole face.", "I'll have what's left of everybody's.", "{it}, and all of us at one table. That's the whole plan.",
-        "Is there more? There's always more. I checked.", "{cat} has already had some. {cat} says no.", "This is how I want every evening to smell.", "I was full. Then I saw {it}.",
+        "Is there more? There's always more. I checked.", "{cat} has already had some. {cat} says no.", "This is how I want every evening to smell.", "I was full. {it} had other plans.",
     ]
     /// What somebody says in something new.
     public static let sewn = [

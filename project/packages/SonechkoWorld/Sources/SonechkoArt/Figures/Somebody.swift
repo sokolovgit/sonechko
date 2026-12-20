@@ -18,6 +18,8 @@ public protocol Somebody: Puppet {
     var interest: Interest { get set }
     /// Overrides the mood that goes with the activity.
     var mood: Mood? { get set }
+    /// Goes everywhere a good deal faster.
+    var hurries: Bool { get set }
     /// How far everything that stands on the floor moved since the last frame, in figure units.
     var slides: [Float] { get }
 

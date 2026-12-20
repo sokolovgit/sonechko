@@ -42,9 +42,13 @@ struct HouseCopies: View {
             guard let url = try? found.get() else { return }
             let isOpen = url.startAccessingSecurityScopedResource()
             defer { if isOpen { url.stopAccessingSecurityScopedResource() } }
-            if let data = try? Data(contentsOf: url), let save = try? SaveFile(data: data) {
+            do {
+                let save = try SaveFile(data: Data(contentsOf: url))
                 withAnimation { other = save }
-            } else {
+            } catch Upgrade.Failure.fromBefore {
+                store.fire(.refuse)
+                store.toast(nil, "That house is from before everything began again. It stays in its file.")
+            } catch {
                 store.fire(.refuse)
                 store.toast(nil, "That file isn't a house.")
             }
