@@ -208,17 +208,7 @@ extension Engine {
         guard let piece = piece(at: spot), !piece.isBubble, let coins = sellPrice(piece.item) else { return refuse(.notPossible, spot) }
         state.cells[spot].piece = nil
         state.coins += coins
-        state.lastSold = .init(piece: piece, spot: spot, coins: coins)
         log.append(.sold(spot, piece, coins: coins))
-    }
-
-    mutating func undoSell() {
-        guard let sold = state.lastSold, state.coins >= sold.coins else { return refuse(.notPossible) }
-        guard let spot = isFree(sold.spot) ? sold.spot : nearestFree(to: sold.spot) else { return refuse(.noRoom) }
-        state.coins -= sold.coins
-        state.cells[spot].piece = sold.piece
-        state.lastSold = nil
-        log.append(.unsold(spot))
     }
 
     mutating func stow(_ spot: Spot, _ slot: Int?) {
@@ -251,11 +241,18 @@ extension Engine {
 
     // MARK: Bubbles and waiting
 
-    mutating func popBubble(_ spot: Spot) {
+    mutating func keepBubble(_ spot: Spot) {
         guard let piece = piece(at: spot), piece.isBubble else { return refuse(.notPossible, spot) }
         guard pay(.coins(bubblePrice(piece.item))) else { return refuse(.cantAfford, spot) }
         state.cells[spot].piece!.bubbleUntil = nil
+        log.append(.bubbleKept(spot))
+    }
+
+    mutating func popBubble(_ spot: Spot) {
+        guard let piece = piece(at: spot), piece.isBubble else { return refuse(.notPossible, spot) }
+        state.cells[spot].piece = nil
         log.append(.bubblePopped(spot))
+        earn(.coins, popWorth(piece.item), from: spot)
     }
 
     mutating func skipWait(_ spot: Spot, _ now: Date) {

@@ -233,6 +233,7 @@ public struct Balance: Sendable {
     public var bubbleChance = 0.07
     public var bubbleMinTier = 4
     public var bubbleLife: TimeInterval = 90
+    public var undoSteps = 10
     public var luckySeconds: TimeInterval = 60
     public var luckyEveryMerges = 650
     /// Food a producer needs to grow out of each tier. Empty means the same as merging two.

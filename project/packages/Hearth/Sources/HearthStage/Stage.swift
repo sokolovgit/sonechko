@@ -10,7 +10,7 @@ public enum BoardPicture: Hashable, Sendable {
     case cover(Int), tissue, mat(ready: Bool), bubble
     case ladybug(open: Int, frame: Int)
     case tray(columns: Int, rows: Int)
-    case shadow, spark, petal, ring, selection, tick, sleep
+    case shadow, spark, petal, ring, selection, tick, sleep, glow
     /// A round gauge, 0 to 24 filled.
     case dial(Int)
     case sunBadge, growBadge

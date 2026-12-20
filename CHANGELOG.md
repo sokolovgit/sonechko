@@ -8,9 +8,14 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 
 - A play diary that remembers every move, so the next versions can rest on how the game is really played. It stays on the phone, and Settings has a switch and a share button.
 - A pencil button for writing a note at the moment something is annoying, confusing or lovely. It keeps a picture of the screen.
+- Undo, ten steps back and always free. The same tap gives the same thing again, so it can't be used to fish for better drops.
+- A counter that says how many pairs can be merged. Tapping it shows one, and when there's nothing left it says so.
 
 ### Changed
 
+- Touching something lights up its twins and lets the rest step back.
+- Bubbles can be kept for coins or popped for a few. One that nobody touches pays the same and leaves nothing on the board.
+- Far less wobbling. One pair hops after four quiet seconds, and nothing else moves while there's a pair to notice.
 - Updates keep the game she already has. If a save ever can't be opened, it's put aside instead of being replaced.
 
 ## [0.0.1] - 2026-12-20

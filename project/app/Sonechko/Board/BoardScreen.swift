@@ -24,9 +24,10 @@ struct BoardScreen: View {
                         store.anchors[.board] = rect
                         store.board.layout(in: rect)
                     }
+                ToolRow()
                 BottomBar()
             }
-            .padding(.top, 2)
+            .padding(.top, 2).padding(.bottom, -12)
             Stage(store.board, hotArea: store.storageOpen ? .zero : tray).ignoresSafeArea()
             if tray.width > 0 { LuckyBar().position(x: tray.midX, y: tray.minY - 4).ignoresSafeArea() }
             if store.storageOpen { StorageDrawer() }
@@ -125,12 +126,12 @@ struct WishRow: View {
                     .transition(.asymmetric(insertion: .scale(scale: 0.4).combined(with: .opacity), removal: .move(edge: .top).combined(with: .opacity)))
                 }
             }
-            .padding(.horizontal, 10).padding(.vertical, 7)
+            .padding(.horizontal, 10).padding(.vertical, 4)
             .animation(.spring(duration: 0.45, bounce: 0.25), value: entries.map(\.id))
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
-        .frame(height: 128)
+        .frame(height: 120)
     }
 
     private func openWish(_ w: Wish) { store.sheet = .wish(w.id) }
@@ -254,6 +255,49 @@ private struct DoorstepCard: View {
     }
 }
 
+// MARK: Tools
+
+/// Small helpers between the board and the bar, within reach of a thumb.
+private struct ToolRow: View {
+    @Environment(GameStore.self) private var store
+    var body: some View {
+        let pairs = store.engine.pairs.count
+        HStack(spacing: 7) {
+            Tool(.undo, "Undo", isOn: store.engine.canUndo) { store.send(.undo) }
+            Tool(.twins, pairs == 0 ? "All matched" : pairs == 1 ? "1 pair" : "\(pairs) pairs", isOn: pairs > 0) {
+                store.fire(.tap)
+                store.board.hintAtPair(glowing: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(height: 38)
+        .padding(.horizontal, 10)
+    }
+}
+
+private struct Tool: View {
+    let icon: Icon, title: String, isOn: Bool, action: () -> Void
+    init(_ icon: Icon, _ title: String, isOn: Bool, action: @escaping () -> Void) {
+        self.icon = icon
+        self.title = title
+        self.isOn = isOn
+        self.action = action
+    }
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Art(icon, 22)
+                Text(title).font(.ui(13.5, 700)).foregroundStyle(Color.ink).contentTransition(.numericText())
+            }
+            .padding(.leading, 8).padding(.trailing, 11).frame(height: 36)
+            .paper(isOn ? .paper : .linen, radius: 13, weight: 1.4, lift: isOn ? 2 : 0)
+            .opacity(isOn ? 1 : 0.6)
+        }
+        .buttonStyle(Squish())
+        .animation(.snappy(duration: 0.2), value: title)
+    }
+}
+
 // MARK: Bottom
 
 private struct BottomBar: View {
@@ -300,13 +344,6 @@ private struct InfoBar: View {
                 message("Still packed. Merge something next to it to open it.")
             } else if let spot = store.selected, let piece = store.state.cells[spot].piece {
                 details(spot, piece, store.book[piece.item])
-            } else if let sold = store.state.lastSold {
-                HStack(spacing: 8) {
-                    Text("Sold \(store.book[sold.piece.item].name.lowercased()) for \(sold.coins).").font(.ui(14, 600)).foregroundStyle(Color.ink).lineLimit(2)
-                    Spacer(minLength: 0)
-                    SmallButton(icon: .undo, title: "Undo") { store.send(.undoSell) }
-                }
-                .padding(.horizontal, 12)
             } else {
                 message("Tap something to see what it is.")
             }
@@ -343,7 +380,7 @@ private struct InfoBar: View {
     private func hint(_ spot: Spot, _ piece: Piece, _ item: Item) -> String {
         let wrapped = store.state.cells[spot].cover == .wrapped
         if wrapped { return "Wrapped. Drag another \(item.name.lowercased()) here." }
-        if piece.isBubble { return "Floating! Pop it to keep it." }
+        if let until = piece.bubbleUntil { return "A second one, in a bubble! Keep it, or pop it for coins. \(Duration.seconds(max(0, until.timeIntervalSince(store.now)).rounded(.up)).formatted(.time(pattern: .minuteSecond)))" }
         let now = store.now
         func time(_ date: Date) -> String { Duration.seconds(max(0, date.timeIntervalSince(now)).rounded(.up)).formatted(.time(pattern: .minuteSecond)) }
         switch item.role {
@@ -366,7 +403,11 @@ private struct InfoBar: View {
     @ViewBuilder private func tool(_ spot: Spot, _ piece: Piece, _ item: Item) -> some View {
         if store.state.cells[spot].cover == .open {
             if piece.isBubble {
-                SmallButton(icon: .coins, title: "\(store.engine.bubblePrice(item.id))") { store.send(.popBubble(spot)) }
+                SmallButton(icon: .coins, title: "\(store.engine.bubblePrice(item.id))", caption: "Keep") { store.send(.keepBubble(spot)) }
+                SmallButton(icon: .coins, title: "+\(store.engine.popWorth(item.id))", caption: "Pop") {
+                    store.send(.popBubble(spot))
+                    store.selected = nil
+                }
             } else if let price = store.engine.skipPrice(spot, at: store.now) {
                 SmallButton(icon: .gems, title: "\(price)") { store.send(.skipWait(spot)) }
             } else if item.isPlain, let coins = store.engine.sellPrice(item.id) {

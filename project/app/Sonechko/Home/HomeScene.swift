@@ -633,7 +633,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
                 if f.project == "wallpaper" { buildRoom(2) } else { addFurniture(f, style: style) }
                 furniture[f.project]?.run(.squash)
             case let .decorated(slot, _): decorChanged(slot)
-            case .merged, .spawned, .sold, .tookFromDoorstep, .unstowed, .stowed, .wishGranted: changed = true
+            case .merged, .spawned, .sold, .undone, .tookFromDoorstep, .unstowed, .stowed, .wishGranted: changed = true
             default: break
             }
         }

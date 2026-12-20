@@ -39,18 +39,20 @@ final class Diary {
         }
     }
 
-    /// Starts a session from the game as it is now. After a short absence the last one goes on.
-    func begin(_ state: GameState, at now: Date, anew: Bool = true) {
-        guard isOn else { return }
+    /// Starts a session from the game as it is now. After a short absence the last one goes on. Says whether a new one began.
+    @discardableResult
+    func begin(_ state: GameState, at now: Date, anew: Bool = true) -> Bool {
+        guard isOn else { return false }
+        defer { left = nil }
+        pulse.start()
         if !anew, isOpen, let left, now.timeIntervalSince(left) < 60 {
             event("back", at: now)
-        } else {
-            if isOpen, left == nil { event(Session.goodbye, "another game", at: now) }
-            jobs.yield(.open(Opening(game: Self.version, phone: Self.phone, time: now, state: state)))
-            isOpen = true
+            return false
         }
-        left = nil
-        pulse.start()
+        if isOpen, left == nil { event(Session.goodbye, "another game", at: now) }
+        jobs.yield(.open(Opening(game: Self.version, phone: Self.phone, time: now, state: state)))
+        isOpen = true
+        return true
     }
 
     func move(_ action: HearthCore.Action, at now: Date) { write(Entry(now, .move(action))) }

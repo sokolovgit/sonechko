@@ -6,12 +6,14 @@ import HearthInk
 public enum Icon: String, Sendable, CaseIterable {
     case coins, gems, energy, star, heart
     case house, board, cupboard, album, shop, market, gear, gift, paint, letter, calendar, people
-    case lock, check, cross, plus, info, undo, next, back, swap, speaker, buzz, note, question, pencil, hug
+    case lock, check, cross, plus, info, undo, next, back, swap, speaker, buzz, note, question, pencil, hug, twins
 }
 
 public enum Ornament: Hashable, Sendable {
     case tray(columns: Int, rows: Int)
     case shadow, spark, petal, ring, selection, tick, sleep, dial(Int), sunBadge, growBadge
+    /// A warm light behind a piece that has a twin.
+    case halo
     /// The plain white shapes are tinted by whoever shows them.
     case cloud
     /// A paper pin pointing down at a spot in the home.
@@ -47,6 +49,9 @@ extension Pen {
             }
         case .shadow:
             paint(oval(50, 19, 46, 15), Hue.walnut.alpha(0.2))
+        case .halo:
+            glow(50, 50, 50, 0xFFC83D, 0.95)
+            glow(50, 50, 40, 0xFFF3C4, 1)
         case .spark: paint(blob((0..<8).map { i in let a = CGFloat(i) * .pi / 4, r: CGFloat = i.isMultiple(of: 2) ? 46 : 14; return (50 + cos(a) * r, 50 + sin(a) * r) }, tension: 0.15), 0xFFFFFF)
         case .petal: paint(oval(50, 50, 38, 24), 0xFFFFFF)
         case .ring: outline(oval(50, 50, 43, 43), 4, 0xFFFFFF)
@@ -142,6 +147,9 @@ extension Pen {
         case .note: line([(40, 72), (40, 22), (76, 14), (76, 62)], 1.9, smooth: false); shape(oval(30, 73, 13, 10), Hue.plum); shape(oval(66, 64, 13, 10), Hue.plum)
         case .question: line([(34, 34), (40, 20), (56, 18), (66, 30), (60, 44), (50, 52), (50, 64)], 4, Hue.sand.deep); dot(50, 80, 6.5, Hue.sand.deep)
         case .pencil: rotated(40, 50, 50) { shape(box(41, 12, 18, 58, 2), Hue.honey); shape(box(41, 8, 18, 12, 3), Hue.rose, shade: 0); shape(poly([(41, 70), (59, 70), (50, 92)]), Hue.cream, shade: 0); dot(50, 88, 2.6) }
+        case .twins:
+            glow(50, 50, 48, 0xFFD45E, 0.9)
+            for (x, y, t) in [(34, 56, Hue.rose), (66, 44, Hue.rose)] as [(CGFloat, CGFloat, Tone)] { shape(oval(x, y, 23, 23), t); for d in [-6, 6] as [CGFloat] { dot(x + d, y, 3.6) } }
         case .hug: shape(blob([(50, 84), (20, 56), (22, 30), (38, 22), (50, 36), (62, 22), (78, 30), (80, 56)], tension: 0.7), Hue.rose); tube([(14, 66), (30, 72), (50, 62)], 10, 0xF7D2B2); tube([(86, 66), (70, 72), (50, 62)], 10, 0xE9B88F)
         }
     }

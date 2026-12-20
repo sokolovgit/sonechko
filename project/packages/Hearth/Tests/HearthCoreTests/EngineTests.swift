@@ -2,44 +2,6 @@ import Foundation
 import HearthCore
 import Testing
 
-private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
-
-/// A tiny game: one chain, one producer family, a parcel, a joker, coins.
-private func book(_ start: [StartCell], tune: (inout Balance) -> Void = { _ in }) -> Rulebook {
-    var b = Balance()
-    b.rows = 3
-    b.columns = 4
-    b.bubbleChance = 0
-    b.starMinTier = 99
-    b.slotPrices = [.coins(30)]
-    b.levels = [10, 20]
-    b.levelRewards = [Reward(coins: 5, items: ["box.1"]), Reward()]
-    tune(&b)
-    let cells = start + Array(repeating: StartCell.empty, count: 12 - start.count)
-    return Rulebook(
-        chains: [
-            Chain("yarn", "Yarn", [.init("Fluff"), .init("Ball"), .init("Scarf"), .init("Jumper")]),
-            Chain("bag", "Bag", [
-                .init("String"), .init("Pouch"),
-                .init("Bag", "", .producer(drops: DropTable([("yarn.1", 1)]), capacity: 2, rest: 60)),
-                .init("Big bag", "", .producer(drops: DropTable([("yarn.2", 1)]), capacity: 5, rest: 60)),
-            ]),
-            Chain("coin", "Coin", special: true, [.init("Coin", "", .currency(.coins, 3))]),
-            Chain("box", "Box", special: true, [.init("Box", "", .parcel(drops: DropTable([("yarn.1", 1)]), count: 2, wait: 10))]),
-            Chain("joker", "Joker", special: true, [.init("Joker", "", .booster(.joker))]),
-        ],
-        chapters: [
-            Chapter("a", "A", arrives: [], reward: Reward(coins: 7), projects: [Project("rug", "Rug", by: "x", needs: ["yarn.3"], reward: Reward(xp: 10))]),
-            Chapter("b", "B", arrives: ["bag.3"], reward: Reward(), projects: [Project("bed", "Bed", by: "x", needs: ["yarn.4"], after: [], reward: Reward())]),
-        ],
-        tastes: [Taste("x", from: 0, likes: ["yarn"], lines: ["Hi"])],
-        offers: [Offer("hug", "Hug", "", price: .promise("hug"), gives: Reward(energy: 5), perDay: 1)],
-        start: cells, balance: b, runGifts: DropTable([("coin.1", 1)]), dailyGifts: [Reward(coins: 1)]
-    )
-}
-
-private func game(_ start: [StartCell], tune: (inout Balance) -> Void = { _ in }) -> Engine { Engine(book: book(start, tune: tune), seed: 1, now: t0) }
-
 @Suite struct Merging {
     @Test func twoOfAKindBecomeTheNext() {
         var g = game([.item("yarn.1"), .item("yarn.1")])
@@ -79,6 +41,12 @@ private func game(_ start: [StartCell], tune: (inout Balance) -> Void = { _ in }
         #expect(run(g.perform(.merge(from: 0, to: 1), at: t0)) == 1)
         #expect(run(g.perform(.merge(from: 1, to: 2), at: t0 + 1)) == 2)
         #expect(run(g.perform(.merge(from: 2, to: 3), at: t0 + 60)) == 1)
+    }
+
+    @Test func pairsCountEveryPieceOnceAndPutWantedOnesFirst() {
+        let g = game([.item("bag.1"), .item("bag.1"), .item("yarn.1"), .wrapped("yarn.1"), .item("yarn.1"), .item("yarn.1"), .item("yarn.4"), .item("yarn.4"), .wrapped("yarn.2"), .covered("yarn.2")])
+        let pairs = g.pairs.map { [$0.from, $0.to] }
+        #expect(pairs == [[2, 3], [4, 5], [0, 1]], "wool is wanted, wrapped things come first, tops and lonely ones don't count")
     }
 
     @Test func jokerRaisesAnyItem() {
@@ -179,15 +147,6 @@ private func game(_ start: [StartCell], tune: (inout Balance) -> Void = { _ in }
         #expect(g.piece(at: 5)?.item == "yarn.3")
     }
 
-    @Test func sellingCanBeUndone() {
-        var g = game([.item("yarn.4")])
-        let before = g.state.coins
-        g.perform(.sell(0), at: t0)
-        #expect(g.state.coins > before)
-        g.perform(.undoSell, at: t0)
-        #expect(g.piece(at: 0)?.item == "yarn.4" && g.state.coins == before)
-    }
-
     @Test func offersAreLimitedPerDayAndRemembered() {
         var g = game([])
         g.perform(.buyOffer("hug"), at: t0)
@@ -213,5 +172,117 @@ private func game(_ start: [StartCell], tune: (inout Balance) -> Void = { _ in }
         g.perform(.giveProject("rug"), at: t0)
         let copy = try JSONDecoder().decode(GameState.self, from: JSONEncoder().encode(g.state))
         #expect(copy == g.state)
+    }
+}
+
+@Suite struct Undoing {
+    @Test func aMergeComesApartAgain() {
+        var g = game([.item("yarn.3"), .item("yarn.3"), .covered("yarn.1")]) { $0.starMinTier = 4 }
+        let before = g.state
+        g.perform(.merge(from: 0, to: 1), at: t0)
+        #expect(g.state.cells[2].cover == .wrapped)
+        #expect(g.perform(.undo, at: t0) == [.undone])
+        #expect(g.state == before)
+        #expect(!g.canUndo)
+    }
+
+    @Test func aTapGivesBackTheEnergyButNotAnotherRoll() {
+        var g = game([.item("bag.4"), .item("yarn.1")])
+        g.perform(.tap(0), at: t0)
+        let first = g.state
+        g.perform(.undo, at: t0 + 1)
+        #expect(g.state.energy == 100 && g.state.stats.taps == 0)
+        g.perform(.tap(0), at: t0)
+        #expect(g.state.cells == first.cells)
+    }
+
+    @Test func salesStorageAndBoostersComeBackToo() {
+        var g = game([.item("yarn.4"), .item("yarn.3"), .item("joker.1"), .item("yarn.2")])
+        let before = g.state
+        g.perform(.sell(0), at: t0)
+        g.perform(.stow(1, slot: nil), at: t0)
+        g.perform(.use(from: 2, on: 3), at: t0)
+        for _ in 0..<3 { g.perform(.undo, at: t0) }
+        #expect(g.state == before)
+    }
+
+    @Test func tenStepsAtMost() {
+        var g = game([.item("yarn.4")])
+        for i in 0..<12 { g.perform(.move(from: i % 2, to: 1 - i % 2), at: t0) }
+        #expect(g.undoSteps == 10)
+        for _ in 0..<10 { g.perform(.undo, at: t0) }
+        #expect(g.perform(.undo, at: t0) == [.refused(.notPossible, at: nil)])
+    }
+
+    @Test func whatWasGivenAwayStaysGiven() {
+        var g = game([.item("yarn.3"), .item("yarn.4")])
+        g.perform(.move(from: 1, to: 2), at: t0)
+        g.perform(.giveProject("rug"), at: t0)
+        #expect(!g.canUndo)
+    }
+
+    @Test func refusedMovesAndPassingTimeTakeNoStep() {
+        var g = game([.item("yarn.1"), .item("yarn.2"), .item("bag.3")])
+        g.perform(.tap(2), at: t0)
+        g.perform(.merge(from: 0, to: 1), at: t0 + 1)
+        g.perform(.tick, at: t0 + 2)
+        #expect(g.undoSteps == 1)
+        let every = g.book.balance.energyEvery
+        g.perform(.undo, at: t0 + every + 3)
+        #expect(g.state.energy == 100)
+        g.perform(.tap(2), at: t0 + every + 3)
+        #expect(g.state.energy == 99)
+    }
+
+    @Test func aLookAtTheHouseKeepsTheStepsButALuckyMinuteDoesNot() {
+        var g = game([.item("yarn.1")])
+        g.perform(.move(from: 0, to: 2), at: t0)
+        g.perform(.pauseLucky, at: t0 + 1)
+        g.perform(.resumeLucky, at: t0 + 2)
+        #expect(g.undoSteps == 1)
+        g.perform(.catchLadybug, at: t0 + 3)
+        #expect(!g.canUndo)
+    }
+
+    @Test func leavingForgetsTheSteps() {
+        var g = game([.item("yarn.1")])
+        g.perform(.move(from: 0, to: 1), at: t0)
+        g.forget()
+        #expect(!g.canUndo)
+    }
+}
+
+@Suite struct Bubbles {
+    private func floating() -> Engine {
+        var g = game([.item("yarn.3"), .item("yarn.3")]) { $0.bubbleChance = 1; $0.bubbleMinTier = 4; $0.startCoins = 500 }
+        // The top of a chain doesn't merge on, but it still floats up as a copy.
+        g.perform(.merge(from: 0, to: 1), at: t0)
+        return g
+    }
+    private func bubble(_ g: Engine) -> Spot? { g.state.cells.firstIndex { $0.piece?.isBubble == true } }
+
+    @Test func keepingOneCostsCoins() throws {
+        var g = floating()
+        let spot = try #require(bubble(g)), price = g.bubblePrice("yarn.4")
+        #expect(g.perform(.keepBubble(spot), at: t0) == [.bubbleKept(spot)])
+        #expect(g.state.coins == 500 - price)
+        #expect(g.spots(holding: "yarn.4").count == 2)
+    }
+
+    @Test func poppingOnePaysALittle() throws {
+        var g = floating()
+        let spot = try #require(bubble(g)), worth = g.popWorth("yarn.4")
+        #expect(worth > 0 && worth < g.bubblePrice("yarn.4"))
+        #expect(g.perform(.popBubble(spot), at: t0) == [.bubblePopped(spot), .collected(.coins, worth, from: spot)])
+        #expect(g.state.coins == 500 + worth && g.isFree(spot))
+        g.perform(.undo, at: t0)
+        #expect(bubble(g) == spot && g.state.coins == 500)
+    }
+
+    @Test func oneThatNobodyTouchesPaysTheSameAndLeavesNothingBehind() throws {
+        var g = floating()
+        let spot = try #require(bubble(g))
+        g.perform(.tick, at: t0 + g.book.balance.bubbleLife + 1)
+        #expect(g.isFree(spot) && g.state.coins == 500 + g.popWorth("yarn.4"))
     }
 }

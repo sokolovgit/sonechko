@@ -32,6 +32,9 @@ public final class BoardScene: SKScene {
     private var idleSince: TimeInterval = 0
     private var clock: TimeInterval = 0
     private var nextHop: TimeInterval = 0
+    /// Which pair was shown last, so the next hint shows another one.
+    private var hinted = -1
+    private var hasPairs = false
     var liveSparks = 0
 
     /// How far above the finger a held piece floats.
@@ -159,6 +162,7 @@ public final class BoardScene: SKScene {
             if state.cover == .wrapped { shown[spot]?.wrap() }
         }
         markWanted()
+        hinted = -1
     }
 
     private func markWanted() {
@@ -202,6 +206,15 @@ public final class BoardScene: SKScene {
         node.body.run(.scale(to: 1.16, duration: 0.08).eased(.easeOut))
         drag = Drag(spot: spot, node: node, start: p, finger: p)
         host.fire(.pickUp)
+        showTwins(of: spot)
+    }
+
+    /// Twins light up the moment something is touched. With nothing to show, nothing changes.
+    private func showTwins(of spot: Spot) {
+        guard let engine = host?.engine else { return }
+        let twins = Set(shown.keys.filter { engine.canMerge(spot, $0) || engine.canUse(spot, on: $0) })
+        guard !twins.isEmpty else { return }
+        for (s, node) in shown where s != spot { node.stand(out: twins.contains(s)) }
     }
 
     public func drag(to p: CGPoint) {
@@ -252,6 +265,7 @@ public final class BoardScene: SKScene {
     public func release() {
         guard let d = drag, let host else { return }
         drag = nil
+        for node in shown.values { node.stand(out: nil) }
         d.node.zRotation = 0
         d.node.zPosition = 5
         guard d.moved else {
@@ -262,7 +276,11 @@ public final class BoardScene: SKScene {
             // Coins and boosters wait for a second tap, so nothing precious is spent by accident.
             let item = d.node.item
             let careful: Bool = switch item.role { case .booster: true; default: false }
-            if !item.isPlain, !careful || again { host.send(.tap(d.spot)) }
+            if d.node.piece.isBubble {
+                if again { host.send(.popBubble(d.spot)) }
+            } else if !item.isPlain, !careful || again {
+                host.send(.tap(d.spot))
+            }
             return
         }
         if let match = d.match { return host.send(host.engine.canMerge(d.spot, match) ? .merge(from: d.spot, to: match) : .use(from: d.spot, on: match)) }
@@ -319,13 +337,14 @@ public final class BoardScene: SKScene {
             case let .grew(spot, from, piece): grow(spot, from, piece)
             case let .appeared(piece, spot): appear(piece, spot, after: landing + 0.12)
             case let .bubbled(piece, spot): appear(piece, spot, after: landing + 0.2, cue: .bubble)
-            case let .bubblePopped(spot):
+            case let .bubbleKept(spot):
                 shown[spot]?.popBubble()
                 host.fire(.pop)
-                burst(at: point(spot), count: 12, reach: 1, tones: [UIColor(red: 0.65, green: 0.83, blue: 0.9, alpha: 1), .white])
-            case let .bubbleBurst(spot, piece):
+                burst(at: point(spot), count: 12, reach: 1, tones: foam)
+            case let .bubblePopped(spot):
                 shown.removeValue(forKey: spot)?.removeFromParent()
-                appear(piece, spot, after: 0, cue: .pop)
+                host.fire(.pop)
+                burst(at: point(spot), count: 16, reach: 1.2, tones: foam)
             case .unwrapping(let spot, _):
                 shown[spot]?.squash()
                 host.fire(.unwrap)
@@ -341,16 +360,14 @@ public final class BoardScene: SKScene {
             case let .collected(kind, amount, from):
                 if let from {
                     let p = point(from)
-                    shown.removeValue(forKey: from).map(pickUpAnimation)
+                    if let node = shown.removeValue(forKey: from) { pickUpAnimation(node) }
                     host.collected(kind, amount, from: p)
                 }
             case let .sold(spot, _, coins):
                 if let node = shown.removeValue(forKey: spot) { node.run(.sequence([.group([.scale(to: 0.1, duration: 0.16), .fadeOut(withDuration: 0.16)]), .removeFromParent()])) }
                 host.fire(.sell)
                 host.collected(.coins, coins, from: point(spot))
-            case let .unsold(spot):
-                if let piece = host.engine.state.cells[spot].piece { add(piece, at: spot).body.run(.pop(1.2)) }
-                host.fire(.drop)
+            case .undone: goBack()
             case let .stowed(spot, _): fly(spot, to: .storage, cue: .store)
             case let .unstowed(_, spot):
                 if let piece = host.engine.state.cells[spot].piece { arrive(piece, spot, from: host.anchor(.storage)) }
@@ -367,6 +384,38 @@ public final class BoardScene: SKScene {
             }
         }
         reconcile()
+    }
+
+    private var foam: [UIColor] { [UIColor(red: 0.65, green: 0.83, blue: 0.9, alpha: 1), .white] }
+
+    /// Everything glides back to where it was one step ago.
+    private func goBack() {
+        guard let host else { return }
+        host.fire(.undo)
+        var nodes: [Int: PieceNode] = [:]
+        for node in shown.values where node !== drag?.node { nodes[node.piece.id] = node }
+        shown = [:]
+        for (spot, state) in host.engine.state.cells.enumerated() {
+            if state.cover == .covered {
+                if covers[spot] == nil {
+                    addCover(spot)
+                    covers[spot]?.setScale(0.7)
+                    covers[spot]?.run(.scale(to: 1, duration: 0.16).eased(.easeOut))
+                }
+                continue
+            }
+            guard let piece = state.piece else { continue }
+            if let node = nodes[piece.id], node.piece.item == piece.item, node.isWrapped == (state.cover == .wrapped) {
+                nodes[piece.id] = nil
+                shown[spot] = node
+                if node.position != point(spot) { settle(node, to: point(spot), 0.16) }
+            } else {
+                let node = add(piece, at: spot)
+                node.setScale(0.5)
+                node.run(.scale(to: 1, duration: 0.16).eased(.easeOut))
+            }
+        }
+        for node in nodes.values { node.run(.sequence([.group([.scale(to: 0.3, duration: 0.14), .fadeOut(withDuration: 0.14)]), .removeFromParent()])) }
     }
 
     private func spawn(_ piece: Piece, _ from: Spot, _ to: Spot) {
@@ -606,18 +655,26 @@ public final class BoardScene: SKScene {
         }
     }
 
-    /// After a quiet moment, shows a pair that can be merged.
-    private func hintAtPair() {
-        guard let engine = host?.engine else { return }
-        for a in engine.state.cells.indices.shuffled() {
-            guard let b = engine.state.cells.indices.first(where: { engine.canMerge(a, $0) }), let first = shown[a], let second = shown[b] else { continue }
-            for (node, other) in [(first, second), (second, first)] {
-                let dx = other.position.x - node.position.x, dy = other.position.y - node.position.y, d = max(1, hypot(dx, dy))
-                let lean = CGVector(dx: dx / d * cell * 0.16, dy: dy / d * cell * 0.16)
-                node.run(.repeat(.sequence([.move(by: lean, duration: 0.22).eased(), .move(by: CGVector(dx: -lean.dx, dy: -lean.dy), duration: 0.22).eased()]), count: 3), withKey: "hint")
-            }
-            return
+    /// Two quick hops towards each other. Each call shows the next pair, the most useful first.
+    public func hintAtPair(glowing: Bool = false) {
+        guard let pairs = host?.engine.pairs, !pairs.isEmpty else { return wave() }
+        hinted = (hinted + 1) % pairs.count
+        guard let first = shown[pairs[hinted].from], let second = shown[pairs[hinted].to] else { return }
+        for (node, other) in [(first, second), (second, first)] {
+            let dx = other.position.x - node.position.x, dy = other.position.y - node.position.y, d = max(1, hypot(dx, dy))
+            let lean = CGVector(dx: dx / d * cell * 0.13, dy: dy / d * cell * 0.13 + cell * 0.1)
+            let hop = SKAction.sequence([.move(by: lean, duration: 0.1).eased(.easeOut), .move(by: CGVector(dx: -lean.dx, dy: -lean.dy), duration: 0.14).eased(.easeIn)])
+            node.run(.sequence([hop, hop]), withKey: "hint")
+            guard glowing else { continue }
+            node.stand(out: true)
+            run(.sequence([.wait(forDuration: 1.5), .run { [weak self, weak node] in if self?.drag == nil { node?.stand(out: nil) } }]))
         }
+    }
+
+    /// Nothing to merge: the producers wave, because that's where new things come from.
+    private func wave() {
+        let awake = shown.filter { $0.value.item.isProducer && host?.engine.piece(at: $0.key)?.readyAt == nil }.sorted { $0.key < $1.key }
+        for (i, entry) in awake.enumerated() { entry.value.run(.sequence([.wait(forDuration: Double(i) * 0.09), .run { [weak n = entry.value] in n?.squash() }])) }
     }
 
     // MARK: The lucky minute
@@ -710,13 +767,15 @@ public final class BoardScene: SKScene {
             for node in shown.values { node.updateDial(now: time) }
             updateGlow()
         }
+        // One small sign of life at a time, and none while there's a pair to notice.
         if now > nextHop {
-            nextHop = now + .random(in: 0.7...1.9)
-            if let node = shown.values.filter({ $0.item.isPlain && !$0.isWrapped && !$0.hasActions() && !$0.body.hasActions() }).randomElement(), node !== drag?.node { node.body.run(.fidget) }
+            nextHop = now + .random(in: 4...6)
+            hasPairs = !host.engine.pairs.isEmpty
+            if !hasPairs, drag == nil, let node = shown.values.filter({ !$0.item.isProducer && !$0.isWrapped && !$0.hasActions() && !$0.body.hasActions() }).randomElement() { node.body.run(.fidget) }
         }
-        if drag == nil, now - idleSince > 6 {
-            idleSince = now
-            hintAtPair()
+        if drag == nil, now - idleSince > 4 {
+            idleSince = now + 1
+            if !UIAccessibility.isReduceMotionEnabled, !host.engine.pairs.isEmpty { hintAtPair() }
         }
         if let spot = host.selected, host.engine.state.cells.indices.contains(spot), host.engine.state.cells[spot].piece != nil || covers[spot] != nil, drag?.moved != true {
             selection.isHidden = false

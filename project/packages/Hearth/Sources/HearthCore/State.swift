@@ -102,14 +102,7 @@ public struct GameState: Codable, Sendable, Equatable {
     public var dailyClaimedToday = false
     /// What has been promised at the hug counter and how often.
     public var promises: [String: Int] = [:]
-    public var lastSold: Sold?
     public var stats = Stats()
-
-    public struct Sold: Codable, Sendable, Equatable {
-        public let piece: Piece
-        public let spot: Spot
-        public let coins: Int
-    }
 }
 
 /// Everything a player can do.
@@ -120,11 +113,15 @@ public enum Action: Codable, Sendable, Equatable {
     /// Drag a booster onto a piece, or a part onto its producer.
     case use(from: Spot, on: Spot)
     case sell(Spot)
-    case undoSell
+    /// Takes back the last step on the board.
+    case undo
     case stow(Spot, slot: Int?)
     case unstow(slot: Int, to: Spot?)
     case buySlot
     case takeFromDoorstep
+    /// Pays to keep what's inside.
+    case keepBubble(Spot)
+    /// Lets it go for a few coins.
     case popBubble(Spot)
     case skipWait(Spot)
     case giveWish(Int)
@@ -163,14 +160,14 @@ public enum Happening: Sendable, Equatable {
     case grew(Spot, from: Spot, Piece)
     case appeared(Piece, at: Spot)
     case bubbled(Piece, at: Spot)
+    case bubbleKept(Spot)
     case bubblePopped(Spot)
-    case bubbleBurst(Spot, into: Piece)
     case unwrapping(Spot, until: Date)
     case parcelReady(Spot)
     case vanished(Spot, Piece)
     case collected(Currency, Int, from: Spot?)
     case sold(Spot, Piece, coins: Int)
-    case unsold(Spot)
+    case undone
     case stowed(Spot, slot: Int)
     case unstowed(slot: Int, to: Spot)
     case slotBought

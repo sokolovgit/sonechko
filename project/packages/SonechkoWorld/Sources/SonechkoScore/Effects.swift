@@ -49,6 +49,7 @@ public enum Effects {
         out.append(("snip", noise(21, 0.2, 0.9) { t in (exp(-120 * t) + 0.8 * exp(-120 * abs(t - 0.09))) * 0.4 }))
         out.append(("bubble", Synth.render(0.3, gain: 0.25) { t in sin(2 * .pi * (420 * t + 900 * t * t)) * sin(.pi * min(1, t / 0.3)) }))
         out.append(("pop", Synth.render(0.09, gain: 0.5) { t in sin(2 * .pi * (900 * t - 3500 * t * t)) * exp(-45 * t) }))
+        out.append(("undo", Synth.render(0.2, gain: 0.3) { t in sin(2 * .pi * (640 * t - 1150 * t * t)) * sin(.pi * min(1, t / 0.2)) }))
         out.append(("ladybug", Synth.arpeggio([31, 36, 40], gap: 0.09, tail: 0.5, gain: 0.2, decay: 7, k)))
         out.append(("lucky", Synth.arpeggio([12, 16, 19, 24, 28, 31, 36], gap: 0.055, tail: 0.9, gain: 0.28, k)))
         out.append(("luckyEnd", Synth.arpeggio([24, 19], gap: 0.16, tail: 0.6, gain: 0.3, k)))

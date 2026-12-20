@@ -5,6 +5,8 @@ public struct Engine: Sendable {
     public let book: Rulebook
     public internal(set) var state: GameState
     var log: [Happening] = []
+    /// Games to go back to, the latest last. Not saved.
+    private var past: [GameState] = []
 
     var rules: Balance { book.balance }
 
@@ -42,6 +44,12 @@ public struct Engine: Sendable {
     @discardableResult
     public mutating func perform(_ action: Action, at now: Date) -> [Happening] {
         log = []
+        defer { log = [] }
+        if action == .undo {
+            undo(now)
+            return log
+        }
+        let before = state
         pass(now)
         switch action {
         case let .tap(spot): tap(spot, now)
@@ -49,11 +57,11 @@ public struct Engine: Sendable {
         case let .move(from, to): move(from, to)
         case let .use(from, on): use(from, on, now)
         case let .sell(spot): sell(spot)
-        case .undoSell: undoSell()
         case let .stow(spot, slot): stow(spot, slot)
         case let .unstow(slot, to): unstow(slot, to)
         case .buySlot: buySlot()
         case .takeFromDoorstep: takeFromDoorstep()
+        case let .keepBubble(spot): keepBubble(spot)
         case let .popBubble(spot): popBubble(spot)
         case let .skipWait(spot): skipWait(spot, now)
         case let .giveWish(id): giveWish(id)
@@ -70,10 +78,36 @@ public struct Engine: Sendable {
         case .catchLadybug: startLucky(now)
         case .pauseLucky: pauseLucky(now)
         case .resumeLucky: resumeLucky(now)
-        case .tick: break
+        case .tick, .undo: break
         }
-        defer { log = [] }
+        remember(before, action)
         return log
+    }
+
+    // MARK: Undo
+
+    public var undoSteps: Int { past.count }
+    public var canUndo: Bool { !past.isEmpty }
+
+    /// Nothing from before this moment can be undone any more.
+    public mutating func forget() { past = [] }
+
+    /// Steps on the board can be taken back. Whatever is given, bought or claimed in between is final.
+    private mutating func remember(_ before: GameState, _ action: Action) {
+        guard action != .tick, !log.contains(where: { if case .refused = $0 { true } else { false } }) else { return }
+        switch action {
+        case .tap, .merge, .move, .use, .sell, .stow, .unstow, .takeFromDoorstep, .popBubble, .keepBubble: past = (past + [before]).suffix(rules.undoSteps)
+        case .pauseLucky, .resumeLucky: if state.luckyUntil != before.luckyUntil || state.luckyPaused != before.luckyPaused { past = [] }
+        default: past = []
+        }
+    }
+
+    /// The random numbers go back too, so the same tap gives the same thing again.
+    private mutating func undo(_ now: Date) {
+        guard let before = past.popLast() else { return refuse(.notPossible) }
+        state = before
+        pass(now)
+        log.append(.undone)
     }
 
     // MARK: Looking at the board
@@ -100,6 +134,31 @@ public struct Engine: Sendable {
         guard from != to, let a = piece(at: from), !a.isBubble, let b = state.cells[to].piece, !b.isBubble,
               state.cells[to].cover != .covered, a.item == b.item, book[a.item].next != nil else { return false }
         return book[a.item].isProducer || (a.readyAt == nil && b.readyAt == nil)
+    }
+
+    /// Merges that are possible right now, each piece counted once. The first is an open piece, the second may be wrapped.
+    /// What someone is waiting for comes first, then the highest level, then whatever frees a wrapped thing, then the closest together.
+    public var pairs: [(from: Spot, to: Spot)] {
+        var groups: [ItemID: (open: [Spot], wrapped: [Spot])] = [:]
+        for spot in state.cells.indices where state.cells[spot].cover != .covered {
+            guard let piece = state.cells[spot].piece, !piece.isBubble else { continue }
+            if state.cells[spot].cover == .open { groups[piece.item, default: ([], [])].open.append(spot) } else { groups[piece.item, default: ([], [])].wrapped.append(spot) }
+        }
+        var found: [(from: Spot, to: Spot)] = []
+        for (_, group) in groups.sorted(by: { book[$0.key].rank < book[$1.key].rank }) {
+            var open = group.open
+            for target in group.wrapped { if let i = open.firstIndex(where: { canMerge($0, target) }) { found.append((open.remove(at: i), target)) } }
+            while open.count > 1 {
+                let a = open.removeFirst()
+                if let i = open.firstIndex(where: { canMerge(a, $0) }) { found.append((a, open.remove(at: i))) }
+            }
+        }
+        let wantedChains = Set(wanted.map { book[$0].chain })
+        func order(_ p: (from: Spot, to: Spot)) -> (Int, Int, Int, Int) {
+            let item = book[state.cells[p.from].piece!.item], c = rules.columns
+            return (wantedChains.contains(item.chain) ? 0 : 1, -item.tier, state.cells[p.to].cover == .wrapped ? 0 : 1, abs(p.from / c - p.to / c) + abs(p.from % c - p.to % c))
+        }
+        return found.sorted { order($0) < order($1) }
     }
 
     /// Whether dropping the piece at `from` onto `on` does something special.
@@ -189,8 +248,9 @@ public struct Engine: Sendable {
         return max(1, Int((ready.timeIntervalSince(now) / rules.skipSecondsPerGem).rounded(.up)))
     }
 
-    /// In coins.
+    /// Coins for keeping what's in a bubble, and what popping it pays.
     public func bubblePrice(_ id: ItemID) -> Int { max(8, Int((book[id].cost * 0.9).rounded(.up))) }
+    public func popWorth(_ id: ItemID) -> Int { max(1, Int((2.4 * pow(2.45, Double(book[id].tier - 4))).rounded())) }
 
     public func sellPrice(_ id: ItemID) -> Int? {
         let item = book[id]

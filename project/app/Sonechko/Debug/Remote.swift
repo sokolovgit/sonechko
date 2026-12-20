@@ -60,13 +60,18 @@ enum Remote {
             store.board.press(at: store.board.point(spot(word(1))))
             try? await Task.sleep(for: .seconds(0.05))
             store.board.release()
+        case "hold": store.board.press(at: store.board.point(spot(word(1)))) // until "release"
+        case "release": store.board.release()
+        case "pairs": store.board.hintAtPair(glowing: true)
         case "hit": // which view would get a touch here?
             let p = CGPoint(x: Double(word(1)) ?? 0, y: Double(word(2)) ?? 0)
             let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
             let view = window?.hitTest(p, with: nil)
             hits.append("\(Int(p.x)),\(Int(p.y)): \((view as? SKView)?.scene.map { "\(type(of: $0))" } ?? view.map { "\(type(of: $0))" } ?? "nothing")")
         case "use": store.send(.use(from: spot(word(1)), on: spot(word(2))))
-        case "give": store.conjure(words.dropFirst().map { ItemID($0) })
+        case "give": store.conjure(Array(words.dropFirst()))
+        case "undo": store.send(.undo)
+        case "state": break // only prints
         case "sell": store.send(.sell(spot(word(1))))
         case "stow": store.send(.stow(spot(word(1)), slot: nil))
         case "unstow": store.send(.unstow(slot: spot(word(1)), to: nil))

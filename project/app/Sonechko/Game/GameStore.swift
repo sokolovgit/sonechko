@@ -170,7 +170,8 @@ final class GameStore: BoardHost {
         guard active != isActive else { return }
         isActive = active
         if active {
-            diary.begin(state, at: now, anew: false)
+            // A new session in the diary can only be played again if nothing from before it can be undone.
+            if diary.begin(state, at: now, anew: false) { engine.forget() }
             haptics.start()
             sound.start()
             send(.tick)
@@ -494,13 +495,15 @@ final class GameStore: BoardHost {
         diary.begin(state, at: now)
     }
 
-    /// Puts items straight on the board, for scenarios.
-    func conjure(_ items: [ItemID]) {
+    /// Puts items straight on the board, for scenarios. `~cloth.5` comes in a bubble.
+    func conjure(_ items: [String]) {
         var state = engine.state
-        for id in items {
+        for name in items {
+            let id = ItemID(name.replacingOccurrences(of: "~", with: ""))
             guard let spot = state.cells.indices.first(where: { state.cells[$0].cover == .open && state.cells[$0].piece == nil }) ?? state.cells.indices.first(where: { state.cells[$0].cover == .covered }) else { return }
             let charges = engine.maxCharges(id)
             state.cells[spot] = CellState(cover: .open, piece: Piece(id: state.nextID, item: id, charges: charges))
+            if name.hasPrefix("~") { state.cells[spot].piece?.bubbleUntil = now.addingTimeInterval(book.balance.bubbleLife) }
             state.nextID += 1
         }
         engine = Engine(book: book, state: state)

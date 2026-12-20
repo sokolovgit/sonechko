@@ -72,7 +72,7 @@ public enum Sprite: Hashable, Sendable {
 
     /// Tinted or see-through shapes get no paper grain.
     private var isFlat: Bool {
-        switch self { case .ornament(.shadow), .ornament(.spark), .ornament(.petal), .ornament(.ring), .ornament(.cloud), .ornament(.dust), .ornament(.leafFall), .ornament(.snow): true; default: false }
+        switch self { case .ornament(.shadow), .ornament(.spark), .ornament(.petal), .ornament(.ring), .ornament(.cloud), .ornament(.dust), .ornament(.leafFall), .ornament(.snow), .ornament(.halo): true; default: false }
     }
 
     /// Renders at `points` wide.

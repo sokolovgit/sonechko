@@ -78,6 +78,7 @@ public final class Haptics {
         case .snip: return [tap(0, 0.7, 1), tap(0.09, 0.5, 1)]
         case .bubble: return [hum(0, 0.12, 0.2, 0.6)]
         case .pop: return [tap(0, 0.65, 1)]
+        case .undo: return [tap(0, 0.35, 0.5), tap(0.07, 0.45, 0.2)]
         case .star, .xp: return [tap(0, 0.3, 0.9), tap(0.06, 0.3, 1)]
         case .sell, .coin: return [tap(0, 0.35, 1), tap(0.05, 0.3, 1)]
         case .gem, .energy: return [tap(0, 0.4, 0.8)]

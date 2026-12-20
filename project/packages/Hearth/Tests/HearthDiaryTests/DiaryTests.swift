@@ -30,7 +30,7 @@ private func game(moves: Int) -> (Session, Engine) {
         let a = Int(dice.next() % 12), b = Int(dice.next() % 12), spots = engine.state.cells.indices
         let bag = spots.first { engine.item(at: $0)?.isProducer == true } ?? 0
         let pair = spots.lazy.flatMap { x in spots.map { (x, $0) } }.first { engine.canMerge($0, $1) } ?? (a, b)
-        let odd: [Action] = [.tap(a), .merge(from: a, to: b), .move(from: a, to: b), .sell(a), .undoSell, .popBubble(a), .tick, .stow(a, slot: nil), .unstow(slot: a % 5, to: b)]
+        let odd: [Action] = [.tap(a), .merge(from: a, to: b), .move(from: a, to: b), .sell(a), .undo, .popBubble(a), .keepBubble(b), .tick, .stow(a, slot: nil), .unstow(slot: a % 5, to: b)]
         let action: Action = dice.chance(0.4) ? .tap(bag) : dice.chance(0.5) ? .merge(from: pair.0, to: pair.1) : odd[Int(dice.next() % UInt64(odd.count))]
         engine.perform(action, at: time)
         entries.append(Entry(time, .move(action)))

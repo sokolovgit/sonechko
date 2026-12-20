@@ -16,6 +16,7 @@ final class PieceNode: SKNode {
     private var tissue: SKSpriteNode?
     private var bubble: SKSpriteNode?
     private var tick: SKSpriteNode?
+    private var halo: SKSpriteNode?
     private var dialStep = -1
     private var resting = false
     private var frames: [SKTexture] = []
@@ -41,7 +42,6 @@ final class PieceNode: SKNode {
             mat = m
             frames = (0..<3).map { art.texture(.item(piece.item, boil: $0), size) }
             body.position.y = cell * 0.03
-            body.run(.repeatForever(.animate(with: frames, timePerFrame: 0.22)), withKey: "boil")
         }
         if piece.isBubble { wrapInBubble() }
         refresh(piece, now: now)
@@ -51,18 +51,11 @@ final class PieceNode: SKNode {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    /// Small idle movement for things that can be tapped.
+    /// A moment of life after something happened to it. Then it's still, so that hints stand out.
     func liven() {
-        guard body.action(forKey: "breathe") == nil else { return }
-        switch item.role {
-        case .producer where !resting:
-            body.run(.repeatForever(.sequence([.scaleX(to: 1.03, y: 1.05, duration: 0.9).eased(), .scaleX(to: 1, y: 0.985, duration: 0.9).eased()])), withKey: "breathe")
-        case .currency:
-            body.run(.repeatForever(.sequence([.moveBy(x: 0, y: cell * 0.05, duration: 0.7).eased(), .moveBy(x: 0, y: -cell * 0.05, duration: 0.7).eased()])), withKey: "breathe")
-        case .bundle:
-            body.run(.repeatForever(.sequence([.rotate(toAngle: 0.04, duration: 0.8).eased(), .rotate(toAngle: -0.04, duration: 0.8).eased()])), withKey: "breathe")
-        default: break
-        }
+        guard item.isProducer, !resting, body.action(forKey: "breathe") == nil else { return }
+        body.run(.sequence([.scaleX(to: 1.03, y: 1.05, duration: 0.5).eased(), .scaleX(to: 1, y: 0.985, duration: 0.5).eased(), .scaleX(to: 1.02, y: 1.03, duration: 0.5).eased(), .scale(to: 1, duration: 0.4).eased()]), withKey: "breathe")
+        if !frames.isEmpty { body.run(.sequence([.repeat(.animate(with: frames, timePerFrame: 0.2), count: 3), .setTexture(frames[0])]), withKey: "boil") }
     }
 
     func calm() {
@@ -91,7 +84,6 @@ final class PieceNode: SKNode {
                 body.removeAction(forKey: "boil")
             } else {
                 liven()
-                if !frames.isEmpty { body.run(.repeatForever(.animate(with: frames, timePerFrame: 0.22)), withKey: "boil") }
             }
         }
         if case .parcel = item.role, !waiting, piece.readyAt != nil, body.action(forKey: "ready") == nil {
@@ -170,6 +162,23 @@ final class PieceNode: SKNode {
             tick = nil
             t.run(.sequence([.scale(to: 0.1, duration: 0.1), .removeFromParent()]))
         }
+    }
+
+    /// While something is held: its twins light up and grow a little, the rest steps back.
+    func stand(out: Bool?) {
+        if out == true, halo == nil {
+            let h = SKSpriteNode(texture: art.texture(.glow, cell), size: CGSize(width: cell * 1.12, height: cell * 1.12))
+            h.zPosition = -0.1
+            h.alpha = 0
+            h.run(.fadeIn(withDuration: 0.1))
+            addChild(h)
+            halo = h
+        } else if out != true, let h = halo {
+            halo = nil
+            h.run(.sequence([.fadeOut(withDuration: 0.12), .removeFromParent()]))
+        }
+        guard out != nil || action(forKey: "stand") != nil || alpha < 1 || xScale != 1 else { return }
+        run(.group([.fadeAlpha(to: out == false ? 0.45 : 1, duration: 0.12), .scale(to: out == true ? 1.07 : 1, duration: 0.12).eased(.easeOut)]), withKey: "stand")
     }
 
     // MARK: Wrapping

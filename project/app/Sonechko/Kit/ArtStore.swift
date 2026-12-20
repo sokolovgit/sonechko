@@ -67,6 +67,7 @@ final class ArtStore: BoardArt {
         case .selection: texture(Sprite.ornament(.selection), points)
         case .tick: texture(Sprite.ornament(.tick), points)
         case .sleep: texture(Sprite.ornament(.sleep), points)
+        case .glow: texture(Sprite.ornament(.halo), points)
         case let .dial(step): texture(Sprite.ornament(.dial(step)), points)
         case .sunBadge: texture(Sprite.ornament(.sunBadge), points)
         case .growBadge: texture(Sprite.ornament(.growBadge), points)

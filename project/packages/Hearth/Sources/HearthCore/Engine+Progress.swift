@@ -16,7 +16,7 @@ extension Engine {
         }
         for spot in state.cells.indices {
             guard state.cells[spot].cover == .open, let piece = state.cells[spot].piece else { continue }
-            if let until = piece.bubbleUntil, until <= now { burst(spot, piece) }
+            if let until = piece.bubbleUntil, until <= now { popBubble(spot) }
             if let ready = piece.readyAt, ready <= now, ready != .distantPast { wake(spot) }
         }
         for slot in state.storage.indices {
@@ -30,13 +30,6 @@ extension Engine {
         }
         newDayIfNeeded(now)
         if now.timeIntervalSince(state.marketDate) >= rules.marketEvery { refreshMarket(now) }
-    }
-
-    private mutating func burst(_ spot: Spot, _ piece: Piece) {
-        guard let coin = book.coinItems.last(where: { book[$0].tier <= max(1, book[piece.item].tier - 3) }) ?? book.coinItems.first else { return }
-        let new = make(coin)
-        state.cells[spot].piece = new
-        log.append(.bubbleBurst(spot, into: new))
     }
 
     mutating func newDayIfNeeded(_ now: Date) {

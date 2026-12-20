@@ -4,7 +4,7 @@ public enum Cue: Hashable, Sendable {
     // Board
     case pickUp, hover, drop, swap, refuse, spawn, uncover, unwrap
     case merge(run: Int, tier: Int)
-    case feed, grow, drain, ready, snip, bubble, pop, star, store, sell, parcel
+    case feed, grow, drain, ready, snip, bubble, pop, star, store, sell, parcel, undo
     case ladybug, luckyStart, luckyTick(secondsLeft: Int), luckyEnd
     // Rewards
     case coin, gem, energy, xp, gift, wish, levelUp, discover
@@ -31,6 +31,7 @@ public enum Cue: Hashable, Sendable {
         case .snip: "snip"
         case .bubble: "bubble"
         case .pop: "pop"
+        case .undo: "undo"
         case .star, .xp: "star"
         case .sell, .coin: "coin"
         case .parcel, .gift: "gift"
