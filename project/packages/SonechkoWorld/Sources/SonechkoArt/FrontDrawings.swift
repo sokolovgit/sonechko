@@ -155,13 +155,14 @@ extension Pen {
                 }
             }
         case 2:
-            for i in 0..<Int(w * h / 110) {
+            for i in 0..<Int(w * h / 80) {
                 let x = CGFloat((i * 137 + 29) % Int(w)), y = CGFloat((i * 89 + i / 7 * 13 + 11) % Int(h)), long = CGFloat(14 + i % 3 * 5)
                 line([(x, y), (x + (x / w - 0.5) * 14, y + long)], 0.5, i.isMultiple(of: 3) ? t.light : t.deep.alpha(0.42))
             }
+            // Every layer ends in a fringe.
             for j in 1...3 {
                 let y = h * CGFloat(j) / 3.6
-                line((0...Int(w / 34) + 1).map { (CGFloat($0) * 34, $0.isMultiple(of: 2) ? y + 3 : y - 3) }, 0.7, t.deep.alpha(0.6))
+                for x in stride(from: CGFloat(3), to: w, by: 6) { line([(x, y - 5 + sin(x * 0.09) * 3), (x + sin(x) * 2, y + 6 + cos(x * 1.7) * 4)], 0.75, t.deep.alpha(0.7)) }
             }
         case 3:
             for row in 0...Int(h / 17) {
@@ -433,7 +434,7 @@ extension Pen {
             line([(0, 104), (w, 105)], 1.4); wood(box(-3, 107, w + 6, 11, 3), t.light.mixed(t, 0.3), grain: 0)
             panel(14, 128, w - 28, 70); line([(16, 196), (w - 16, 130)], 1.1, t.deep); line([(16, 130), (w - 16, 196)], 1.1, t.deep)
         case 3:
-            for x in stride(from: w / 5, to: w - 4, by: w / 5) { line([(x, 8), (x + 0.6, h - 2)], 0.7, t.deep) }
+            clipped(doorPath(look.shape, 0, 0)) { for x in stride(from: w / 5, to: w - 4, by: w / 5) { line([(x, 0), (x + 0.6, h - 2)], 0.7, t.deep) } }
             for y in [52, 158] as [CGFloat] { shape(blob([(0, y - 5), (w * 0.62, y - 4), (w * 0.72, y), (w * 0.62, y + 4), (0, y + 5)], tension: 0.3), Hue.iron, shade: 0.1, line: 0.8); for x in [12, 40, 64] as [CGFloat] { dot(x, y, 1.8, Hue.slate.light) } }
             glass = [blob([(w / 2, 108), (w / 2 - 17, 90), (w / 2 - 15, 76), (w / 2 - 6, 74), (w / 2, 82), (w / 2 + 6, 74), (w / 2 + 15, 76), (w / 2 + 17, 90)], tension: 0.7)]
         case 4:
@@ -531,25 +532,26 @@ extension Pen {
     /// Its light is at the middle of the canvas, 68 × 88.
     private func frontLamp(_ look: Front.Look, _ season: Season, _ light: Daylight) {
         let t = look.tone, lit = light != .day, glass: Tone = lit ? 0xFFE79C : 0xEFF1E4
-        func fade() {
-            if season == .winter, look.shape != 1 { snow(16, 52, look.shape == 2 ? 24 : 18, 5) }
-            dusk(light, 88)
-        }
         switch look.shape {
         case 1:
-            shape(oval(34, 80, 11, 5), t, shade: 0.1); tube([(34, 80), (34, 66)], 6, t, line: 0.8)
-            shape(box(24, 60, 20, 7, 3), t, shade: 0.1); fade()
-            shape(oval(34, 42, 20, 20), glass, shade: lit ? 0 : 0.1)
-            paint(oval(27, 35, 4, 6), Hue.white.alpha(0.9))
+            shape(box(25, 1, 18, 9, 3), t, shade: 0.1); tube([(34, 9), (34, 18)], 5, t, line: 0.8)
+            shape(blob([(21, 27), (24, 19), (34, 15), (44, 19), (47, 27)], tension: 0.5), t, shade: 0.1)
+            if season == .winter { snow(22, 46, 20, 5) }
+            dusk(light, 88)
+            shape(oval(34, 46, 21, 21), glass, shade: lit ? 0 : 0.1)
+            paint(oval(27, 39, 4, 6), Hue.white.alpha(0.9))
         case 2:
-            line([(34, 2), (34, 16)], 1); fade()
-            let paper = lit ? t.mixed(0xFFDC7A, 0.62) : t
-            shape(poly((0..<14).map { i in let a = CGFloat(i) * .pi / 7 - .pi / 2, r: CGFloat = i.isMultiple(of: 2) ? 30 : 14; return (34 + cos(a) * r, 46 + sin(a) * r) }), paper, shade: lit ? 0 : 0.08)
-            for i in 0..<7 { let a = CGFloat(i) * 2 * .pi / 7 - .pi / 2; line([(34, 46), (34 + cos(a) * 29, 46 + sin(a) * 29)], 0.5, paper.deep.alpha(0.8)) }
+            line([(34, 2), (34, 16)], 1); dusk(light, 88)
+            // Folded, so every ray has a light and a dark side.
+            let dark = t.mixed(lit ? 0xFFD774 : Hue.cream, lit ? 0.62 : 0.3), light = lit ? 0xFFEDB4 : t.light.mixed(Hue.cream, 0.65)
+            func at(_ k: Int, _ r: CGFloat) -> (CGFloat, CGFloat) { let a = CGFloat(k) * .pi / 7 - .pi / 2; return (34 + cos(a) * r, 46 + sin(a) * r) }
+            for k in stride(from: 0, to: 14, by: 2) { for side in [-1, 1] { shape(poly([(34, 46), at(k, 30), at(k + side, 14)]), side < 0 ? light : dark, shade: 0, line: 0.55) } }
         default:
             line([(34, 2), (34, 14)], 1.6, t); shape(oval(34, 12, 4, 4), t, shade: 0)
             shape(poly([(13, 28), (25, 16), (43, 16), (55, 28)]), t, shade: 0.08)
-            shape(box(17, 64, 34, 8, 2), t, shade: 0.1); fade()
+            shape(box(17, 64, 34, 8, 2), t, shade: 0.1)
+            if season == .winter { snow(16, 52, 18, 5) }
+            dusk(light, 88)
             shape(poly([(19, 28), (49, 28), (46, 64), (22, 64)]), glass, shade: 0)
             if lit { flame(34, 50, 0.85) } else { shape(box(30, 50, 8, 14, 1), Hue.cream, shade: 0.1, line: 0.6) }
             line([(34, 28), (34, 42)], 0.5); line([(27, 28), (28, 64)], 0.7); line([(41, 28), (40, 64)], 0.7)

@@ -7,12 +7,9 @@ extension Pen {
     func yard(_ stage: Int, _ season: Season, _ light: Daylight) {
         let plan = FrontPlan(stage: stage), f = plan.yard, x = plan.door.x
         moved(-f.minX, -f.minY) {
-            let trees: [(CGFloat, CGFloat, CGFloat)] = switch stage {
-            case 0: [(-22, 96, 0.9), (438, -46, 1)]
-            case 1: [(0, 120, 1), (808, 96, 1.1), (168, -164, 1.15), (574, -132, 0.9)]
-            case 2: [(0, 120, 1), (808, 96, 1.1), (640, -130, 1.05)]
-            default: [(0, 120, 1), (808, 96, 1.1)]
-            }
+            // Their trunks are behind the house or beyond the edge of the title.
+            let beside: [(CGFloat, CGFloat, CGFloat)] = stage > 0 ? [(4, 120, 1.02), (794, 96, 1.16)] : [(-78, 92, 0.95), (482, -42, 1.1)]
+            let trees = beside + (stage == 1 ? [(168, -164, 1.15), (574, -132, 0.9)] : stage == 2 ? [(640, -130, 1.05)] : [])
             for (tx, ty, k) in trees { if season == .winter { fir(tx, ty + 330, 560 * k) } else { oldTree(tx, ty, k, season) } }
             if stage < 4 {
                 path(to: x, season)
@@ -39,7 +36,7 @@ extension Pen {
 
     /// A big tree behind the house: in blossom, with apples, or turning.
     private func oldTree(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat, _ season: Season) {
-        tube([(x, y), (x + 3, 280), (x - 2, 446)], 38 * k, Hue.bark)
+        tube([(x, y), (x + 3, 270), (x - 2, 424)], 38 * k, Hue.bark)
         let t: Tone = switch season { case .spring: 0xF3D2C8; case .summer: 0x92AE75; default: 0xE0A052 }
         foliage(x, y, 148 * k, 124 * k, t, tufts: 12) {
             for i in 0..<44 {

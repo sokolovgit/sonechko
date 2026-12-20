@@ -179,10 +179,10 @@ extension Pen {
         shape(tufts.reduce(oval(x, y, rx * 0.74, ry * 0.74)) { $0.union(oval($1.x, $1.y, $1.r, $1.r)) }, t, shade: 0.09) {
             for u in tufts { paint(oval(u.x - u.r * 0.2, u.y - u.r * 0.24, u.r * 0.62, u.r * 0.52), t.mixed(t.light, 0.6).alpha(0.6)) }
             // Nobody sees the single leaves of something small.
-            if rx > 40 { for (i, u) in tufts.enumerated() {
+            for (i, u) in tufts.enumerated() where rx > 40 {
                 let at = (x: x + (u.x - x) * [0.95, 0.5][i % 2], y: y + (u.y - y) * [0.95, 0.5][i % 2]), r = u.r * 0.42
                 line([(at.x - r, at.y - r * 0.1), (at.x - r * 0.5, at.y + r * 0.55), (at.x + r * 0.3, at.y + r * 0.6), (at.x + r, at.y)], 0.55, t.deep.alpha(0.6))
-            } }
+            }
             inside()
         }
     }
