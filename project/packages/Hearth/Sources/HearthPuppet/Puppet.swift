@@ -9,7 +9,9 @@ public protocol Puppet: AnyObject {
     var place: V2 { get }
     /// How high above the floor, on furniture or in a jump.
     var height: Float { get }
-    /// The joints as the body sees them, for measuring how far they move in one frame.
+    /// How big they are next to a grown-up of their kind.
+    var size: Float { get }
+    /// Where their joints are, for measuring how far they move in one frame.
     var joints: [V3] { get }
     /// Lives on for `dt` seconds and shows how it looks then, as seen from `place`.
     func live(_ dt: Float) -> [Solid]

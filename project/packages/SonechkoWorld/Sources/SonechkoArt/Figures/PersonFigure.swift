@@ -5,17 +5,20 @@ import HearthInk
 import HearthPuppet
 import simd
 
-/// The numbers that make a grown-up, a grandparent or a child out of one skeleton.
-public struct Frame3: Sendable {
+/// The numbers that make a grown-up, a grandparent or a child out of one skeleton. Lengths are in units of their own size.
+public struct Build: Sendable {
     public var size: Float = 1, head: Float = 1
     /// A bent back, in degrees, and how far and fast the steps go.
     public var stoop: Float = 0, pace: Float = 84, stride: Float = 47
+    /// How much they bounce when they walk.
+    public var bounce: Float = 1
 
-    static func of(_ build: PersonLook.Build) -> Frame3 {
+    public static func of(_ build: PersonLook.Build) -> Build {
         switch build {
-        case .adult: Frame3()
-        case .elder: Frame3(size: 0.95, stoop: 5, pace: 58, stride: 36)
-        case .child, .baby: Frame3(size: 0.72, head: 1.16, pace: 112, stride: 46)
+        case .adult: Build()
+        case .elder: Build(size: 0.95, stoop: 5, pace: 58, stride: 36, bounce: 0.8)
+        // Babies need poses of their own, for crawling. Until then they're small children.
+        case .child, .baby: Build(size: 0.72, head: 1.16, pace: 112, stride: 46, bounce: 1.6)
         }
     }
 }
@@ -64,7 +67,7 @@ struct Face: Equatable {
 
 /// What a person is made of: a build, a look and clothes. How they move is in `PersonLife`.
 public struct PersonFigure: Sendable {
-    public let look: PersonLook, frame: Frame3, wearing: [Garment], hairdo: Hairdo
+    public let look: PersonLook, build: Build, wearing: [Garment], hairdo: Hairdo
     public let cutouts: [Cutout]
 
     private struct Dressed {
@@ -83,7 +86,7 @@ public struct PersonFigure: Sendable {
 
     public init(_ look: PersonLook, wearing: [Garment]? = nil) {
         self.look = look
-        frame = .of(look.build)
+        build = .of(look.build)
         self.wearing = (wearing ?? Garment.outfit(look)).sorted { $0.slot.rawValue < $1.slot.rawValue }
         hairdo = .of(look)
         var list: [Cutout] = []
@@ -170,7 +173,8 @@ public struct PersonFigure: Sendable {
     private func finish(_ solid: Solid, _ depth: Float, pen: Float = 1.9) -> Solid {
         var s = solid
         s.shade = .init(shade, depth: depth)
-        s.ink = .init(ink, width: pen, seed: s.id)
+        // Small people are drawn with the same pen as big ones.
+        s.ink = .init(ink, width: pen / build.size, seed: s.id)
         return s
     }
 
@@ -179,9 +183,9 @@ public struct PersonFigure: Sendable {
 
     func skeleton(_ p: PersonPose, _ root: Frame) -> Skeleton {
         let hips = root.moved(p.hips.v).turned(p.hipTurn, about: V3(0, 26, 0))
-        let chest = hips.turned(p.twist, nod: p.bend + frame.stoop, tilt: p.lean, about: V3(0, 26, 0))
-        let neck = chest.moved(V3(0, 70.5, 1 + frame.stoop * 0.3)).turned(p.turn, nod: p.nod, tilt: p.tilt)
-        return Skeleton(root: root, hips: hips, chest: chest, neck: neck, head: neck.moved(V3(0, 20.5 * frame.head, 0)))
+        let chest = hips.turned(p.twist, nod: p.bend + build.stoop, tilt: p.lean, about: V3(0, 26, 0))
+        let neck = chest.moved(V3(0, 70.5, 1 + build.stoop * 0.3)).turned(p.turn, nod: p.nod, tilt: p.tilt)
+        return Skeleton(root: root, hips: hips, chest: chest, neck: neck, head: neck.moved(V3(0, 20.5 * build.head, 0)))
     }
 
     /// The nearest place outside the clothes for a hand, seen from the chest, whatever is worn and however far it stands out.
@@ -201,7 +205,7 @@ public struct PersonFigure: Sendable {
     func solids(_ p: PersonPose, _ bones: Skeleton, hands: [V3], feet: [V3], toes: [Float], hem: V2, hairLag: V3, face mask: Face, held: [Solid], view: simd_float3x3) -> [Solid] {
         func seen(_ rings: [Ring]) -> [Ring] { rings.map { Ring(view * $0.at, side: view * $0.side, front: view * $0.front) } }
         var out: [Solid] = []
-        let root = bones.root, chest = bones.chest, hips = bones.hips, head = bones.head, big = frame.head
+        let root = bones.root, chest = bones.chest, hips = bones.hips, head = bones.head, big = build.head
 
         // Body: one barrel for every garment, from the shoulders down to the hem.
         func barrel(_ profile: Profile, sway: Float) -> [Ring] {

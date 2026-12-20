@@ -118,8 +118,25 @@ enum Scenes {
         return (set, 21.5)
     }
 
+    /// A quiet evening: somebody knits, and the cat wants to be where the wool is.
+    @MainActor static func lap(_ look: PersonLook, _ coat: CatLook) -> (set: RoomSet, length: Float) {
+        let set = RoomSet(), cat = CatLife(coat, seed: 8), person = PersonLife(look, seed: 11), chair = Furnishing.byProject["armchair"]!
+        var onLap = false
+        let p = set.add(person, unit: personUnit) { set.depth(chair.y) + 0.3 }, c = set.add(cat, unit: catUnit) { onLap ? set.depth(chair.y) + 0.35 : nil }
+        person.settle(at: p.floor(CGPoint(x: 252, y: -356)), height: Float(20 / personUnit), .knit)
+        cat.settle(at: c.floor(CGPoint(x: 96, y: -398)), heading: 40)
+        set.at(1.2) { cat.go(to: c.floor(CGPoint(x: 236, y: -394)), heading: 150) }
+        set.at(1.6) { person.interest = .point(V3(-60, 0, 120)) }
+        set.at(4.4) { onLap = true; cat.jump(to: cat.place, height: 10, heading: -30, then: .knead) }
+        set.at(5.2) { person.begin(.sit); person.interest = .point(V3(0, 30, 60)) }
+        set.at(9.4) { cat.begin(.sleep) }
+        set.at(11) { person.interest = .nothing }
+        set.each = { _ in if onLap { c.ride(on: p) } }
+        return (set, 14)
+    }
+
     @MainActor static func named(_ name: String) -> (set: RoomSet, length: Float) {
-        first(studioLook("robin"), CatLook())
+        name == "lap" ? lap(studioLook("gran"), CatLook(coat: .grey, marks: 3)) : first(studioLook("robin"), CatLook())
     }
 }
 

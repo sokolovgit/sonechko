@@ -12,6 +12,7 @@ public final class PersonLife: Puppet {
 
     public let figure: PersonFigure
     public var cutouts: [Cutout] { figure.cutouts }
+    public var size: Float { figure.build.size }
     public var place: V2 { walk.at }
     public var heading: Float { walk.heading }
     public private(set) var height: Float = 0
@@ -20,6 +21,8 @@ public final class PersonLife: Puppet {
     /// How far each foot on the floor moved since the last frame, in figure units.
     public private(set) var slides: [Float] = []
     private var standing: [V2?] = []
+    /// The middle of the lap, seen from `place`, while there is one.
+    public private(set) var lap: V3?
     /// Off the floor: on a seat, in a bed, or on the way there. Then they belong to that piece of furniture.
     public var isUp: Bool { hop != nil && hopIn <= 0 || height > (floor?.height ?? 0) + 1 && floor != nil }
     /// What they look at. A point is in figure units, seen from where they are.
@@ -45,7 +48,7 @@ public final class PersonLife: Puppet {
         blink = Blink(seed)
         glances = Glances(seed + 1, gaps: 1.1...3.8, range: V3(30, 7, 5))
         shift = Now(seed + 2, gaps: 2.6...6)
-        walk = Walk(pace: figure.frame.pace, nimble: 0.11, spin: 520)
+        walk = Walk(pace: figure.build.pace, nimble: 0.11, spin: 520)
     }
 
     // MARK: What they can be asked to do
@@ -199,7 +202,7 @@ public final class PersonLife: Puppet {
         // Feet
         let turn = Frame().turned(walk.heading), size: [Spot] = [p.footLeft, p.footRight]
         let at = size.map { s -> V2 in let v = turn.axes * V3(s.x, 0, s.z); return walk.at + V2(v.x, v.z) }
-        let gait = Gait(stride: figure.frame.stride, stance: 0.58, lift: 5.5, beats: [0, 0.5], shuffle: 0.17)
+        let gait = Gait(stride: figure.build.stride, stance: 0.58, lift: 5.5, beats: [0, 0.5], shuffle: 0.17)
         steps.move(at, way: walk.way, left: walk.left, gait: gait, held: [held, held], dt)
         let feet = (0..<2).map { i -> V3 in
             let floor = Floor.spot(steps.feet[i].at - walk.at, lift: steps.feet[i].lift) + V3(0, size[i].y, 0)
@@ -225,6 +228,8 @@ public final class PersonLife: Puppet {
         let stood = standing
         standing = steps.feet.enumerated().map { i, f in f.swing == nil && !held ? walk.at + V2(feet[i].x, feet[i].z) : nil }
         slides = zip(stood, standing).compactMap { a, b in a.flatMap { a in b.map { simd_distance(a, $0) } } }
+
+        lap = posture == .sit && hop == nil && plan.isEmpty ? bones.hips(0, 24, 20) : nil
 
         express(dt)
         var things = figure.props.solids(prop, left: left, right: right, chest: bones.chest, body: root, tip: 24 * drink, t: time)
@@ -295,8 +300,8 @@ public final class PersonLife: Puppet {
     }
 
     private func stride(_ p: inout PersonPose, _ k: Float) {
-        let c = steps.phase * 2 * .pi, pass = c - 0.58 * .pi, brisk = figure.frame.size < 0.8 ? Float(1.5) : 1
-        p.hips.y += (1.2 * cos(2 * pass) - 0.6) * k * brisk
+        let c = steps.phase * 2 * .pi, pass = c - 0.58 * .pi
+        p.hips.y += (1.2 * cos(2 * pass) - 0.6) * k * figure.build.bounce
         p.hips.x -= 1.5 * cos(pass) * k
         p.hipTurn += 7 * cos(c) * k
         p.twist -= 13 * cos(c) * k
@@ -344,7 +349,7 @@ public final class PersonLife: Puppet {
         case .us: wish = V3(min(70, max(-70, -wrapped(heading))), -1, 0)
         case let .point(q):
             let g = gaze(from: V3(0, 90 + p.hips.y, 0), to: q)
-            wish = V3(min(70, max(-70, wrapped(g.turn - heading))), min(30, max(-24, g.nod)), 0)
+            wish = V3(min(70, max(-70, wrapped(g.turn - heading))), min(17, max(-20, g.nod)), 0)
         }
         // Looks where they're about to go, before the body turns there.
         wish.x += min(48, max(-48, walk.lead * 0.8))

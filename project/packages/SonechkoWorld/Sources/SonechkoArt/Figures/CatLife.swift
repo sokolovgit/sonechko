@@ -13,6 +13,7 @@ public final class CatLife: Puppet {
 
     public let figure: CatFigure
     public var cutouts: [Cutout] { figure.cutouts }
+    public let size: Float = 1
     public var place: V2 { walk.at }
     public var heading: Float { walk.heading }
     public private(set) var height: Float = 0
@@ -36,7 +37,7 @@ public final class CatLife: Puppet {
 
     private var blink: Blink, glances: Glances, flick: Now, mood: Now, dice: Dice
     private var breath = Breath(3.4), aim = V3.zero, ears = (Spring<Float>(0), Spring<Float>(0)), tail = Chain(), tailTurn: Float = 0, tailMood: Float = 1
-    private var bounce = Spring<Float>(33), squash = Spring<Float>(0), petted: Float = 0, stroke = V3.zero, slowBlinkIn: Float?
+    private var bounce = Spring<Float>(33), squash = Spring<Float>(0), petted: Float = 0, stroke = V3.zero
 
     public init(_ look: CatLook, seed: Int = 1) {
         figure = CatFigure(look)
@@ -56,7 +57,7 @@ public final class CatLife: Puppet {
         (plan, next, leap, jump, cut) = ([], nil, nil, nil, nil)
         self.act = act
         actTime = 0
-        base = Self.posture(act)
+        base = posture(act)
         carry = Carry()
         steps = Steps()
         grips = grips.map { _ in Handover() }
@@ -97,16 +98,28 @@ public final class CatLife: Puppet {
     }
     private var landing: Float?
 
+    /// Goes along with whatever it lies on, like a lap. Call it every frame, and the jump on it goes there too.
+    public func ride(at p: V2, height: Float) {
+        guard jump == nil else {
+            if leap != nil { leap = (p, height) }
+            return
+        }
+        steps.carry(p - walk.at)
+        walk.at = p
+        self.height = height
+    }
+
     /// A slow blink says the cat likes you.
     public func blinkSlowly() { blink.blink(slowly: true) }
 
     // MARK: Postures
 
-    static func posture(_ act: CatAct) -> CatPose {
+    private func posture(_ act: CatAct) -> CatPose {
         switch act {
         case .sit, .wash, .bat: .sit
         case .walk, .stretch: .stand
-        case .sleep: .curl
+        // Rolled up towards us, so the face can be seen.
+        case .sleep: (walk.facing ?? walk.heading) > 0 ? .curl.mirrored : .curl
         case .knead: .sphinx
         case .loaf: .loaf
         }
@@ -114,7 +127,9 @@ public final class CatLife: Puppet {
 
     /// The way from one posture to another goes through others, the hind end and the front one after the other.
     private func change(to act: CatAct) {
-        let from = self.act, goal = Self.posture(act)
+        // It lies down with its side to us.
+        if act == .sleep { walk.facing = wrapped(walk.facing ?? walk.heading) > 0 ? 80 : -80 }
+        let from = self.act, goal = posture(act)
         self.act = act
         actTime = 0
         var way: [(CatPose, Float, Float)] = []
@@ -128,7 +143,7 @@ public final class CatLife: Puppet {
             }
         }
         if isLow, !wasLow {
-            way.append((.joined(front: .sphinx, hind: Self.posture(from)), 0.16, 0.12))
+            way.append((.joined(front: .sphinx, hind: posture(from)), 0.16, 0.12))
             way.append((.sphinx, act == .sleep ? 0.34 : 0.2, 0.14))
         } else if wasLow, from != .sleep {
             way.append((.joined(front: goal == .sit ? .sit : .stand, hind: base), 0.14, 0.12))
@@ -153,7 +168,7 @@ public final class CatLife: Puppet {
         guard planTime >= plan[0].seconds else { return }
         planTime = 0
         plan.removeFirst()
-        if let p = plan.first { show(p.pose, p.halfLife) } else { show(Self.posture(act), act == .sleep ? 0.2 : 0.13); actTime = act == .stretch ? actTime : 0 }
+        if let p = plan.first { show(p.pose, p.halfLife) } else { show(posture(act), act == .sleep ? 0.2 : 0.13); actTime = act == .stretch ? actTime : 0 }
     }
 
     private var standing: [V2?] = []
@@ -301,7 +316,6 @@ public final class CatLife: Puppet {
 
         // Eyes
         var lids = blink.move(dt)
-        if case .us = interest {} else if slowBlinkIn != nil { slowBlinkIn = nil }
         lids = min(lids, 1 - ramp(petted, 0.35, 0.8))
         p.lids = min(p.lids, lids)
 
@@ -380,7 +394,6 @@ public final class CatLife: Puppet {
             held = [true, true, true, true]
             if u < 1 { self.jump = .fly(t + dt, from: from, low: low) } else {
                 height = leap.height
-                steps.carry(.zero)
                 self.jump = .land(0)
                 squash.speed -= 1.7
                 bounce.speed -= 60
@@ -461,5 +474,17 @@ public final class CatLife: Puppet {
             p = pose
             p.rump.x += sin(u * 2 * .pi * 11) * 0.25 * window(u, 0.9, 1.6)
         }
+    }
+}
+
+extension FigureNode {
+    /// Keeps a cat on the lap of somebody who sits. Call it every frame, after both have lived. False when there's no lap any more.
+    @discardableResult
+    public func ride(on person: FigureNode) -> Bool {
+        guard let cat = puppet as? CatLife, let life = person.puppet as? PersonLife, let lap = life.lap else { return false }
+        let k = Float(person.unit / unit)
+        cat.ride(at: (life.place + V2(lap.x, 0)) * k, height: (life.height + lap.y) * k)
+        zPosition = person.zPosition + 0.05
+        return true
     }
 }

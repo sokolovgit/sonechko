@@ -10,7 +10,7 @@ public struct CatFigure: Sendable {
     public let look: CatLook
     public init(_ look: CatLook) { self.look = look }
 
-    enum Paper: Int, CaseIterable { case coat, sock, nose, ink, shade, body, skull, tail, innerEar, muzzle, mouth, yawn, eye, shut, cheek }
+    enum Paper: Int, CaseIterable { case coat, sock, nose, ink, shade, body, skull, tail, leg, innerEar, muzzle, mouth, yawn, eye, shut, cheek }
     enum Part: Int { case body, tail, head, nose, leftEar, rightEar, leg = 10, paw = 20 }
 
     /// A round forehead, a short muzzle and a chin that steps back.
@@ -29,7 +29,11 @@ public struct CatFigure: Sendable {
             case .shade: .shade
             case .body: .wrapped(around: 150, 70, on: coat) { pen in
                 let turn: CGFloat = 150
-                if patches { pen.paint(pen.oval(turn * 0.2, 48, 25, 17), mark) }
+                if patches {
+                    pen.paint(pen.oval(turn * 0.2, 48, 25, 17), mark)
+                    // And one that shows from the other side.
+                    pen.paint(pen.oval(-turn * 0.36, 27, 19, 12), mark)
+                }
                 if stripes {
                     for (y, long) in [(17, 0.14), (26, 0.19), (35, 0.16), (45, 0.36), (54, 0.36)] as [(CGFloat, CGFloat)] {
                         pen.line([(turn * (0.5 - long), y + 1.5), (turn * (0.5 - long * 0.5), y + 0.4), (turn * 0.5, y), (turn * (0.5 + long * 0.5), y + 0.4), (turn * (0.5 + long), y + 1.5)], 1.5, mark)
@@ -47,6 +51,9 @@ public struct CatFigure: Sendable {
             }
             case .tail: .wrapped(around: 30, 60) { pen in
                 if stripes { pen.paint(pen.box(-20, 51, 40, 12, 0), mark) }
+            }
+            case .leg: .wrapped(around: 34, 26, on: coat) { pen in
+                pen.paint(pen.blob([(-30, 15), (-10, 13.5), (0, 15.5), (12, 13.5), (30, 15), (30, 34), (-30, 34)], tension: 0.3), sock)
             }
             case .innerEar: .drawing(16, 16) { pen in pen.paint(pen.blob([(-6.5, 7), (-0.5, -7), (6, 7)], tension: 0.3), Hue.blush.alpha(0.8)) }
             case .muzzle: .drawing(24, 17) { pen in pen.paint(pen.oval(0, 0, 11.5, 8), belly.alpha(0.9)) }
@@ -107,7 +114,8 @@ public struct CatFigure: Sendable {
             let bend = reach(from: hip, to: foot + V3(0, 1, 0), 14, 14, hint: root.axes * (front ? V3(s * 0.15, 0, -1) : V3(s * 0.05, 0.7, 1)), stretch: 1.6)
             let sizes: [Float] = front ? [6, 5, 4.6] : [8.5, 6, 4.7]
             // Legs that hardly stand out from the body stay behind it, like the front ones of a sitting cat.
-            let leg = Solid(Part.leg.rawValue + i, .tube, .along([hip, bend.middle, bend.end], sizes.map { V2($0, $0) }, cuts: 3, side: root.axes.columns.0), order: place((bend.middle + bend.end) / 2, 4.5, under: 9 - 13 * free[i]), fill: (look.marks == 3 ? Paper.sock : .coat).rawValue)
+            var leg = Solid(Part.leg.rawValue + i, .tube, .along([hip, bend.middle, bend.end], sizes.map { V2($0, $0) }, cuts: 3, side: root.axes.columns.0), order: place((bend.middle + bend.end) / 2, 4.5, under: 9 - 13 * free[i]), fill: Paper.coat.rawValue)
+            if look.marks == 3 { leg.wrap = Paper.leg.rawValue }
             out.append(shaded(leg, 2.4, ink: pen * 0.95, [(.body, 1)]))
             let sole = Frame(foot + root.axes.columns.2 * 1.5, axes: root.axes).turned(nod: min(50, max(0, foot.y - 4) * 4))
             out.append(shaded(Solid(Part.paw.rawValue + i, .egg, Self.toes.rings(sole), order: max(place(foot, 6), leg.order) + 1, fill: Paper.sock.rawValue), 1, ink: pen * 0.85))

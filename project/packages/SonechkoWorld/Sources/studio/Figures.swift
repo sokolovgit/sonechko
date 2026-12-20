@@ -103,6 +103,21 @@ func studioLook(_ name: String) -> PersonLook {
         moments(cat, cell: wide, feet: CGPoint(x: 95, y: 24), scale: 2.4, columns: 6, at: (0..<18).map { from + (to - from) * Float($0) / 17 }, follow: ["run"].contains(words[2]), to: words[1]) { t in
             for (at, act) in cues where abs(at - t) < 1 / 121 { act() }
         }
+    case "coats":
+        // studio figure coats OUT.png   every coat with every marking, sitting and on its way
+        let coats = CatLook.Coat.allCases.flatMap { c in (0..<4).map { CatLook(coat: c, marks: $0) } }
+        writeGrid(coats.count * 2, columns: 8, cell: CGSize(width: 150, height: 120), scale: 1.6, to: words[1]) { k in
+            let cat = CatLife(coats[k / 2], seed: k)
+            if k % 2 == 0 { cat.settle(at: .zero, heading: -20) } else {
+                cat.settle(at: .zero, heading: 70, .walk)
+                cat.go(to: V2(900, 330))
+                for _ in 0..<(40 + k * 3) { _ = cat.live(1 / 60) }
+            }
+            let node = FigureNode(Sheet(cat.cutouts, density: 4))
+            node.position = CGPoint(x: 75, y: 20)
+            node.show(cat.live(1 / 60))
+            return node
+        }
     case "check": checkFigures(loud: words.contains("loud"))
     case "six": six(words.dropFirst().first.flatMap { Int($0) } ?? 900)
     case "film": shoot(words.count > 2 ? words[2] : "first", to: words[1])

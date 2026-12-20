@@ -8,22 +8,24 @@ public final class FigureNode: SKNode {
 
     public let sprite = SKSpriteNode()
     public let puppet: Puppet?
-    /// Points for one figure unit.
+    /// Points for one unit of this figure. Its floor is measured in the same units.
     public let unit: CGFloat
     /// What the drawings take up in memory.
     public private(set) var sheetBytes = 0.0
     private var tracer: Tracer
     private var veil: SKEffectNode?
 
-    /// - Parameter sharpness: pixels in the drawings for one figure unit.
+    /// - Parameters:
+    ///   - unit: points for one unit of a grown-up.
+    ///   - sharpness: pixels in the drawings for one figure unit.
     public init(_ puppet: Puppet, unit: CGFloat = 1, sharpness: CGFloat = 3) {
         self.puppet = puppet
-        self.unit = unit
+        self.unit = unit * CGFloat(puppet.size)
         let sheet = Sheet(puppet.cutouts, density: sharpness)
         tracer = Self.tracer(sheet)
         super.init()
         setUp(sheet)
-        setScale(unit)
+        setScale(self.unit)
         live(0)
     }
 
