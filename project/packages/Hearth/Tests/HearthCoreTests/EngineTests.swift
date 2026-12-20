@@ -57,6 +57,35 @@ import Testing
     }
 }
 
+/// Levels that are drawn and named before the game leads to them.
+@Suite struct LevelsToCome {
+    private func today(_ start: [StartCell], tune: (inout Balance) -> Void = { _ in }) -> Engine { Engine(book: book(start, yarnTop: 3, tune: tune), seed: 1, now: t0) }
+
+    @Test func nothingGrowsIntoThem() {
+        var g = today([.item("yarn.3"), .item("yarn.3"), .item("joker.1"), .item("yarn.2"), .item("yarn.2")])
+        #expect(g.book["yarn.4"].name == "Jumper")
+        #expect(!g.canMerge(0, 1) && !g.canUse(2, on: 0))
+        g.perform(.merge(from: 3, to: 4), at: t0)
+        #expect(g.piece(at: 4)?.item == "yarn.3")
+    }
+
+    @Test func nobodyAsksForThemSellsThemOrGivesThemAway() {
+        var g = today([.item("bag.3"), .item("yarn.3")]) {
+            $0.startCoins = 1_000_000
+            $0.wishBase = 5000
+            $0.wishMax = 5000
+            $0.levelRewards = [Reward(items: ["?plain.4"])]
+        }
+        for i in 0..<40 {
+            #expect(g.state.wishes.flatMap(\.needs).allSatisfy { g.book[$0].tier <= 3 })
+            #expect(g.state.market.allSatisfy { g.book[$0.item].tier < 3 })
+            g.perform(.swapWish(g.state.wishes[i % g.state.wishes.count].id), at: t0 + Double(i) * g.book.balance.marketEvery)
+        }
+        g.perform(.giveProject("rug"), at: t0)
+        #expect(g.state.doorstep.map(\.item) == ["yarn.3"])
+    }
+}
+
 @Suite struct Producers {
     @Test func tapsCostEnergyAndRunOut() {
         var g = game([.item("bag.3")])

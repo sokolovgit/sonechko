@@ -231,7 +231,7 @@ extension Engine {
             let best = chain.items.prefix(min(max(2, tier), chain.top)).last { book[$0].isPlain } ?? chain.item(2)
             // Two wishes never compete for the same item.
             let taken = needs + state.wishes.flatMap(\.needs)
-            let free = chain.items.filter { book[$0].isPlain && !taken.contains($0) && book[$0].tier >= 2 && book[$0].tier <= book[best].tier + 1 }
+            let free = chain.inPlay.filter { book[$0].isPlain && !taken.contains($0) && book[$0].tier >= 2 && book[$0].tier <= book[best].tier + 1 }
             if let choice = free.min(by: { abs(book[$0].tier - book[best].tier) < abs(book[$1].tier - book[best].tier) }) { needs.append(choice) }
         }
         guard !needs.isEmpty else { return nil }

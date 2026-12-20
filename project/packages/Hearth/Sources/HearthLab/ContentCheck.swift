@@ -22,8 +22,14 @@ public struct ContentCheck {
         return book.items[id] != nil
     }
 
+    private mutating func check(_ ids: [ItemID], _ place: String) {
+        for id in ids {
+            if !known(id) { problem("\(place) uses unknown item \(id)") }
+            if let item = book.items[id], item.tier > book.chains[item.chain]!.top { problem("\(place) uses \(id), and nothing leads there yet") }
+        }
+    }
+
     private mutating func checkIDs() {
-        func check(_ ids: [ItemID], _ place: String) { for id in ids where !known(id) { problem("\(place) uses unknown item \(id)") } }
         for item in book.items.values {
             switch item.role {
             case let .producer(drops, _, _, _): check(drops.entries.map(\.item), "\(item.id)")
@@ -51,7 +57,7 @@ public struct ContentCheck {
         if book.start.count != size { problem("starting board has \(book.start.count) cells, needs \(size)") }
         for cell in book.start {
             switch cell {
-            case let .item(id), let .wrapped(id), let .covered(id?): if book.items[id] == nil { problem("starting board uses unknown item \(id)") }
+            case let .item(id), let .wrapped(id), let .covered(id?): check([id], "starting board")
             default: break
             }
         }

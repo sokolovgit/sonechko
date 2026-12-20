@@ -4,7 +4,7 @@ import HearthCore
 let t0 = Date(timeIntervalSince1970: 1_800_000_000)
 
 /// A tiny game: one chain, one producer family, a parcel, a joker, coins.
-func book(_ start: [StartCell], tune: (inout Balance) -> Void = { _ in }) -> Rulebook {
+func book(_ start: [StartCell], yarnTop: Int? = nil, tune: (inout Balance) -> Void = { _ in }) -> Rulebook {
     var b = Balance()
     b.rows = 3
     b.columns = 4
@@ -17,7 +17,7 @@ func book(_ start: [StartCell], tune: (inout Balance) -> Void = { _ in }) -> Rul
     let cells = start + Array(repeating: StartCell.empty, count: 12 - start.count)
     return Rulebook(
         chains: [
-            Chain("yarn", "Yarn", [.init("Fluff"), .init("Ball"), .init("Scarf"), .init("Jumper")]),
+            Chain("yarn", "Yarn", top: yarnTop, [.init("Fluff"), .init("Ball"), .init("Scarf"), .init("Jumper")]),
             Chain("bag", "Bag", [
                 .init("String"), .init("Pouch"),
                 .init("Bag", "", .producer(drops: DropTable([("yarn.1", 1)]), capacity: 2, rest: 60)),

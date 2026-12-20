@@ -102,18 +102,23 @@ public struct Chain: Sendable, Identifiable {
     public let steps: [Step]
     /// Special chains (currencies, parcels, boosters) don't count towards the album or wishes.
     public let isSpecial: Bool
+    /// Every level, also those the game doesn't lead to yet.
     public let items: [ItemID]
+    /// The highest level that can be made today. The ones above are ready and wait for their rules.
+    public let top: Int
 
-    public init(_ id: ChainID, _ name: String, special: Bool = false, _ steps: [Step]) {
+    public init(_ id: ChainID, _ name: String, special: Bool = false, top: Int? = nil, _ steps: [Step]) {
         self.id = id
         self.name = name
         self.steps = steps
         isSpecial = special
         items = steps.indices.map { ItemID("\(id).\($0 + 1)") }
+        self.top = top ?? steps.count
     }
 
     public func item(_ tier: Int) -> ItemID { items[tier - 1] }
-    public var top: Int { steps.count }
+    /// The levels that can be made today.
+    public var inPlay: ArraySlice<ItemID> { items.prefix(top) }
 }
 
 public struct Reward: Codable, Sendable, Equatable {
@@ -299,7 +304,7 @@ public final class Rulebook: Sendable {
                 for (i, step) in chain.steps.enumerated() {
                     items[chain.item(i + 1)] = Item(
                         id: chain.item(i + 1), chain: chain.id, tier: i + 1, step: step, cost: (base[chain.id] ?? 1) * pow(2, Double(i)),
-                        next: i + 1 < chain.steps.count ? chain.item(i + 2) : nil, rank: items.count
+                        next: i + 1 < chain.top ? chain.item(i + 2) : nil, rank: items.count
                     )
                 }
             }
