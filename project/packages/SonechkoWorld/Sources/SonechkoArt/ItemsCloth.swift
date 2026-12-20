@@ -24,23 +24,35 @@ extension Pen {
             line([(78, 91), (81, 10)], 1.5, Hue.slate)
             outline(oval(80.6, 16, 1.8, 4), 0.7)
         case 3:
-            line([(22, 72), (14, 80), (20, 88), (12, 94)], 0.9, p.deep)
-            rotated(-10, 50, 50) {
-                cloth(pinked([(10, 26), (86, 22), (88, 66), (26, 84)], 10), Fabric(p.main, .flowers), scale: 1.5)
-                shape(blob([(93, 44), (93, 73), (48, 83), (64, 62)], tension: 0.4), Hue.white, shade: 0.06)
+            line([(20, 80), (12, 85), (18, 91), (10, 95)], 0.9, p.deep)
+            rotated(-9, 50, 50) {
+                // Left over from something with an armhole. The white triangle is its corner, folded in.
+                let scrap = pinked([(11, 16), (90, 14), (91, 86), (9, 88)], 11).subtracting(oval(4, 30, 33, 28)).subtracting(poly([(99, 51), (56, 94), (99, 94)]))
+                cloth(scrap, Fabric(p.deep.mixed(PaintBox.toy.main, 0.2), .flowers), scale: 1.6)
+                shape(poly([(91, 59), (64, 86), (65, 60)]), Hue.white, shade: 0.1)
             }
-            line([(26, 60), (45, 42)], 1.1, Hue.slate)
-            shape(oval(46.5, 40.5, 4.2, 4.2), Hue.brass, shade: 0, line: 0.8)
+            line([(47, 66), (63, 48)], 1.1, Hue.slate)
+            shape(oval(64, 46.5, 4.4, 4.4), Hue.brass, shade: 0, line: 0.8)
         case 4:
-            let pile = [Fabric(p.deep, .dots), Fabric(Hue.white, .plain), Fabric(p.main, .gingham), Fabric(Hue.straw, .plain), Fabric(Hue.white, .stripes, accent: p.main)]
-            for (i, f) in pile.enumerated() {
-                let y = 79 - CGFloat(i) * 12.5, x = [22, 25, 20, 24, 23][i] as CGFloat
-                cloth(blob([(x + 4, y), (73, y - 1), (78, y + 6), (74, y + 12.5), (x + 5, y + 12.5), (x - 1, y + 6)], tension: 0.45), f, scale: 0.95)
-                line([(78, y + 5.5), (58, y + 6.5), (x + 10, y + 6)], 0.55)
+            let f = Fabric(p.main, .gingham), cord: Tone = 0xE2C48C
+            /// One thick fold: round on the left, open on the right.
+            func fold(_ y: CGFloat, _ right: CGFloat) {
+                cloth(path { c in
+                    c.move(to: CGPoint(x: right, y: y)); c.addLine(to: CGPoint(x: 25, y: y))
+                    c.addCurve(to: CGPoint(x: 25, y: y + 15.5), control1: CGPoint(x: 7, y: y), control2: CGPoint(x: 7, y: y + 15.5))
+                    c.addLine(to: CGPoint(x: right, y: y + 15.5)); c.closeSubpath()
+                }, f, scale: 1.1, shade: 0.12)
+                line([(21, y + 8), (50, y + 8.4), (right - 1, y + 7.6)], 0.8)
             }
-            cloth(blob([(23, 25), (40, 21), (75, 23), (81, 28), (73, 43), (64, 66), (55, 46), (44, 33), (24, 32)], tension: 0.4), Fabric(p.main, .flowers), scale: 1.1)
-            line([(26, 20), (42, 15), (60, 12)], 0.9, PaintBox.green.deep)
-            for k in 0..<5 { let x = 41 + CGFloat(k) * 5.2, y = 15 - CGFloat(k) * 0.9; for s in [-1, 1] as [CGFloat] { shape(oval(x, y + s * 2.6, 3.1, 2.6), PaintBox.bloom.main, shade: 0, line: 0.5) } }
+            fold(79, 90); fold(64, 86); fold(49, 89)
+            cloth(blob([(19, 49), (24, 40), (36, 24), (92, 21), (89, 36), (87, 49)], tension: 0.25), Fabric(Hue.white, .dots, accent: p.deep), scale: 1.3, shade: 0.06)
+            rotated(-24, 60, 34) {
+                line([(34, 36), (80, 34)], 1.4, PaintBox.green.deep); leafAt(44, 36, 150, 10, PaintBox.green.main); leafAt(48, 35, -150, 9, PaintBox.green.main)
+                for k in 0..<5 { let x = 63 + CGFloat(k) * 5; for s in [-1, 1] as [CGFloat] { shape(oval(x, 34.5 + s * 3, 3.6, 3.1), s < 0 ? PaintBox.bloom.main : PaintBox.bloom.pale, shade: 0, line: 0.6) } }
+            }
+            for l in [[(61, 22.5), (54, 48), (54, 93)], [(28, 35), (60, 35.5), (90, 32.5)]] as [[(CGFloat, CGFloat)]] { tube(l, 3.6, cord, line: 0.75) }
+            for s in [-1, 1] as [CGFloat] { outline(blob([(57, 35), (57 + s * 9, 27), (57 + s * 11, 36)], tension: 0.9), 1.5, cord.deep) }
+            shape(oval(57, 35, 3.2, 3), cord, shade: 0, line: 0.8)
         case 5:
             for (x, a) in [(14, 36), (86, -36)] as [(CGFloat, CGFloat)] { tassel(x, 86, a) }
             let pillow = blob([(11, 34), (29, 36), (41, 40), (50, 48), (59, 40), (71, 36), (89, 34), (86, 61), (88, 88), (50, 85), (12, 88), (14, 61)], tension: 0.7)
@@ -59,28 +71,33 @@ extension Pen {
             }
             for x in [25, 75] as [CGFloat] { shape(box(x - 2.5, 3, 5, 15, 2), Hue.cream, shade: 0.2, line: 0.8) }
         case 7:
-            func at(_ u: CGFloat, _ v: CGFloat) -> (CGFloat, CGFloat) { let w = 31 + v * 10; return (50 - w + u * w * 2, 46 + v * 42) }
-            for i in 0..<9 { let v = (CGFloat(i) + 0.5) / 9; for s in [0, 1] as [CGFloat] { let e = at(s, v); line([e, (e.0 + (s * 2 - 1) * 7, e.1 + 1.5)], 1, Hue.straw.shade) } }
-            shape(poly([at(0, 0), at(1, 0), at(1, 1), at(0, 1)]), p.main, shade: 0.06) {
-                for s in [0, 1] as [CGFloat] {
-                    let a = abs(s - 0.16), b = abs(s - 0.02)
-                    paint(poly([at(a, 0), at(b, 0), at(b, 1), at(a, 1)]), Hue.white)
-                    paint(poly((0...6).map { at(abs(s - ($0.isMultiple(of: 2) ? 0.035 : 0.115)), CGFloat($0) / 6) } + (0...6).reversed().map { at(abs(s - ($0.isMultiple(of: 2) ? 0.07 : 0.15)), CGFloat($0) / 6) }), p.deep)
-                }
+            // Half unrolled: a fat roll at the back, the rest comes towards you.
+            let red = PaintBox.toy.main
+            func at(_ u: CGFloat, _ v: CGFloat) -> (CGFloat, CGFloat) { let w = 34 + v * 12; return (50 - w + u * w * 2, 53 + v * 31) }
+            for i in 0..<12 { let u = (CGFloat(i) + 0.5) / 12, e = at(u, 1); line([(e.0, e.1 - 1), (e.0 + (u - 0.5) * 5, e.1 + 7)], 1.4, Hue.straw.shade) }
+            shape(poly([at(0, 0), at(1, 0), at(1, 1), at(0, 1)]), p.main, shade: 0.05) {
+                func band(_ a: CGFloat, _ b: CGFloat, _ t: Tone) { paint(poly([at(-0.1, a), at(1.1, a), at(1.1, b), at(-0.1, b)]), t) }
+                band(0.74, 1, Hue.white)
+                paint(poly([at(0, 1)] + (0...16).map { at(CGFloat($0) / 16, $0.isMultiple(of: 2) ? 1 : 0.79) } + [at(1, 1)]), red)
+                for v in [0.22, 0.74] as [CGFloat] { line([at(0, v), at(1, v)], 1, red) }
+                for (u, r) in [(0.14, 0.07), (0.32, 0.1), (0.5, 0.12), (0.68, 0.1), (0.86, 0.07)] as [(CGFloat, CGFloat)] { for (k, t) in [(1, Hue.white), (0.62, red), (0.28, Hue.brass)] as [(CGFloat, Tone)] { shape(poly([at(u, 0.48 - r * 2.1 * k), at(u + r * k, 0.48), at(u, 0.48 + r * 2.1 * k), at(u - r * k, 0.48)]), t, shade: 0, line: k == 1 ? 0.7 : 0) } }
+                paint(poly([at(0, 0), at(1, 0), at(1, 0.17), at(0, 0.17)]), Tone(0xA8615C, 0.45))
             }
-            for (u, r) in [(0.28, 0.1), (0.5, 0.17), (0.72, 0.1)] as [(CGFloat, CGFloat)] {
-                for (k, t) in [(1, Hue.white), (0.66, p.deep), (0.34, Hue.brass)] as [(CGFloat, Tone)] { shape(poly([at(u, 0.5 - r * 2.3 * k), at(u + r * k, 0.5), at(u, 0.5 + r * 2.3 * k), at(u - r * k, 0.5)]), t, shade: 0, line: k == 1 ? 0.7 : 0) }
+            shape(box(12, 28, 76, 30, 13), p.main, shade: 0.2) {
+                for x in [20, 69] as [CGFloat] { paint(box(x, 0, 11, 60, 0), Hue.white); for k in 0..<4 { paint(poly([(x + 1.5, 28 + CGFloat(k) * 8), (x + 9.5, 32 + CGFloat(k) * 8), (x + 1.5, 36 + CGFloat(k) * 8)]), red) } }
+                for y in [37, 47] as [CGFloat] { line([(12, y), (88, y)], 0.8, p.deep.deep) }
             }
+            for x in [12, 88] as [CGFloat] { shape(oval(x, 43, 8, 15), p.pale, shade: 0); outline(oval(x, 43, 5.4, 10.2), 0.8, red); outline(oval(x, 43, 2.8, 5.4), 0.8, red) }
         case 8:
             let quilt = blob([(10, 12), (30, 9), (50, 11), (70, 9), (90, 12), (92, 32), (90, 52), (92, 72), (90, 92), (70, 94), (50, 92), (30, 94), (10, 92), (8, 72), (10, 52), (8, 32)], tension: 0.9)
-            shape(quilt, p.main, shade: 0) {
-                let f: [Fabric] = [Fabric(p.main, .flowers), Fabric(Hue.white, .dots, accent: p.main), Fabric(p.deep, .dots), Fabric(Hue.straw, .plain), Fabric(p.main, .gingham), Fabric(Hue.silver, .plain), Fabric(Hue.white, .plain)]
+            shape(quilt, p.deep, shade: 0) {
+                let f: [Fabric] = [Fabric(p.deep, .flowers), Fabric(Hue.white, .dots, accent: p.deep), Fabric(p.deep, .dots), Fabric(Hue.straw, .plain), Fabric(p.main, .gingham), Fabric(PaintBox.clay.main, .plain), Fabric(Hue.white, .plain)]
                 for (i, k) in [3, 0, 6, 2, 1, 4, 5, 0, 0, 6, 0, 3, 5, 2, 1, 4].enumerated() {
                     let x = 14.5 + CGFloat(i % 4) * 18, y = 16 + CGFloat(i / 4) * 18
                     cloth(box(x, y, 18, 18, 0), f[k], scale: 0.8, shade: 0, line: 0.5)
                     switch i {
                     case 0: star(x + 9, y + 9, 6.5, Hue.white, line: 0.5)
-                    case 2, 12: shape(heart(x + 9, y + 9, 6), p.deep, shade: 0, line: 0.5)
+                    case 2, 12: shape(heart(x + 9, y + 9, 6), i == 2 ? p.deep : Hue.white, shade: 0, line: 0.5)
                     case 6: shape(blob([(x + 12, y + 3), (x + 4.5, y + 6), (x + 5, y + 13), (x + 13, y + 15), (x + 8.5, y + 9)], tension: 0.8), Hue.white, shade: 0, line: 0.5)
                     case 9: shape(poly([(x + 4, y + 15), (x + 4, y + 8), (x + 9, y + 3), (x + 14, y + 8), (x + 14, y + 15)]), Hue.brass, shade: 0, line: 0.5)
                     case 11: leafAt(x + 4, y + 13, -42, 13, PaintBox.green.main)
@@ -159,10 +176,10 @@ extension Pen {
         shape(poly([(23, 14), (77, 14), (77, 76), (68, 86), (59, 76), (50, 88), (41, 76), (32, 86), (23, 76)]), p.deep, shade: 0.08) {
             for i in 0..<10 { let x = 23 + CGFloat(i) * 6; for y in [18.5, 73.5] as [CGFloat] { paint(poly([(x, y - 2.6), (x + 2.6, y), (x, y + 2.6), (x - 2.6, y)]), Hue.white) } }
             for x in [32, 50, 68] as [CGFloat] { paint(heart(x, 80, 2.8), Hue.white) }
-            paint(box(27, 23, 46, 46, 0), PaintBox.clay.pale)
+            paint(box(27, 23, 46, 46, 0), p.pale)
             for k in 0..<12 { let a = CGFloat(k) * .pi / 6; line([(50 + cos(a) * 8.4, 34.6 + sin(a) * 8.4), (50 + cos(a) * 11, 34.6 + sin(a) * 11)], 1.2, Hue.brass) }
             shape(oval(50, 34.6, 6.3, 6.3), Hue.brass, shade: 0, line: 0.7)
-            paint(blob([(16, 54), (30, 47), (44, 53), (60, 46), (84, 53), (84, 72), (16, 72)]), p.main)
+            paint(blob([(16, 54), (30, 47), (44, 53), (60, 46), (84, 53), (84, 72), (16, 72)]), p.deep)
             paint(box(27, ground, 46, 5, 0), PaintBox.green.main)
         }
         outline(box(27, 23, 46, 46, 0), 0.7)

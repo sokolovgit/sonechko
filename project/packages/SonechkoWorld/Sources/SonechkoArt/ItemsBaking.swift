@@ -8,7 +8,6 @@ extension Pen {
     func bakeItem(_ tier: Int) {
         let p = PaintBox.bake
         func steam(_ x: CGFloat, _ y: CGFloat) { line([(x, y), (x + 4, y - 6), (x - 1, y - 12), (x + 3, y - 18)], 1, Hue.white) }
-        func cherry(_ x: CGFloat, _ y: CGFloat) { shape(oval(x, y, 5.4, 5.4), PaintBox.berry.pale, shade: 0.2, line: 0.75); dot(x - 1.6, y - 1.8, 1.3, Hue.white) }
         /// Icing that runs down the side between two points.
         func icing(_ x0: CGFloat, _ x1: CGFloat, _ y: CGFloat, _ deep: CGFloat) {
             let n = Int((x1 - x0) / 7), drips = (0...n).reversed().map { i -> (CGFloat, CGFloat) in (x0 + (x1 - x0) * CGFloat(i) / CGFloat(n), y + (i.isMultiple(of: 2) ? 4 : deep * (i % 3 == 0 ? 0.7 : 1))) }
@@ -17,31 +16,31 @@ extension Pen {
 
         switch tier {
         case 1:
-            shape(blob([(29, 34), (65, 34), (72, 58), (71, 88), (47, 91), (23, 88), (22, 58)], tension: 0.5), p.main) {
+            shape(blob([(29, 34), (65, 34), (72, 58), (71, 88), (47, 91), (23, 88), (22, 58)], tension: 0.5), p.pale.mixed(Hue.cream, 0.15)) {
                 for y in [43, 82] as [CGFloat] { line([(15, y), (85, y)], 0.8, p.deep) }
             }
             shape(blob([(29, 32), (31, 18), (40, 10), (50, 15), (60, 8), (67, 20), (66, 33), (48, 39)], tension: 0.8), Hue.white, shade: 0.08)
-            shape(blob([(26, 32), (48, 38), (69, 32), (71, 39), (48, 46), (24, 39)], tension: 0.5), p.pale, shade: 0.1)
+            shape(blob([(26, 32), (48, 38), (69, 32), (71, 39), (48, 46), (24, 39)], tension: 0.5), p.main, shade: 0.1)
             shape(oval(47, 64, 15, 15), Hue.white, shade: 0, line: 0.8)
             line([(47, 75), (47, 54)], 1, p.deep); for s in [-1, 1] as [CGFloat] { for y in [57, 63, 69] as [CGFloat] { rotated(s * -35, 47 + s * 5, y) { shape(oval(47 + s * 5, y, 3.6, 2), p.main, shade: 0, line: 0.4) } } }
             for (x, y, r) in [(76, 84, 7), (84, 89, 6), (72, 91, 6)] as [(CGFloat, CGFloat, CGFloat)] { paint(oval(x, y, r, r * 0.7), Hue.white) }
         case 2:
-            shape(blob([(16, 62), (20, 42), (40, 31), (64, 32), (82, 44), (84, 62), (50, 68)]), Hue.cream, shade: 0.1)
-            for s in [-1, 1] as [CGFloat] { line([(50 + s * 15 - 4, 47), (50 + s * 15, 50), (50 + s * 15 + 4, 47)], 1.1); paint(oval(50 + s * 21, 54, 4, 2.4), PaintBox.cloth.deep) }
-            line([(46, 54), (50, 56.5), (54, 54)], 1)
-            shape(blob([(6, 60), (50, 68), (94, 60), (85, 80), (68, 91), (32, 91), (15, 80)], tension: 0.5), p.main) {
-                for (y, t) in [(73, Hue.white), (81, p.deep)] as [(CGFloat, Tone)] { line([(0, y - 3), (50, y + 3), (100, y - 3)], 1.8, t) }
+            shape(blob([(22, 58), (22, 38), (34, 24), (52, 18), (69, 25), (79, 39), (78, 58), (50, 64)]), Hue.cream, shade: 0.1) { paint(blob([(29, 41), (34, 32), (45, 25), (41, 33), (34, 44)], tension: 0.8), Hue.white) }
+            for s in [-1, 1] as [CGFloat] { line([(50 + s * 12 - 4, 38), (50 + s * 12, 41), (50 + s * 12 + 4, 38)], 1.1); paint(oval(50 + s * 18, 45, 4, 2.4), PaintBox.cloth.deep) }
+            line([(46, 45), (50, 47.5), (54, 45)], 1)
+            shape(blob([(5, 53), (50, 61), (95, 53), (88, 77), (70, 93), (30, 93), (12, 77)], tension: 0.5), p.main) {
+                for (y, t) in [(70, Hue.white), (80, p.deep)] as [(CGFloat, Tone)] { line([(0, y - 3), (50, y + 3), (100, y - 3)], 1.8, t) }
             }
-            tube([(6, 60), (28, 66), (50, 68), (72, 66), (94, 60)], 6, p.pale)
+            tube([(6, 53), (28, 59), (50, 61), (72, 59), (94, 53)], 7, p.pale)
         case 3:
-            shape(oval(50, 83, 44, 10), Hue.white, shade: 0.1); outline(oval(50, 82, 34, 6.5), 0.5, PaintBox.clay.deep)
-            shape(blob([(17, 68), (24, 46), (42, 34), (62, 35), (70, 40), (74, 48), (82, 50), (85, 58), (84, 72), (70, 86), (30, 86)], tension: 0.7), p.main) {
-                paint(blob([(26, 56), (36, 42), (52, 40), (44, 50), (32, 62)]), p.pale)
-                for (x, y) in [(46, 48), (58, 44), (54, 56), (40, 60), (66, 60)] as [(CGFloat, CGFloat)] { paint(oval(x, y, 3, 1.9), Hue.cream) }
+            shape(blob([(6, 70), (10, 54), (28, 41), (50, 37), (72, 41), (90, 54), (94, 70), (88, 84), (70, 90), (30, 90), (12, 84)], tension: 0.7), p.main.mixed(p.deep, 0.5), shade: 0.12) {
+                paint(blob([(14, 62), (20, 50), (36, 43), (46, 43), (34, 50), (24, 62)], tension: 0.8), p.main.light)
+                for (x, y) in [(27, 68), (20, 76), (36, 80), (73, 56), (80, 68), (66, 80), (50, 83), (84, 77), (34, 57), (60, 45), (72, 72), (29, 47)] as [(CGFloat, CGFloat)] { paint(oval(x, y, 1.7, 1.3), PaintBox.curio.deep) }
             }
-            shape(blob([(70, 38), (75, 49), (82, 51), (87, 60), (78, 62), (69, 54), (64, 44)], tension: 0.7), Hue.cream, shade: 0, line: 0.8)
-            for (x, y) in [(86, 82), (82, 77), (78, 87)] as [(CGFloat, CGFloat)] { dot(x, y, 1.7, p.deep) }
-            steam(32, 30); steam(50, 28)
+            // The cross has opened in the oven.
+            let cross = blob([(27, 49), (50, 56), (74, 48), (59, 62), (79, 75), (51, 68), (22, 77), (42, 62)], tension: 0.3)
+            shape(cross, Hue.cream, shade: 0, line: 0.9); for (x, y) in [(38, 54), (50, 60), (62, 55), (47, 64), (66, 70), (35, 71), (56, 65)] as [(CGFloat, CGFloat)] { paint(oval(x, y, 1.8, 1.2), Hue.straw) }
+            for x in [34, 50, 66] as [CGFloat] { steam(x, x == 50 ? 30 : 35) }
         case 4:
             shape(blob([(22, 50), (30, 34), (50, 30), (80, 26), (92, 34), (94, 52), (90, 74), (40, 90), (24, 86)], tension: 0.5), p.main) {
                 for x in [56, 70, 84] as [CGFloat] { paint(blob([(x - 6, 52), (x - 2, 34), (x + 4, 32), (x + 1, 50)], tension: 0.8), p.pale); line([(x - 7, 52), (x - 3, 34)], 0.7, p.deep) }
@@ -72,19 +71,29 @@ extension Pen {
             for i in 0..<22 { let a = CGFloat(i) / 22 * 2 * .pi; shape(oval(50 + cos(a) * 41, 62 + sin(a) * 16.5, 5.8, 4.4), i.isMultiple(of: 2) ? p.main : p.pale, shade: 0.1, line: 0.7) }
             steam(36, 38); steam(52, 35); steam(66, 39)
         case 7:
-            shape(oval(44, 89, 33, 6.5), Hue.white, shade: 0.1)
-            for i in 0..<4 {
-                let y = 74 - CGFloat(i) * 15, x = CGFloat(i) * 4.6 - 4
-                shape(box(25 + x, y, 41, 14, 3), i == 2 ? p.deep : p.main) { for (a, b) in [(30, 5), (40, 9), (51, 4), (59, 9)] as [(CGFloat, CGFloat)] { dot(a + x, y + b, 1.3, p.deep) } }
-                if i < 3 { shape(box(23.5 + x, y - 4, 45, 6, 3), Hue.white, shade: 0, line: 0.8) }
+            // A slice of honey cake, leaning as a whole.
+            shape(oval(50, 88, 43, 6.5), Hue.white, shade: 0.1); outline(oval(50, 87, 34, 4.2), 0.6, PaintBox.clay.deep)
+            rotated(-5, 50, 88) {
+                let side = poly([(19, 35), (80, 29), (80, 83), (19, 88)])
+                shape(side, p.main, shade: 0) {
+                    for i in 0..<7 {
+                        let y = 36.4 + CGFloat(i) * 7.6
+                        paint(poly([(10, y + 4.5), (90, y - 2.5), (90, y + 0.8), (10, y + 7.8)]), Hue.white)
+                        paint(poly([(10, y + 0.4), (90, y - 6.6), (90, y - 4.6), (10, y + 2.4)]), p.deep)
+                    }
+                }
+                shape(poly([(19, 35), (58, 12), (80, 29)]), Hue.cream, shade: 0) {
+                    for (x, y, r) in [(30, 32, 2.6), (40, 26, 2), (48, 30, 3), (56, 20, 2.4), (62, 27, 2.6), (72, 26, 2), (38, 32, 1.8), (54, 26, 1.8), (66, 22, 1.8), (24, 33, 1.6)] as [(CGFloat, CGFloat, CGFloat)] { paint(oval(x, y, r, r * 0.75), x.truncatingRemainder(dividingBy: 4) == 0 ? p.deep : p.main) }
+                }
+                outline(side)
+                raspberry(57, 15, 9)
             }
-            icing(34, 77, 28, 13)
-            cherry(45, 20); cherry(57, 17); cherry(68, 20)
+            for (x, y) in [(88, 84), (14, 91), (80, 91)] as [(CGFloat, CGFloat)] { dot(x, y, 1.7, p.deep) }
         case 8:
             shape(poly([(44, 84), (56, 84), (62, 93), (38, 93)]), PaintBox.party.pale); shape(oval(50, 83, 46, 7), PaintBox.party.pale, shade: 0.1)
             for (x, y, w, h) in [(10, 59, 80, 23), (26, 40, 48, 21)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
-                shape(box(x, y, w, h, 4), p.main)
-                for i in 0..<Int(w / 13) { shape(heart(x + 8.5 + CGFloat(i) * 12.6, y + h - 6.5, 3.4), PaintBox.party.deep, shade: 0, line: 0.5) }
+                shape(box(x, y, w, h, 4), y > 50 ? p.deep : p.main)
+                for i in 0..<Int(w / 13) { shape(heart(x + 8.5 + CGFloat(i) * 12.6, y + h - 6.5, 3.4), y > 50 ? PaintBox.party.pale : PaintBox.party.deep, shade: 0, line: 0.5) }
                 icing(x, x + w, y + 1, 7)
             }
             for (x, t) in [(37, PaintBox.party.main), (50, PaintBox.clay.main), (63, PaintBox.green.main)] as [(CGFloat, Tone)] { shape(box(x - 2.4, 25, 4.8, 14, 1), t, shade: 0, line: 0.8); flame(x, 18, 0.6) }
@@ -119,14 +128,14 @@ extension Pen {
         let p = PaintBox.bake, pink = PaintBox.party
         func puff(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ t: Tone) {
             shape(oval(x, y, r, r * 0.92), t, shade: 0.14, line: 0.95) {
-                line([(x - r * 1.1, y + r * 0.12), (x - r * 0.4, y + r * 0.36), (x + r * 0.4, y + r * 0.36), (x + r * 1.1, y + r * 0.12)], 1.8, Hue.white)
-                paint(oval(x - r * 0.28, y - r * 0.44, r * 0.36, r * 0.2), Hue.cream)
+                line([(x - r * 1.1, y + r * 0.14), (x - r * 0.4, y + r * 0.4), (x + r * 0.4, y + r * 0.4), (x + r * 1.1, y + r * 0.14)], 1.2, Hue.white)
+                paint(oval(x - r * 0.28, y - r * 0.44, r * 0.34, r * 0.17), p.pale)
             }
         }
         shape(oval(48, 90, 42, 6), PaintBox.clay.main, shade: 0.08); shape(oval(48, 89, 35, 4), Hue.white, shade: 0, line: 0.5)
         for (row, n) in [5, 4, 4, 3, 2, 1].enumerated() {
             let y = 80 - CGFloat(row) * 12, r = 9.4 - CGFloat(row) * 0.4
-            for c in 0..<n { puff(46 + (CGFloat(c) - CGFloat(n - 1) / 2) * r * 1.8, y, r, [0xE9B472, p.main, p.main][(row * 2 + c) % 3]) }
+            for c in 0..<n { puff(46 + (CGFloat(c) - CGFloat(n - 1) / 2) * r * 1.8, y, r, [p.main.mixed(p.pale, 0.35), p.main, p.main][(row * 2 + c) % 3]) }
         }
         shape(blob([(46, 11), (53, 14), (57, 21), (63, 28), (65, 37), (61, 40), (57.5, 33), (53, 34), (52.5, 45), (47, 48), (43.5, 42), (43, 33), (38, 33), (35.5, 42), (30.5, 41), (31, 31), (36, 22), (40, 14)], tension: 0.7), pink.pale, shade: 0.06, line: 0.95) {
             for (x, y, t) in [(43, 18, Hue.white), (50, 20, pink.deep), (46, 28, Hue.brass), (38, 27, pink.deep), (58, 30, Hue.white), (48, 40, pink.deep)] as [(CGFloat, CGFloat, Tone)] { dot(x, y, 1.2, t) }

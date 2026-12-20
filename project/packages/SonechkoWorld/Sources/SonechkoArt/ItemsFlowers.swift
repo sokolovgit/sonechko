@@ -7,12 +7,15 @@ extension Pen {
 
     func bloomItem(_ tier: Int) {
         let p = PaintBox.bloom, green = PaintBox.green
-        func petal(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat, _ angle: CGFloat, _ t: Tone) {
+        /// Bent like a spoon, with a notch at the tip. It starts at (x, y) and points to `angle`.
+        func petal(_ x: CGFloat, _ y: CGFloat, _ long: CGFloat, _ angle: CGFloat, _ t: Tone) {
+            func at(_ u: CGFloat, _ v: CGFloat) -> (CGFloat, CGFloat) { (x + u * long, y + (v + sin(u * .pi) * 0.14) * long) }
             rotated(angle, x, y) {
-                shape(blob([(x, y + 34 * k), (x - 14 * k, y + 20 * k), (x - 27 * k, y - 8 * k), (x - 20 * k, y - 30 * k), (x - 7 * k, y - 33 * k), (x, y - 25 * k), (x + 8 * k, y - 34 * k), (x + 21 * k, y - 29 * k), (x + 27 * k, y - 7 * k), (x + 13 * k, y + 20 * k)], tension: 0.8), t, shade: 0.1) {
-                    paint(blob([(x, y + 36 * k), (x - 15 * k, y + 14 * k), (x, y - 4 * k), (x + 15 * k, y + 14 * k)], tension: 0.7), Hue.white.alpha(0.9))
+                shape(blob([at(0, 0), at(0.1, -0.06), at(0.38, -0.2), at(0.72, -0.31), at(0.94, -0.22), at(0.93, -0.01), at(0.99, 0.17), at(0.78, 0.29), at(0.42, 0.2), at(0.1, 0.05)], tension: 0.85), t, shade: 0.16) {
+                    paint(blob([at(0.3, -0.1), at(0.5, -0.2), at(0.76, -0.25), at(0.6, -0.13)], tension: 0.8), t.light)
                 }
-                for d in [-9, 0, 9] as [CGFloat] { line([(x + d * 0.3 * k, y + 14 * k), (x + d * k, y - 14 * k)], 0.8, t.deep) }
+                line([at(0.08, 0), at(0.4, 0.01), at(0.68, -0.01)], 0.9, t.deep)
+                for s in [-1, 1] as [CGFloat] { line([at(0.36, s * 0.04), at(0.6, s * 0.14)], 0.7, t.deep) }
             }
         }
         func bee(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat) {
@@ -23,9 +26,9 @@ extension Pen {
 
         switch tier {
         case 1:
-            petal(42, 54, 1.05, 22, p.main)
-            petal(82, 28, 0.4, -40, p.pale)
-            line([(70, 72), (80, 66), (84, 76), (93, 70)], 1.1, p.deep)
+            petal(94, 30, 32, -158, p.pale)
+            petal(78, 34, 64, 136, p.main)
+            petal(62, 88, 32, -12, p.deep)
         case 2:
             tube([(50, 46), (49, 70), (52, 94)], 3.6, green.deep, line: 0.8)
             leafAt(50, 80, -26, 28, green.main); leafAt(50, 86, 206, 24, green.main)
@@ -57,12 +60,18 @@ extension Pen {
             for (x, y, a) in [(8, 46, 170), (92, 52, 10), (50, 10, -90), (20, 18, 225), (80, 18, -45)] as [(CGFloat, CGFloat, CGFloat)] { leafAt(50 + (x - 50) * 0.8, 50 + (y - 50) * 0.8, a, 12, green.main) }
             for (x, y, r, t) in [(24, 40, 12, p.main), (45, 26, 13, p.pale), (68, 30, 12, p.main), (80, 52, 11, p.main), (52, 51, 14, p.main), (29, 64, 12, p.pale), (70, 72, 11.5, p.pale), (50, 76, 10, p.main)] as [(CGFloat, CGFloat, CGFloat, Tone)] { rosette(x, y, r, t) }
         case 7:
-            for s in [-1, 1] as [CGFloat] { for d in [30, 40] as [CGFloat] { tube([(50 + s * d, 94), (50 + s * d, 40)], 3, Hue.white, line: 0.8) }; for y in [54, 68, 82] as [CGFloat] { line([(50 + s * 30, y), (50 + s * 40, y - 6)], 1.6) } }
-            shape(poly([(34, 94), (66, 94), (59, 82), (41, 82)]), Hue.straw, shade: 0, line: 0.7)
-            let arch = (0...14).map { i -> (CGFloat, CGFloat) in let a = CGFloat(i) / 14 * .pi; return (50 - cos(a) * 36, 42 - sin(a) * 30) }
-            for (i, (x, y)) in arch.enumerated() { leafAt(x, y, CGFloat(i * 53), 13, i.isMultiple(of: 2) ? green.main : green.deep) }
-            for (i, (x, y)) in arch.enumerated() { rosette(x, y, i.isMultiple(of: 2) ? 9 : 7, [p.main, Hue.white, p.pale, Hue.white][i % 4]) }
-            for (x, long) in [(14, 5), (24, 3), (76, 3), (86, 5), (50, 2)] as [(CGFloat, Int)] { for k in 0..<long { for s in [-1, 1] as [CGFloat] { shape(oval(x + s * (4 - CGFloat(k) * 0.6), (x == 50 ? 22 : 48) + CGFloat(k) * 7, 4.4, 4.2), [p.main, Hue.white, p.pale][k % 3], shade: 0, line: 0.6) } } }
+            let oak = PaintBox.wood
+            func rib(_ k: Int, _ r: CGFloat) -> (CGFloat, CGFloat) { let a = CGFloat(k) / 8 * .pi; return (50 - cos(a) * r, 44 - sin(a) * r * 0.94) }
+            for r in [26, 40] as [CGFloat] { tube([(50 - r, 94), (50 - r, 60)] + (0...8).map { rib($0, r) } + [(50 + r, 60), (50 + r, 94)], 3.8, oak.pale, line: 0.85) }
+            for k in 0...8 { tube([rib(k, 26), rib(k, 40)], 2.6, oak.pale, line: 0.7) }
+            for s in [-1, 1] as [CGFloat] { for y in [58, 72, 86] as [CGFloat] { tube([(50 + s * 26, y), (50 + s * 40, y)], 2.6, oak.pale, line: 0.7) } }
+            for s in [-1, 1] as [CGFloat] {
+                line([(50 + s * 33, 94), (50 + s * 39, 80), (50 + s * 27, 66), (50 + s * 39, 50), (50 + s * 31, 34), (50 + s * 27, 18), (50 + s * 12, 11)], 1.8, green.deep)
+                for (x, y, a) in [(36, 85, 20), (26, 74, 200), (36, 62, -20), (27, 56, 190), (36, 40, 10), (33, 23, -40), (20, 13, -70)] as [(CGFloat, CGFloat, CGFloat)] { leafAt(50 + s * x, y, s > 0 ? a : 180 - a, 10.5, y > 60 ? green.deep : green.main) }
+                for (x, y, r, t) in [(34, 88, 7.5, p.main), (30, 74, 6.5, p.pale), (38, 64, 8, p.deep), (30, 51, 7, p.main), (39, 41, 8, p.pale), (34, 28, 8.5, p.main), (25, 17, 8, p.deep)] as [(CGFloat, CGFloat, CGFloat, Tone)] { rosette(50 + s * x, y, s > 0 ? r : r * 0.95, t) }
+            }
+            leafAt(43, 12, -120, 11, green.main); leafAt(58, 12, -55, 11, green.main)
+            rosette(38, 11.5, 7, p.pale); rosette(62, 11.5, 7, p.main); rosette(50, 11.5, 9, Hue.white)
         case 8:
             for x in [16, 84] as [CGFloat] { line([(x, 60), (x, 20)], 2.4, Hue.straw.deep) }
             for x in [27, 73] as [CGFloat] { shape(oval(x, 82, 12, 12), Hue.brass); shape(oval(x, 82, 8, 8), Hue.cream, shade: 0, line: 0.7); for k in 0..<4 { let a = CGFloat(k) * .pi / 4; line([(x - cos(a) * 8, 82 - sin(a) * 8), (x + cos(a) * 8, 82 + sin(a) * 8)], 0.8) } }

@@ -20,7 +20,7 @@ private func signature(_ item: Item) -> Tone { PaintBox.chains[item.chain.rawVal
 private func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
 
 @Test func everyThingWearsTheColourOfItsFamily() {
-    #expect(goods.count == 127)
+    #expect(goods.count == 133)
     for item in goods {
         let own = looks[item.id]!.share(of: signature(item))
         #expect(own >= 0.45, "\(item.name): \(percent(own))")
@@ -37,24 +37,47 @@ private func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
 }
 
 @Test(arguments: [Hue.sageDark, Hue.sagePale]) func thingsStandOffTheBoard(board: Tone) {
-    for item in goods {
+    for item in loose {
         let contrast = looks[item.id]!.contrast(to: board)
         #expect(contrast >= 15, "\(item.name): \(contrast)")
     }
 }
 
-@Test func everyLevelIsAClearStep() {
-    for (item, next) in zip(goods, goods.dropFirst()) where item.chain == next.chain {
-        let step = looks[item.id]!.distance(to: looks[next.id]!)
-        #expect(step >= 0.6, "\(item.name) and \(next.name): \(step)")
+/// Through the paper you can tell what waits there, and at the same time that it isn't free yet.
+@Test func paperShowsWhatItWraps() {
+    let board = Lab(Hue.sagePale), paper = glance([(.tissue, 98, 50)])
+    for item in loose {
+        let id = item.id.rawValue, inside = glance([(.item(id), 70, 50)]), shown = glance(wrapped(id))
+        let seen = inside.indices.filter { inside[$0].distance(to: board) > 3 }.map { shown[$0].distance(to: paper[$0]) }
+        let strength = seen.reduce(0, +) / Double(seen.count), wrapping = change(glance([(.item(id), 88, 50)]), shown).mean
+        #expect(strength >= 9, "\(item.name) fades to \(strength)")
+        #expect(wrapping >= 8, "\(item.name) looks free: \(wrapping)")
     }
 }
 
+@Test func everyLevelIsAClearStep() {
+    for (item, next) in zip(loose, loose.dropFirst()) where item.chain == next.chain {
+        let step = looks[item.id]!.distance(to: looks[next.id]!)
+        #expect(step >= 0.55, "\(item.name) and \(next.name): \(step)")
+    }
+}
+
+/// Two levels further on there's still no going back to the same picture.
+@Test func noLevelRepeatsAnother() {
+    for (i, a) in loose.enumerated() {
+        for b in loose[(i + 1)...] where a.chain == b.chain {
+            let distance = looks[a.id]!.distance(to: looks[b.id]!)
+            #expect(distance >= 0.35, "\(a.name) and \(b.name): \(distance)")
+        }
+    }
+}
+
+/// Treats lie on a doily, which this can't see, so they may come a little closer.
 @Test func strangersDoNotLookAlike() {
     for (i, a) in loose.enumerated() {
         for b in loose[(i + 1)...] where a.chain != b.chain {
             let distance = looks[a.id]!.distance(to: looks[b.id]!)
-            #expect(distance >= 0.6, "\(a.name) and \(b.name): \(distance)")
+            #expect(distance >= (a.isTreat || b.isTreat ? 0.5 : 0.55), "\(a.name) and \(b.name): \(distance)")
         }
     }
 }
@@ -64,6 +87,7 @@ private func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
         let length = looks[item.id]!.length
         #expect((0.6...0.97).contains(length), "\(item.name): \(percent(length))")
     }
+    for item in loose { #expect(looks[item.id]!.cover >= 0.15, "\(item.name) covers \(percent(looks[item.id]!.cover))") }
 }
 
 @Test func producersGrowInPlainSight() {

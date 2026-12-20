@@ -59,7 +59,7 @@ extension Pen {
             for y in [69, 80] as [CGFloat] { line([(5, y), (95, y)], 1, p.deep) }
             for x in [9, 91] as [CGFloat] { for y in [63, 75, 87] as [CGFloat] { dot(x, y, 1.3, Hue.brass) } }
             shape(box(36, 65, 28, 17, 2), Hue.white, shade: 0, line: 0.8); shape(heart(50, 73.5, 5), PaintBox.toy.main, shade: 0, line: 0.6)
-        default:
+        case 6:
             wood(box(12, 5, 76, 88, 3), p.main, grain: 0)
             let rows: [[(CGFloat, CGFloat, Tone)]] = [
                 [(9, 19, p.deep), (8, 21, Hue.straw), (10, 17, p.pale), (8, 20, PaintBox.toy.main), (9, 18, p.deep)],
@@ -74,6 +74,56 @@ extension Pen {
                 if s == 1 { pot(66, top + 23, 15, 10, Hue.straw); leafAt(66, top + 13, -55, 11, PaintBox.green.main); leafAt(66, top + 13, -125, 11, PaintBox.green.main) }
                 if s == 2 { rotated(16, 62, top + 23) { book(60, top + 4, 9, 19, p.main) } }
             }
+        case 7: readingCorner()
+        default: littleLibrary()
         }
+    }
+
+    /// An open book lying with its spine at (x, y).
+    private func openBook(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat) {
+        moved(x, y, scale: k) {
+            shape(blob([(-17, 3), (-15, -7), (-1, -3), (1, -3), (15, -7), (17, 3), (0, 7)], tension: 0.25), PaintBox.toy.main, shade: 0)
+            for s in [-1, 1] as [CGFloat] {
+                shape(blob([(0, -4), (s * 6, -8.5), (s * 14, -8.5), (s * 15.5, 0.5), (s * 7, 0), (0, 4)], tension: 0.45), Hue.white, shade: s > 0 ? 0.1 : 0, line: 0.9)
+                for d in [-5, -2] as [CGFloat] { line([(s * 4, d), (s * 12, d - 0.8)], 0.6, PaintBox.paper.pale) }
+            }
+        }
+    }
+
+    private func readingCorner() {
+        let p = PaintBox.paper
+        shape(oval(50, 91, 46, 5), PaintBox.toy.main, shade: 0); outline(oval(50, 90.5, 39, 3.4), 0.9, Hue.straw)
+        // The lamp looks over the shoulder of whoever sits there.
+        glow(79, 36, 20, Hue.sunshine, 0.8)
+        shape(oval(87, 89, 8.5, 3), Hue.brass, shade: 0); tube([(87, 88), (88, 40), (86, 18), (79, 11)], 3.2, Hue.brass, line: 0.8)
+        shape(blob([(73, 6), (85, 6), (97, 32), (79, 37), (61, 32)], tension: 0.3), PaintBox.light.main, shade: 0.1)
+        for x in [17, 65] as [CGFloat] { shape(box(x, 84, 7, 9, 2), PaintBox.wood.main, shade: 0) }
+        shape(blob([(17, 60), (14, 34), (20, 16), (43, 9), (66, 16), (72, 34), (69, 60)], tension: 0.6), p.pale) { for (x, y) in [(31, 28), (43, 25), (55, 28), (37, 41), (49, 41)] as [(CGFloat, CGFloat)] { dot(x, y, 1.8, p.main) } }
+        for s in [-1, 1] as [CGFloat] { shape(blob([(43 + s * 25, 22), (43 + s * 33, 26), (43 + s * 33, 46), (43 + s * 25, 54)], tension: 0.6), p.main, shade: 0.12) }
+        cloth(blob([(30, 38), (43, 41), (57, 37), (59, 59), (43, 62), (28, 60)], tension: 0.6), Fabric(Hue.white, .dots, accent: PaintBox.toy.main), scale: 0.85)
+        shape(box(19, 60, 48, 16, 6), Hue.white, shade: 0.1); shape(box(17, 72, 52, 15, 3), p.pale)
+        for s in [-1, 1] as [CGFloat] { shape(blob([(43 + s * 22, 50), (43 + s * 36, 49), (43 + s * 38, 58), (43 + s * 35, 87), (43 + s * 24, 87), (43 + s * 22, 62)], tension: 0.4), p.pale, shade: s > 0 ? 0.16 : 0.08) }
+        shape(blob([(64, 48), (81, 48), (83, 70), (80, 79), (66, 77), (64, 62)], tension: 0.3), PaintBox.wool.main, shade: 0.12) { for y in [56, 67] as [CGFloat] { paint(box(60, y, 30, 4, 0), Hue.white) } }
+        openBook(43, 62, 0.95)
+        for (i, (w, t)) in ([(19, PaintBox.toy.main), (16, Hue.straw)] as [(CGFloat, Tone)]).enumerated() { book(3 + CGFloat(i) * 2, 85 - CGFloat(i) * 7, w, 7, t) }
+    }
+
+    private func littleLibrary() {
+        let p = PaintBox.paper
+        func row(_ from: CGFloat, _ floor: CGFloat, _ list: [(CGFloat, CGFloat, Tone)]) { var x = from; for (w, h, t) in list { book(x, floor - h, w, h, t); x += w + 0.5 } }
+        for x in [15, 78] as [CGFloat] { shape(box(x, 88, 9, 6, 2), p.deep, shade: 0) }
+        shape(arch(9, 17, 82, 73, rise: 33), p.main)
+        let inner = arch(16, 24, 68, 62, rise: 27)
+        shape(inner, Hue.cream, shade: 0, line: 0.9) {
+            glow(50, 40, 34, Hue.sunshine, 0.4)
+            row(27, 45.5, [(8, 13, p.deep), (7, 15, PaintBox.toy.main), (9, 17, p.main), (7, 18, Hue.straw), (8, 16, p.pale), (8, 14, p.deep)])
+            row(17, 65.5, [(9, 15, p.main), (7, 17, Hue.white), (8, 14, p.deep), (9, 16, Hue.brass), (8, 17, p.pale), (7, 14, p.deep), (9, 16, PaintBox.toy.main)])
+            row(17, 86, [(8, 17, Hue.straw), (9, 15, p.deep), (8, 17, p.main), (7, 15, p.pale), (9, 17, p.deep), (8, 14, Hue.white), (9, 16, p.main), (8, 15, p.deep)])
+            for y in [45.5, 65.5] as [CGFloat] { wood(box(14, y, 72, 4, 0), p.main, grain: 0) }
+        }
+        outline(inner, 0.9)
+        for x in [64, 79] as [CGFloat] { tube([(x + 7, 94), (x - 1, 26)], 3.6, PaintBox.wood.pale, line: 0.9) }
+        for i in 0..<5 { let y = 38 + CGFloat(i) * 11.5, x = 65.4 + (y - 38) * 0.118; line([(x, y), (x + 15, y)], 2.6, PaintBox.wood.main) }
+        moved(13, -13.5, scale: 0.36) { cat(CatLook(coat: .cream, marks: 2), .loaf, 0) }
     }
 }

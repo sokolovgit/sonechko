@@ -21,13 +21,18 @@ extension Pen {
 
         switch tier {
         case 1:
-            func cloud(_ list: [(CGFloat, CGFloat, CGFloat)]) -> CGPath { list.dropFirst().reduce(oval(list[0].0, list[0].1, list[0].2, list[0].2)) { $0.union(oval($1.0, $1.1, $1.2, $1.2)) } }
-            moved(12, 22, scale: 0.76) {
-                for l in [[(16, 60), (7, 54), (9, 43)], [(40, 40), (36, 28), (25, 27)], [(64, 40), (71, 29), (82, 32)], [(84, 64), (94, 60), (95, 50)]] as [[(CGFloat, CGFloat)]] { line(l, 1) }
-                shape(cloud([(36, 62, 20), (60, 62, 20), (48, 50, 15), (20, 66, 12), (30, 48, 11), (64, 48, 12), (78, 60, 11), (80, 72, 10), (34, 78, 12), (52, 80, 12), (68, 78, 12)]), p.main, shade: 0.08) {
-                    paint(cloud([(30, 48, 9), (40, 43, 8), (50, 41, 8), (22, 56, 7), (34, 54, 7), (46, 50, 6)]), Hue.cream)
-                    paint(cloud([(70, 80, 9), (80, 73, 8), (58, 84, 8), (70, 70, 6)]), Hue.cream)
-                    for (x, y, t) in [(32, 52, Hue.straw.deep), (50, 60, p.deep), (70, 56, p.deep), (34, 70, p.deep), (72, 78, Hue.straw.deep), (54, 74, p.deep)] as [(CGFloat, CGFloat, Tone)] { line([(x - 8, y + 2), (x - 4, y - 6), (x + 4, y - 5), (x + 5, y + 2), (x, y + 4)], 1, t) }
+            let wisp: [(CGFloat, CGFloat)] = [(66, 74), (78, 84), (88, 81), (84, 73), (78, 80), (85, 91), (96, 92)]
+            line(wisp, 3.8); line(wisp, 1.9, p.pale)
+            let curls: [(CGFloat, CGFloat, CGFloat)] = [(45, 22, 15), (65, 27, 13.5), (75, 44, 14.5), (71, 63, 13.5), (55, 74, 15), (35, 73, 13.5), (21, 60, 14), (18, 42, 13), (27, 27, 13)]
+            let lump = curls.reduce(oval(46, 49, 27, 25)) { $0.union(oval($1.0, $1.1, $1.2, $1.2)) }
+            shape(lump, p.pale, shade: 0.07) {
+                for (x, y, r) in curls.dropFirst(2).prefix(5) { paint(oval(x + 3, y + 4, r * 0.9, r * 0.8), p.main.alpha(0.55)) }
+                paint(wavy(40, 42, 20, 18, 9, dip: 0.86), p.pale.mixed(Hue.cream, 0.75))
+                // Every lock rolls up on itself.
+                for (i, (x, y, r)) in (curls + [(45, 49, 13)]).enumerated() {
+                    let way: CGFloat = i.isMultiple(of: 2) ? 1 : -1, from = atan2(y - 49, x - 46) + .pi
+                    let roll = (0...12).map { k -> (CGFloat, CGFloat) in let t = CGFloat(k) / 12, a = from + way * t * 7.4, q = r * (0.92 - t * 0.78); return (x + cos(a) * q, y + sin(a) * q) }
+                    line(roll, 0.95, p.deep)
                 }
             }
         case 2:
@@ -78,7 +83,7 @@ extension Pen {
                 for k in 0..<5 { let x = 28 + CGFloat(k) * 11; paint(k == 2 ? heart(x, 50, 6) : poly([(x - 4.6, 50), (x, 44), (x + 4.6, 50), (x, 56)]), k == 2 ? PaintBox.toy.main : p.main) }
             }
             cuff(24, 78, 52, 11); cuff(36, 15, 28, 12)
-        default:
+        case 7:
             func pompoms(_ from: CGFloat, _ to: CGFloat, _ y: CGFloat) {
                 for k in 0..<5 { let x = from + (to - from) * CGFloat(k) / 4; line([(x, y - 4), (x, y + 4)], 1.1, p.deep); shape(oval(x, y + 6, 4.6, 4.6), PaintBox.toy.main, shade: 0.1, line: 0.8) }
             }
@@ -92,7 +97,66 @@ extension Pen {
                 }
                 paint(blob([(0, 54), (45, 51), (90, 54), (90, 59), (45, 56), (0, 59)]), p.deep)
             }
+        case 8:
+            // Fat and low, with cables running down its sides and one button that holds it all together.
+            let side = blob([(4, 60), (8, 44), (26, 36), (74, 36), (92, 44), (96, 60), (93, 78), (76, 90), (24, 90), (7, 78)], tension: 0.7)
+            knitted(side, p.pale, shade: 0.12) {
+                for k in -2...2 {
+                    let d = CGFloat(k), top = 50 + d * 17, foot = 50 + d * 20.5, half: CGFloat = 5.4 - abs(d) * 0.7
+                    paint(poly([(top - half, 40), (top + half, 40), (foot + half, 94), (foot - half, 94)]), Hue.cream)
+                    for y in stride(from: CGFloat(52), to: 92, by: 11) { for s in [-1, 1] as [CGFloat] { let x = top + (foot - top) * (y - 40) / 54; line([(x + s * half * 0.6, y), (x, y + 5.5), (x - s * half * 0.6, y + 11)], 1.5, p.main) } }
+                }
+            }
+            shape(oval(50, 46, 43, 16), Hue.cream, shade: 0.06) {
+                for i in 0..<18 { let a = CGFloat(i) * .pi / 9 + 0.1; line([(50 + cos(a) * 9, 46 + sin(a) * 3.6), (50 + cos(a + 0.1) * 27, 46 + sin(a + 0.1) * 10), (50 + cos(a) * 43, 46 + sin(a) * 16)], 1.8, p.main) }
+            }
+            shape(oval(50, 45.5, 9.6, 5.4), PaintBox.toy.main); outline(oval(50, 45.2, 6.4, 3.3), 0.6, PaintBox.toy.deep); for d in [-2.4, 2.4] as [CGFloat] { paint(oval(50 + d, 45.2, 1.3, 0.9), ink) }
+        case 9:
+            func cable(_ x: CGFloat, _ from: CGFloat, _ to: CGFloat) {
+                paint(box(x - 5.5, from - 12, 11, to - from + 24, 0), p.main)
+                for y in stride(from: from, to: to, by: 10) { for s in [-1, 1] as [CGFloat] { line([(x + s * 3.4, y), (x, y + 5), (x - s * 3.4, y + 10)], 1.5, p.pale) } }
+            }
+            line([(50, 18), (50, 11), (56.5, 8.5), (55, 3.5), (48, 4.5)], 1.9, Hue.slate)
+            tube([(27, 29), (50, 17), (73, 29)], 5.5, PaintBox.wood.pale)
+            for s in [-1, 1] as [CGFloat] {
+                knitted(blob([(50 + s * 22, 26), (50 + s * 32, 31), (50 + s * 41, 56), (50 + s * 43, 76), (50 + s * 31, 78), (50 + s * 27, 54)], tension: 0.35), p.deep)
+                cuff(50 + s * 37 - 8, 74, 16, 10)
+            }
+            shape(poly([(40, 25), (60, 25), (55, 46), (50, 50), (45, 46)]), p.deep.deep, shade: 0)
+            for s in [-1, 1] as [CGFloat] {
+                knitted(blob([(50 + s * 10, 22), (50 + s * 24, 26), (50 + s * 27, 44), (50 + s * 28, 84), (50 + s * 1, 84), (50 + s * 1, 50)], tension: 0.2), p.deep, shade: s > 0 ? 0.14 : 0.06) { cable(50 + s * 19, 30, 88) }
+                shape(blob([(50 + s * 9, 21), (50 + s * 14, 21), (50 + s * 7, 46), (50 + s * 6, 86), (50 + s * 0.4, 86), (50 + s * 0.4, 47)], tension: 0.2), Hue.cream, shade: 0, line: 0.9)
+            }
+            cuff(22, 82, 56, 10)
+            for y in [53, 64, 75] as [CGFloat] { shape(oval(53, y, 2.8, 2.8), PaintBox.wood.main, shade: 0, line: 0.7) }
+            mouse(68, 63)
+            for x in [32, 68] as [CGFloat] { shape(box(x - 8, 63, 16, 15, 2.5), p.main, shade: 0.12); cuff(x - 8.5, 61, 17, 6) }
+        default:
+            /// The same jumper in any size, hanging from its shoulders at (x, y).
+            func jumper(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat, tail: Bool = false) {
+                moved(x, y, scale: k) {
+                    if tail { tube([(13, 29), (23, 34), (28, 26)], 5, p.main, line: 0.9) }
+                    for s in [-1, 1] as [CGFloat] { shape(blob([(s * 12, 0), (s * 19, 2), (s * 28, tail ? 18 : 25), (s * 21, tail ? 22 : 30), (s * 14, 15)], tension: 0.35), p.main, shade: 0.1); shape(poly([(s * 29.5, tail ? 17 : 24), (s * 20.5, tail ? 24 : 31), (s * 23, tail ? 27 : 34), (s * 32, tail ? 20 : 27)]), Hue.cream, shade: 0, line: 0.9) }
+                    shape(blob([(-13, -1), (13, -1), (18, 5), (18, 35), (-18, 35), (-18, 5)], tension: 0.3), p.main) {
+                        paint(box(-20, 9, 40, 14, 0), Hue.cream); for d in [-13, 13] as [CGFloat] { paint(poly([(d - 3.6, 16), (d, 11), (d + 3.6, 16), (d, 21)]), p.main) }
+                    }
+                    shape(heart(0, 16.5, 5.6), PaintBox.toy.main, shade: 0, line: 0.7)
+                    shape(box(-19, 32, 38, 6, 2), Hue.cream, shade: 0.1, line: 0.9); shape(box(-8, -5, 16, 7, 2.5), Hue.cream, shade: 0.1, line: 0.9)
+                }
+            }
+            for (a, b) in [((3, 8), (97, 6)), ((3, 58), (97, 61))] as [((CGFloat, CGFloat), (CGFloat, CGFloat))] { line([a, (50, (a.1 + b.1) / 2 + 3.5), b], 1.5, Hue.straw.deep) }
+            jumper(30, 11, 0.86); jumper(74, 11.5, 0.72)
+            jumper(28, 62, 0.64); jumper(71, 63, 0.54, tail: true)
+            for (x, y) in [(19.5, 10), (40.5, 11), (65.5, 11), (82.5, 10), (20, 61), (36, 62), (65, 63), (77, 63)] as [(CGFloat, CGFloat)] { shape(box(x - 1.8, y - 5.5, 3.6, 10, 1), PaintBox.wood.pale, shade: 0, line: 0.7) }
         }
+    }
+
+    /// Looks out of something, with its paws on the edge at (x, y).
+    private func mouse(_ x: CGFloat, _ y: CGFloat) {
+        let fur: Tone = 0xB9AFAE
+        for s in [-1, 1] as [CGFloat] { shape(oval(x + s * 6.4, y - 13.5, 4.6, 4.8), fur, shade: 0, line: 0.9); paint(oval(x + s * 6.4, y - 13, 2.6, 2.8), PaintBox.cloth.main) }
+        shape(blob([(x - 8, y + 4), (x - 7.5, y - 7), (x, y - 13), (x + 7.5, y - 7), (x + 8, y + 4)], tension: 0.8), fur, shade: 0.1)
+        for s in [-1, 1] as [CGFloat] { dot(x + s * 3, y - 6, 1.2) }; paint(oval(x, y - 3, 1.5, 1.1), PaintBox.party.main)
     }
 
     /// Wound in two directions, with a band of undyed wool across.

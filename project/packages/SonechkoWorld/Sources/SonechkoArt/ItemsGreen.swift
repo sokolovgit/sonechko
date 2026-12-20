@@ -40,14 +40,13 @@ extension Pen {
             paint(oval(72, 34, 4, 2.2), p.pale)
             shape(blob([(27, 33), (31, 39), (27, 42), (23, 39)], tension: 0.7), PaintBox.clay.pale, shade: 0, line: 0.7)
         case 3:
-            tube([(51, 70), (55, 46), (64, 20)], 3.6, p.deep, line: 0.7)
-            leafAt(52, 58, 190, 30, p.main); leafAt(52, 56, -10, 32, p.main)
-            leafAt(56, 42, 202, 27, p.pale); leafAt(56, 40, -20, 29, p.main)
-            leafAt(62, 26, 214, 23, p.main); leafAt(63, 23, -42, 25, p.main)
-            tube([(31, 72), (31, 11)], 4.6, Hue.straw, line: 0.8)
-            line([(31, 37), (44, 41), (57, 36)], 1.8, PaintBox.toy.main)
-            for s in [-1, 1] as [CGFloat] { shape(blob([(31, 37), (31 + s * 9, 31), (31 + s * 10, 41)], tension: 0.9), PaintBox.toy.main, shade: 0, line: 0.7) }
-            pot(48, 92, 38, 25, clay)
+            tube([(60, 78), (65, 30)], 4.4, Hue.straw, line: 0.85)
+            tube([(46, 78), (47, 60), (55, 42), (66, 22)], 3.6, p.deep, line: 0.8)
+            leafAt(47, 62, 196, 24, p.main); leafAt(50, 54, -8, 22, p.pale)
+            leafAt(57, 39, 204, 21, p.pale); leafAt(62, 31, -14, 22, p.main)
+            leafAt(66, 24, 226, 15, p.main); leafAt(66, 23, -62, 16, p.deep)
+            line([(52, 46), (60, 49), (66, 45)], 1.7, PaintBox.toy.main); for s in [-1, 1] as [CGFloat] { line([(63, 47), (63 + s * 4, 54)], 1.2, PaintBox.toy.main) }
+            pot(52, 94, 34, 21, clay); shape(oval(52, 74, 14.5, 3.4), Hue.walnut, shade: 0, line: 0.8)
         case 4:
             shape(wavy(50, 51, 45, 21, 13, dip: 0.82), p.main) {
                 for (x, y, a) in [(18, 46, 30), (32, 36, -20), (48, 30, 20), (66, 36, -30), (27, 58, -10), (44, 48, 10), (62, 56, 40), (82, 50, 100)] as [(CGFloat, CGFloat, CGFloat)] { rotated(a, x, y) { paint(oval(x, y, 7.5, 4.6), p.deep); line([(x - 6, y), (x + 6, y)], 0.5, p.pale) } }
@@ -60,7 +59,7 @@ extension Pen {
             rotated(10, 80, 40) { shape(box(68, 32, 25, 14, 2), Hue.straw, shade: 0.08, line: 0.8); line([(72, 37), (89, 37)], 0.6); line([(72, 41), (83, 41)], 0.6) }
         case 5:
             for (reach, lift, drop, t) in [(-27, 58, 12, p.deep), (30, 54, 14, p.deep), (6, 55, -4, p.deep), (-40, 46, 32, p.main), (40, 44, 34, p.main), (-38, 22, 30, p.pale), (39, 22, 32, p.pale)] as [(CGFloat, CGFloat, CGFloat, Tone)] { frond(50, 68, reach, lift, drop, t) }
-            pot(50, 93, 36, 30, clay)
+            pot(50, 94, 31, 25, clay)
         case 6:
             for s in [-1, 1] as [CGFloat] { line([(50, 7), (50 + s * 23, 42)], 1.1, Hue.straw.deep) }
             shape(oval(50, 7, 3.4, 3.4), Hue.brass, shade: 0, line: 0.8)
@@ -76,12 +75,14 @@ extension Pen {
                 }
             }
         case 7:
-            shape(blob([(14, 88), (50, 80), (86, 88), (50, 94)]), Hue.walnut, shade: 0)
-            bush(50, 52, 1.06, p.main) {
-                for (x, y) in [(27, 46), (43, 32), (62, 34), (77, 50), (52, 54), (35, 66), (68, 68), (20, 62)] as [(CGFloat, CGFloat)] {
-                    shape(oval(x, y, 5.6, 5.6), PaintBox.berry.main, shade: 0.2, line: 0.75)
-                    dot(x - 1.6, y - 1.8, 1.3, PaintBox.berry.pale.light)
-                }
+            shape(blob([(16, 91), (34, 86), (66, 86), (84, 91), (50, 96)]), Hue.walnut, shade: 0)
+            for (x, d) in [(38, -8), (50, 1), (62, 8)] as [(CGFloat, CGFloat)] { tube([(50 + (x - 50) * 0.5, 92), (x + d * 0.5, 70)], 3.4, PaintBox.wood.main, line: 0.8) }
+            for (x, y, r, t) in [(50, 23, 19, p.deep), (25, 39, 19, p.main), (75, 38, 19, p.main), (50, 46, 22, p.pale), (31, 63, 20, p.main), (69, 63, 20, p.main)] as [(CGFloat, CGFloat, CGFloat, Tone)] {
+                shape(leafy(oval(x, y, r, r * 0.9)), t, shade: 0.12)
+                leaves([(x - r * 0.5, y - r * 0.3), (x + r * 0.1, y - r * 0.5), (x + r * 0.5, y + r * 0.1), (x - r * 0.3, y + r * 0.4), (x + r * 0.2, y + r * 0.5)], t == p.pale ? p.main : t.mixed(p.pale, 0.6))
+            }
+            for (x, y) in [(45, 18), (20, 35), (78, 31), (48, 42), (33, 60), (70, 62), (54, 60)] as [(CGFloat, CGFloat)] {
+                raspberry(x - 4, y + 2, 6); raspberry(x + 5.5, y, 5.6)
             }
         case 8:
             line([(50, 72), (48, 60), (51, 46)], 3.6, Hue.bark)

@@ -91,7 +91,7 @@ enum Chains {
             .init("Three-storey cake", "Please mind the step."),
             .init("Korovai", "Braids, birds and the whole village's best wishes."),
         ]),
-        Chain("wool", "Wool", [
+        Chain("wool", "Wool", top: 7, [
             .init("Fluff", "Possibly the cat's."),
             .init("Yarn ball", "Definitely the cat's."),
             .init("Booties", "Smaller than your thumb."),
@@ -99,6 +99,9 @@ enum Chains {
             .init("Scarf", "Got a little carried away."),
             .init("Jumper", "Itchy with love."),
             .init("Knitted throw", "A whole winter of evenings."),
+            .init("Knitted cushion", "Hugs back."),
+            .init("Cable cardigan", "Pockets for everything small."),
+            .init("Matching jumpers", "One pattern for everybody. The cat agreed."),
         ]),
         Chain("toy", "Toys", top: 8, [
             .init("Bead", "Not for eating."),
@@ -112,13 +115,15 @@ enum Chains {
             .init("Puppet theatre", "Tonight: the sock and the spoon."),
             .init("Toy village", "The train finally has somewhere to go."),
         ]),
-        Chain("paper", "Paper", [
+        Chain("paper", "Paper", top: 6, [
             .init("Loose page", "Page 47. Of what?"),
             .init("Notebook", "First page neat, the rest honest."),
             .init("Book", "One more chapter."),
             .init("Book stack", "Also a bedside table."),
             .init("Book crate", "Heavier than it looks."),
             .init("Bookcase", "Sorted by feeling."),
+            .init("Reading corner", "Sit down for a minute. See you at midnight."),
+            .init("Little library", "The ladder is for show. And for the cat."),
         ]),
         Chain("curio", "Curiosities", top: 8, [
             .init("Old key", "Opens something. Probably."),
@@ -144,7 +149,7 @@ enum Chains {
             .init("Flower clock", "Always a little past spring."),
             .init("Rose pavilion", "For tea, secrets and naps."),
         ]),
-        Chain("party", "Party things", [
+        Chain("party", "Party things", top: 7, [
             .init("Paper strip", "Humble beginnings."),
             .init("Paper chain", "One link for every guest."),
             .init("Balloon", "Hold on tight."),
@@ -152,6 +157,7 @@ enum Chains {
             .init("Fairy lights", "Untangled! A miracle."),
             .init("Pile of presents", "Shake gently."),
             .init("Little carousel", "Slightly over budget."),
+            .init("Little stage", "The curtain sticks. That's part of the show."),
         ]),
         Chain("berry", "Berries", [
             .init("Berry", "One for me."),
@@ -200,8 +206,8 @@ enum Chains {
                  looks: [("Workbench", "Every mark is a lesson."), ("Good workbench", "With a vice. The helpful kind."), ("Tool wall", "Everything has an outline."), ("Workshop", "Do not tidy."), ("Master's workshop", "Sawdust of the finest quality."), ("Joiner's shed", "The radio only gets one station."), ("Timber yard", "Smells like a forest with plans."), ("Old sawmill", "The wheel turns, the stream hums.")],
                  makes: "wood", and: "toy"),
         producer("pot", "Wax pot",
-                 pieces: [("Honey dipper", "Twirl, don't pour."), ("Beeswax", "Smells like summer."), ("Little tin", "Dented in a nice way.")],
-                 looks: [("Wax pot", "Keep stirring."), ("Copper pot", "Warms evenly."), ("Candle kitchen", "Everything smells of honey."), ("Lamp shop", "Open late."), ("Light workshop", "Never dark in here."), ("Glass studio", "Please don't clap."), ("Lantern house", "Moths write good reviews."), ("Lighthouse", "Ships wave.")],
+                 pieces: [("Wick", "The important bit."), ("Beeswax", "Smells like summer."), ("Little tin", "Dented in a nice way.")],
+                 looks: [("Wax pot", "Keep stirring."), ("Copper pot", "Warms evenly."), ("Candle kitchen", "Everything smells of honey."), ("Lamp shop", "Open late."), ("Light workshop", "Never dark in here."), ("Glass studio", "Please don't clap."), ("Lantern house", "Moths write good reviews."), ("The great candle", "You may wish. Please don't blow.")],
                  makes: "light"),
         producer("hutch", "Crockery crate",
                  pieces: [("Straw", "So nothing breaks."), ("Rope handle", "Two knots you can trust."), ("Small crate", "This way up. Or not.")],

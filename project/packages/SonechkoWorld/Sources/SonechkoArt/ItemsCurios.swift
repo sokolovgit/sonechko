@@ -60,10 +60,14 @@ extension Pen {
         case 5:
             shape(poly([(22, 46), (74, 46), (79, 8), (17, 8)]), p.main)
             shape(poly([(28, 44), (68, 44), (72, 13), (24, 13)]), Hue.silver, shade: 0, line: 0.8)
-            shape(blob([(48, 28), (60, 40), (64, 47), (48, 50), (32, 47), (36, 40)], tension: 0.6), PaintBox.cloth.main, shade: 0.08, line: 0.8)
-            shape(box(44, 22, 8, 12, 3), PaintBox.cloth.deep, shade: 0, line: 0.8)
-            line([(45, 25), (38, 15), (47, 8)], 1.6, 0xF7D2B2); line([(51, 25), (58, 15), (49, 8)], 1.6, 0xF7D2B2)
-            shape(oval(48, 17, 5.2, 5.6), 0xF7D2B2, shade: 0, line: 0.8); paint(oval(48, 12.5, 4.6, 2.6), PaintBox.wood.main)
+            // On one toe, with her arms in a ring above her head.
+            for s in [-1, 1] as [CGFloat] { line([(48 + s * 2.4, 26), (48 + s * 9.5, 17), (48 + s * 6, 8), (48 + s * 1, 5.5)], 1.7, 0xF7D2B2) }
+            line([(48, 38), (48, 47)], 2, 0xF7D2B2)
+            shape(blob([(48, 30), (57, 35), (66, 37), (60, 42), (48, 43), (36, 42), (30, 37), (39, 35)], tension: 0.6), PaintBox.cloth.main, shade: 0.08, line: 0.85)
+            shape(blob([(44.6, 24), (51.4, 24), (50.6, 32), (45.4, 32)], tension: 0.3), PaintBox.cloth.deep, shade: 0, line: 0.8)
+            shape(oval(48, 9.6, 2.9, 2.7), PaintBox.wood.main, shade: 0, line: 0.8)
+            shape(oval(48, 17.2, 5.8, 5.9), 0xF7D2B2, shade: 0, line: 0.85); paint(blob([(42.3, 17), (43.4, 12.4), (48, 11.2), (52.6, 12.4), (53.7, 17), (48, 14.2)], tension: 0.6), PaintBox.wood.main)
+            for s in [-1, 1] as [CGFloat] { line([(48 + s * 2.6 - 1.3, 17.6), (48 + s * 2.6, 18.5), (48 + s * 2.6 + 1.3, 17.6)], 0.6); dot(48 + s * 3.9, 20, 0.9, PaintBox.cloth.deep) }
             shape(box(14, 46, 66, 42, 4), p.main); line([(15, 54), (79, 54)], 1, p.deep)
             shape(oval(47, 71, 11.5, 11.5), Hue.brass); shape(heart(47, 71.5, 5.4), p.deep, shade: 0, line: 0)
             line([(80, 70), (89, 70), (89, 58)], 2.2, Hue.brass.deep); shape(oval(89, 55, 4.4, 4.4), PaintBox.toy.main)

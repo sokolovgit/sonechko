@@ -29,24 +29,32 @@ extension Pen {
             shape(wax, Hue.white) { wash(box(28, 38, 44, 34, 0), p.main, p.main.alpha(0)); paint(box(28, 38, 44, 16, 0), p.main) }
             shape(blob([(31, 44), (40, 39), (60, 39), (69, 44), (69, 56), (65, 62), (61, 54), (54, 53), (51, 70), (46, 70), (43, 53), (37, 52), (34, 60), (31, 56)], tension: 0.7), p.main, shade: 0)
             line([(50, 40), (50, 33)], 0.9)
-            flame(50, 23, 1.15)
+            flame(50, 24, 1.15)
         case 3:
-            outline(blob([(26, 34), (30, 12), (50, 4), (70, 12), (74, 34)], closed: false), 1.4, Hue.slate)
-            shape(blob([(28, 36), (72, 36), (79, 50), (78, 88), (22, 88), (21, 50)], tension: 0.4), p.pale, shade: 0.06) { paint(oval(48, 61, 27, 29), p.main) }
-            shape(box(34, 64, 28, 21, 3), Hue.white, shade: 0.14, line: 0.9)
-            flame(48, 53, 0.9)
-            line([(28, 50), (27, 74)], 1.8, Hue.white)
-            shape(box(23, 29, 54, 10, 4), Hue.silver)
-            line([(68, 38), (74, 46)], 0.8)
-            rotated(-18, 76, 54) { shape(heart(76, 54, 9), Hue.white, shade: 0.08, line: 0.9); dot(76, 53.5, 3.6, PaintBox.berry.main) }
+            glow(50, 56, 44, Hue.sunshine, 0.7)
+            outline(blob([(25, 30), (28, 10), (50, 3), (72, 10), (75, 30)], closed: false), 1.5, Hue.slate)
+            let jar = blob([(29, 34), (71, 34), (80, 49), (79, 90), (21, 90), (20, 49)], tension: 0.4)
+            shape(jar, p.pale, shade: 0.06) {
+                paint(box(0, 30, 100, 70, 0), p.main.alpha(0.55)); glow(50, 56, 34, Hue.white, 0.9)
+                shape(blob([(35, 92), (34, 74), (40, 69), (60, 69), (66, 74), (65, 92)], tension: 0.4), Hue.white, shade: 0.14, line: 0.95)
+                shape(blob([(34, 74), (40, 68), (60, 68), (66, 74), (63, 82), (59, 76), (54, 77), (51, 84), (46, 76), (39, 78)], tension: 0.7), p.main, shade: 0, line: 0.8)
+                line([(50, 70), (50, 64)], 1.2)
+            }
+            flame(50, 57, 1.15)
+            line([(28, 48), (27, 74)], 2, Hue.white)
+            shape(box(24, 22, 52, 10, 4), Hue.silver)
+            for y in [33.5, 37] as [CGFloat] { tube([(28, y), (50, y + 1), (72, y)], 3, 0xE2C48C, line: 0.75) }
+            line([(70, 37), (76, 45)], 0.9)
+            rotated(-16, 78, 54) { shape(heart(78, 54, 10), Hue.white, shade: 0.08, line: 0.95); dot(78, 53.5, 4, PaintBox.berry.main) }
         case 4:
-            handle(82, 76, 9, 9, 4.6, p.deep)
-            shape(blob([(8, 76), (42, 71), (76, 76), (68, 89), (42, 92), (16, 89)], tension: 0.6), p.main)
-            shape(oval(42, 76, 33, 7), Hue.white, shade: 0)
-            shape(blob([(33, 74), (31, 62), (53, 62), (51, 74)], tension: 0.3), p.main)
-            shape(box(34, 28, 16, 38, 3), Hue.white)
-            shape(blob([(33, 30), (42, 26), (51, 30), (51, 40), (48, 44), (45, 36), (40, 35), (38, 50), (34, 48)], tension: 0.7), p.pale, shade: 0, line: 0.7)
-            flame(42, 14)
+            handle(84, 78, 9, 9, 4.8, p.deep)
+            shape(blob([(7, 77), (42, 72), (77, 77), (69, 90), (42, 94), (15, 90)], tension: 0.6), p.main)
+            shape(oval(42, 77, 34, 7.4), Hue.white, shade: 0)
+            shape(blob([(32, 76), (29, 63), (55, 63), (52, 76)], tension: 0.3), p.main)
+            shape(box(33, 35, 18, 33, 3), Hue.white)
+            shape(blob([(32, 37), (42, 32), (52, 37), (52, 48), (48.5, 52), (45, 43), (40, 42), (38, 58), (33.5, 56)], tension: 0.7), p.pale, shade: 0, line: 0.8)
+            line([(42, 34), (42, 27)], 0.9)
+            flame(42, 20, 1.1, halo: 18)
         case 5:
             glow(50, 50, 50, Hue.sunshine, 0.55)
             line([(50, 2), (50, 12)], 1)
@@ -59,7 +67,7 @@ extension Pen {
             for s in [-1, 1] as [CGFloat] { rotated(24, 87, 14) { shape(blob([(87, 14), (87 + s * 9, 7), (87 + s * 10, 15), (87 + s * 5, 20)], tension: 0.7), Hue.white, shade: 0, line: 0.8) } }
             line([(89, 9), (85, 20)], 1.6)
         case 6:
-            glow(50, 34, 46, Hue.sunshine, 0.5)
+            glow(50, 37, 38, Hue.sunshine, 0.55)
             shape(box(34, 84, 32, 8, 3), Hue.bark)
             shape(blob([(43, 52), (57, 52), (66, 69), (59, 85), (41, 85), (34, 69)]), PaintBox.wool.main) {
                 for (x, y) in [(42, 66), (52, 72), (60, 64), (48, 81)] as [(CGFloat, CGFloat)] { paint(oval(x, y, 2.6, 2.6), Hue.white) }
@@ -67,12 +75,17 @@ extension Pen {
             line([(50, 52), (50, 44)], 1.6, Hue.brass)
             shade(50, 10, top: 17, hem: 36, high: 34, waves: 6)
         case 7:
-            paint(poly([(48, 42), (88, 42), (98, 90), (38, 90)]), p.pale.alpha(0.34))
-            shape(oval(24, 89, 14, 4.4), PaintBox.wood.deep)
-            tube([(24, 87), (23, 50), (26, 22), (40, 8), (58, 8), (68, 18)], 4.2, PaintBox.wood.deep, line: 0.8)
-            shade(68, 18, top: 10, hem: 24, high: 24, waves: 4)
-            shape(oval(68, 49, 6.5, 5), Hue.white, shade: 0, line: 0.7)
-            line([(86, 44), (87, 56)], 0.7); dot(87, 58, 2.2, Hue.brass)
+            let oak = PaintBox.wood
+            shape(oval(49, 89, 43, 6), p.main, shade: 0) { glow(40, 88, 30, Hue.white, 0.9) }; outline(oval(49, 88.6, 36, 4.2), 1, Hue.white)
+            glow(40, 42, 42, Hue.sunshine, 0.6)
+            for x in [67, 87] as [CGFloat] { tube([(x, 64), (x, 88)], 4, oak.main, line: 0.9) }
+            shape(oval(77, 62, 16.5, 4.6), oak.pale, shade: 0.1)
+            book(66, 53, 22, 6, PaintBox.toy.main); book(68, 47.5, 18, 5.5, p.deep)
+            shape(oval(40, 88, 13, 4), oak.deep, shade: 0)
+            tube([(40, 36), (40, 87)], 4.4, oak.deep, line: 0.8)
+            shape(oval(40, 43, 7.5, 6), Hue.white, shade: 0, line: 0.8)
+            shade(40, 5, top: 18, hem: 34, high: 33, waves: 7)
+            line([(56, 44), (57, 55)], 0.8); dot(57, 57, 2.3, Hue.brass)
         case 8:
             glow(50, 48, 50, Hue.sunshine, 0.5)
             line([(50, 3), (50, 24)], 1.6, Hue.brass.shade)
@@ -93,12 +106,12 @@ extension Pen {
     private func lanternTree() {
         let p = PaintBox.light, bark = PaintBox.wood.deep
         func lantern(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ t: Tone) {
-            glow(x, y, r * 1.9, Hue.sunshine, 0.5)
+            glow(x, y, r * 1.5, Hue.sunshine, 0.6)
             shape(oval(x, y, r, r * 0.9), t, shade: 0.12, line: 0.9) { paint(oval(x - r * 0.3, y - r * 0.15, r * 0.28, r * 0.42), Hue.white.alpha(0.85)) }
             outline(oval(x, y, r * 0.42, r * 0.88), 0.5, p.deep.shade)
             for s in [-1, 1] as [CGFloat] { shape(box(x - r * 0.45, y + s * r * 0.92 - 1.5, r * 0.9, 3, 1), PaintBox.toy.main, shade: 0, line: 0.7) }
         }
-        glow(50, 38, 50, Hue.sunshine, 0.4)
+        glow(50, 42, 43, Hue.sunshine, 0.45)
         shape(blob([(20, 92), (30, 86), (50, 82), (70, 85), (82, 92), (50, 95)], tension: 0.7), PaintBox.wool.deep, shade: 0.1) { for (x, y) in [(29, 91), (37, 88), (66, 88), (74, 92)] as [(CGFloat, CGFloat)] { for d in [-2, 0, 2] as [CGFloat] { line([(x + d * 0.5, y + 1), (x + d, y - 3)], 0.8, PaintBox.wool.pale) } } }
         for twig in [[(50, 66), (30, 46), (13, 38)], [(50, 62), (36, 36), (24, 13)], [(50, 60), (52, 30), (47, 7)], [(52, 62), (62, 32), (73, 8)], [(52, 66), (72, 46), (88, 22)], [(52, 70), (74, 58), (92, 46)]] as [[(CGFloat, CGFloat)]] {
             line(twig, 2.6, Hue.ink)
@@ -167,7 +180,7 @@ extension Pen {
 
     private func littleMoon() {
         let p = PaintBox.light
-        glow(44, 42, 50, Hue.sunshine, 0.7)
+        glow(44, 43, 43, Hue.sunshine, 0.7)
         line([(52, 8), (70, 5), (86, 12), (91, 24)], 1.5, Hue.brass.deep)
         for (x, y, long, r, t) in [(64, 33, 27, 6.6, p.deep), (78, 45, 37, 5.2, Hue.white), (90, 36, 14, 4.6, p.deep)] as [(CGFloat, CGFloat, CGFloat, CGFloat, Tone)] { line([(x, y - long), (x, y - r)], 0.7, Hue.brass.deep); star(x, y, r, t, line: 0.9) }
         let moon = oval(44, 43, 38, 38).subtracting(oval(62, 34, 29.5, 29.5))

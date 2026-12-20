@@ -14,16 +14,15 @@ extension Pen {
 
         switch tier {
         case 1:
-            line([(5, 40), (16, 52), (34, 64), (56, 68), (78, 58), (92, 40), (96, 30)], 1.3, Hue.brass.deep)
-            func bead(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ t: Tone, _ tilt: CGFloat) {
-                shape(oval(x, y, r, r), t)
-                rotated(tilt, x, y) { for s in [-1, 1] as [CGFloat] { paint(oval(x + s * r * 0.86, y, r * 0.16, r * 0.34), t.deep) } }
-                paint(oval(x - r * 0.3, y - r * 0.42, r * 0.26, r * 0.16), Hue.white.alpha(0.85))
+            let thread = Hue.brass
+            tube([(5, 19), (10, 35), (20, 48)], 3.6, thread, line: 0.85)
+            shape(oval(50, 57, 35, 33), p.main, shade: 0.12) {
+                for (x, y, r) in [(28, 47, 5.4), (45, 34, 5), (31, 70, 5.4), (50, 57, 6), (52, 79, 5.2), (70, 73, 5), (17, 60, 4)] as [(CGFloat, CGFloat, CGFloat)] { paint(oval(x, y, r, r), Hue.cream) }
+                paint(blob([(23, 43), (29, 33), (39, 28), (35, 35), (28, 44)], tension: 0.8), p.pale.light)
             }
-            bead(19, 55, 11, Hue.cream, 40)
-            bead(81, 55, 12, Hue.brass, -42)
-            bead(50, 66, 22, p.main, 0)
-            for (x, y) in [(42, 62), (54, 56), (60, 70), (46, 76)] as [(CGFloat, CGFloat)] { paint(oval(x, y, 3, 3), Hue.cream) }
+            // Through the hole on this side, out again behind.
+            rotated(24, 73, 45) { shape(oval(73, 45, 8.4, 12), p.pale, shade: 0); shape(oval(73.6, 45, 5.2, 8.4), p.deep.deep, shade: 0, line: 0.7) }
+            tube([(95, 17), (89, 32), (74, 45)], 3.6, thread, line: 0.85)
         case 2:
             rotated(32, 50, 50) {
                 tube([(50, 48), (50, 80)], 7, Hue.straw)
@@ -114,7 +113,7 @@ extension Pen {
             line([(x - 2.4, y + 3.2), (x, y + 5), (x + 2.4, y + 3.2)], 0.9)
         }
 
-        for (x, s) in [(17, -1), (83, 1)] as [(CGFloat, CGFloat)] { line([(x, 20), (x, 3)], 1.4, Hue.brass.deep); shape(poly([(x, 3.5), (x + s * 10.5, 7), (x, 11)]), Hue.brass, shade: 0, line: 0.9) }
+        for (x, s) in [(17, -1), (83, 1)] as [(CGFloat, CGFloat)] { line([(x, 20), (x, 3)], 1.4, Hue.brass.deep); shape(poly([(x, 3.5), (x + s * 10.5, 7), (x, 11)]), p.pale, shade: 0, line: 0.9) }
         shape(box(24, 20, 52, 46, 1), PaintBox.paper.deep, shade: 0)
         for (x, y, r) in [(40, 34, 2.8), (50, 31, 2), (63, 33, 2.4)] as [(CGFloat, CGFloat, CGFloat)] { star(x, y, r, PaintBox.light.main, line: 0) }
         sock(38, 49); spoon(64, 47)
@@ -122,9 +121,9 @@ extension Pen {
             shape(blob([(50 + s * 28, 22), (50 + s * 11, 23), (50 + s * 18.5, 34), (50 + s * 24, 46), (50 + s * 21.5, 56), (50 + s * 23, 67), (50 + s * 28, 67)], tension: 0.5), p.main, shade: 0.1) { for d in [24, 19.5] as [CGFloat] { line([(50 + s * d, 24), (50 + s * 26, 46), (50 + s * (d + 3), 66)], 0.7, p.deep) } }
             tube([(50 + s * 28.4, 47.5), (50 + s * 22.6, 48)], 4, Hue.brass, line: 0.8)
         }
-        shape(frilled([(27, 69), (73, 69), (75, 92.5), (25, 92.5)], [0, 0, 5, 0], 2.8), p.main) { for x in [30.8, 40.4, 50, 59.6, 69.2] as [CGFloat] { paint(poly([(x - 2, 66), (x + 2, 66), (x + 2 + (x - 50) * 0.05, 98), (x - 2 + (x - 50) * 0.05, 98)]), Hue.cream) } }
-        wood(box(16, 64, 68, 7, 2.5), Hue.brass, grain: 0)
-        shape(frilled([(20, 20), (80, 20), (80, 26.5), (20, 26.5)], [0, 0, 6, 0], 3.2), Hue.brass, shade: 0.06)
+        shape(frilled([(27, 69), (73, 69), (75, 92.5), (25, 92.5)], [0, 0, 5, 0], 2.8), p.main) { for x in [32, 41, 50, 59, 68] as [CGFloat] { paint(poly([(x - 1.2, 66), (x + 1.2, 66), (x + 1.3 + (x - 50) * 0.05, 98), (x - 1.3 + (x - 50) * 0.05, 98)]), Hue.cream) } }
+        wood(box(16, 64, 68, 7, 2.5), p.pale, grain: 0)
+        shape(frilled([(20, 20), (80, 20), (80, 27), (20, 27)], [0, 0, 6, 0], 3.4), p.deep, shade: 0.06)
         shape(blob([(9.5, 23.5), (12, 15), (24, 15), (34, 9), (50, 4), (66, 9), (76, 15), (88, 15), (90.5, 23.5)], tension: 0.5), p.main)
         shape(oval(50, 14, 14, 6.8), Hue.cream, shade: 0, line: 0.8); star(50, 14, 6, Hue.brass, line: 0.9)
     }

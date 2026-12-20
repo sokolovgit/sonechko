@@ -109,6 +109,8 @@ extension Pen {
         case "party": partyItem(tier)
         case "berry": berryItem(tier)
         case "sew", "bench", "pot", "hutch", "oven", "can", "trunk", "fun": producer(String(parts[0]), tier, rests: rests)
+        case "cut": cutItem(tier)
+        case "bag": shoppingBag()
         case "coin", "sun", "gem", "star", "parcel", "joker", "scissors", "glass", "ladybug": special(String(parts[0]), tier)
         default: shape(box(20, 20, 60, 60, 8), Hue.oat)
         }

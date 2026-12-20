@@ -91,16 +91,20 @@ extension Pen {
             mug(25, 87, 0.64, p.main); mug(71, 89, 0.68, p.main)
             shape(blob([(41, 74), (55, 74), (54, 88), (42, 88)], tension: 0.4), p.deep); shape(oval(48, 74, 7, 2.8), Hue.white, shade: 0, line: 0.8)
         case 8:
-            tube([(70, 44), (91, 28)], 4.4, p.deep, line: 0.8); shape(oval(92, 27, 4, 4), p.deep)
-            for s in [-1, 1] as [CGFloat] { handle(50 + s * 38, 67, 6, 7.5, 5, p.deep) }
-            shape(box(33, 85, 34, 7, 3), p.deep, shade: 0)
-            shape(blob([(10, 60), (90, 60), (83, 77), (66, 87), (34, 87), (17, 77)], tension: 0.5), p.main) {
-                paint(box(0, 64, 100, 13, 0), Hue.white)
-                for x in [25, 50, 75] as [CGFloat] { sprig(x, 70.5, 1.2, PaintBox.toy.main) }
+            steam(82, 28)
+            for s in [-1, 1] as [CGFloat] { handle(50 + s * 38.5, 55, 5.4, 7.6, 4, Hue.brass) }
+            shape(blob([(42, 76), (58, 76), (57, 84), (70, 92), (30, 92), (43, 84)], tension: 0.4), p.deep)
+            shape(blob([(11, 48), (89, 48), (84, 64), (68, 78), (32, 78), (16, 64)], tension: 0.5), p.deep) { for (x, y) in [(22, 58), (36, 58), (50, 59), (64, 58), (78, 58), (30, 68), (43, 69), (57, 69), (70, 68)] as [(CGFloat, CGFloat)] { dot(x, y, 2.4, Hue.white) } }
+            shape(blob([(13, 46), (18, 30), (34, 20), (50, 17), (66, 20), (82, 30), (87, 46), (50, 51)], tension: 0.6), p.deep, shade: 0.12) {
+                for (x, y) in [(30, 33), (44, 30), (58, 30), (72, 34), (24, 42), (37, 41), (51, 41), (65, 41), (78, 43)] as [(CGFloat, CGFloat)] { dot(x, y, 2.4, Hue.white) }
+                paint(blob([(20, 38), (28, 27), (42, 21), (34, 28), (26, 38)], tension: 0.8), p.pale.alpha(0.8))
             }
-            shape(blob([(10, 60), (26, 45), (50, 38), (74, 45), (90, 60), (50, 66)]), p.main, shade: 0.08) { paint(blob([(20, 56), (34, 47), (50, 43), (42, 52), (28, 59)]), p.pale) }
-            shape(oval(50, 35, 7, 6), Hue.brass)
-            steam(26, 40)
+            shape(blob([(9, 47), (50, 52), (91, 47), (91, 52), (50, 57), (9, 52)], tension: 0.5), Hue.white, shade: 0)
+            // A cabbage, because that's what is in there.
+            let leaf = PaintBox.green
+            for s in [-1, 1] as [CGFloat] { shape(blob([(50, 19), (50 + s * 10, 18), (50 + s * 13, 10), (50 + s * 7, 5), (50, 10)], tension: 0.8), leaf.main, shade: 0.1, line: 0.9) }
+            shape(oval(50, 10.5, 8, 8), leaf.pale, shade: 0.12, line: 0.95); line([(50, 18), (50, 5)], 0.7, leaf.deep); for s in [-1, 1] as [CGFloat] { line([(50, 12), (50 + s * 5, 7)], 0.7, leaf.deep) }
+            tube([(62, 91), (80, 87), (95, 79)], 3.6, Hue.silver, line: 0.8); shape(oval(57, 91, 10, 4.6), Hue.silver, shade: 0.1); paint(oval(57, 90.4, 6.6, 2.6), Hue.slate)
         case 9: cakeStand()
         case 10: paintedVase()
         case 11: dinnerService()
@@ -166,16 +170,17 @@ extension Pen {
         let body = blob(side(1) + side(-1).reversed(), tension: 0.55)
         shape(body, p.main) {
             for (y, high) in [(0, 27), (82, 20)] as [(CGFloat, CGFloat)] { paint(box(0, y, 100, high, 0), p.deep) }
-            paint(frilled([(8, 36), (92, 36), (92, 72), (8, 72)], [8, 0, 8, 0], 3), Hue.white)
+            paint(frilled([(8, 34), (92, 34), (92, 74), (8, 74)], [8, 0, 8, 0], 3), Hue.white)
+            paint(frilled([(8, 38), (92, 38), (92, 70), (8, 70)], [8, 0, 8, 0], 3), p.pale)
             for y in [27, 82] as [CGFloat] { line([(0, y), (50, y + 1.6), (100, y)], 1.4, Hue.brass) }
             for s in [-1, 1] as [CGFloat] {
-                for (dx, dy, a, long, t) in [(9, 69, 8, 18, leaf.deep), (10, 66, -14, 18, leaf.main), (21, 53, -62, 12, leaf.deep), (25, 53, -28, 11, leaf.main), (3, 46, -70, 9, leaf.deep)] as [(CGFloat, CGFloat, CGFloat, CGFloat, Tone)] { comma(50 + s * dx, dy, s > 0 ? a : 180 - a, long, t) }
+                for (dx, dy, a, long, t) in [(9, 69, 8, 18, p.deep), (10, 66, -14, 18, leaf.deep), (21, 53, -62, 12, p.deep), (25, 53, -28, 11, leaf.deep), (3, 46, -70, 9, p.deep)] as [(CGFloat, CGFloat, CGFloat, CGFloat, Tone)] { comma(50 + s * dx, dy, s > 0 ? a : 180 - a, long, t) }
                 dot(50 + s * 3.4, 39.5, 1.6, red.main)
             }
             dot(50, 36.5, 1.6, red.main)
         }
         mallow(50, 58, 13, red.main)
-        for s in [-1, 1] as [CGFloat] { mallow(50 + s * 23, 61, 7, PaintBox.cloth.deep); swallow(50 + s * 15.5, 42, -s) }
+        for s in [-1, 1] as [CGFloat] { mallow(50 + s * 23, 61, 7, Hue.white); swallow(50 + s * 15.5, 42, -s) }
         shape(oval(50, 8, 14, 3.6), p.pale, shade: 0)
     }
 
@@ -228,7 +233,7 @@ extension Pen {
         for x in [17, 75] as [CGFloat] { shape(box(x, 90, 8, 5, 1.5), Hue.brass, shade: 0, line: 0.9) }
         shape(box(10, 58, 80, 33, 2), p.main)
         for (i, (x, y)) in ([(21, 67.5), (21, 81.5), (79, 67.5), (79, 81.5)] as [(CGFloat, CGFloat)]).enumerated() { tile(i, x, y) }
-        glow(50, 76, 30, Hue.apricot, 0.6)
+        glow(50, 74, 25, Hue.apricot, 0.6)
         shape(blob([(32, 91), (32, 74), (40, 65), (50, 62.5), (60, 65), (68, 74), (68, 91)], tension: 0.5), Hue.brass, shade: 0.1)
         shape(blob([(37, 89), (37, 76), (43, 69.5), (50, 68), (57, 69.5), (63, 76), (63, 89)], tension: 0.5), Hue.walnut.deep, shade: 0)
         flame(44, 83, 0.7); flame(56, 83, 0.65); flame(50, 80, 0.9)
