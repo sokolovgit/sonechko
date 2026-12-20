@@ -16,6 +16,8 @@ public enum Ornament: Hashable, Sendable {
     case halo
     /// The plain white shapes are tinted by whoever shows them.
     case cloud
+    /// Three buttons on the rim of a mat, one for each piece of the next look. They're pale until that piece is in. As big as the mat, and lying in the same place.
+    case buttons(Int)
     /// A paper pin pointing down at a spot in the home.
     case pin(ready: Bool)
     case dust, leafFall, snow
@@ -28,6 +30,7 @@ public enum Ornament: Hashable, Sendable {
         switch self {
         case let .tray(c, r): CGSize(width: CGFloat(c) * 50 + 16, height: CGFloat(r) * 50 + 16)
         case .shadow: CGSize(width: 100, height: 38)
+        case .buttons: CGSize(width: 100, height: 40)
         case .postbox: CGSize(width: 100, height: 150)
         default: CGSize(width: 100, height: 100)
         }
@@ -42,12 +45,11 @@ extension Pen {
             weight = 1.5
             paint(box(1, 2.5, w - 2, h - 3, 15), Hue.walnut.alpha(0.35))
             shape(box(1.5, 1, w - 3, h - 4.5, 14), 0xE9C79A, shade: 0)
-            paint(box(5.5, 5, w - 11, h - 12, 10), 0xFBF0DA)
+            paint(box(5.5, 5, w - 11, h - 12, 10), Hue.sageGap)
             for i in 0..<(columns * rows) {
                 let x = 8 + CGFloat(i % columns) * 50, y = 7 + CGFloat(i / columns) * 49.8
                 let even = (i % columns + i / columns).isMultiple(of: 2)
-                paint(box(x + 1.6, y + 1.6, 46.8, 46.6, 9), even ? 0xF3E2C4 : 0xF8EBD2)
-                if i % 5 == 2 { line([(x + 12, y + 36), (x + 22, y + 35), (x + 31, y + 36)], 0.35, Hue.sand.alpha(0.55)) }
+                paint(box(x + 1.6, y + 1.6, 46.8, 46.6, 9), even ? Hue.sageDark : Hue.sagePale)
             }
         case .shadow:
             paint(oval(50, 19, 46, 15), Hue.walnut.alpha(0.2))
@@ -72,10 +74,19 @@ extension Pen {
             paint(path { p in p.move(to: CGPoint(x: 50, y: 50)); p.addArc(center: CGPoint(x: 50, y: 50), radius: 34, startAngle: -.pi / 2, endAngle: end, clockwise: false); p.closeSubpath() }, Hue.honey)
             dot(50, 50, 5)
         case .sunBadge:
-            weight = 4
-            for k in 0..<8 { let a = CGFloat(k) * .pi / 4; line([(50 + cos(a) * 33, 50 + sin(a) * 33), (50 + cos(a) * 45, 50 + sin(a) * 45)], 1.7) }
-            shape(oval(50, 50, 29, 29), Hue.sunshine, shade: 0.14)
+            weight = 3.4
+            shape(oval(50, 50, 45.5, 45.5), Hue.white, shade: 0.06)
+            for k in 0..<8 { rotated(CGFloat(k) * 45, 50, 50) { shape(blob([(42, 31), (50, 12), (58, 31)], tension: 0.3), Hue.honey, shade: 0, line: 0.55) } }
+            shape(oval(50, 50, 20.5, 20.5), Hue.sunshine, shade: 0.12, line: 0.8)
         case .growBadge: shape(poly([(50, 10), (88, 52), (64, 52), (64, 88), (36, 88), (36, 52), (12, 52)]), Hue.leaf, line: 2)
+        case let .buttons(bits):
+            for (i, (x, y)) in ([(21, 28), (36, 32.4), (52, 33.6)] as [(CGFloat, CGFloat)]).enumerated() {
+                let sewn = bits & (1 << i) != 0
+                shape(oval(x, y + 1, 6, 3.9), sewn ? Hue.brass.deep : Hue.silver.deep, shade: 0, line: 0.9)
+                paint(oval(x, y, 5.6, 3.5), sewn ? Hue.sunshine : Hue.white)
+                for d in [-1.9, 1.9] as [CGFloat] { paint(oval(x + d, y, 1, 0.8), sewn ? PaintBox.toy.deep : Hue.silver.deep) }
+                if sewn { line([(x - 1.9, y), (x + 1.9, y)], 0.7, PaintBox.toy.main) }
+            }
         case let .pin(ready):
             weight = 3
             shape(blob([(50, 4), (82, 16), (94, 44), (82, 70), (60, 82), (50, 97), (40, 82), (18, 70), (6, 44), (18, 16)], tension: 0.62), ready ? 0xFFE08A : Hue.white, shade: 0.06)
@@ -108,7 +119,7 @@ extension Pen {
         switch i {
         case .coins: coin(50, 50, 38)
         case .energy: sun(50, 50, 28, face: false)
-        case .star: star(50, 54, 44, Hue.sunshine, line: 1)
+        case .star: medal(50, 54, 44)
         case .heart: shape(blob([(50, 86), (16, 54), (18, 26), (36, 18), (50, 32), (64, 18), (82, 26), (84, 54)], tension: 0.7), Hue.terracotta) { paint(oval(32, 36, 7, 10), Hue.terracotta.light) }
         case .house:
             shape(box(60, 14, 13, 26, 2), Hue.brick)
