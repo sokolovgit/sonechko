@@ -40,6 +40,8 @@ public final class BoardScene: SKScene {
     var liveSparks = 0
     /// Warmth that's still on its way to these cells.
     var warming: Set<Spot> = []
+    /// Producers whose piece is still flying in, and how long until it gets there.
+    var feeding: [Spot: TimeInterval] = [:]
     /// When a full board or a closed parcel last answered, so quick taps don't repeat it.
     var answered: [Refusal: TimeInterval] = [:]
 
@@ -96,6 +98,7 @@ public final class BoardScene: SKScene {
         lamps = [:]
         aimedAt = nil
         warming = []
+        feeding = [:]
         board.removeAllActions()
         board.removeAllChildren()
         tray.removeAllChildren()
@@ -166,7 +169,7 @@ public final class BoardScene: SKScene {
     private func refreshAll() {
         guard let host else { return }
         for (spot, cell) in host.engine.state.cells.enumerated() {
-            if let piece = cell.piece, let node = shown[spot], cell.cover == .open { node.refresh(piece, look(at: spot, piece), delay: warming.contains(spot) ? 0.2 : 0) }
+            if let piece = cell.piece, let node = shown[spot], cell.cover == .open { node.refresh(piece, look(at: spot, piece), delay: max(warming.contains(spot) ? 0.2 : 0, feeding[spot] ?? 0)) }
             if cell.cover == .covered { covers[spot]?.show(cell.warmth, of: host.engine.ring(at: spot), after: warming.contains(spot) ? 0.2 : 0) }
         }
         updateLight()
@@ -191,6 +194,7 @@ public final class BoardScene: SKScene {
         }
         refreshAll()
         warming = []
+        feeding = [:]
         markWanted()
         hinted = -1
     }

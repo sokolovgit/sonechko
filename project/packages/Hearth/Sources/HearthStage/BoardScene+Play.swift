@@ -139,6 +139,7 @@ extension BoardScene {
     private func spawn(_ piece: Piece, _ from: Spot, _ to: Spot) {
         shown[from]?.squash()
         let node = add(piece, at: to)
+        node.lands = clock + 0.2
         host?.fire(.spawn)
         guard from != to else { return node.body.run(.pop(1.2)) }
         let a = point(from), b = point(to)
@@ -239,6 +240,7 @@ extension BoardScene {
 
     private func appear(_ piece: Piece, _ spot: Spot, after delay: TimeInterval, cue: Cue = .star) {
         let node = add(piece, at: spot)
+        node.lands = clock + delay + 0.34
         node.setScale(0.01)
         node.run(.sequence([.wait(forDuration: delay), .run { [weak self] in
             guard let self else { return }
@@ -279,33 +281,49 @@ extension BoardScene {
     }
 
     private func feed(_ spot: Spot, _ from: Spot) {
-        swallow(from, into: spot)
-        host?.fire(.feed)
-        shown[spot]?.squash()
-        burst(at: CGPoint(x: point(spot).x, y: point(spot).y - cell * 0.36), count: 10, reach: 0.9, tones: [gold, .white])
+        let arrives = swallow(from, into: spot), producer = shown[spot]
+        feeding[spot] = arrives
+        board.run(.sequence([.wait(forDuration: arrives), .run { [weak self, weak producer] in
+            guard let self else { return }
+            host?.fire(.feed)
+            producer?.squash()
+            burst(at: CGPoint(x: point(spot).x, y: point(spot).y - cell * 0.36), count: 10, reach: 0.9, tones: [gold, .white])
+        }]))
     }
 
+    /// The new look shows when the last piece gets there.
     private func grow(_ spot: Spot, _ from: Spot, _ piece: Piece) {
-        if from != spot { swallow(from, into: spot) }
-        shown.removeValue(forKey: spot)?.removeFromParent()
+        let arrives = from != spot ? swallow(from, into: spot) : 0
+        shown.removeValue(forKey: spot).map { old in old.run(.sequence([.wait(forDuration: arrives), .removeFromParent()])) }
         let node = add(piece, at: spot), p = point(spot)
+        node.isHidden = arrives > 0
         node.zPosition = 30
         node.calm()
         node.body.setScale(0.4)
-        node.body.run(.sequence([.pop(1.45), .run { [weak node] in
-            node?.zPosition = 5
-            node?.liven()
+        board.run(.sequence([.wait(forDuration: arrives), .run { [weak self, weak node] in
+            guard let self, let node else { return }
+            node.isHidden = false
+            node.body.run(.sequence([.pop(1.45), .run { [weak node] in
+                node?.zPosition = 5
+                node?.liven()
+            }]))
+            host?.fire(.grow)
+            ring(at: p, scale: 3, tone: gold)
+            burst(at: p, count: 30, reach: 2, tones: art.sparkTones(for: piece.item))
+            shake(4)
         }]))
-        host?.fire(.grow)
-        ring(at: p, scale: 3, tone: gold)
-        burst(at: p, count: 30, reach: 2, tones: art.sparkTones(for: piece.item))
-        shake(4)
     }
 
-    private func swallow(_ from: Spot, into spot: Spot) {
-        guard let node = shown.removeValue(forKey: from) else { return }
-        node.zPosition = 50
-        node.run(.sequence([.group([.move(to: point(spot), duration: 0.12).eased(.easeIn), .scale(to: 0.3, duration: 0.12)]), .removeFromParent()]))
+    /// The piece hops into its producer, once it has landed if it's still flying in. Says how long until it gets there.
+    @discardableResult
+    private func swallow(_ from: Spot, into spot: Spot) -> TimeInterval {
+        guard let node = shown.removeValue(forKey: from) else { return 0 }
+        let wait = node.lands > clock ? node.lands - clock + 0.02 : 0
+        node.run(.sequence([
+            .wait(forDuration: wait), .run { [weak node] in node?.zPosition = 50 },
+            .group([.move(to: point(spot), duration: 0.12).eased(.easeIn), .scale(to: 0.3, duration: 0.12)]), .removeFromParent(),
+        ]))
+        return wait + 0.12
     }
 
     private func vanish(_ spot: Spot) {
@@ -329,6 +347,7 @@ extension BoardScene {
 
     private func arrive(_ piece: Piece, _ spot: Spot, from start: CGPoint, after delay: TimeInterval = 0) {
         let node = add(piece, at: spot)
+        node.lands = clock + delay + 0.28
         node.position = start
         node.zPosition = 60
         node.setScale(delay > 0 ? 0 : 0.5)
