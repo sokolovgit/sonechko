@@ -187,6 +187,7 @@ import Testing
     /// With every size that's in the game, in every pit that can come up.
     @Test func theyLieInTheEarthAndNeverOnEachOther() {
         let big = Find("big", "Big", 3, 2)
+        var onTheirSide: [ItemID: Int] = [:]
         for seed in 0..<300 as Range<UInt64> {
             let g = visit([Pit("One", earth: [1, 1, 2], finds: [tin, cup, spoon, big], requests: [])], seed: seed), buried = g.state.buried
             #expect(buried.map(\.cells.count).sorted() == [1, 2, 3, 6])
@@ -195,22 +196,24 @@ import Testing
             for b in buried {
                 let columns = Set(b.cells.map { $0 % 5 }).count, rows = Set(b.cells.map { $0 / 5 }).count, find = g.book.finds[b.id]!
                 #expect(b.isOnItsSide ? (columns, rows) == (find.rows, find.columns) : (columns, rows) == (find.columns, find.rows))
+                if b.isOnItsSide { onTheirSide[b.id, default: 0] += 1 }
             }
         }
+        #expect(["cup", "spoon", "big"].allSatisfy { (30...270).contains(onTheirSide[$0] ?? 0) } && onTheirSide["tin"] == nil, "some lie one way, some the other")
     }
 }
 
 @Suite struct Sources {
     @Test func tapsAreFreeAndNeverEnd() {
-        var g = visit([Pit("One", earth: [1, 1], finds: [cup], requests: [])]), tools = 0
+        var g = visit([Pit("One", earth: [1, 1], finds: [cup], requests: [])]), tools: [ItemID: Int] = [:]
         for _ in 0..<200 {
             let log = g.perform(.tap(15))
             guard case let .spawned(piece, from, to)? = log.first else { Issue.record("\(log)"); return }
-            #expect(from == 15 && g.piece(at: to) == piece && ["tool.1", "tool.2"].contains(piece.item))
-            tools += 1
+            #expect(from == 15 && g.piece(at: to) == piece)
+            tools[piece.item, default: 0] += 1
             g.state.cells[to].piece = nil
         }
-        #expect(tools == 200)
+        #expect(Set(tools.keys) == ["tool.1", "tool.2"] && tools.values.allSatisfy { $0 > 70 }, "by the odds of the roll, and nothing else")
         g.perform(.tap(19))
         #expect(g.count("sherd.1") == 1, "the sieve gives sherds")
         #expect(g.piece(at: 18)?.item == "sherd.1" || g.piece(at: 14)?.item == "sherd.1", "right beside it")
@@ -336,6 +339,7 @@ import Testing
         g.clearEverything()
         g.state.bag = [Keepsake("cup")]
         g.perform(.goOn)
+        #expect(g.isLastPit && g.perform(.goHome(someday)) == [.refused(.notPossible, at: nil)], "there's still something in the ground")
         g.clearEverything()
         g.state.bag += [Keepsake("tin"), Keepsake("jar")]
         g.perform(.mend("jar", .white))
@@ -343,15 +347,18 @@ import Testing
         let card = Postcard(guests: ["a", "b"], day: someday)
         #expect(g.perform(.goHome(someday)) == [.wentHome(card, present: Reward(coins: 25, items: ["parcel.4"]))], "what's in the tin goes home too")
         #expect(g.state.kept.map(\.id) == ["cup", "jar"] && g.state.kept[1].seam == .white && g.state.bag.isEmpty)
-        #expect(!g.isUnderway && g.state.postcards == [card] && g.state.buried.isEmpty && g.state.tray.isEmpty)
+        var home = Outing.State()
+        (home.kept, home.postcards, home.random, home.nextID, home.seen) = (g.state.kept, [card], g.state.random, g.state.nextID, g.state.seen)
+        #expect(!g.isUnderway && g.state == home, "nothing else is left of the afternoon")
     }
 
     @Test func everyVisitHasItsOwnPitsAndTheLastOneComesAgain() {
         let book = book(columns: 5, rows: 4, [cup, jar, tin].map { Visit([Pit($0.name, earth: [1, 1], finds: [$0], requests: [])], present: Reward()) })
         var g = Outing(book: book)
-        for title in ["Cup", "Jar", "Tin", "Tin"] {
+        for (title, number) in [("Cup", 0), ("Jar", 1), ("Tin", 2), ("Tin", 2)] {
+            #expect(g.visitNumber == number)
             g.perform(.setOut(with: ["a", "b"], seed: 3))
-            #expect(g.pit?.title == title && g.state.buried.count == 1)
+            #expect(g.pit?.title == title && g.visitNumber == number && g.state.buried.count == 1)
             g.clearEverything()
             g.perform(.goHome(someday))
         }

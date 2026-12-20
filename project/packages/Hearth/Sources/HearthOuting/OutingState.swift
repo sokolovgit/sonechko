@@ -43,6 +43,7 @@ extension Outing {
         public let id: ItemID
         /// Row by row from its top left corner.
         public let cells: [Spot]
+        /// Turned by a quarter, so that its columns run down the board.
         public let isOnItsSide: Bool
         public init(_ id: ItemID, _ cells: [Spot], isOnItsSide: Bool = false) {
             self.id = id

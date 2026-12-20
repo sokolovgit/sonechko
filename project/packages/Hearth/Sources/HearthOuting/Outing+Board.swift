@@ -130,6 +130,9 @@ extension Outing {
 
     mutating func discover(_ id: ItemID) { if state.seen.insert(id).inserted { log.append(.discovered(id)) } }
 
+    /// A few of them by luck, in the order of the list.
+    mutating func pick<T>(_ count: Int, of list: [T]) -> [T] { list.indices.shuffled(using: &state.random).prefix(count).sorted().map { list[$0] } }
+
     /// The free cell closest to `spot`. Ties are broken by the game's own random numbers.
     mutating func nearestFree(to spot: Spot, without taken: Set<Spot> = []) -> Spot? {
         let free = freeSpots.filter { !taken.contains($0) }.map { (spot: $0, far: distance($0, spot)) }

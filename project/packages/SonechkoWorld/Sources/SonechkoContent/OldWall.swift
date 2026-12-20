@@ -107,6 +107,12 @@ public enum OldWall {
     )
     public static func isInvited(_ state: GameState) -> Bool { World.book.chapters[1].projects.count { state.placed.contains($0.id) } >= 3 }
 
+    public static let title = "The old wall"
+
+    /// Printed under the postcard of a visit, counted from 0.
+    public static func caption(_ visit: Int) -> String { visit < 2 ? ["The day it wasn't a castle", "The day we found the cellar"][visit] : later[visit % later.count] }
+    private static let later = ["Earth everywhere, as planned", "Same hole, other shoes", "Found them all. Probably", "Tired, muddy, very pleased"]
+
     // MARK: Who says what
 
     /// The same moment in everybody's own words, because she chooses who comes along.
@@ -179,7 +185,7 @@ public enum OldWall {
             gran: "Find me two that fit. It's like pairing socks, only older."),
         Ask(Request("spade", .host, "tool.4"), "One spade for eleven children. You see my problem."),
         Ask(Request("half", .guest(0), "sherd.4", "tool.3"),
-            a: "Half a cup would prove my theory. A bucket would hold it up.",
+            a: "Half a cup would prove my theory. The bucket is for the other theories.",
             b: "If there's half a cup, the other half can't be far. Bring the bucket.",
             cat: "(Looks into the bucket. Looks at you. Looks into the bucket.)",
             baby: "(Points at the cup. Points at the bucket. Sits down in the mud.)",
@@ -190,7 +196,7 @@ public enum OldWall {
         Ask(Request("seaside", .guest(1), "tool.4", "tool.3"),
             a: "Bucket and spade. I've been training for this since I was four.",
             b: "Bucket and spade! It's nearly the seaside.",
-            cat: "(Thinks highly of this much sand.)",
+            cat: "(Has never seen a litter tray this size.)",
             baby: "(Has seen a bucket. Has seen a spade. Wants both.)",
             child: "With a bucket AND a spade I can dig to the other side!",
             gran: "Bucket and spade, please. All I need now is an ice cream."),
@@ -218,12 +224,12 @@ public enum OldWall {
             baby: "(Climbs the heap. Slides down. Climbs the heap.)",
             child: "The heap is MY castle now! But it has to move a bit.",
             gran: "Somebody should take that heap away before we get fond of it."),
-        Ask(Request("washing", .guest(1), "sherd.5", "tool.3"),
-            a: "Everything needs a wash. I've got a system. It starts with a bucket.",
+        Ask(Request("washing", .guest(1), "tool.3", "tool.1"),
+            a: "Everything needs a wash. I've got a system. It starts with a toothbrush.",
             b: "I'd like to wash that bowl. Gently. With a lot of looking at it.",
             cat: "(Keeps well away from the water.)",
             baby: "(Splashes. Everybody's clean now. Nobody asked.)",
-            child: "I'll wash it! At home I'm never allowed to wash anything!",
+            child: "I'll wash them! With a TOOTHBRUSH! I'm never allowed to do that at home!",
             gran: "All that time in the ground, and it still comes down to washing-up."),
         Ask(Request("table", .guest(0), "tool.6"),
             a: "Everything's laid out on my jacket. My jacket is full.",
@@ -237,7 +243,7 @@ public enum OldWall {
         // Under the floor
         Ask(Request("turns", .guest(0), "tool.4", "tool.2"),
             a: "One for the big jobs, one for the small jobs. I'll do the medium jobs.",
-            b: "First the big one, then the little one. Like washing a window.",
+            b: "First the big one, then the little one. It's like icing a cake, backwards.",
             cat: "(Digs without any tools. Shows off.)",
             baby: "(Eats with the trowel. Digs with the spoon.)",
             child: "The little one's mine. No, the big one. No. Both.",
@@ -319,7 +325,7 @@ public enum OldWall {
                     child: ("proud", "Kings eat soup too! With a HUGE spoon!"),
                     gran: ("calm", "That's no treasure, dears. That's breakfast.")
                 )),
-                .caretaker("calm", "It gets deeper there, and the wall's all black. Mind your knees."),
+                .caretaker("calm", "The next bit is deeper, and the wall there is all black. Mind your knees."),
             ],
             [
                 .guest(0, Voices(
@@ -350,7 +356,8 @@ public enum OldWall {
                     child: ("happy", "Can we come back tomorrow? Or now?"),
                     gran: ("love", "I haven't been this muddy since I was this tall.")
                 )),
-                .caretaker("happy", "A parcel, for your trouble. It's mostly string. And it goes on, deeper down. Come back when your knees have forgiven you."),
+                .caretaker("happy", "A parcel, for your trouble. It's mostly string."),
+                .caretaker("calm", "And the kitchen goes on, deeper down. Come back when your knees have forgiven you."),
             ],
         ],
         // The second time
@@ -404,7 +411,8 @@ public enum OldWall {
                     child: ("love", "Next time I want a mammoth. A small one."),
                     gran: ("happy", "Forget the castle. You can't strain noodles with a castle.")
                 )),
-                .caretaker("calm", "Your parcel. Even more string. That's the bottom now, but come anyway, if you like digging. The children have ideas."),
+                .caretaker("happy", "Your parcel. Even more string."),
+                .caretaker("thinking", "That's the bottom now. Come anyway, if you like digging. The children have ideas."),
             ],
         ],
         // And every time after that

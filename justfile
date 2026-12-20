@@ -26,6 +26,10 @@ check: studio
 sim games="12": studio
     {{studio}} sim {{games}}
 
+# Let a bot spend afternoons at the old wall and print who finishes and how long it takes
+wall games="400": studio
+    {{studio}} wall {{games}}
+
 # Draw a contact sheet: just art /tmp/a.png cloth sew cat people icons
 art out *what: studio
     {{studio}} art {{out}} {{what}}

@@ -49,25 +49,17 @@ extension Outing {
 
     // MARK: A fresh pit
 
-    mutating func layOut() {
-        let pit = visit.pits[state.pit], deep = pit.earth.count
-        state.cells = (0..<rules.rows * rules.columns).map { spot in
-            let row = spot / rules.columns
-            return Cell(earth: row < deep ? pit.earth[deep - 1 - row] : 0)
-        }
-        for (spot, id) in book.sources.sorted(by: { $0.key < $1.key }) { state.cells[spot].piece = make(id) }
-
+    /// Earth over the upper rows, the finds under it and something small in between. What she has found before doesn't turn up again.
+    mutating func cover(with pit: Pit) {
+        let deep = pit.earth.count
+        for spot in state.cells.indices where spot / rules.columns < deep { state.cells[spot].earth = pit.earth[deep - 1 - spot / rules.columns] }
         let left = pit.finds.filter { find in !(state.bag + state.kept).contains { $0.id == find.id } }
         state.buried = bury(pick(pit.hides, of: left).sorted { $0.columns * $0.rows > $1.columns * $1.rows }[...]) ?? []
         let above = Set(state.buried.flatMap(\.cells)), family = book.chains[book.buries]!
         for spot in state.cells.indices where state.cells[spot].earth > 0 && !above.contains(spot) && state.random.chance(rules.hiding) {
             state.cells[spot].piece = make(family.item(state.random.index(rules.hidden) + 1))
         }
-        state.requests = pick(pit.asks, of: pit.requests).map(\.id)
     }
-
-    /// A few of them, in the order of the list.
-    private mutating func pick<T>(_ count: Int, of list: [T]) -> [T] { list.indices.shuffled(using: &state.random).prefix(count).sorted().map { list[$0] } }
 
     /// Finds a place in the earth for each, the biggest first, so that none lies on another.
     private mutating func bury(_ finds: ArraySlice<Find>, beside taken: Set<Spot> = []) -> [Buried]? {

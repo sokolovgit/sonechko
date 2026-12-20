@@ -73,8 +73,9 @@ public struct Outing: Sendable {
 
     /// Whether a visit has begun and isn't over yet, also while she's at home in the middle of it.
     public var isUnderway: Bool { !state.cells.isEmpty }
-    /// This visit, or the next one while she's at home.
-    public var visit: Visit { book.visits[min(state.postcards.count, book.visits.count - 1)] }
+    /// Which of the book's visits this is, or the next one while she's at home, counted from 0.
+    public var visitNumber: Int { min(state.postcards.count, book.visits.count - 1) }
+    public var visit: Visit { book.visits[visitNumber] }
     public var pit: Pit? { isUnderway ? visit.pits[state.pit] : nil }
     public var isPitDone: Bool { isUnderway && state.buried.isEmpty && state.requests.isEmpty }
     public var isLastPit: Bool { state.pit == visit.pits.count - 1 }
@@ -96,18 +97,22 @@ public struct Outing: Sendable {
         let card = Postcard(guests: state.guests, day: day), present = state.bag.compactMap { book.finds[$0.id]?.gift }.reduce(visit.present, +)
         state.kept += state.bag.filter { book.finds[$0.id]?.gift == nil }
         state.postcards.append(card)
-        (state.guests, state.cells, state.tray, state.bag) = ([], [], [], [])
+        (state.guests, state.pit, state.cells, state.tray, state.bag) = ([], 0, [], [], [])
         log.append(.wentHome(card, present: present))
     }
 
     /// Lays out a pit and puts the best of these things on its free cells. The next best wait in the tray, and the smallest go back where they came from.
-    private mutating func open(_ pit: Int, with things: [Piece]) {
-        state.pit = pit
-        layOut()
+    private mutating func open(_ number: Int, with things: [Piece]) {
+        let pit = visit.pits[number]
+        state.pit = number
+        state.cells = Array(repeating: Cell(), count: rules.rows * rules.columns)
+        for (spot, id) in book.sources.sorted(by: { $0.key < $1.key }) { state.cells[spot].piece = make(id) }
+        state.requests = pick(pit.asks, of: pit.requests).map(\.id)
+        cover(with: pit)
         let best = things.sorted { (book[$0.item].tier, $1.id) > (book[$1.item].tier, $0.id) }
         for piece in best.prefix(rules.carry) { if let spot = nearestFree(to: front) { state.cells[spot].piece = piece } }
         state.tray = Array(best.dropFirst(rules.carry).prefix(rules.tray))
-        log.append(.pitOpened(pit))
+        log.append(.pitOpened(number))
     }
 
     /// An update may have changed the pit under a board that was left in the middle. Then it's laid out again, without what she has already found.

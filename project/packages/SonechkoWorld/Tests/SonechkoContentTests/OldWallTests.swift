@@ -36,7 +36,7 @@ private var talks: [Line] {
 private var asks: [String] { pits.flatMap(\.requests).flatMap { request in everybody.flatMap { who in [1, 4].map { OldWall.line(request, by: request.asker == .host ? nil : who, chapter: $0) } } } }
 private var allTexts: [String] {
     let finds = pits.flatMap(\.finds).flatMap { [$0.name, $0.note, $0.story] }, things = book.chains.values.flatMap(\.steps).flatMap { [$0.name, $0.note] }
-    return talks.map(\.text) + asks + finds + things + pits.map(\.title) + [OldWall.invitation.text]
+    return talks.map(\.text) + asks + finds + things + pits.map(\.title) + [OldWall.title, OldWall.invitation.text] + (0..<12).map(OldWall.caption)
 }
 private func words(_ text: String) -> [String] { text.lowercased().split { !$0.isLetter && $0 != "'" && $0 != "’" }.map(String.init) }
 
@@ -128,6 +128,12 @@ private func words(_ text: String) -> [String] { text.lowercased().split { !$0.i
         for word in ["letter", "letters", "diary", "note", "notes", "message", "secret", "secrets", "wrote", "written", "writing", "write", "read", "signed", "initials", "stranger", "ladybug", "ghost", "owner"] { #expect(!said.contains(word), "\(word)") }
     }
 
+    @Test func everyPostcardHasACaptionAndTheLaterOnesTakeTurns() {
+        let captions = (0..<12).map(OldWall.caption)
+        #expect(captions.allSatisfy { !$0.isEmpty && $0.count <= 40 } && zip(captions, captions.dropFirst()).allSatisfy { $0 != $1 })
+        #expect(!captions.dropFirst(2).contains(captions[0]) && !captions.dropFirst(2).contains(captions[1]), "the first two days were special")
+    }
+
     @Test func theInvitationComesWithTheThirdProjectOfTheKitchen() {
         var state = Engine(book: World.book, seed: 1, now: .now).state
         state.placed = World.book.chapters[0].projects.map(\.id) + ["sink", "catbed"]
@@ -140,16 +146,54 @@ private func words(_ text: String) -> [String] { text.lowercased().split { !$0.i
 
 @Suite struct OldWallGames {
     /// The same bot as in `studio wall`, over all three kinds of visit.
-    @Test(arguments: [Digger.Habits.careful, .careless, .careful.regretful, .careless.regretful]) func everybodyGetsHome(habits: Digger.Habits) {
+    @Test(arguments: [Digger.Habits.careful, .careless, .hoarder, .careful.regretful, .careless.regretful, .hoarder.regretful]) func everybodyGetsHome(habits: Digger.Habits) {
         for seed in 0..<40 as Range<UInt64> {
             var digger = Digger(Outing(book: book), habits: habits, seed: seed)
             for visit in 0..<3 {
                 let report = digger.visit(with: [.b, .cat])
                 #expect(report.finished && report.pits.count == book.visits[visit].pits.count, "game \(seed), visit \(visit + 1)")
-                #expect(report.pits.allSatisfy { $0.putBack == 0 }, "there's always room")
+                #expect(report.pits.allSatisfy { $0.putBack == 0 }, "nobody ever has to give something up")
             }
             #expect(digger.outing.state.kept.count == 12 && digger.outing.state.kept.allSatisfy(\.isClean))
             #expect(digger.outing.state.kept.count { $0.seam != nil } == 4 && digger.outing.state.postcards.count == 3)
+        }
+    }
+
+    /// Somebody very small has had the phone. Whatever is left, nothing is lost and the afternoon can be finished.
+    @Test func afterAnyMessThereIsStillAWayHome() {
+        for seed in 0..<60 as Range<UInt64> {
+            var random = SeededRandom(seed: seed), outing = wall(visit: Int(seed % 3))
+            func loose() -> Int { outing.state.cells.count { $0.earth == 0 && $0.piece != nil } + outing.state.tray.count }
+            for _ in 0..<700 {
+                let a = Int(random.next() % 43), b = Int(random.next() % 43), before = loose(), earth = outing.state.cells.map(\.earth).reduce(0, +), buried = outing.state.buried.count
+                let action: Outing.Action = switch random.next() % 16 {
+                case 0...5: .tap(a.isMultiple(of: 2) ? 35 : 41)
+                case 6...9: outing.pairs.isEmpty ? .merge(from: a, to: b) : random.pick(outing.pairs).map { .merge(from: $0.from, to: $0.to) }!
+                case 10...11: .move(from: a, to: b)
+                case 12: .putBack(a)
+                case 13: .takeFromTray(a % 7)
+                case 14: random.pick(outing.state.requests).map { .give($0) } ?? .goOn
+                default: .undo
+                }
+                let log = outing.perform(action)
+                if log.contains(.undone) { continue }
+                let change = log.reduce(0) { sum, h in
+                    switch h {
+                    case .spawned, .turnedUp: sum + 1
+                    case .merged, .putBack: sum - 1
+                    case let .given(request, _): sum - request.needs.count
+                    default: sum
+                    }
+                }
+                let opened = log.contains { if case .pitOpened = $0 { true } else { false } }
+                #expect(opened || loose() == before + change, "\(action)")
+                #expect(opened || (outing.state.cells.map(\.earth).reduce(0, +) <= earth && outing.state.buried.count <= buried), "\(action)")
+                #expect(outing.item(at: 35)?.id == "roll.1" && outing.item(at: 41)?.id == "sieve.1")
+            }
+            let visit = outing.visitNumber
+            var digger = Digger(outing, habits: .careless, seed: seed)
+            #expect(digger.visit(with: [.a, .b]).finished, "\(digger.snapshot)")
+            #expect(digger.outing.state.kept.count == [7, 12, 12][visit])
         }
     }
 
