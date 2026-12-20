@@ -195,7 +195,8 @@ public struct PersonFigure: Sendable {
     func skeleton(_ p: PersonPose, _ root: Frame) -> Skeleton {
         let hips = root.moved(p.hips.v).turned(p.hipTurn, about: V3(0, 26, 0))
         let chest = hips.turned(p.twist, nod: p.bend + build.stoop, tilt: p.lean, about: V3(0, 26, 0))
-        let neck = chest.moved(V3(0, 70.5, 1 + build.stoop * 0.3)).turned(p.turn, nod: p.nod, tilt: p.tilt)
+        // A bent back doesn't mean hanging the head.
+        let neck = chest.moved(V3(0, 70.5, 1 + build.stoop * 0.3)).turned(p.turn, nod: p.nod - build.stoop, tilt: p.tilt)
         return Skeleton(root: root, hips: hips, chest: chest, neck: neck, head: neck.moved(V3(0, 20.5 * build.head, 0)))
     }
 

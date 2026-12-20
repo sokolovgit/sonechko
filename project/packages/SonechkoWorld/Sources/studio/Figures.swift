@@ -9,7 +9,7 @@ import SpriteKit
 import UniformTypeIdentifiers
 
 private let help = """
-studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gran, kim
+studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gran, kim, child
   sheet OUT.png WHO ACT [HEADING]  12 moments of an activity
   turn OUT.png WHO [ACT] [ANGLE…]  24 angles, or only the given ones, bigger
   acts OUT.png WHO [ACT…]          all activities, a row each
@@ -18,7 +18,7 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
   compare OUT.png WHO              today's drawing, the new figure, and where they differ
   film OUT.mp4 SCENE               a scene in the finished first room: first, lap
   strip OUT.png SCENE FROM TO COUNT COLUMNS [X Y W H] [SCALE]   moments of a scene side by side
-  check [loud]                     measures overlap, stillness, jumps, sliding feet, ink, time and memory
+  check [loud|long]                measures overlap, stillness, jumps, sliding feet, ink, time and memory
 """
 
 @MainActor func figure(_ words: [String]) {
@@ -79,7 +79,7 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
     case "strip":
         let crop = numbers.count > 7 ? CGRect(x: numbers[4], y: numbers[5], width: numbers[6], height: numbers[7]) : CGRect(x: 0, y: 160, width: 400, height: 260)
         strip(who, from: Float(numbers[0]), to: Float(numbers[1]), count: Int(numbers[2]), columns: Int(numbers[3]), crop: crop, scale: numbers.count > 8 ? numbers[8] : 1, out: out)
-    case "check": checkFigures(loud: out == "loud")
+    case "check": checkFigures(loud: out == "loud", long: out == "long")
     default: print(help)
     }
 }
@@ -88,6 +88,7 @@ func studioLook(_ name: String) -> PersonLook {
     switch name {
     case "sam": PersonLook(skin: 3, hair: 0, hairColor: 0, outfit: 0, color: 2)
     case "gran": PersonLook(build: .elder, skin: 1, hair: 1, hairColor: 5, outfit: 0, color: 4, glasses: true)
+    case "child": PersonLook(build: .child, skin: 2, hair: 5, hairColor: 3, outfit: 5, color: 4)
     case "kim": PersonLook(skin: 4, hair: 0, hairColor: 1, outfit: 1, color: 3, glasses: true)
     default: PersonLook(skin: 1, hair: 1, hairColor: 2, outfit: 1, color: 1)
     }

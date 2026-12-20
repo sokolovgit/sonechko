@@ -6,7 +6,7 @@ import SonechkoArt
 import SpriteKit
 
 /// Measures the figures against what was asked of them.
-@MainActor func checkFigures(loud: Bool = false) {
+@MainActor func checkFigures(loud: Bool = false, long: Bool = false) {
     func row(_ what: String, _ goal: String, _ got: String, _ good: Bool) { print("\(good ? "✔" : "✘") \(what.padding(toLength: 46, withPad: " ", startingAt: 0)) \(got)   (goal: \(goal))") }
     func share(_ a: [Float], _ k: Double) -> Float { a.isEmpty ? 0 : a.sorted()[min(a.count - 1, Int(Double(a.count) * k))] }
 
@@ -45,7 +45,7 @@ import SpriteKit
         row("\(name): ink at zoom 1", String(format: "%.1f px, 15%% more or less", today), String(format: "median %.1f px, middle half %.1f to %.1f", m, widths[widths.count / 4], widths[widths.count * 3 / 4]), abs(m / today - 1) < 0.15)
     }
 
-    six()
+    six(long ? 43200 : 900)
 }
 
 /// From every activity to every other one: how far a joint goes in one frame, as the body sees it, the worst first.
@@ -96,7 +96,7 @@ import SpriteKit
 }
 
 /// Six figures at work on a phone-sized picture.
-@MainActor func six(_ frames: Int = 900) {
+@MainActor private func six(_ frames: Int) {
     func memory() -> Double {
         var info = task_vm_info_data_t(), n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
         _ = withUnsafeMutablePointer(to: &info) { p in p.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n) } }
@@ -114,22 +114,27 @@ import SpriteKit
         nodes.append(FigureNode(one, unit: Scenes.personUnit))
     }
     for n in nodes { scene.addChild(n) }
-    var move: [Float] = [], cpu: [Float] = [], gpu: [Float] = [], quads = 0
+    var move: [Float] = [], cpu: [Float] = [], gpu: [Float] = [], quads = 0, early = 0.0
     for i in 0..<frames {
-        let start = Camera.worked
-        for n in nodes { n.live(1 / 120) }
-        let moved = Float(Camera.worked - start)
-        for (k, n) in nodes.enumerated() { n.position = CGPoint(x: 70 + k % 3 * 130, y: 500 - k / 3 * 200) }
-        _ = camera.expose(scene, at: Double(i) / 120, width: w, height: h)
-        if i > 60 { move.append(moved); cpu.append(Float(camera.cost.cpu)); gpu.append(Float(camera.cost.gpu)) }
+        autoreleasepool {
+            // As `wakeUp` does it: 120 frames a second, and half of them move in each.
+            let start = Camera.worked
+            for (k, n) in nodes.enumerated() where (k + i) % 2 == 0 { n.live(1 / 60) }
+            let moved = Float(Camera.worked - start)
+            for (k, n) in nodes.enumerated() { n.position = CGPoint(x: 70 + k % 3 * 130, y: 500 - k / 3 * 200) }
+            _ = camera.expose(scene, at: Double(i) / 120, width: w, height: h)
+            if i > 60 { move.append(moved); cpu.append(Float(camera.cost.cpu)); gpu.append(Float(camera.cost.gpu)) }
+        }
+        // The first seconds fill caches.
+        if i == frames / 4 { early = memory() }
         quads = max(quads, nodes.reduce(0) { $0 + $1.quads })
     }
     let total = zip(move, cpu).map { $0 + $1 }.sorted()
     func mid(_ a: [Float]) -> Float { a.sorted()[a.count / 2] }
     let texture = nodes.reduce(0.0) { $0 + $1.sheetBytes } / 1_048_576
-    print(String(format: "  six figures on this Mac: moving and cutting %.2f ms, SpriteKit %.2f ms, graphics %.2f ms, %d quads", mid(move), mid(cpu), mid(gpu), quads))
+    print(String(format: "  six figures on this Mac, 120 frames a second, each moving in every other one: moving and cutting %.2f ms, SpriteKit %.2f ms, graphics %.2f ms, %d quads", mid(move), mid(cpu), mid(gpu), quads))
     let slow = total[Int(Double(total.count) * 0.95)]
     print("\(slow <= 1.5 ? "✔" : "✘") Time per frame for six, main thread               median \(String(format: "%.2f", mid(total))) ms, 95% of frames below \(String(format: "%.2f", slow)) ms   (goal: at most 1.5 ms)")
-    let used = memory() - before
-    print("\(texture <= 40 ? "✔" : "✘") Memory of six                                     drawings \(String(format: "%.1f", texture)) MB, process grew by \(String(format: "%.0f", used)) MB   (goal: at most 40 MB)")
+    let used = memory() - before, grown = memory() - early
+    print("\(texture <= 40 ? "✔" : "✘") Memory of six                                     drawings \(String(format: "%.1f", texture)) MB, process grew by \(String(format: "%.0f", used)) MB, \(String(format: "%.1f", grown)) of them in the last \(frames / 160) s   (goal: at most 40 MB, and flat)")
 }
