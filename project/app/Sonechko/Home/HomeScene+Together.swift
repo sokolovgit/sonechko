@@ -31,7 +31,11 @@ extension HomeScene {
         }
         let last = new.last
         for (i, thing) in new.dropLast().enumerated() { popUp(thing.item, after: 0.7 + Double(i) * 0.3) }
-        guard let last else { return maybePlay(after: 1.4) }
+        guard let last else {
+            guard let who = store.habitDue else { return maybePlay(after: 1.4) }
+            // Let her look around first.
+            return store.after(2.2) { if self.canPlay, self.store.habitDue == who { self.store.enqueue(.habit(who)) } }
+        }
         things[last.item]?.alpha = 0
         play?.cancel()
         play = Task {
@@ -76,6 +80,16 @@ extension HomeScene {
         try? await Task.sleep(for: .seconds(1.9))
         who.lookAtUs(2.5)
         who.relax(after: 3)
+    }
+
+    /// Somebody starts with it right away, so she can see what she picked.
+    func show(_ habit: Habit, _ who: PersonID) {
+        guard let r = figure(who) else { return }
+        for _ in 0..<24 {
+            let goal = pickGoal(for: r, near: focus)
+            guard goal.room == focus, habit.acts.contains(r.isCat ? goal.catAct.rawValue : goal.act.rawValue) else { continue }
+            return r.go(to: goal)
+        }
     }
 
     // MARK: Supper

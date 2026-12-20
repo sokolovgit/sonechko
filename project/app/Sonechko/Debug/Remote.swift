@@ -147,6 +147,7 @@ enum Remote {
             default: store.enqueue(.title)
             }
         case "pad": store.draw(on: Int(word(1)))
+        case "habit": store.enqueue(.habit(PersonID(word(1))))
         case "supper": store.home.play = Task { await store.home.haveSupper(Int(word(1)) ?? 7) }
         case "who": // who a armchair, who b floor 0 200 390 dance, who cat lap a, who a look b, who gather 1
             let home = store.home
@@ -214,6 +215,8 @@ enum Remote {
         var progress = StoryProgress()
         progress.opened = c + 1
         progress.finales = c
+        progress.notes = Set(0..<c)
+        progress.newsRead = News.number
         progress.created = Set(Story.chapters.prefix(c + 1).flatMap(\.arrives))
         progress.coachDone = true
         var family = store.family

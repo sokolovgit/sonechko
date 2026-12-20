@@ -119,6 +119,51 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
     }
 }
 
+@Suite struct Habits {
+    @Test func everybodyHasThreeToPickFrom() {
+        let poses = Set(PersonAct.allCases.map(\.rawValue)), cat = Set(CatAct.allCases.map(\.rawValue))
+        #expect(Set(Habit.all.keys) == [.a, .b, .cat, .child, .gran])
+        for (who, habits) in Habit.all {
+            #expect(habits.count == 3 && Set(habits.map(\.id)).count == 3)
+            for habit in habits {
+                #expect(habit.lines.count >= 3 && habit.text.count < 48, "\(habit.id)")
+                #expect(habit.acts.allSatisfy { $0 == Habit.runs || (who == .cat ? cat : poses).contains($0) }, "\(habit.id)")
+            }
+        }
+    }
+
+    @Test func aHabitStaysAndBabiesHaveNone() throws {
+        var save = SaveFile.fresh()
+        save.family.pick(Habit.all[.b]![1], for: .b)
+        save.family.pick(Habit.all[.cat]![0], for: .cat)
+        save.family.pick(Habit.all[.child]![0], for: .child)
+        let opened = try SaveFile(data: save.data())
+        #expect(opened.family.habit(.b)?.id == "plants" && opened.family.habit(.cat)?.id == "loaf" && opened.family.habit(.a) == nil)
+        #expect(opened.family.habit(.child) == nil, "still a baby")
+    }
+}
+
+@Suite struct Sewn {
+    @Test func somethingNewGoesOnForTheRightOccasion() {
+        var family = Family()
+        family.dress(.a, in: Clothes("raincoat", Cloth(.dots, 10, 0)))
+        #expect(family.a.wardrobe.made == ["raincoat"])
+        #expect(family.a.clothes(.out).contains { $0.garment == "raincoat" } && !family.a.clothes(.home).contains { $0.garment == "raincoat" })
+    }
+
+    @Test func knittedGiftsBecomeClothesOnceTheyAreDrawn() {
+        for (item, garment) in Sewing.knitted { #expect(World.book.items[item] != nil && (Sewing.knitted(from: item) == nil || Garment.all[garment] != nil)) }
+    }
+
+    @Test func aPageShowsWhatSomebodyDoesNotHaveYet() {
+        var wardrobe = Wardrobe()
+        let all = Garment.sewn.map(\.id)
+        #expect(Set(Sewing.page(0, for: wardrobe)).count == min(3, all.count))
+        wardrobe.made = [all[0]]
+        if all.count > 3 { #expect(!(0..<9).flatMap { Sewing.page($0, for: wardrobe) }.contains(all[0])) }
+    }
+}
+
 @Suite struct Folder {
     @Test func theFirstUpdateKeepsACopyOfTheOriginal() throws {
         try inEmptyFolder { url in

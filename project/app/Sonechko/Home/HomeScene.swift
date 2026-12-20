@@ -486,6 +486,16 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
             let acts: [PersonAct] = baby ? [.idle, .idle, .cheer] : doneCount(min(r, 4)) < 9 ? [.idle, .sweep, .carry, .wave, .idle] : [.idle, .wave, .dance, .sweep]
             choices.append((Resident.Goal(room: r, x: x, y: y, act: acts.randomElement()!, catAct: [.sit, .wash, .stretch, .loaf, .knead, .bat].randomElement()!, depth: depth(r, y), key: "floor\(Int(x))"), choices.count > 4 ? 0.8 : 2))
         }
+        // Everybody has a habit, and goes back to it whenever there's nothing else to do.
+        if let habit = store.family.habit(who.who) {
+            for act in habit.acts {
+                if let act = PersonAct(rawValue: act), [.dance, .sweep, .wave, .cheer, .hammer, .carry].contains(act), !isCat, !choices.contains(where: { $0.0.act == act && $0.0.project != nil }) {
+                    choices.append((Resident.Goal(room: room, x: .random(in: room == 4 ? 60...740 : 60...340), y: .random(in: room == 4 ? 140...400 : 356...404), act: act, catAct: .sit, depth: 0, key: "habit"), 1))
+                    choices[choices.count - 1].0.depth = depth(room, choices[choices.count - 1].0.y)
+                }
+            }
+            choices = choices.map { g, w in (g, habit.acts.contains(isCat ? g.catAct.rawValue : g.act.rawValue) ? w * 5 : w) }
+        }
         var roll = Double.random(in: 0..<choices.reduce(0) { $0 + $1.1 })
         for (g, w) in choices {
             roll -= w
@@ -510,6 +520,12 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     func seat(_ seat: Furnishing.Seat, _ f: Furnishing) -> CGPoint {
         let spot = store.house.spot(f), flipped = store.house.shifts[ProjectID(f.project)]?.flipped == true
         return CGPoint(x: spot.x + (flipped ? f.x - seat.x : seat.x - f.x), y: spot.y + seat.y - f.y)
+    }
+
+    /// Whether somebody is doing what they always do.
+    func isAtIt(_ who: PersonID) -> Bool {
+        guard let goal = people[who]?.goal, let habit = store.family.habit(who) else { return false }
+        return habit.acts.contains(who == .cat ? goal.catAct.rawValue : goal.act.rawValue)
     }
 
     private func speak(_ who: Resident) { if let line = store.chat(with: who.who) { say(line, who) } }
@@ -709,17 +725,17 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         }
         store.after(2.6) { [self] in
             focus(on: min(stage, 4))
-            gather(in: min(stage, 4))
+            gather(in: min(stage, 4), dress: nil)
         }
     }
 
-    /// Everyone comes and stands together in one room.
-    func gather(in room: Int) {
+    /// Everyone comes and stands together in one room, in the best they have.
+    func gather(in room: Int, dress: Occasion? = .best) {
         let crowd = store.residents.compactMap { people[$0] }, wide = Place.size(room).width
         for (i, r) in crowd.enumerated() {
             let step: CGFloat = min(82, (wide - 110) / CGFloat(max(1, crowd.count - 1)))
-            let x = wide / 2 + (CGFloat(i) - CGFloat(crowd.count - 1) / 2) * step, y: CGFloat = room == 4 ? 402 : i.isMultiple(of: 2) ? 400 : 390
-            r.hurry(to: .init(room: room, x: x, y: y, act: i.isMultiple(of: 2) ? .idle : .wave, depth: depth(room, y + 20), key: "crowd\(i)"))
+            let x = wide / 2 + (CGFloat(i) - CGFloat(crowd.count - 1) / 2) * step, y: CGFloat = room == 4 ? 402 : i.isMultiple(of: 2) ? 405 : 398
+            r.hurry(to: .init(room: room, x: x, y: y, act: i.isMultiple(of: 2) ? .idle : .wave, depth: depth(room, y + 60), key: "crowd\(i)", dress: dress))
             r.relax(after: .random(in: 14...24))
         }
     }

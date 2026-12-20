@@ -35,6 +35,7 @@ enum Moment: Equatable {
     case levelUp(Int, Reward)
     case finale(Int)
     case note(Int)
+    case habit(PersonID)
 }
 
 enum AnchorID: Hashable { case coins, energy, xp, storage, doorstep, wish(Int), project(ProjectID), board, home, belt, table }
@@ -548,6 +549,26 @@ final class GameStore: BoardHost {
         }
     }
 
+    // MARK: Habits
+
+    /// Somebody who has settled in by now and has no habit yet. One question on a quiet evening, and none after a note.
+    var habitDue: PersonID? {
+        guard moments.isEmpty, sheet == nil, brush == nil, !progress.notes.contains(state.chapter), now.timeIntervalSince(progress.habitPicked ?? .distantPast) > 2400 else { return nil }
+        return residents.first { who in
+            guard family.habit(who) == nil, who == .cat || family[who].look.build != .baby else { return false }
+            // The child has lived here for long, but hasn't been this big.
+            let since = who == .child ? 4 : Story.chapters.firstIndex { $0.arrives.contains(who) } ?? 0
+            return state.chapter > since || state.part > 0 && home.light != .day
+        }
+    }
+
+    func pick(_ habit: Habit, for who: PersonID) {
+        family.pick(habit, for: who)
+        progress.habitPicked = now
+        diary.event("habit", habit.id)
+        home.show(habit, who)
+    }
+
     // MARK: Memories
 
     func remember(_ kind: Memory.Kind, _ about: String = "", for person: PersonID? = nil) {
@@ -561,6 +582,7 @@ final class GameStore: BoardHost {
     /// What somebody says when they're tapped: something she did, or small talk.
     func chat(with who: PersonID) -> String? {
         let isBaby = who != .cat && family[who].look.build == .baby
+        if let habit = family.habit(who), Double.random(in: 0...1) < (home.isAtIt(who) ? 0.75 : 0.15) { return habit.lines.randomElement().map(family.fill) }
         if Double.random(in: 0...1) < 0.6, let i = Remembering.pick(progress.memories, for: who, isBaby: isBaby),
            let line = Remembering.line(progress.memories[i], for: who, isBaby: isBaby, names: family.names, roll: .random(in: 0..<100)) {
             progress.memories[i].told += 1

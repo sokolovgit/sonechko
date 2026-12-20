@@ -89,6 +89,7 @@ private struct MomentLayer: View {
             case let .levelUp(level, reward): LevelUpView(level: level, reward: reward).id(level)
             case let .finale(i): FinaleView(chapter: i)
             case let .note(i): NoteView(chapter: i)
+            case let .habit(who): HabitView(who: who) { withAnimation { store.finishMoment() } }.id(who)
             case nil: EmptyView()
             }
         }
