@@ -91,7 +91,7 @@ extension HomeScene {
             takeDown(facade)
             done()
         }
-        store.after(0.5) { [self] in focus(on: lastRoom, over: 1.0) }
+        store.after(0.5) { [self] in if self.facade === facade { focus(on: lastRoom, over: 1.0) } }
     }
 
     /// Takes the front away at once, for when nobody opens the door.

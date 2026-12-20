@@ -156,10 +156,12 @@ final class Facade {
         node.run(.repeatForever(.sequence([.wait(forDuration: 6, withRange: 4), .run { [weak self] in self?.somebodyMoves() }])), withKey: "life")
     }
 
+    private func isBaby(_ who: PersonID) -> Bool { who != .cat && store.family[who].look.build == .baby }
+
     private func busy(_ post: Post, isNew: Bool) -> Post {
         var post = post
-        let day = home.light == .day, isBaby = post.who != .cat && store.family[post.who].look.build == .baby
-        let acts: [PersonAct] = isBaby ? [.idle, .cheer] : day ? [.tea, .idle, .read, .stir, .dance] : [.tea, .idle, .dance, .read, .knit]
+        let day = home.light == .day
+        let acts: [PersonAct] = isBaby(post.who) ? [.idle, .cheer] : day ? [.tea, .idle, .read, .stir, .dance] : [.tea, .idle, .dance, .read, .knit]
         post.act = isNew && day && post.who == greeter ? (post.who == .b ? .cheer : .wave) : acts.filter { $0 != post.act }.randomElement()!
         post.catAct = (day ? [.sit, .wash, .bat] : [.sit, .loaf, .wash]).randomElement()!
         return post
@@ -176,16 +178,19 @@ final class Facade {
         guard let window = plan.windows.firstIndex(where: { $0.glass.contains(p) }) else { return [] }
         let there = posts.indices.filter { posts[$0].window == window }
         for i in there {
-            posts[i].act = posts[i].act == .wave ? .cheer : .wave
+            posts[i].act = isBaby(posts[i].who) || posts[i].act == .wave ? .cheer : .wave
             posts[i].catAct = posts[i].catAct == .knead ? .bat : .knead
         }
         if !there.isEmpty { show(window) }
         return there.map { posts[$0].who }
     }
 
+    private func company(_ window: Int) -> [Homebody] {
+        posts.filter { $0.window == window }.map { $0.who == .cat ? .cat(store.family.cat.look, $0.catAct) : .person(store.family[$0.who].look, $0.act) }
+    }
+
     private func show(_ window: Int) {
-        let g = plan.windows[window].glass, room = plan.windows[window].room
-        let who = posts.filter { $0.window == window }.map { post in post.who == .cat ? Homebody.cat(store.family.cat.look, post.catAct) : .person(store.family[post.who].look, post.act) }
+        let g = plan.windows[window].glass, room = plan.windows[window].room, who = company(window)
         let arts = (0..<FrontArt.frames).map { FrontArt.pane(width: Int(g.width), height: Int(g.height), inside(room), who, home.light, $0) }
         let pane = panes[window] ?? SKSpriteNode()
         if panes[window] == nil {
@@ -195,7 +200,8 @@ final class Facade {
         }
         Task {
             let frames = await store.art.fresh(arts.map { .front($0) }, g.width * density)
-            guard !frames.isEmpty else { return }
+            // Somebody may have moved on while this was being drawn.
+            guard !frames.isEmpty, who == company(window) else { return }
             pane.run(.repeatForever(.animate(with: frames, timePerFrame: 0.12)), withKey: "act")
         }
     }
@@ -239,16 +245,18 @@ final class Facade {
         for window in Set(posts.map(\.window)) { leave(window) }
         // Snow is bright enough already.
         spill.run(.sequence([.fadeAlpha(to: home.light == .day || home.season == .winter ? 0.5 : 0.8, duration: 0.34).eased(.easeOut), .wait(forDuration: 0.24), .fadeOut(withDuration: 0.4)]))
+        // She can turn around while the front is still on its way.
+        let start = angle
         node.run(.sequence([
             .customAction(withDuration: Self.opening) { [weak self] _, t in
                 guard let self else { return }
-                angle = Self.smooth((t - 0.34) / (Self.opening - 0.34)) * 1.5
+                angle = start + Self.smooth((t - 0.34) / (Self.opening - 0.34)) * (1.5 - start)
                 // The door falls shut again while the wall moves.
                 ajar = Self.pushed(min(1, t / 0.46)) * (1.3 - angle)
                 pose()
             },
             .run(done),
-        ]))
+        ]), withKey: "hinges")
     }
 
     func shut(then done: @escaping () -> Void) {
@@ -268,7 +276,7 @@ final class Facade {
                 for glow in self?.lights ?? [] { glow.isHidden = false }
                 done()
             },
-        ]))
+        ]), withKey: "hinges")
     }
 
     private static func smooth(_ t: CGFloat) -> CGFloat { let x = min(1, max(0, t)); return x * x * (3 - 2 * x) }
