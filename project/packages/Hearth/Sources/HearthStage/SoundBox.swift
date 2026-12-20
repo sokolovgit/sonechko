@@ -199,9 +199,9 @@ public final class SoundBox {
         }
     }
 
-    /// Plays the piece from where it was.
+    /// Plays the piece from where it was. If the engine has just stopped, `start` will come back here.
     private func resume() {
-        guard let piece else { return }
+        guard let piece, engine.isRunning else { return }
         let rate = piece.file.processingFormat.sampleRate, from = min(piece.file.length - 1, AVAudioFramePosition(piece.heard * rate)), left = piece.file.length - from
         music.scheduleSegment(piece.file, startingFrame: from, frameCount: AVAudioFrameCount(left), at: nil)
         // A new piece fades in by itself, one that was cut off needs help.
