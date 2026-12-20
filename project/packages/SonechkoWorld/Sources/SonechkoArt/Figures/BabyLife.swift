@@ -300,7 +300,7 @@ public final class BabyLife: Somebody {
         // It sucks for a while, and then forgets to.
         let suck = 0.7 * sin(time * 2 * .pi * 1.6) * window(time.truncatingRemainder(dividingBy: 5.2), 0.3, 3.4, rise: 0.4, fall: 0.6)
         return (0..<2).map { i in
-            let mouth = bones.head(i == 0 ? -3 : 3, -22.5 + suck, 28), goal = mix(tips[i], mouth, p.suck[i]) + here
+            let mouth = bones.head(i == 0 ? -3 : 3, -21 + suck, 28), goal = mix(tips[i], mouth, p.suck[i]) + here
             if !settled { hands[i] = Spring(goal) }
             hands[i].follow(goal, halfLife: 0.04 * loose, dt)
             return hands[i].value - here
@@ -334,7 +334,7 @@ public final class BabyLife: Somebody {
         case .hands:
             // Both are there every time.
             let a = t * 2 * .pi / 1.5
-            p.hands = mix(p.hands, Both(10, 33, 24), w)
+            p.hands = mix(p.hands, Both(11.5, 24, 20), w)
             p.hands.left.y += 3 * sin(a) * w; p.hands.right.y -= 3 * sin(a) * w
             p.hands.left.z += 2 * cos(a) * w; p.hands.right.z -= 2 * cos(a) * w
             p.open.left = w * (0.5 + 0.5 * sin(a * 1.3)); p.open.right = w * (0.5 - 0.5 * sin(a * 1.3))
@@ -342,7 +342,7 @@ public final class BabyLife: Somebody {
         case .clap:
             let c = abs(sin(t * .pi / 0.4))
             // Hands come late and never get as close as this.
-            p.hands = mix(p.hands, Both(1.8 + 15.5 * c, 36 + 2 * c, 23), w)
+            p.hands = mix(p.hands, Both(17 * c - 0.3, 27 + 3 * c, 19 - 3 * c), w)
             p.open = mix(p.open, Each(0.8), w)
             p.nod += 5 * w; p.roll += 2 * sin(t * .pi / 0.4) * w
         case .toes:
@@ -386,14 +386,14 @@ public final class BabyLife: Somebody {
             let dream = window(t.truncatingRemainder(dividingBy: 7.3), 4.6, 5.5, rise: 0.15, fall: 0.4) * wave(0.3)
             p.feet.right.y += 1.6 * dream; p.toes.right.x += 0.4 * dream; p.hands.right.y += 0.9 * dream
         case (_, .wave):
-            let up = ramp(t, 0, 0.3), grasp = 0.5 - 0.5 * cos(max(0, t - 0.2) * 2 * .pi / 0.62)
-            p.hands.right = mix(p.hands.right, Point3(33, 51 + grasp, 18), up)
+            let up = ramp(t, 0, 0.3), beat = max(0, t - 0.2) * 2 * .pi / 0.62, grasp = 0.5 - 0.5 * cos(beat)
+            p.hands.right = mix(p.hands.right, Point3(37 + 2 * sin(beat), 46 + 1.5 * grasp, 10), up)
             p.open.right = up * grasp
             p.hands.left = mix(p.hands.left, Point3(-19, 20.5, 18), up)
             p.roll += 2.5 * up; p.tilt += (-5 + 1.5 * (grasp - 0.5)) * up
         case (_, .cheer):
             let up = ramp(t, 0, 0.28), a = t * 2 * .pi / 1.5, ha = wave(0.23) * up
-            p.hands = mix(p.hands, Both(30, 53 + 1.3 * ha, 10), up)
+            p.hands = mix(p.hands, Both(35, 50 + 1.3 * ha, 7), up)
             p.open = mix(p.open, Each(0.75), up)
             p.roll += 10 * sin(a) * up; p.tip -= (9 + 5 * cos(2 * a)) * up
             p.feet.left.y += (8 + 5 * sin(a)) * up; p.feet.right.y += (8 - 5 * sin(a)) * up
@@ -404,7 +404,7 @@ public final class BabyLife: Somebody {
             p.hop += 5 * up * on
             p.squash += (0.04 * up - 0.06 * low) * on
             p.roll += 5 * side * on; p.tilt -= 6 * sin(a - 0.4) * on; p.nod += 4 * low * on
-            p.hands = mix(p.hands, Both(31, 42 + 9 * cos(2 * a), 10), on)
+            p.hands = mix(p.hands, Both(34, 41 + 9 * cos(2 * a), 8), on)
             p.open = mix(p.open, Each(0.6), on)
             p.feet.left.y += 5 * max(0, sin(a - 0.5)) * on; p.feet.right.y += 5 * max(0, -sin(a - 0.5)) * on
             p.knees.left.y += 3 * max(0, sin(a - 0.4)) * on; p.knees.right.y += 3 * max(0, -sin(a - 0.4)) * on
