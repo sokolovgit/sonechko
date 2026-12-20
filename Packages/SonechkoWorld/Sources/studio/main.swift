@@ -25,9 +25,14 @@ case "art":
         if what == "baby" { for act in [PersonAct.idle, .walk, .cheer, .sleep] { for f in [1, 3] { list.append(sheetEntry(.person(PersonLook(build: .baby, skin: 2, hairColor: 2, color: 2), act, f))) } } }
         if what == "looks" { for i in 0..<10 { list.append(sheetEntry(.portrait(PersonLook(skin: i % 6, hair: i, hairColor: (i * 2 + 1) % 9, outfit: i % 6, color: i % 8, glasses: i % 4 == 3), Mood.allCases[i % 8], blink: false))) } }
         if what == "board" { list += [.cover(0), .cover(1), .cover(2), .cover(3), .tissue, .mat(ready: true), .mat(ready: false), .bubble, .ladybug(open: 0, 0), .ladybug(open: 10, 2)].map(sheetEntry) }
+        if what.hasPrefix("room") { let r = Int(what.dropFirst(4)) ?? 0; for f in Furnishing.all where f.room == r { list += (0..<3).map { sheetEntry(.furniture(f.project, style: $0, 0)) } } }
         if what == "cat" { for act in CatAct.allCases { list += stride(from: 0, to: act.frames, by: max(1, act.frames / 4)).prefix(4).map { sheetEntry(.cat(CatLook(), act, $0)) } } }
     }
     writeSheet(list, cell: 190, columns: 8, to: arguments[1])
+case "home":
+    // studio home OUT.png ROOM [done] [style]   a furnished room with people, or `all` for the whole house
+    let what = arguments.dropFirst(2).first ?? "0", done = arguments.dropFirst(3).first.flatMap { Int($0) } ?? 9, style = arguments.dropFirst(4).first.flatMap { Int($0) } ?? 0
+    writeHome(what, done: done, style: style, to: arguments[1])
 case "trace":
     var player = Player(book: World.book, seed: 17)
     player.trace = true

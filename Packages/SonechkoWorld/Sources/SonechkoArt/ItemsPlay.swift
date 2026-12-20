@@ -92,10 +92,12 @@ extension Pen {
             for (a, b) in [(-20, -26), (-10, -8), (14, 12), (22, 28)] as [(CGFloat, CGFloat)] { tube([(a, -36), (b, -5)], 7, Hue.cream) }
             tube([(28, -50), (40, -46), (44, -28)], 7, Hue.bark)
             shape(blob([(-30, -46), (-10, -54), (20, -56), (32, -44), (24, -30), (-20, -30)]), Hue.cream)
-            shape(blob([(-22, -40), (-34, -58), (-38, -72), (-48, -66), (-52, -58), (-46, -54), (-38, -82), (-26, -86), (-14, -70), (-8, -48)], tension: 0.5), Hue.cream, shade: 0.1)
-            shape(blob([(-28, -88), (-18, -84), (-8, -66), (-4, -50), (-14, -56), (-22, -70)]), Hue.bark, shade: 0.1)
-            dot(-36, -72, 2.2, Hue.ink.deep); paint(oval(-42, -62, 4, 2.6), Hue.rose.alpha(0.7))
-            cloth(blob([(-8, -58), (12, -59), (14, -42), (-6, -41)], tension: 0.35), .sky, scale: 0.6); line([(-46, -58), (-24, -56)], 1.1, Hue.terracotta)
+            shape(blob([(-6, -44), (-26, -38), (-31, -56), (-40, -56), (-50, -54), (-54, -62), (-48, -72), (-36, -82), (-22, -80), (-10, -66)], tension: 0.55), Hue.cream, shade: 0.1)
+            shape(blob([(-28, -80), (-30, -92), (-22, -84)], tension: 0.4), Hue.cream, shade: 0, line: 0.9)
+            shape(blob([(-34, -86), (-22, -88), (-10, -74), (-2, -52), (-12, -54), (-18, -66), (-26, -76)], tension: 0.7), Hue.bark, shade: 0.1)
+            dot(-38, -70, 2.4, Hue.ink.deep); paint(oval(-34, -62, 4, 2.6), Hue.rose.alpha(0.8)); dot(-51, -62, 1)
+            line([(-50, -56), (-46, -54.5), (-42, -56)], 0.7)
+            cloth(blob([(-8, -58), (12, -59), (14, -42), (-6, -41)], tension: 0.35), .sky, scale: 0.6); line([(-43, -74), (-42, -58)], 1.1, Hue.terracotta); line([(-42, -62), (-24, -56), (-6, -56)], 1, Hue.terracotta)
         }
     }
 
@@ -131,11 +133,12 @@ extension Pen {
         }
     }
 
-    func bookcase(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat, _ f: Fabric) {
+    func bookcase(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat, _ f: Fabric, shelves: Int = 3) {
         moved(x, y, scale: k) {
-            wood(box(-38, -90, 76, 90, 3), Hue.bark, grain: 0)
-            for s in 0..<3 {
-                let top = -84 + CGFloat(s) * 28
+            let high = CGFloat(shelves) * 28 + 6
+            wood(box(-38, -high, 76, high, 3), Hue.bark, grain: 0)
+            for s in 0..<shelves {
+                let top = -high + 6 + CGFloat(s) * 28
                 paint(box(-32, top, 64, 23, 1), Hue.walnut)
                 var bx: CGFloat = -31
                 for i in 0..<5 {

@@ -222,12 +222,11 @@ extension Pen {
     }
 
     private func asleep(_ look: PersonLook, _ wave: CGFloat) {
-        // Lying on one side under a blanket, head to the left.
-        let up = wave * 1.6
-        shape(blob([(-52, -16), (-40, -24), (-26, -20), (-28, -6), (-46, -4)]), Hue.cream, shade: 0.12)
-        hairBack(look, CGPoint(x: -36, y: -24), 0.86, Pose())
-        rotated(-74, -36, -24) { head(look, -36, -24, 0.86, .sleepy, blink: true, turn: 0) }
-        cloth(blob([(-22, -20 - up), (6, -32 - up * 1.4), (40, -26 - up), (64, -14), (66, 0), (-20, 0)]), .sky)
+        // Lying on one side, head to the left. The bed's blanket is drawn over the body.
+        let up = wave * 1.4
+        shape(blob([(-20, -18 - up), (8, -27 - up), (44, -20 - up), (58, -6), (40, 2), (-16, 0)]), look.cloth, shade: 0.12)
+        hairBack(look, CGPoint(x: -36, y: -22), 0.86, Pose())
+        rotated(-74, -36, -22) { head(look, -36, -22, 0.86, .sleepy, blink: true, turn: 0) }
     }
 
     // MARK: Head
