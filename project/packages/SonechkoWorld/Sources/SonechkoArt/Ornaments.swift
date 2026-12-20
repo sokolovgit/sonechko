@@ -42,12 +42,12 @@ extension Pen {
             weight = 1.5
             paint(box(1, 2.5, w - 2, h - 3, 15), Hue.walnut.alpha(0.35))
             shape(box(1.5, 1, w - 3, h - 4.5, 14), 0xE9C79A, shade: 0)
-            paint(box(5.5, 5, w - 11, h - 12, 10), 0xFBF0DA)
+            paint(box(5.5, 5, w - 11, h - 12, 10), Hue.sageGap)
             for i in 0..<(columns * rows) {
                 let x = 8 + CGFloat(i % columns) * 50, y = 7 + CGFloat(i / columns) * 49.8
                 let even = (i % columns + i / columns).isMultiple(of: 2)
-                paint(box(x + 1.6, y + 1.6, 46.8, 46.6, 9), even ? 0xF3E2C4 : 0xF8EBD2)
-                if i % 5 == 2 { line([(x + 12, y + 36), (x + 22, y + 35), (x + 31, y + 36)], 0.35, Hue.sand.alpha(0.55)) }
+                paint(box(x + 1.6, y + 1.6, 46.8, 46.6, 9), even ? Hue.sageDark : Hue.sagePale)
+                if i % 5 == 2 { line([(x + 12, y + 36), (x + 22, y + 35), (x + 31, y + 36)], 0.35, PaintBox.green.deep.alpha(0.3)) }
             }
         case .shadow:
             paint(oval(50, 19, 46, 15), Hue.walnut.alpha(0.2))
@@ -109,7 +109,7 @@ extension Pen {
         case .coins: coin(50, 50, 38)
         case .gems: dew(50, 56, 34)
         case .energy: sun(50, 50, 28, face: false)
-        case .star: star(50, 54, 44, Hue.sunshine, line: 1)
+        case .star: medal(50, 54, 44)
         case .heart: shape(blob([(50, 86), (16, 54), (18, 26), (36, 18), (50, 32), (64, 18), (82, 26), (84, 54)], tension: 0.7), Hue.terracotta) { paint(oval(32, 36, 7, 10), Hue.terracotta.light) }
         case .house:
             shape(box(60, 14, 13, 26, 2), Hue.brick)

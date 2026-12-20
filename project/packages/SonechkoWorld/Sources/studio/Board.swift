@@ -31,7 +31,8 @@ func boardPicture(_ engine: Engine, at now: Date, scale: CGFloat = 2) -> CGImage
             if cell.cover == .covered { put(.cover((spot * 13 + spot / columns * 7) % 20), x, y, 50); continue }
             guard let piece = cell.piece else { continue }
             let item = engine.book[piece.item], wrapped = cell.cover == .wrapped, resting = item.isProducer && piece.isWaiting(at: now)
-            if item.isProducer { put(.mat(ready: !resting), x, y, 49) } else { put(.ornament(.shadow), x, y + 18, 39) }
+            if item.isProducer { put(.mat(item.id.rawValue, ready: !resting), x, y, 49) } else if item.isTreat { put(.doily, x, y, 49) }
+            if !item.isProducer { put(.ornament(.shadow), x, y + 18, 39) }
             put(.item(item.id.rawValue), x, y, 50 * (item.isProducer ? 0.94 : 0.88) * (wrapped ? 0.8 : piece.isBubble ? 0.76 : 1), alpha: wrapped ? 0.82 : resting ? 0.6 : 1)
             if wrapped { put(.tissue, x, y, 49) }
             if piece.isBubble { put(.bubble, x, y, 50) }

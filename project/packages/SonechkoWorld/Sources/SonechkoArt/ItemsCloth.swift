@@ -3,122 +3,123 @@ import Foundation
 import HearthInk
 
 extension Pen {
+    // MARK: Cloth: soft and wide, with a pinked, stitched or fringed edge
+
     func clothItem(_ tier: Int) {
+        let p = PaintBox.cloth
         switch tier {
         case 1:
-            shape(oval(50, 52, 25, 24), Hue.terracotta, shade: 0.12)
-            outline(oval(50, 52, 18, 17), 0.6, Hue.brick)
-            for (x, y) in [(44, 46), (56, 46), (44, 58), (56, 58)] as [(CGFloat, CGFloat)] { dot(x, y, 2.6) }
-            line([(44, 46), (56, 58)], 1.1, Hue.cream)
-            line([(56, 46), (44, 58)], 1.1, Hue.cream)
+            line([(58, 62), (78, 78), (91, 68), (82, 54), (94, 40)], 1.1, Hue.brass)
+            shape(wavy(46, 60, 32, 31, 13), p.main, shade: 0.1)
+            shape(oval(46, 59, 21.5, 20.5), Hue.white, shade: 0.08, line: 0.6)
+            for (x, y) in [(39, 52), (53, 52), (39, 66), (53, 66)] as [(CGFloat, CGFloat)] { dot(x, y, 3) }
+            line([(39, 52), (53, 66)], 1.5, Hue.brass)
+            line([(53, 52), (39, 66)], 1.5, Hue.brass)
         case 2:
-            shape(box(35, 30, 30, 42, 4), Hue.teal) { for y in stride(from: 33, through: 72, by: 5) { line([(34, CGFloat(y) + 2), (66, CGFloat(y) - 1.5)], 0.5, Hue.sea) } }
-            wood(oval(50, 28, 23, 7.5), Hue.sand, grain: 0)
-            dot(50, 27, 3, Hue.bark)
-            wood(box(28, 69, 44, 11, 5), Hue.sand, grain: 1)
-            line([(65, 60), (78, 58), (76, 70), (88, 76), (92, 70)], 0.9, Hue.sea)
+            line([(60, 66), (78, 76), (86, 56), (80, 38), (79, 18)], 1, p.deep)
+            shape(blob([(30, 26), (59, 26), (63, 52), (59, 80), (30, 80), (26, 52)], tension: 0.5), p.main) {
+                for y in stride(from: CGFloat(26), through: 90, by: 6) { line([(22, y + 3), (67, y - 3)], 0.6, p.deep) }
+            }
+            for y in [21, 85] as [CGFloat] { shape(box(20, y - 6, 49, 12, 5), Hue.cream, shade: 0.16) }
+            line([(78, 91), (81, 10)], 1.5, Hue.slate)
+            outline(oval(80.6, 16, 1.8, 4), 0.7)
         case 3:
-            rotated(-7, 50, 50) {
-                let n = 9
-                let p = path { s in
-                    let a: CGFloat = 20, b: CGFloat = 80, d = (b - a) / CGFloat(n)
-                    s.move(to: CGPoint(x: a, y: a))
-                    for i in 0..<n { s.addLine(to: CGPoint(x: a + (CGFloat(i) + 0.5) * d, y: a - 3.4)); s.addLine(to: CGPoint(x: a + CGFloat(i + 1) * d, y: a)) }
-                    for i in 0..<n { s.addLine(to: CGPoint(x: b + 3.4, y: a + (CGFloat(i) + 0.5) * d)); s.addLine(to: CGPoint(x: b, y: a + CGFloat(i + 1) * d)) }
-                    for i in 0..<n { s.addLine(to: CGPoint(x: b - (CGFloat(i) + 0.5) * d, y: b + 3.4)); s.addLine(to: CGPoint(x: b - CGFloat(i + 1) * d, y: b)) }
-                    for i in 0..<n { s.addLine(to: CGPoint(x: a - 3.4, y: b - (CGFloat(i) + 0.5) * d)); s.addLine(to: CGPoint(x: a, y: b - CGFloat(i + 1) * d)) }
-                }
-                cloth(p, .rose)
-                shape(blob([(82, 54), (84, 83), (54, 82), (66, 70)]), Hue.blush, shade: 0)
+            line([(22, 72), (14, 80), (20, 88), (12, 94)], 0.9, p.deep)
+            rotated(-10, 50, 50) {
+                cloth(pinked([(10, 26), (86, 22), (88, 66), (26, 84)], 10), Fabric(p.main, .flowers), scale: 1.5)
+                shape(blob([(93, 44), (93, 73), (48, 83), (64, 62)], tension: 0.4), Hue.white, shade: 0.06)
             }
+            line([(26, 60), (45, 42)], 1.1, Hue.slate)
+            shape(oval(46.5, 40.5, 4.2, 4.2), Hue.brass, shade: 0, line: 0.8)
         case 4:
-            for (i, f) in [Fabric.sky, .honey, .rose].enumerated() {
-                let y = 60 - CGFloat(i) * 15
-                cloth(blob([(17, y + 2), (24, y - 5), (76, y - 5), (84, y + 4), (80, y + 14), (22, y + 14), (15, y + 9)]), f, scale: 0.8)
-                line([(24, y + 5), (70, y + 5)], 0.5)
+            let pile = [Fabric(p.deep, .dots), Fabric(Hue.white, .plain), Fabric(p.main, .gingham), Fabric(Hue.straw, .plain), Fabric(Hue.white, .stripes, accent: p.main)]
+            for (i, f) in pile.enumerated() {
+                let y = 79 - CGFloat(i) * 12.5, x = [22, 25, 20, 24, 23][i] as CGFloat
+                cloth(blob([(x + 4, y), (73, y - 1), (78, y + 6), (74, y + 12.5), (x + 5, y + 12.5), (x - 1, y + 6)], tension: 0.45), f, scale: 0.95)
+                line([(78, y + 5.5), (58, y + 6.5), (x + 10, y + 6)], 0.55)
             }
+            cloth(blob([(23, 25), (40, 21), (75, 23), (81, 28), (73, 43), (64, 66), (55, 46), (44, 33), (24, 32)], tension: 0.4), Fabric(p.main, .flowers), scale: 1.1)
+            line([(26, 20), (42, 15), (60, 12)], 0.9, PaintBox.green.deep)
+            for k in 0..<5 { let x = 41 + CGFloat(k) * 5.2, y = 15 - CGFloat(k) * 0.9; for s in [-1, 1] as [CGFloat] { shape(oval(x, y + s * 2.6, 3.1, 2.6), PaintBox.bloom.main, shade: 0, line: 0.5) } }
         case 5:
-            cloth(blob([(16, 24), (50, 29), (84, 24), (79, 52), (85, 80), (50, 75), (15, 80), (21, 52)]), .honey)
-            for (x, y) in [(40, 46), (60, 46), (41, 60), (59, 60)] as [(CGFloat, CGFloat)] { line([(50, 53), (x, y)], 0.6) }
-            shape(oval(50, 53, 4, 3.6), Hue.cream, shade: 0, line: 0.8)
+            for (x, a) in [(14, 36), (86, -36)] as [(CGFloat, CGFloat)] { tassel(x, 86, a) }
+            let pillow = blob([(11, 34), (29, 36), (41, 40), (50, 48), (59, 40), (71, 36), (89, 34), (86, 61), (88, 88), (50, 85), (12, 88), (14, 61)], tension: 0.7)
+            shape(pillow, p.main) {
+                paint(box(0, 52, 100, 25, 0), Hue.white)
+                for y in [52, 77] as [CGFloat] { line([(0, y), (100, y)], 0.6, p.deep) }
+                for i in 0..<7 { let x = 10 + CGFloat(i) * 13.4; for (k, t) in [(1, p.deep), (0.45, Hue.white)] as [(CGFloat, Tone)] { paint(poly([(x, 64.5 - 10 * k), (x + 6.6 * k, 64.5), (x, 64.5 + 10 * k), (x - 6.6 * k, 64.5)]), t) } }
+            }
+            for l in [[(50, 47), (49.4, 50), (50, 53)], [(44, 44), (39, 49)], [(56, 44), (61, 49)]] as [[(CGFloat, CGFloat)]] { line(l, 0.8) }
         case 6:
-            cloth(blob([(14, 42), (30, 30), (72, 29), (87, 40), (88, 70), (74, 79), (26, 80), (12, 70)]), .sage)
-            cloth(blob([(14, 42), (30, 30), (72, 29), (87, 40), (84, 50), (50, 55), (17, 53)]), .sage, shade: 0.08)
-            for x in stride(from: CGFloat(18), through: 84, by: 6) { line([(x, 77), (x - 1, 86)], 0.7) }
+            line([(4, 9), (50, 14), (96, 7)], 1.2, Hue.bark)
+            for i in 0..<11 { let x = 21 + CGFloat(i) * 6, y = 83 + sin(CGFloat(i)) * 1.5; line([(x, y - 2), (x + 1, y + 12)], 1.1, Hue.straw.shade) }
+            shape(blob([(20, 11), (50, 14), (80, 9), (80, 40), (84, 84), (66, 87), (48, 82), (30, 87), (17, 84), (21, 44)], tension: 0.5), p.main, shade: 0.1) {
+                for k in 0..<3 { let x = 26 + CGFloat(k) * 18; paint(box(x, 4, 10, 90, 0), Hue.white.alpha(0.9)) }
+                for y in [24, 44, 64] as [CGFloat] { paint(blob([(0, y + 3), (50, y + 4), (100, y), (100, y + 8), (50, y + 12), (0, y + 11)], tension: 0.5), Hue.white.alpha(0.6)); line([(0, y + 7), (50, y + 8), (100, y + 4)], 1.1, PaintBox.toy.main) }
+            }
+            for x in [25, 75] as [CGFloat] { shape(box(x - 2.5, 3, 5, 15, 2), Hue.cream, shade: 0.2, line: 0.8) }
         case 7:
-            shape(oval(50, 57, 41, 24), Hue.terracotta, shade: 0.08)
-            shape(oval(50, 56.5, 32, 18), Hue.cream, shade: 0, line: 0.5)
-            shape(oval(50, 56, 23.5, 12.5), Hue.teal, shade: 0, line: 0.5)
-            shape(oval(50, 55.5, 13, 6.5), Hue.honey, shade: 0, line: 0.5)
-            for k in 0..<22 {
-                let a = CGFloat(k) / 22 * 2 * .pi
-                line([(50 + cos(a) * 41, 57 + sin(a) * 24), (50 + cos(a) * 46, 57 + sin(a) * 28)], 0.6)
+            func at(_ u: CGFloat, _ v: CGFloat) -> (CGFloat, CGFloat) { let w = 31 + v * 10; return (50 - w + u * w * 2, 46 + v * 42) }
+            for i in 0..<9 { let v = (CGFloat(i) + 0.5) / 9; for s in [0, 1] as [CGFloat] { let e = at(s, v); line([e, (e.0 + (s * 2 - 1) * 7, e.1 + 1.5)], 1, Hue.straw.shade) } }
+            shape(poly([at(0, 0), at(1, 0), at(1, 1), at(0, 1)]), p.main, shade: 0.06) {
+                for s in [0, 1] as [CGFloat] {
+                    let a = abs(s - 0.16), b = abs(s - 0.02)
+                    paint(poly([at(a, 0), at(b, 0), at(b, 1), at(a, 1)]), Hue.white)
+                    paint(poly((0...6).map { at(abs(s - ($0.isMultiple(of: 2) ? 0.035 : 0.115)), CGFloat($0) / 6) } + (0...6).reversed().map { at(abs(s - ($0.isMultiple(of: 2) ? 0.07 : 0.15)), CGFloat($0) / 6) }), p.deep)
+                }
+            }
+            for (u, r) in [(0.28, 0.1), (0.5, 0.17), (0.72, 0.1)] as [(CGFloat, CGFloat)] {
+                for (k, t) in [(1, Hue.white), (0.66, p.deep), (0.34, Hue.brass)] as [(CGFloat, Tone)] { shape(poly([at(u, 0.5 - r * 2.3 * k), at(u + r * k, 0.5), at(u, 0.5 + r * 2.3 * k), at(u - r * k, 0.5)]), t, shade: 0, line: k == 1 ? 0.7 : 0) }
             }
         default:
-            let q = blob([(12, 26), (50, 20), (88, 26), (90, 60), (86, 80), (50, 86), (14, 80), (10, 60)])
-            shape(q, Hue.cream, shade: 0) {
-                let fabrics: [Fabric] = [.rose, .sky, .honey, .sage]
-                for r in 0..<4 { for col in 0..<4 { cloth(box(8 + CGFloat(col) * 21, 17 + CGFloat(r) * 18, 21, 18, 0), fabrics[(r * 3 + col) % 4], scale: 0.62, shade: 0, line: 0.45) } }
+            let quilt = blob([(10, 12), (30, 9), (50, 11), (70, 9), (90, 12), (92, 32), (90, 52), (92, 72), (90, 92), (70, 94), (50, 92), (30, 94), (10, 92), (8, 72), (10, 52), (8, 32)], tension: 0.9)
+            shape(quilt, p.main, shade: 0) {
+                let f: [Fabric] = [Fabric(p.main, .flowers), Fabric(Hue.white, .dots, accent: p.main), Fabric(p.deep, .dots), Fabric(Hue.straw, .plain), Fabric(p.main, .gingham), Fabric(Hue.silver, .plain), Fabric(Hue.white, .plain)]
+                for (i, k) in [3, 0, 6, 2, 1, 4, 5, 0, 0, 6, 0, 3, 5, 2, 1, 4].enumerated() {
+                    let x = 14.5 + CGFloat(i % 4) * 18, y = 16 + CGFloat(i / 4) * 18
+                    cloth(box(x, y, 18, 18, 0), f[k], scale: 0.8, shade: 0, line: 0.5)
+                    switch i {
+                    case 0: star(x + 9, y + 9, 6.5, Hue.white, line: 0.5)
+                    case 2, 12: shape(heart(x + 9, y + 9, 6), p.deep, shade: 0, line: 0.5)
+                    case 6: shape(blob([(x + 12, y + 3), (x + 4.5, y + 6), (x + 5, y + 13), (x + 13, y + 15), (x + 8.5, y + 9)], tension: 0.8), Hue.white, shade: 0, line: 0.5)
+                    case 9: shape(poly([(x + 4, y + 15), (x + 4, y + 8), (x + 9, y + 3), (x + 14, y + 8), (x + 14, y + 15)]), Hue.brass, shade: 0, line: 0.5)
+                    case 11: leafAt(x + 4, y + 13, -42, 13, PaintBox.green.main)
+                    default: break
+                    }
+                }
             }
-            shadow(q, Hue.cream, 0.12)
-            outline(q)
-            line([(16, 30), (50, 24), (84, 30)], 0.5, Hue.cream)
+            shadow(quilt, Hue.white, 0.08)
+            outline(quilt)
         }
     }
 
-    /// Parts 1 to 3, then five baskets that grow up.
-    func sewProducer(_ tier: Int) {
-        switch tier {
-        case 1: for (i, dx) in [-10, 0, 11].enumerated() { line([(50 + CGFloat(dx) * 0.5, 84), (48 + CGFloat(dx), 50), (44 + CGFloat(dx) * 1.7, 16 + CGFloat(i) * 5)], 2.1, i == 1 ? Hue.bark : Hue.sand.deep) }
-        case 2:
-            for i in 0..<7 { let d = CGFloat(i - 3); tube([(50 + d * 5, 86), (50 + d * 3.4, 52), (50 + d * 7.5, 15 + abs(d) * 3)], 5, i.isMultiple(of: 2) ? Hue.sand : Hue.wood, line: 0.8) }
-            shape(box(33, 47, 34, 9, 4), Hue.terracotta)
-        case 3: basket(fill: 0, lining: nil, big: 0.92)
-        case 4: basket(fill: 2, lining: nil, big: 1)
-        case 5: basket(fill: 3, lining: .rose, big: 1.02)
-        case 6:
-            wood(box(12, 50, 76, 36, 5), Hue.wood)
-            for (i, f) in [Fabric.rose, .sky, .honey].enumerated() { cloth(oval(28 + CGFloat(i) * 22, 46, 13, 10), f, scale: 0.7) }
-            wood(poly([(8, 44), (42, 30), (44, 37), (12, 52)]), Hue.sand, grain: 1)
-            wood(poly([(92, 44), (58, 30), (56, 37), (88, 52)]), Hue.sand, grain: 1)
-            line([(14, 67), (86, 67)], 0.8)
-            shape(box(44, 60, 12, 12, 3), Hue.brass)
-        case 7:
-            wood(box(14, 22, 72, 68, 5), Hue.wood, grain: 0)
-            for r in 0..<3 { wood(box(20, 40 + CGFloat(r) * 16, 60, 13, 3), Hue.sand, grain: 1); dot(50, 46.5 + CGFloat(r) * 16, 2.6, Hue.brass) }
-            for (i, t) in [Hue.terracotta, Hue.teal, Hue.honey, Hue.plum].enumerated() { spool(27 + CGFloat(i) * 15, 27, t) }
-            cloth(blob([(60, 38), (78, 38), (83, 58), (72, 55), (66, 60)]), .rose, scale: 0.7)
-        default:
-            wood(box(8, 72, 84, 12, 4), Hue.wood)
-            shape(blob([(18, 72), (18, 34), (28, 24), (74, 24), (82, 32), (82, 50), (72, 50), (70, 42), (38, 42), (36, 72)], tension: 0.35), Hue.sea)
-            shape(oval(84, 37, 8, 11), Hue.brass)
-            line([(76, 50), (76, 68)], 1.1)
-            shape(box(71, 46, 10, 8, 2), Hue.brass)
-            cloth(blob([(40, 69), (74, 66), (95, 70), (96, 80), (70, 76), (44, 77)]), .rose, scale: 0.7)
-            line([(26, 33), (40, 31), (60, 33)], 0.8, Hue.honey)
-            spool(40, 18, Hue.terracotta)
-        }
+    /// A round shape with a scalloped edge.
+    func wavy(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ n: Int, dip: CGFloat = 0.92) -> CGPath {
+        blob((0..<2 * n).map { i in
+            let a = CGFloat(i) * .pi / CGFloat(n), k = i.isMultiple(of: 2) ? 1 : dip
+            return (x + cos(a) * rx * k, y + sin(a) * ry * k)
+        }, tension: 1)
     }
 
-    private func spool(_ x: CGFloat, _ y: CGFloat, _ t: Tone) {
-        shape(box(x - 4.5, y - 5, 9, 10, 2), t, shade: 0.2, line: 0.8)
-        shape(box(x - 6, y - 8, 12, 4, 2), Hue.sand, shade: 0, line: 0.8)
-        shape(box(x - 6, y + 4, 12, 4, 2), Hue.sand, shade: 0, line: 0.8)
+    func heart(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> CGPath {
+        blob([(x, y + r), (x - r, y - r * 0.1), (x - r * 0.6, y - r * 0.85), (x, y - r * 0.4), (x + r * 0.6, y - r * 0.85), (x + r, y - r * 0.1)], tension: 0.7)
     }
 
-    private func basket(fill: Int, lining: Fabric?, big k: CGFloat) {
-        moved(50, 56, scale: k) {
-            tube([(-30, -8), (-22, -34), (0, -44), (22, -34), (30, -8)], 5.5, Hue.wood)
-            if fill > 0 {
-                cloth(oval(-15, -12, 16, 12), .rose, scale: 0.8)
-                cloth(oval(14, -13, 17, 12), .sky, scale: 0.8)
-                if fill > 2 { cloth(oval(0, -19, 13, 10), .honey, scale: 0.8); line([(8, -18), (20, -38)], 1.3, Hue.slate); dot(20.5, -39, 2.6, Hue.terracotta) }
+    /// Cut with pinking shears along every side, `n` teeth each.
+    private func pinked(_ corners: [(CGFloat, CGFloat)], _ n: Int) -> CGPath {
+        poly(corners.indices.flatMap { side in
+            let a = corners[side], b = corners[(side + 1) % corners.count], long = hypot(b.0 - a.0, b.1 - a.1)
+            return (0..<2 * n).map { i in
+                let t = CGFloat(i) / CGFloat(2 * n), out: CGFloat = i.isMultiple(of: 2) ? 0 : 3.8 / long
+                return (a.0 + (b.0 - a.0) * t + (b.1 - a.1) * out, a.1 + (b.1 - a.1) * t - (b.0 - a.0) * out)
             }
-            let body = blob([(-37, -8), (0, -4), (37, -8), (33, 14), (26, 29), (0, 32), (-26, 29), (-33, 14)], tension: 0.6)
-            shape(body, Hue.sand, shade: 0.15) {
-                for r in 0..<5 { for c in 0..<11 where (r + c).isMultiple(of: 2) { paint(box(-40 + CGFloat(c) * 7.4, -6 + CGFloat(r) * 7.6, 6.8, 6.6, 2), Hue.bark.alpha(0.33)) } }
-            }
-            if let lining { cloth(blob([(-40, -12), (0, -8), (40, -12), (38, 1), (27, -1), (18, 6), (6, 1), (-6, 7), (-18, 1), (-29, 5), (-39, 0)]), lining, scale: 0.7) } else { tube([(-37, -8), (0, -4), (37, -8)], 6, Hue.wood) }
+        })
+    }
+
+    private func tassel(_ x: CGFloat, _ y: CGFloat, _ angle: CGFloat) {
+        rotated(angle, x, y) {
+            shape(blob([(x - 2.5, y - 2), (x + 2.5, y - 2), (x + 5, y + 11), (x - 5, y + 11)], tension: 0.2), Hue.straw, shade: 0.1, line: 0.8)
+            for d in [-1.6, 1.6] as [CGFloat] { line([(x + d * 0.6, y + 3), (x + d, y + 11)], 0.45) }
         }
     }
 }

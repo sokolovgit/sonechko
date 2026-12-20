@@ -1,0 +1,99 @@
+import CoreGraphics
+import Foundation
+import HearthInk
+
+extension Pen {
+    // MARK: Curiosities: dark, with one ring or dial of brass
+
+    func curioItem(_ tier: Int) {
+        let p = PaintBox.curio
+        func notes(_ spots: [(CGFloat, CGFloat)]) { for (x, y) in spots { paint(oval(x, y, 3.2, 2.5), Hue.ink); line([(x + 2.6, y), (x + 2.6, y - 12), (x + 8, y - 9)], 1, smooth: false) } }
+
+        switch tier {
+        case 1:
+            rotated(-38, 50, 50) {
+                let bow = [(50, 14), (37, 28), (63, 28)].reduce(oval(50, 26, 10, 10)) { $0.union(oval($1.0, $1.1, 12, 12)) }
+                tube([(50, 36), (50, 92)], 8, p.main)
+                for (y, w) in [(74, 20), (86, 15)] as [(CGFloat, CGFloat)] { shape(box(52, y - 4.5, w, 9, 1.5), p.main) }
+                shape(box(43, 40, 14, 6, 2), Hue.brass, shade: 0, line: 0.8)
+                shape(bow, p.main)
+                for (x, y) in [(50, 14), (37, 28), (63, 28)] as [(CGFloat, CGFloat)] { outline(oval(x, y, 5.6, 5.6), 2, Hue.brass) }
+            }
+            line([(17, 24), (10, 42), (16, 56)], 1.2, Hue.brass.deep)
+            rotated(12, 18, 66) { shape(poly([(10, 60), (18, 54), (26, 60), (26, 80), (10, 80)]), Hue.cream, shade: 0.08); line([(14, 67), (22, 67)], 0.7); line([(14, 72), (20, 72)], 0.7); dot(18, 60, 1.5) }
+        case 2:
+            rotated(13, 58, 40) {
+                shape(box(24, 14, 64, 46, 2), Hue.white, shade: 0.05)
+                shape(wavy(76, 27, 8, 9, 10, dip: 0.88), PaintBox.toy.main, shade: 0, line: 0.7); paint(heart(76, 27, 3.4), Hue.white)
+                for y in [22, 28] as [CGFloat] { line([(42, y), (50, y - 2), (58, y), (66, y - 2)], 0.8, p.pale) }
+            }
+            rotated(-6, 46, 64) {
+                let w: CGFloat = 80, h: CGFloat = 50, x0: CGFloat = 4, y0: CGFloat = 41
+                shape(box(x0, y0, w, h, 3), Hue.white, shade: 0.05)
+                let picture = box(x0 + 4.5, y0 + 4.5, w - 9, h - 9, 1)
+                shape(picture, p.pale, shade: 0, line: 0.7) {
+                    shape(oval(58, 55, 9, 9), Hue.brass, shade: 0, line: 0.7)
+                    paint(poly([(0, 78), (22, 50), (34, 64), (46, 54), (64, 74), (76, 60), (100, 84), (100, 100), (0, 100)]), p.main)
+                    paint(poly([(22, 50), (27, 56), (22, 58), (17, 56)]), Hue.white)
+                    paint(blob([(0, 76), (24, 72), (48, 80), (74, 73), (100, 80), (100, 100), (0, 100)]), p.deep)
+                    for (x, k) in [(26, 1), (33, 0.8), (70, 0.9)] as [(CGFloat, CGFloat)] { paint(poly([(x, 82), (x + 4 * k, 82 - 13 * k), (x + 8 * k, 82)]), PaintBox.green.deep) }
+                }
+            }
+        case 3:
+            for (i, (x, y)) in ([(79, 35), (86, 42), (90, 51), (90, 61), (88, 71), (89, 81)] as [(CGFloat, CGFloat)]).enumerated() { rotated([45, 55, 80, 95, 95, 75][i], x, y) { let link = oval(x, y, 6.2, 3.6); outline(link, 3.4); outline(link, 1.8, Hue.brass) } }
+            rotated(24, 90, 90) { shape(box(82, 87.5, 16, 4.6, 2), Hue.brass, shade: 0, line: 0.8) }
+            rotated(-14, 28, 29) {
+                shape(oval(28, 29, 24, 21), p.main); shape(oval(28, 29, 18.5, 15.5), p.pale, shade: 0.1, line: 0.8)
+                shape(heart(28, 30, 8), PaintBox.cloth.main, shade: 0, line: 0.8)
+            }
+            rotated(40, 52, 61) { shape(oval(52, 25, 6.5, 6), Hue.brass, shade: 0); shape(oval(52, 25, 2.8, 2.4), p.deep, shade: 0, line: 0.7); shape(box(47, 29, 10, 8, 2), Hue.brass) }
+            shape(oval(52, 61, 30, 30), p.main)
+            shape(oval(52, 61, 23.5, 23.5), Hue.brass, shade: 0, line: 0.9)
+            clockFace(52, 61, 19.5, 10.2)
+        case 4:
+            line([(12, 44), (4, 60), (12, 84)], 2, p.deep); line([(88, 44), (97, 56), (92, 70)], 2, p.deep)
+            shape(box(10, 36, 80, 50, 7), p.main); paint(box(11, 48, 78, 24, 0), p.deep)
+            shape(box(18, 26, 24, 12, 3), p.pale); shape(box(62, 28, 16, 9, 3), Hue.brass)
+            shape(box(64, 41, 18, 10, 2), PaintBox.clay.pale, shade: 0, line: 0.8)
+            shape(oval(48, 61, 22, 22), Hue.brass); shape(oval(48, 61, 16, 16), p.deep, shade: 0); shape(oval(48, 61, 10, 10), PaintBox.clay.main, shade: 0.2); dot(44, 57, 3, Hue.white)
+            rotated(10, 82, 84) { shape(box(70, 76, 28, 15, 1), Hue.silver, shade: 0.06, line: 0.9); for k in 0..<5 { for y in [79, 88] as [CGFloat] { paint(box(72 + CGFloat(k) * 5.4, y - 1, 2.6, 2, 0), p.deep) } } }
+        case 5:
+            shape(poly([(22, 46), (74, 46), (79, 8), (17, 8)]), p.main)
+            shape(poly([(28, 44), (68, 44), (72, 13), (24, 13)]), Hue.silver, shade: 0, line: 0.8)
+            shape(blob([(48, 28), (60, 40), (64, 47), (48, 50), (32, 47), (36, 40)], tension: 0.6), PaintBox.cloth.main, shade: 0.08, line: 0.8)
+            shape(box(44, 22, 8, 12, 3), PaintBox.cloth.deep, shade: 0, line: 0.8)
+            line([(45, 25), (38, 15), (47, 8)], 1.6, 0xF7D2B2); line([(51, 25), (58, 15), (49, 8)], 1.6, 0xF7D2B2)
+            shape(oval(48, 17, 5.2, 5.6), 0xF7D2B2, shade: 0, line: 0.8); paint(oval(48, 12.5, 4.6, 2.6), PaintBox.wood.main)
+            shape(box(14, 46, 66, 42, 4), p.main); line([(15, 54), (79, 54)], 1, p.deep)
+            shape(oval(47, 71, 11.5, 11.5), Hue.brass); shape(heart(47, 71.5, 5.4), p.deep, shade: 0, line: 0)
+            line([(80, 70), (89, 70), (89, 58)], 2.2, Hue.brass.deep); shape(oval(89, 55, 4.4, 4.4), PaintBox.toy.main)
+            for x in [20, 74] as [CGFloat] { shape(oval(x, 90, 5, 3), Hue.brass, shade: 0, line: 0.8) }
+        case 6:
+            wood(box(24, 66, 66, 26, 4), PaintBox.wood.deep, grain: 0); shape(box(44, 74, 26, 10, 2), Hue.brass, shade: 0, line: 0.8)
+            shape(oval(56, 66, 31, 7), Hue.ink.deep, shade: 0); outline(oval(56, 66, 21, 4.4), 0.5, p.pale); shape(oval(56, 66, 8, 2.6), PaintBox.toy.main, shade: 0, line: 0.5)
+            tube([(84, 66), (91, 50), (80, 42)], 6, Hue.brass)
+            shape(blob([(82, 46), (70, 52), (52, 46), (34, 56), (22, 34), (36, 10), (54, 16), (72, 26), (86, 38)], tension: 0.5), p.main) {
+                for a in [(40, 20), (50, 22), (52, 38), (42, 46)] as [(CGFloat, CGFloat)] { line([(82, 43), (64, (a.1 + 42) / 2), a], 0.8, p.deep) }
+            }
+            rotated(14, 31, 33) { shape(wavy(31, 33, 15, 25, 8, dip: 0.88), p.pale, shade: 0, line: 1); shape(oval(32, 33, 8, 15), p.deep, shade: 0, line: 0) }
+            notes([(10, 74), (8, 54)])
+        case 7:
+            shape(box(24, 82, 52, 11, 3), p.deep)
+            shape(box(30, 38, 40, 46, 2), p.main)
+            shape(box(37, 45, 26, 34, 8), PaintBox.clay.pale, shade: 0, line: 0.8)
+            line([(50, 45), (52, 64)], 1.2, Hue.brass.deep); shape(oval(52.5, 67, 7, 7), Hue.brass, shade: 0.15, line: 0.8)
+            shape(blob([(22, 42), (22, 20), (34, 13), (50, 4), (66, 13), (78, 20), (78, 42)], tension: 0.35), p.main)
+            shape(oval(50, 27, 16.5, 16.5), Hue.brass, shade: 0); clockFace(50, 27, 12.5, 8)
+            for x in [25, 75] as [CGFloat] { shape(oval(x, 15, 3.6, 4.6), Hue.brass, shade: 0, line: 0.8) }
+        default:
+            for (a, b) in [(22, 93), (70, 93), (48, 95)] as [(CGFloat, CGFloat)] { tube([(46, 58), (a, b)], 5, PaintBox.wood.deep) }
+            rotated(-30, 46, 52) {
+                shape(box(4, 46, 24, 13, 3), p.deep)
+                shape(box(24, 42, 34, 21, 3), p.main); shape(box(22, 41, 6, 23, 2), Hue.brass, shade: 0, line: 0.9)
+                shape(box(56, 38, 32, 29, 4), p.main); shape(box(54, 37, 6, 31, 2), Hue.brass, shade: 0, line: 0.9)
+                shape(box(84, 35, 8, 35, 3), p.deep); line([(30, 46), (50, 46)], 1.4, p.pale); line([(64, 43), (80, 43)], 1.4, p.pale)
+            }
+            shape(oval(46, 58, 7, 7), Hue.brass); star(16, 30, 7, PaintBox.light.main, line: 0.8); star(34, 12, 5, PaintBox.light.main, line: 0.8)
+        }
+    }
+}

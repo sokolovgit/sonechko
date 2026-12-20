@@ -82,6 +82,8 @@ public final class Item: Sendable, Equatable, Identifiable {
 
     public var isProducer: Bool { if case .producer = role { true } else { false } }
     public var isPlain: Bool { role == .plain }
+    /// Something to tap and enjoy: currencies and parcels.
+    public var isTreat: Bool { switch role { case .currency, .parcel: true; default: false } }
 }
 
 public struct Chain: Sendable, Identifiable {

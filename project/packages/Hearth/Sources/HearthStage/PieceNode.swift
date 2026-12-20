@@ -34,12 +34,14 @@ final class PieceNode: SKNode {
         shade.zPosition = -0.2
         addChild(shade)
         addChild(body)
-        if working {
-            shade.isHidden = true
-            let m = SKSpriteNode(texture: art.texture(.mat(ready: true), cell), size: CGSize(width: cell * 0.98, height: cell * 0.98))
+        if working || item.isTreat {
+            let m = SKSpriteNode(texture: art.texture(working ? .mat(piece.item, ready: true) : .doily, cell), size: CGSize(width: cell * 0.98, height: cell * 0.98))
             m.zPosition = -0.3
             addChild(m)
             mat = m
+        }
+        if working {
+            shade.isHidden = true
             frames = (0..<3).map { art.texture(.item(piece.item, boil: $0), size) }
             body.position.y = cell * 0.03
         }
@@ -76,7 +78,7 @@ final class PieceNode: SKNode {
         let waiting = piece.isWaiting(at: now)
         if item.isProducer, waiting != resting {
             resting = waiting
-            mat?.texture = art.texture(.mat(ready: !waiting), cell)
+            mat?.texture = art.texture(.mat(piece.item, ready: !waiting), cell)
             body.colorBlendFactor = waiting ? 0.42 : 0
             body.color = UIColor(red: 0.80, green: 0.76, blue: 0.72, alpha: 1)
             if waiting {

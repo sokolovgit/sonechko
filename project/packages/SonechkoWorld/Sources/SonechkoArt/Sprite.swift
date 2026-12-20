@@ -15,13 +15,15 @@ public enum Sprite: Hashable, Sendable {
     case garden(Season, Daylight, stage: Int)
     case house(stage: Int, Season), beams(stage: Int), outdoors(Season, Daylight, garden: Bool)
     case icon(Icon), ornament(Ornament)
-    case cover(Int), tissue, mat(ready: Bool), bubble
+    case cover(Int), tissue, bubble, doily
+    /// Takes the producer's item id. The rim shows what it makes, the edge its level.
+    case mat(String, ready: Bool)
     /// Wings open from 0 to 10, frame 0 ..< 8.
     case ladybug(open: Int, Int)
 
     public var canvas: CGSize {
         switch self {
-        case .item, .cover, .tissue, .mat, .bubble, .ladybug, .icon: CGSize(width: 100, height: 100)
+        case .item, .cover, .tissue, .mat, .doily, .bubble, .ladybug, .icon: CGSize(width: 100, height: 100)
         case let .ornament(o): o.canvas
         case .cat: CGSize(width: 120, height: 110)
         case let .furniture(id, _, _): Furnishing.byProject[id.replacingOccurrences(of: "+", with: "")]?.canvas ?? CGSize(width: 100, height: 100)
@@ -39,7 +41,7 @@ public enum Sprite: Hashable, Sendable {
         case let .item(id): id.utf8.reduce(5381) { ($0 << 5) &+ $0 &+ UInt64($1) }
         // One line for every frame. A fresh one each time makes the whole figure flicker.
         case .cat, .person: 2
-        case .portrait, .tissue, .mat, .bubble, .icon, .ornament: 7
+        case .portrait, .tissue, .mat, .doily, .bubble, .icon, .ornament: 7
         case .room, .shabby, .garden, .house, .beams, .outdoors: 5
         case let .cover(v): UInt64(v + 40)
         case let .furniture(id, _, _): id.utf8.filter { $0 != 43 }.reduce(99) { $0 &* 33 &+ UInt64($1) }
@@ -47,8 +49,8 @@ public enum Sprite: Hashable, Sendable {
         }
     }
 
-    public func draw(in context: CGContext, boil: Int = 0) {
-        let pen = Pen(context, ink: Hue.ink, seed: seed, boil: boil)
+    public func draw(in context: CGContext, boil: Int = 0, ink: Tone = Hue.ink) {
+        let pen = Pen(context, ink: ink, seed: seed, boil: boil)
         switch self {
         case let .item(id): pen.item(id)
         case let .cat(look, act, frame): pen.cat(look, act, CGFloat(frame) / CGFloat(act.frames))
@@ -65,7 +67,8 @@ public enum Sprite: Hashable, Sendable {
         case let .icon(i): pen.icon(i)
         case let .ornament(o): pen.ornament(o)
         case .tissue: pen.tissue()
-        case let .mat(ready): pen.mat(ready: ready)
+        case let .mat(producer, ready): pen.mat(producer, ready: ready)
+        case .doily: pen.doily()
         case .bubble: pen.bubble()
         case let .ladybug(open, frame): pen.moved(50, 54) { pen.ladybug(CGFloat(frame) / 8, open: CGFloat(open) / 10) }
         }
@@ -89,7 +92,6 @@ extension Pen {
         let tier = parts.count > 1 ? Int(parts[1]) ?? 1 : 1
         switch parts[0] {
         case "cloth": clothItem(tier)
-        case "sew": sewProducer(tier)
         case "wood": woodItem(tier)
         case "light": lightItem(tier)
         case "green": greenItem(tier)
@@ -102,13 +104,7 @@ extension Pen {
         case "bloom": bloomItem(tier)
         case "party": partyItem(tier)
         case "berry": berryItem(tier)
-        case "bench": benchProducer(tier)
-        case "pot": potProducer(tier)
-        case "hutch": hutchProducer(tier)
-        case "oven": ovenProducer(tier)
-        case "can": canProducer(tier)
-        case "trunk": trunkProducer(tier)
-        case "fun": funProducer(tier)
+        case "sew", "bench", "pot", "hutch", "oven", "can", "trunk", "fun": producer(String(parts[0]), tier)
         case "coin", "sun", "gem", "star", "parcel", "joker", "scissors", "glass", "ladybug": special(String(parts[0]), tier)
         default: shape(box(20, 20, 60, 60, 8), Hue.oat)
         }
