@@ -11,9 +11,10 @@ extension HomeScene {
     }
 
     private func figure(_ who: PersonID) -> FigureResident? { people[who] as? FigureResident }
-    private var folk: [FigureResident] { store.residents.compactMap { self.figure($0) }.filter { !$0.isCat } }
+    /// Everybody on two feet.
+    private var folk: [FigureResident] { store.residents.compactMap { self.figure($0) }.filter { !$0.isCat && !$0.isBaby } }
     private var grownUps: [FigureResident] { [PersonID.a, .b, .gran].compactMap(figure) }
-    private var canPlay: Bool { store.moment == nil && store.brush == nil && store.sheet == nil && !store.isShowtime && store.screen == .home && pending == nil && builtStage >= 0 }
+    private var canPlay: Bool { store.moment == nil && !store.isOutside && store.brush == nil && store.sheet == nil && !store.isShowtime && store.screen == .home && pending == nil && builtStage >= 0 }
 
     // MARK: Coming home
 
@@ -40,7 +41,7 @@ extension HomeScene {
         play?.cancel()
         play = Task {
             try? await Task.sleep(for: .seconds(0.5))
-            if canPlay, let who = figure(last.person ?? .a) ?? figure(.a), !who.isCat { await carryIn(last, who) } else { popUp(last.item, after: 0.2) }
+            if canPlay, let who = folk.first(where: { $0.who == last.person }) ?? figure(.a) { await carryIn(last, who) } else { popUp(last.item, after: 0.2) }
             lastPlay = Date()
         }
     }
@@ -116,12 +117,14 @@ extension HomeScene {
         }
         await withTaskGroup(of: Void.self) { all in
             for (r, goal) in guests { all.addTask { _ = await r.come(to: goal) } }
+            // The small ones have the best view from the floor.
             if let cat = figure(.cat) { all.addTask { _ = await cat.come(to: .init(room: table.room, x: at.x - 34, y: 404, catAct: .sit, depth: self.depth(table.room, 412), key: "supper cat")) } }
+            if let baby = figure(.child), baby.isBaby { all.addTask { _ = await baby.come(to: .init(room: table.room, x: at.x + 32, y: 406, act: .cheer, depth: self.depth(table.room, 414), key: "supper baby")) } }
         }
         let plate = CGPoint(x: point(table.room, at.x, 0).x, y: point(table.room, 0, at.y - 72).y)
         defer {
             for (r, _) in guests { r.relax(after: .random(in: 6...14)) }
-            figure(.cat)?.relax(after: .random(in: 3...9))
+            for small in [PersonID.cat, .child] where !guests.contains(where: { $0.0.who == small }) { figure(small)?.relax(after: .random(in: 3...9)) }
             food.run(.sequence([.wait(forDuration: 5), .fadeOut(withDuration: 0.6), .removeFromParent()]))
         }
         guard canPlay else { return }
@@ -185,14 +188,16 @@ extension HomeScene {
 
     /// Who plays it in the room she's looking at, or nil if it isn't possible there.
     private func cast(for scene: LittleScene) -> [FigureResident]? {
-        let cat = figure(.cat), child = figure(.child), gran = figure(.gran), pair = grownUps.shuffled()
+        let cat = figure(.cat), small = figure(.child), gran = figure(.gran), pair = grownUps.shuffled()
+        // A baby listens to stories and goes after the cat. Hiding and knitting come later.
+        let child = small?.isBaby == true ? nil : small
         func seats(_ act: Set<PersonAct>) -> Int { free(act).count }
         switch scene {
         case .lap: return cat.flatMap { c in pair.first.flatMap { seats([.read, .knit]) > 0 ? [$0, c] : nil } }
         case .dance, .hug: return pair.count > 1 ? Array(pair.prefix(2)) : nil
-        case .readAloud: return (child ?? cat).flatMap { l in (gran ?? pair.first).flatMap { seats([.read, .knit]) > 0 ? [$0, l] : nil } }
+        case .readAloud: return (small ?? cat).flatMap { l in (gran ?? pair.first).flatMap { seats([.read, .knit]) > 0 ? [$0, l] : nil } }
         case .hideAndSeek: return pair.first.flatMap { s in (child ?? pair.dropFirst().first).flatMap { h in hidingPlace != nil ? [s, h] : nil } }
-        case .chase: return cat.flatMap { c in (child ?? pair.first).map { [$0, c] } }
+        case .chase: return cat.flatMap { c in (small ?? pair.first).map { [$0, c] } }
         case .broom: return cat.flatMap { c in pair.first.map { [$0, c] } }
         case .tea: return pair.count > 1 && seats([.tea]) > 1 ? Array(pair.prefix(2)) : nil
         case .goodNight: return light == .night && pair.count > 1 && seats([.sleep]) > 0 ? Array(pair.prefix(2)) : nil

@@ -17,6 +17,9 @@ public struct House: Codable, Equatable, Sendable {
     public var shifts: [ProjectID: Shift] = [:]
     /// Everything that has moved in, in the order it came.
     public var things: [Thing] = []
+    /// The house from outside, and the shapes she has bought for it.
+    public var front = Front()
+    public var frontShapes: [Front.Part: Set<Int>] = [:]
     /// Her own drawings. They hang wherever she puts them.
     public var pictures: [Picture] = []
     /// What was left of everything she sewed, for the quilt, and where that hangs.
@@ -47,6 +50,15 @@ public struct House: Codable, Equatable, Sendable {
     /// Coins for one more shape. Later rooms cost more, because by then there's more to spend.
     public static func price(_ piece: Furnishing) -> Int { 150 + piece.room * 75 }
     public func owns(_ shape: Int, of piece: Furnishing) -> Bool { shape < Self.freeShapes || shapes[ProjectID(piece.project)]?.contains(shape) == true }
+
+    public func owns(_ shape: Int, of part: Front.Part) -> Bool { shape < Self.freeShapes || frontShapes[part]?.contains(shape) == true }
+
+    /// Back to how it looked before. What she has bought since then stays hers.
+    public mutating func goBack(to before: House) {
+        let bought = (shapes, frontShapes)
+        self = before
+        (shapes, frontShapes) = bought
+    }
 
     /// The emptiest bit of wall in these rooms, at about the height of somebody's eyes.
     public func freeWall(in rooms: [Int], built: [ProjectID], size: CGSize = CGSize(width: Picture.width, height: Picture.width)) -> Hook {

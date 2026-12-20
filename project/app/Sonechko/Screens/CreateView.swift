@@ -167,23 +167,14 @@ struct CreateView: View {
 
     /// While somebody is being made, the clothes still go with the look.
     private var home: [Clothes]? { draft.wardrobe.outfits[.home] }
-    private var model: Model { who == .cat ? .cat(cat.look) : .person(draft.look, isDressing ? draft.clothes(occasion) : home) }
+    private var model: Model { who == .cat ? .cat(cat.look) : draft.model(isDressing ? draft.clothes(occasion) : home) }
 
     private var preview: some View {
-        Group {
-            if isBaby {
-                TimelineView(.periodic(from: .now, by: 0.11)) { t in
-                    let f = Int(t.date.timeIntervalSinceReferenceDate / 0.11), act: PersonAct = [.idle, .wave, .idle, .dance][f / 30 % 4]
-                    Art(.person(draft.look, act, f % act.frames), 270)
-                }
-            } else {
-                LiveFigure(model: model).id(who)
-            }
-        }
+        LiveFigure(model: model).id(who)
         .frame(height: isEditing ? 238 : 236, alignment: .bottom)
         .frame(maxWidth: isEditing ? .infinity : 280)
         .clipped()
-        .background(alignment: .bottom) { Ellipse().fill(Color.ink.opacity(0.1)).frame(width: 130, height: 22).offset(y: isBaby ? -2 : -8) }
+        .background(alignment: .bottom) { Ellipse().fill(Color.ink.opacity(0.1)).frame(width: 130, height: 22).offset(y: -8) }
     }
 
     private var nameField: some View {
@@ -236,7 +227,14 @@ struct CreateView: View {
                     return .somebody(.person(l, nil), .calm, heading: 10, .whole)
                 }
             }
-            Swatches(title: "Colour", tones: PersonLook.cloths, selection: $draft.look.color)
+            if isBaby, isEditing {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Onesie").font(.ui(15, 700)).foregroundStyle(Color.soft)
+                    ClothPicker(cloth: draft.onesie ?? Cloth(.plain, draft.look.topPaint, 0), room: store.home.focus) { draft.onesie = $0; store.fire(.restyle) }.padding(.horizontal, -16)
+                }
+            } else {
+                Swatches(title: "Colour", tones: PersonLook.cloths, selection: $draft.look.color)
+            }
             if !isBaby { Text("There's more in the wardrobe at home.").font(.note(20)).foregroundStyle(Color.soft) }
         }
     }

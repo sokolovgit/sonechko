@@ -162,6 +162,14 @@ public enum Effects {
             }))
         }
         for pitch in [1.0, 1.12, 0.9] { out.append(("step", Synth.render(0.05, gain: 0.1) { sine(170 * pitch, $0) * exp(-75 * $0) })) }
+        // The latch, the wood, and then the house says hello.
+        var latch = Noise(61)
+        out.append(("door", Synth.render(1.9, gain: 0.3) { t in
+            var x: Double = latch.white() * (exp(-260 * t) + 0.6 * exp(-220 * abs(t - 0.06))) * 0.5
+            x += sin(2 * .pi * (170 * t - 120 * t * t)) * exp(-22 * t) * 0.8
+            for (i, n) in ([7, 12, 16, 19, 24] as [Double]).enumerated() { x += Synth.kalimba(t - 0.36 - Double(i) * 0.13, Synth.hz(n), decay: 3.2) * 0.62 }
+            return x
+        }))
         out.append(("tap", Synth.render(0.06, gain: 0.3) { sin(2 * .pi * (520 * $0 + 800 * $0 * $0)) * exp(-60 * $0) }))
         out.append(("open", Synth.arpeggio([19, 24], gap: 0.045, tail: 0.25, gain: 0.16, decay: 14, k)))
         out.append(("close", Synth.arpeggio([24, 19], gap: 0.045, tail: 0.2, gain: 0.13, decay: 16, k)))

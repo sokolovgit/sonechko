@@ -17,8 +17,16 @@ func writeHome(_ what: String, done: Int, style: Int, withThings: Bool = false, 
         c.saveGState()
         c.translateBy(x: x, y: y)
         c.scaleBy(x: scale, y: scale)
+        // In the app every picture is an image of its own. Here a layer keeps its light off the others.
+        c.beginTransparencyLayer(auxiliaryInfo: nil)
         s.draw(in: c)
+        c.endTransparencyLayer()
         c.restoreGState()
+    }
+    func yard(_ c: CGContext, _ stage: Int, _ season: Season, _ light: Daylight) {
+        let plan = FrontPlan(stage: stage), sky = plan.sky(light)
+        place(c, .front(.sky(light)), sky.at.x - 200 * sky.scale, sky.at.y - 200 * sky.scale, scale: sky.scale)
+        place(c, .front(.yard(stage: stage, season, light)), plan.yard.minX, plan.yard.minY)
     }
     func furnished(_ c: CGContext, _ r: Int, people: Bool = true) {
         let season = Season.winter, light = Daylight.day
@@ -56,18 +64,20 @@ func writeHome(_ what: String, done: Int, style: Int, withThings: Bool = false, 
     if what == "all" {
         let f = CGRect(x: -300, y: -820, width: 1400, height: 1760)
         image = Raster.image(f.size, scale: 0.9) { c in
-            place(c, .outdoors(.winter, .day, garden: true), 0, 30)
+            place(c, .outdoors(.winter, .day), 0, 30)
             c.translateBy(x: -f.minX, y: -f.minY)
-            place(c, .house(stage: 4, .winter), Place.houseFrame.minX, Place.houseFrame.minY)
+            yard(c, 4, .winter, .day)
+            place(c, .house(Front(), stage: 4, .winter, .day), Place.houseFrame.minX, Place.houseFrame.minY)
             for r in 0..<5 { let o = Place.origin(r); c.saveGState(); c.translateBy(x: o.x, y: o.y); furnished(c, r); c.restoreGState() }
             place(c, .beams(stage: 4), Place.houseFrame.minX, Place.houseFrame.minY)
         }
     } else if what.hasPrefix("stage") {
         let stage = Int(what.dropFirst(5)) ?? 0, f = CGRect(x: -300, y: -820, width: 1400, height: 1760)
         image = Raster.image(f.size, scale: 0.6) { c in
-            place(c, .outdoors(Season.allCases[stage % 4], Daylight.allCases[stage % 3], garden: stage == 4), 0, 30)
+            place(c, .outdoors(Season.allCases[stage % 4], Daylight.allCases[stage % 3]), 0, 30)
             c.translateBy(x: -f.minX, y: -f.minY)
-            place(c, .house(stage: stage, Season.allCases[stage % 4]), Place.houseFrame.minX, Place.houseFrame.minY)
+            yard(c, stage, Season.allCases[stage % 4], Daylight.allCases[stage % 3])
+            place(c, .house(Front(), stage: stage, Season.allCases[stage % 4], Daylight.allCases[stage % 3]), Place.houseFrame.minX, Place.houseFrame.minY)
             for r in 0...min(stage, 3) { let o = Place.origin(r); c.saveGState(); c.translateBy(x: o.x, y: o.y); furnished(c, r); c.restoreGState() }
             place(c, .beams(stage: stage), Place.houseFrame.minX, Place.houseFrame.minY)
         }

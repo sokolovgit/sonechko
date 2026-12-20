@@ -31,11 +31,11 @@ extension GameStore {
     // MARK: Changing things
 
     /// Every change at home can be taken back while the brush is out.
-    private func change(_ what: String, _ detail: String, _ edit: (inout House) -> Void) {
+    func change(_ what: String, _ detail: String, _ edit: (inout House) -> Void) {
         var new = house
         edit(&new)
         guard new != house else { return }
-        if brush != nil { houseHistory.append(house) }
+        if brush != nil || yard != nil { houseHistory.append(house) }
         house = new
         diary.event(what, detail)
     }
@@ -75,7 +75,7 @@ extension GameStore {
 
     func undoDecorating() {
         guard let before = houseHistory.popLast() else { return }
-        house = before
+        house.goBack(to: before)
         wetWall = nil
         fire(.undo)
         home.redecorate()

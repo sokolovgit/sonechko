@@ -39,9 +39,7 @@ final class ArtStore: BoardArt {
         let keys = sprites.map { Key(sprite: $0, pixels: Int((points * scale).rounded()), boil: 0) }
         let known = keys.compactMap { textures[$0] }
         if known.count == keys.count { return known }
-        let density = scale
-        let drawn = await Task.detached(priority: .userInitiated) { sprites.map { Drawn(image: $0.image(width: points, scale: density)) } }.value
-        return zip(keys, drawn).compactMap { key, d in
+        return zip(keys, await draw(sprites, points)).compactMap { key, d in
             if let hit = textures[key] { return hit }
             guard let image = d.image else { return nil }
             let texture = SKTexture(cgImage: image)
@@ -56,14 +54,19 @@ final class ArtStore: BoardArt {
         if !missing.isEmpty { Task { _ = await frames(missing, points) } }
     }
 
+    /// Draws off the main thread too, but keeps nothing: for big pictures that change with every colour she tries.
+    func fresh(_ sprites: [Sprite], _ points: CGFloat) async -> [SKTexture] { await draw(sprites, points).compactMap { $0.image.map { SKTexture(cgImage: $0) } } }
+
     /// One big picture, drawn off the main thread and not kept.
-    func picture(_ sprite: Sprite, _ points: CGFloat) async -> CGImage? {
-        let density = scale
-        return await Task.detached(priority: .userInitiated) { Drawn(image: sprite.image(width: points, scale: density)) }.value.image
-    }
+    func picture(_ sprite: Sprite, _ points: CGFloat) async -> CGImage? { await draw([sprite], points).first?.image }
 
     /// CGImage never changes once made, so it's safe to hand between threads.
     private struct Drawn: @unchecked Sendable { let image: CGImage? }
+
+    private func draw(_ sprites: [Sprite], _ points: CGFloat) async -> [Drawn] {
+        let density = scale
+        return await Task.detached(priority: .userInitiated) { sprites.map { Drawn(image: $0.image(width: points, scale: density)) } }.value
+    }
 
     /// A picture of a living figure, made of the same solids as the figure itself.
     func still(_ subject: Still.Subject, _ points: CGFloat) -> CGImage? {
@@ -75,7 +78,7 @@ final class ArtStore: BoardArt {
             image = Portrait.image(Mannequin([c]), box: Mannequin.box(c.slot ?? .top), width: points, scale: scale)
         case let .somebody(model, mood, heading, crop, act):
             let puppet = model.puppet()
-            if let person = puppet as? Somebody {
+            if let person = puppet as? any Somebody {
                 person.mood = mood
                 person.interest = .us
                 person.settle(at: .zero, heading: Float(heading), act)

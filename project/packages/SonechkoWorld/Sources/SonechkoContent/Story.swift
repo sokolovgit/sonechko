@@ -242,6 +242,30 @@ public enum Story {
         "feast": .init(ask: "Cake. Music. Everyone we know. No pressure.", done: [child("love", "Everyone's here!"), gran("calm", "I know. I wrote to them."), b("surprised", "All of them?"), gran("proud", "Eleven letters, darling.")]),
     ]
 
+    // MARK: The front of the house
+
+    /// Once, at the end of a chapter: what is this house called? It can wait, and nobody minds.
+    public static let naming: [Line] = [
+        a("proud", "There. A name plate, right over the door. Perfectly level."),
+        b("thinking", "There's nothing on it."),
+        a("calm", "I only do the screws."),
+        b("happy", "Well then. What's this house called?"),
+    ]
+    public static let named = b("love", "That's us. It's official now.")
+    public static let namedLater = a("calm", "No hurry. It isn't going anywhere.")
+
+    /// Under the title, when she comes home. `hour` is 0 by day, 1 in the evening, 2 at night.
+    public static func homecoming(_ who: PersonID, hour: Int) -> String {
+        let lines = switch who {
+        case .a: ["{a} has put the kettle on.", "{a} has lit the lamps.", "{a} is still up."]
+        case .b: ["{b} is waving. Both hands.", "{b} has saved you a cushion.", "{b} can't sleep either."]
+        case .cat: ["{cat} heard you coming.", "{cat} is expecting supper.", "{cat} has the night shift."]
+        case .child: ["{child} saw you first.", "{child} isn't tired. Not at all.", "{child} should be in bed."]
+        default: ["{gran} knew you'd be early.", "{gran} has made too much soup.", "{gran} is only resting one eye."]
+        }
+        return lines[min(max(hour, 0), 2)]
+    }
+
     // MARK: Small talk, when somebody at home is tapped
 
     public static func chatter(_ who: PersonID, chapter: Int) -> [String] {

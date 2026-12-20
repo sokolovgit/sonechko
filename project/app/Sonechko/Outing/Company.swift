@@ -12,7 +12,7 @@ import SpriteKit
 final class Company {
     private final class Member {
         let who: PersonID, node: FigureNode, shadow: SKSpriteNode
-        let person: Somebody?, cat: CatLife?
+        let person: (any Somebody)?, cat: CatLife?
         /// On the bank, in points.
         var home = CGPoint.zero
         /// Seconds until they've had enough of what they're doing, and until they get an idea of their own.
@@ -21,7 +21,7 @@ final class Company {
         init(_ who: PersonID, _ family: Family, scale: CGFloat) {
             self.who = who
             let puppet = family.model(who, .out).puppet(seed: Int(who.rawValue.unicodeScalars.first!.value))
-            person = puppet as? Somebody
+            person = puppet as? any Somebody
             cat = puppet as? CatLife
             node = FigureNode(puppet, unit: (who == .cat ? 0.62 : who == .caretaker ? 0.7 : 0.8) * scale)
             let w: CGFloat = (who == .cat ? 66 : 62) * scale

@@ -122,7 +122,22 @@ enum Remote {
             store.catchUp()
         case "load": // load PATH: a save file from `studio play`
             if let data = try? Data(contentsOf: URL(filePath: word(1))), let save = try? SaveFile(data: data) { store.load(save) }
-        case "style", "build", "open", "wear": store.remoteControl?(words)
+        case "style", "build", "open", "wear", "type", "later", "done": store.remoteControl?(words)
+        case "hour": // hour 21: what the house looks like then
+            let hour = Calendar.current.component(.hour, from: store.now)
+            store.clockOffset += Double(((Int(word(1)) ?? 12) - hour + 24) % 24) * 3600
+            store.home.relight()
+        case "outside": // outside, outside roof, outside name, outside tap 200 600, outside undo, outside in
+            switch word(1) {
+            case "in": store.goInside()
+            case "undo": store.undoFront()
+            case "tap": store.home.tapFront(at: store.home.convertPoint(fromView: CGPoint(x: Double(word(2)) ?? 0, y: Double(word(3)) ?? 0)))
+            case "name": store.aim(.naming)
+            case "": store.yard == nil ? store.goOutside() : store.aim(.looking)
+            default: if let part = Front.Part(rawValue: word(1)) { store.aim(.painting(part)) }
+            }
+        case "front": // front roof 2 10: shape and paint of a part, also the ones that cost coins
+            if let part = Front.Part(rawValue: word(1)) { store.dress(part, Front.Look(Int(word(2)) ?? 0, Int(word(3)) ?? 0)) } else if word(1) == "name" { store.nameHouse(words.dropFirst(2).joined(separator: " ")) }
         case "brush": // brush bed, brush wall 0, brush floor 1, brush basket, brush off
             switch word(1) {
             case "off": store.closeBrush()
@@ -143,13 +158,16 @@ enum Remote {
             case "level": store.enqueue(.levelUp(7, Reward(coins: 48, energy: 60, items: ["parcel.2"], boosters: [.paws])))
             case "finale": store.enqueue(.finale(i))
             case "note": store.enqueue(.note(i))
+            case "plate": store.enqueue(.plate)
             case "create": store.enqueue(.create(PersonID(word(2))))
             case "recast": store.enqueue(.recast(["light"], ["oven", "can"]))
             case "lesson": store.enqueue(.lesson(World.book.chapters.flatMap(\.projects).compactMap(\.teaches)[i]))
+            case "box": store.enqueue(.box)
+            case "habit": store.enqueue(.habit(PersonID(word(2))))
             default: store.enqueue(.title)
             }
         case "wall": await wall(Array(words.dropFirst()), store)
-        case "pad": store.draw(on: Int(word(1)))
+        case "pad": if word(1) == "off" { withAnimation { store.isDrawing = false } } else { store.draw(on: Int(word(1))) }
         case "habit": store.enqueue(.habit(PersonID(word(1))))
         case "supper": store.home.play = Task { await store.home.haveSupper(Int(word(1)) ?? 7) }
         case "who": // who a armchair, who b floor 0 200 390 dance, who cat lap a, who a look b, who gather 1
@@ -273,7 +291,7 @@ enum Remote {
             return c.cover == .shut ? "##" : c.cover == .covered ? "[\(c.warmth)]" : c.cover == .wrapped ? "(\(id))" : id + ((c.piece?.warmth ?? 0) > 0 ? "~\(c.piece!.warmth)" : "")
         }
         let out: [String: Any] = [
-            "hits": hits, "storage": e.state.storage.map { $0?.item.rawValue ?? "-" }, "selected": store.selected ?? -1, "screen": store.screen.rawValue, "music": store.sound.nowPlaying, "moment": store.moment.map { "\($0)".prefix(60).description } ?? "", "sheet": store.sheet.map { "\($0)" } ?? "",
+            "hits": hits, "storage": e.state.storage.map { $0?.item.rawValue ?? "-" }, "selected": store.selected ?? -1, "screen": store.screen.rawValue, "music": store.sound.nowPlaying, "moment": store.moment.map { "\($0)".prefix(60).description } ?? "", "sheet": store.sheet.map { "\($0)" } ?? "", "yard": store.yard.map { "\($0)" } ?? "",
             "energy": e.state.energy, "coins": e.state.coins, "xp": e.state.xp, "level": e.state.level, "chapter": e.state.chapter,
             "placed": e.state.placed.map(\.rawValue), "merges": e.state.stats.merges, "part": e.state.part + 1, "free": e.freeSpots.count, "belt": e.state.belt.map { "\($0.key) \($0.value)" }, "cast": e.cast.map(\.rawValue).sorted(), "shelf": e.state.shelf.map(\.item.rawValue), "tricks": e.tricks.count, "doorstep": e.state.doorstep.map(\.item.rawValue),
             "board": stride(from: 0, to: 63, by: 7).map { board[$0..<$0 + 7].joined(separator: " ") },
