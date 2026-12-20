@@ -24,15 +24,18 @@ public struct BabyFigure: Sendable {
     public let look: PersonLook
     /// What the onesie is sewn from. Nothing means plain cloth in the colour of the look.
     public let cloth: Cloth?
-    public init(_ look: PersonLook, cloth: Cloth? = nil) {
+    /// What it sleeps under.
+    public let blanket: Cloth
+    public init(_ look: PersonLook, cloth: Cloth? = nil, blanket: Cloth? = nil) {
         self.look = look
         self.cloth = cloth
+        self.blanket = blanket ?? Cloth(.dots, "Honey")
     }
 
     /// Next to a grown-up. All lengths are in units of its own size.
     static let size: Float = 0.78
 
-    enum Paper: Int, CaseIterable { case skin, shade, ink, curl, onesie, body, limb, foot, ear, cheek, lips, blanket, eyes }
+    enum Paper: Int, CaseIterable { case skin, shade, ink, curl, onesie, body, limb, foot, ear, cheek, lips, freckles, lashes, spot, blanket, eyes }
     enum Part: Int { case body, head, curl, blanket = 5, leg = 10, foot = 14, arm = 20, hand = 24, ear = 30, finger = 40 }
 
     /// A big round forehead, and full cheeks low down.
@@ -53,9 +56,9 @@ public struct BabyFigure: Sendable {
 
     public var cutouts: [Cutout] {
         let dark = look.skin % 6 > 3, pupil: Tone = dark ? 0x33201D : Hue.ink.deep, line: Tone = dark ? 0x4A2E27 : Hue.ink, skin = look.skinTone
-        let tone = cloth?.fabric.base ?? look.cloth, fabric = cloth.flatMap { $0.pattern == .plain ? nil : $0.fabric }, trim = fabric?.accent ?? tone.mixed(tone.light, 0.6)
+        let tone = cloth?.fabric.base ?? look.cloth, fabric = cloth.flatMap { $0.pattern == .plain ? nil : $0.fabric }, trim = fabric?.accent ?? tone.mixed(tone.light, 0.6), quilt = blanket.fabric
         // Small people are drawn with the same pen as big ones, but in smaller steps, or their eyes would have corners.
-        let step: CGFloat = 1.2, pen = 1.9 / CGFloat(Self.size) / step
+        let step: CGFloat = 1.2, pen = 1.9 / CGFloat(Self.size) / step, rosy = look.extras.contains(.rosy)
         func drawing(_ w: CGFloat, _ h: CGFloat, _ draw: @escaping @Sendable (Pen) -> Void) -> Cutout {
             .drawing(w, h, fine: 2) { p in
                 (p.weight, p.wander) = (step, 0)
@@ -98,9 +101,18 @@ public struct BabyFigure: Sendable {
                 for x in [-3.4, -1.1, 1.1, 3.4] as [CGFloat] { p.line([(15.5 + x, 0.8), (15.5 + x, 3.6)], 0.35, skin.deep) }
             }]
             case .ear: [drawing(8, 8) { $0.line([(-1.6, -2.6), (1.2, -2), (1.6, 0.5), (-0.3, 2.2)], 0.45 * pen, skin.deep) }]
-            case .cheek: [drawing(13, 8) { $0.paint($0.oval(0, 0, 6, 3.6), Hue.rose.alpha(0.6)) }]
+            case .cheek: [drawing(13, 8) { $0.paint($0.oval(0, 0, 6, 3.6), rosy ? Hue.rose.mixed(Hue.brick, 0.25).alpha(0.8) : Hue.rose.alpha(0.6)) }]
             case .lips: [drawing(8, 4) { $0.line([(-3.2, 1.2), (0, -1.1), (3.2, 1.2)], 0.75 * pen, line) }]
-            case .blanket: [.wrapped(around: 96, 62, on: Fabric.honey.base) { $0.weave(CGRect(x: -48, y: 0, width: 96, height: 62), .honey, scale: 0.7) }]
+            // Those of the little things that make a face which a baby can have too.
+            case .freckles: [drawing(14, 8) { p in for (x, y) in [(-4.4, -0.6), (-1.6, 1.5), (0.6, -1.4), (3.2, 0.9), (5.2, -1)] as [(CGFloat, CGFloat)] { p.dot(x, y, 0.62, skin.mixed(Hue.walnut, 0.5)) } }]
+            case .lashes: [drawing(7, 7) { p in
+                p.line([(-2.4, 1.5), (1.5, -0.9)], 0.75 * pen, line)
+                p.line([(-2.6, -0.4), (0.2, -2.7)], 0.7 * pen, line)
+            }]
+            case .spot: [drawing(4, 4) { $0.dot(0, 0, 0.9, line) }]
+            case .blanket: [.wrapped(around: 96, 62, on: quilt.base) { p in
+                p.weave(CGRect(x: -48, y: 0, width: 96, height: 62), quilt, scale: 0.7)
+            }]
             case .eyes:
                 Face.Eyes.allCases.map { eyes in drawing(11, 10) { p in
                     switch eyes {
@@ -259,7 +271,7 @@ public struct BabyFigure: Sendable {
 
     private func head(_ mask: Face, _ p: BabyPose, _ head: Frame, _ rings: [Ring], _ top: Float, _ view: simd_float3x3) -> [Solid] {
         // Seen from the side, a true face would be squeezed against the edge. It slides a little towards us instead, but not once we see the back of the head.
-        let looks = view * head.axes.columns.2, far = max(0.001, simd_length(V2(looks.x, looks.z))), away = looks.x / far, slide = -away * abs(away) * Float(14).radians * ramp(looks.z / far, -0.45, -0.05), look = p.look
+        let looks = view * head.axes.columns.2, far = max(0.001, simd_length(V2(looks.x, looks.z))), away = looks.x / far, slide = -away * abs(away) * Float(14).radians * ramp(looks.z / far, -0.45, -0.05), look = p.look, extras = self.look.extras
         func feature(_ cutout: Int, _ x: Float, _ y: Float, _ w: Float, _ h: Float) -> Patch {
             var p = Self.skull.patch(cutout, x, y, w, h)
             p.phi += slide
@@ -271,7 +283,14 @@ public struct BabyFigure: Sendable {
             var eye = feature(Self.eyes(round && shut ? .shut : mask.eyes), side * 11 + look.x, -5.5 + look.y - (shut ? 0.8 : 0), 5.5, round && !shut ? 5 * mask.lids : 5)
             if mask.eyes == .oops, side < 0 { eye.wide *= -1 }
             s.patches += [feature(Paper.cheek.rawValue, side * 17, -12, 6.5, 4), eye]
+            if extras.contains(.freckles) { s.patches.append(feature(Paper.freckles.rawValue, side * 15.5, -10.5, 7, 4)) }
+            if extras.contains(.lashes) {
+                var l = feature(Paper.lashes.rawValue, side * 15.6 + look.x, -3.4 + look.y - (shut ? 2.4 : 0), 3.5, 3.5)
+                if side < 0 { l.wide *= -1 }
+                s.patches.append(l)
+            }
         }
+        if extras.contains(.spot) { s.patches.append(feature(Paper.spot.rawValue, 8.8, -17.6, 2, 2)) }
         // Round a thumb only the upper lip can be seen.
         let sucks = max(p.suck.left, p.suck.right) > 0.5
         s.patches.append(sucks ? feature(Paper.lips.rawValue, 0, -12.9, 4, 2) : feature(Self.mouth(mask.mouth), look.x * 0.4, -14.8, 6.5, 4.5 * mask.lips))

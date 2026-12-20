@@ -105,10 +105,13 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
             return actor.node
         }
     case "onesies":
-        // In different cloths and skins: from three sides, crawling and asleep
+        // In different cloths and skins, some with freckles, lashes or a spot: from three sides, crawling and asleep
         let cloths: [Cloth?] = [nil, Cloth(.stripes, 23, 0), Cloth(.stars, 22, 2), Cloth(.knit, 12, 0), Cloth(.gingham, 14, 0), Cloth(.berries, 1, 20)], turns: [Float] = [0, 45, 180], n = turns.count + 3
         grid(cloths.count * n, columns: n, cell: CGSize(width: 110, height: 100), scale: 2.3, to: out) { k in
-            let c = k / n, i = k % n, actor = Actor(PersonLook(build: .baby, skin: c, hairColor: [3, 4, 2, 1, 0, 8][c], color: c), cloth: cloths[c])
+            let c = k / n
+            var look = PersonLook(build: .baby, skin: c, hairColor: [3, 4, 2, 1, 0, 8][c], color: c)
+            look.extras = [[], [.freckles], [.rosy, .lashes], [], [.spot], [.freckles, .lashes]][c]
+            let i = k % n, actor = Actor(look, cloth: cloths[c])
             actor.settle(i < turns.count ? "idle" : ["walk", "walk", "sleep"][i - turns.count], heading: i < turns.count ? turns[i] : i == 3 ? 80 : i == 4 ? -50 : 0)
             for _ in 0..<(60 + i * 7) { actor.node.live(1 / 60) }
             return actor.node

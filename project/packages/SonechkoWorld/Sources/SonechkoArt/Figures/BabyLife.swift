@@ -47,9 +47,11 @@ public final class BabyLife: Somebody {
     private var curl = Spring(V3.zero), settled = false, cover: Float = 0, headFirst = true, yawn: Float = 0
     private var face = Face(), faceGoal = Face(), swap: (eyes: Float, mouth: Float) = (1, 1), feeling: (mood: Mood, left: Float)?
 
-    /// - Parameter cloth: what its onesie is sewn from. Nothing means plain cloth in the colour of the look.
-    public init(_ look: PersonLook, seed: Int = 1, cloth: Cloth? = nil) {
-        figure = BabyFigure(look, cloth: cloth)
+    /// - Parameters:
+    ///   - cloth: what its onesie is sewn from. Nothing means plain cloth in the colour of the look.
+    ///   - blanket: what it sleeps under. Nothing means honey with dots.
+    public init(_ look: PersonLook, seed: Int = 1, cloth: Cloth? = nil, blanket: Cloth? = nil) {
+        figure = BabyFigure(look, cloth: cloth, blanket: blanket)
         blink = Blink(seed, gaps: 2.4...6.5)
         glances = Glances(seed + 1, gaps: 1...3.4, range: V3(36, 10, 12))
         whim = Now(seed + 2, gaps: 3...6.5)
