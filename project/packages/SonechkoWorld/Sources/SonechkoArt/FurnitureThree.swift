@@ -17,8 +17,8 @@ extension Pen {
         let w = f.size.width, h = f.size.height, wd = d.wood, fab = d.fabric, look = finish.shape
         func legs(_ xs: [CGFloat], _ top: CGFloat, _ width: CGFloat = 7) { for x in xs { wood(box(x, top, width, h - top - 1, 1), wd.shade, grain: 0) } }
         func prop(_ i: Int, _ draw: () -> Void) { if bare & (1 << i) == 0 { draw() } }
-        func onTheChest() {
-            prop(0) { moved(8, -4, scale: 0.28) { toyItem(5) } }; prop(2) { shape(box(w - 34, 8, 18, 18, 3), Hue.sky); shape(blob([(w - 32, 9), (w - 25, 1), (w - 18, 9)]), Hue.white, shade: 0, line: 0.7) }
+        func onTheChest(bear: CGFloat = -4) {
+            prop(0) { moved(8, bear, scale: 0.28) { toyItem(5) } }; prop(2) { shape(box(w - 34, 8, 18, 18, 3), Hue.sky); shape(blob([(w - 32, 9), (w - 25, 1), (w - 18, 9)]), Hue.white, shade: 0, line: 0.7) }
         }
         func toys(_ xs: [CGFloat]) {
             for (i, (toy, y)) in [(5, 41), (6, 41), (3, 42)].enumerated() { prop(i + 2) { moved(xs[i], CGFloat(y), scale: 0.28) { toyItem(toy) } } }
@@ -33,10 +33,10 @@ extension Pen {
         case ("mobile", 1): // felt birds flying round a hoop
             line([(52, 0), (52, 16)], 0.9); for x in [13, 39, 65, 91] as [CGFloat] { line([(52, 15), (x, x > 30 && x < 70 ? 50 : 42)], 0.6) }
             hoop(52, 43, 42, 8, 5, wd); wood(oval(52, 15, 5, 4.5), wd, grain: 0)
+            line([(36, 51), (27 - sway, 119)], 0.6); feltBird(27 - sway, 129, 1, fab.insideOut, fab.base)
             line([(52, 51), (52 - sway, 66)], 0.6); moonShape(52 - sway, 77, 11); line([(52 - sway, 88), (52 + sway, 100)], 0.6); cloudlet(52 + sway, 108, 15)
             line([(15, 47), (17 + sway, 72)], 0.6); feltBird(17 + sway, 82, 1, fab, d.trim)
             line([(88, 47), (86 + sway, 86)], 0.6); feltBird(86 + sway, 96, -1, fab.insideOut, fab.base)
-            line([(36, 51), (27 - sway, 119)], 0.6); feltBird(27 - sway, 129, 1, fab.insideOut, fab.base)
         case ("mobile", 2): // a bear in a balloon
             line([(52, 0), (52, 20)], 0.9); tube([(8, 42), (30, 26), (52, 20), (74, 26), (96, 42)], 4.5, wd)
             for (x, y) in [(11, 74), (93, 66)] as [(CGFloat, CGFloat)] { let dx = x + sway + (x < 50 ? 2 : -2); line([(x, 40), (dx, y - 13)], 0.6); airBalloon(dx, y, 0.46, fab.insideOut, wd) }
@@ -71,14 +71,14 @@ extension Pen {
             for (i, t) in [fab.base, Hue.white, d.trim, d.paint.light].enumerated() { shape(box(20 + CGFloat(i % 2), 56 - CGFloat(i) * 5, 28, 6, 2.5), t, shade: 0.1, line: 0.8) }
             basket(54, 44, 34, 18, wd.light, fab); basket(19, 76, 32, 22, d.paint.light, fab); basket(56, 76, 32, 22, d.paint.light, fab)
             cloth(blob([(6, 25), (53, 28), (w - 6, 25), (w - 3, 38), (53, 41), (3, 38)], tension: 0.4), fab, scale: 0.9); for x in [10, w - 10] as [CGFloat] { tube([(x, 34), (x, 12)], 6, wd) }
-            onTheChest()
+            onTheChest(bear: -1)
         case ("changing", 2): // a round-bellied chest
             mirrored(w) { tube([(17, 98), (8, 106), (9, 114), (4, 115)], 6, wd.shade) }
             shape(blob([(16, 32), (18, 16), (36, 12), (53, 1), (70, 12), (88, 16), (90, 32)], tension: 0.5), d.paint); heartCut(53, 16, 6.5, d.trim)
             wood(blob([(10, 34), (96, 34), (99, 50), (104, 72), (95, 94), (90, 104), (72, 101), (53, 107), (34, 101), (16, 104), (11, 94), (2, 72), (7, 50)], tension: 0.45), wd, grain: 0)
             for (y, a, b) in [(42, 13, 9), (61, 8.5, 9), (80, 10, 16)] as [(CGFloat, CGFloat, CGFloat)] { shape(blob([(a, y), (w - a, y), (w - b, y + 15), (53, y + 17), (b, y + 15)], tension: 0.25), d.paint.light, shade: 0.08, line: 0.8); for x in [31, w - 31] as [CGFloat] { dot(x, y + 6, 1.8, Hue.brass); outline(oval(x, y + 9, 3, 2.6), 0.6, Hue.brass.shade) } }
             cloth(hem(5, w - 5, 26, 34, 9, 3), fab, scale: 0.9)
-            onTheChest()
+            onTheChest(bear: 0.5)
         case ("changing", _):
             legs([12, w - 20], h - 14); wood(box(6, 34, w - 12, h - 44, 3), wd, grain: 0); for y in [44, 64, 84] as [CGFloat] { shape(box(13, y, w - 26, 17, 3), d.paint.light, shade: 0.08, line: 0.8); for x in [34, w - 34] as [CGFloat] { dot(x, y + 8.5, 2.4, Hue.brass) } }
             cloth(blob([(12, 24), (w / 2, 28), (w - 12, 24), (w - 8, 36), (8, 36)], tension: 0.4), fab, scale: 0.9); onTheChest()
@@ -104,7 +104,7 @@ extension Pen {
 
         case ("playmat", 1): // a flower to land on
             for k in [8, 7, 9, 6, 0, 5, 1, 4, 2, 3] { cloth(petal(98, 33, CGFloat(k) * 36 - 18, 93, 0.33), k.isMultiple(of: 2) ? fab : fab.insideOut, scale: 1.2, shade: 0.05) }
-            shape(oval(98, 33, 36, 12.5), d.trim.mixed(Hue.honey, 0.55), shade: 0.06)
+            shape(oval(98, 33, 36, 12.5), Hue.honey.mixed(Hue.cream, 0.25), shade: 0.06)
             for s in [-1, 1] as [CGFloat] { line([(98 + s * 17, 30), (98 + s * 12, 33), (98 + s * 7, 30)], 0.9); paint(oval(98 + s * 22, 35, 5, 2.4), Hue.rose.alpha(0.7)) }; line([(92, 37), (98, 39.5), (104, 37)], 0.9)
             moved(20, 12, scale: 0.36) { toyItem(2) }; moved(146, 6, scale: 0.36) { blocks(51, 82, 1.1) }
         case ("playmat", 2): // a map, with a road for the red car
@@ -131,14 +131,14 @@ extension Pen {
         case ("cot", 2): // a nest under a canopy
             tube([(40, 80), (34, 20), (40, 2), (52, -2)], 5, wd.shade)
             for (x, s) in [(30, -1), (w - 30, 1)] as [(CGFloat, CGFloat)] { shape(oval(x + s * 7, 118, 6.5, 6.5), d.paint); dot(x + s * 7, 118, 1.8) }; wood(blob([(22, 106), (124, 106), (122, 117), (98, 121), (73, 122.5), (48, 121), (24, 117)], tension: 0.5), wd, grain: 0)
-            shape(blob([(52, -4), (30, 16), (14, 44), (8, 80), (104, 80), (94, 44), (76, 16)], tension: 0.45), d.trim, shade: 0); for x in [34, 50, 66] as [CGFloat] { line([(52, 6), (x + (x - 50) * 0.1, 34), (x + (x - 50) * 0.5, 58)], 0.5, d.trim.deep.alpha(0.5)) }
+            shape(blob([(52, -4), (30, 16), (14, 44), (8, 80), (114, 80), (102, 44), (80, 16)], tension: 0.45), d.trim, shade: 0); for x in [34, 50, 66] as [CGFloat] { line([(52, 6), (x + (x - 50) * 0.1, 34), (x + (x - 50) * 0.5, 58)], 0.5, d.trim.deep.alpha(0.5)) }
             shape(blob([(4, 80), (14, 62), (73, 55), (132, 62), (142, 80), (130, 96), (16, 96)]), d.trim, shade: 0.06); shape(oval(73, 82, 60, 14), Hue.cream, shade: 0)
-            moved(98, 30, scale: 0.4) { toyItem(5) }; shape(blob([(24, 70), (40, 60), (56, 66), (58, 82), (40, 88), (24, 84)]), Hue.white, shade: 0.1); cloth(blob([(56, 68), (92, 62), (126, 68), (134, 86), (74, 98), (54, 92)], tension: 0.4), fab.insideOut, scale: 0.9)
-            cloth(blob([(50, 0), (70, 2), (90, 24), (104, 50), (118, 78), (120, 98), (98, 98), (90, 76), (80, 50), (67, 28), (50, 12)], tension: 0.5), fab)
+            moved(52, 29, scale: 0.4) { toyItem(5) }; shape(blob([(24, 70), (40, 60), (56, 66), (58, 82), (40, 88), (24, 84)]), Hue.white, shade: 0.1); cloth(blob([(56, 69), (92, 62), (126, 68), (134, 86), (74, 98), (54, 92)], tension: 0.4), fab.insideOut, scale: 0.9)
+            cloth(blob([(50, 0), (70, 2), (93, 24), (111, 50), (128, 76), (131, 97), (110, 99), (104, 78), (91, 52), (71, 28), (50, 12)], tension: 0.5), fab)
             cloth(blob([(4, 80), (34, 89), (73, 92), (112, 89), (142, 80), (138, 102), (114, 113), (73, 117), (32, 113), (8, 102)], tension: 0.5), fab)
             frill([(4, 80), (34, 89), (73, 92), (112, 89), (142, 80)], 15, 5, d.trim)
             cloth(blob([(52, -4), (34, 2), (15, 24), (3, 54), (-4, 88), (10, 92), (22, 86), (26, 62), (36, 34), (54, 12)], tension: 0.5), fab)
-            for pts in [[(44, 4), (24, 34), (10, 70)], [(47, 10), (31, 40), (19, 74)], [(62, 5), (84, 32), (104, 72)]] as [[(CGFloat, CGFloat)]] { line(pts, 0.5, fab.base.deep) }
+            for pts in [[(44, 4), (24, 34), (10, 70)], [(47, 10), (31, 40), (19, 74)], [(62, 5), (90, 32), (115, 74)]] as [[(CGFloat, CGFloat)]] { line(pts, 0.5, fab.base.deep) }
             bow(52, -1, 8, d.paint)
         case ("cot", _):
             legs([8, w - 16], 30, 8); shape(box(14, 62, w - 28, 46, 3), Hue.cream, shade: 0.08)

@@ -21,7 +21,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - **The brush.** Every piece of furniture can change its shape, wood, paint and cloth, separately and for free. There are 32 colours, 6 woods and 19 patterns in three sizes.
 - Walls are painted with a finger. Every room can have its own paper, painted boards and floor.
 - Five patterns are there from the start. Thirteen more come from the board, with the first thing of level 5 in each family, and one comes with the cat.
-- Every piece in the nursery, the attic and the garden comes in at least three shapes, among them a bear that rocks, an owl to sit in, a stove of painted tiles and a tree house. The rocking horse, the vegetable patch and the party table take her colours too.
+- Every piece in the nursery, the attic and the garden comes in at least three shapes, among them a bear that rocks, a moon in a nightcap, an owl to sit in, a stove of painted tiles and a tree house. The moon lamp, the rocking horse, the vegetable patch and the party table take her colours too.
 - Furniture can be moved. Hold it and slide it, turn it around, or drag it while the brush is out. Everything at home can be undone.
 - **Things move in.** The first of everything she gives to somebody stays in the house for good: on shelves, sills, tables, on the floor or hanging. The little props step aside, and she can put things anywhere or keep them in a basket.
 - Supper: now and then a shopping bag arrives with crockery and food. Something to drink or eat from and something to put into it make one of 25 dishes, for sunshine.

@@ -113,7 +113,8 @@ extension Pen {
 
         case ("swing", 3): // a house in the tree
             for (x, y, k) in [(150, 26, 1), (200, 60, 0.85), (118, 34, 1.15), (186, 96, 0.8)] as [(CGFloat, CGFloat, CGFloat)] { bush(x, y, k, Hue.leaf) {} }
-            tube([(118, h - 2), (122, 180), (112, 110), (124, 60)], 30, Hue.bark); tube([(116, 120), (70, 92), (30, 84)], 13, Hue.bark); tube([(122, 168), (160, 140), (186, 124)], 11, Hue.bark)
+            shape(blob([(90, 279), (105, 256), (109, 200), (103, 150), (98, 110), (106, 60), (138, 60), (130, 110), (134, 150), (138, 200), (138, 256), (152, 279), (121, 273)], tension: 0.5), Hue.bark)
+            tube([(116, 120), (70, 92), (30, 84)], 13, Hue.bark); tube([(122, 168), (160, 140), (186, 124)], 11, Hue.bark)
             for (y, i) in stride(from: CGFloat(134), to: 270, by: 17).enumerated().map({ ($1, $0) }) { tube([(191 + CGFloat(i % 2), y), (211, y + 1)], 4, d.paint.light, line: 0.8) }; for x in [191, 211] as [CGFloat] { line([(x, 122), (x + 1, 200), (x, 270)], 1.1, Hue.sand.deep) }
             wood(box(120, 64, 84, 54, 2), d.paint.light, grain: 0); for y in [75, 86, 97, 108] as [CGFloat] { line([(121, y), (203, y)], 0.5, d.paint.deep) }
             shape(archway(130, 80, 24, 38), d.paint, shade: 0.1); dot(149, 101, 1.8, Hue.brass); glow(180, 88, 24, Hue.sunshine, 0.7); shape(oval(180, 88, 12, 12), Hue.sunshine, shade: 0); line([(180, 76), (180, 100)], 0.8); line([(168, 88), (192, 88)], 0.8)
@@ -237,22 +238,22 @@ extension Pen {
         cloth(hem(x - 12, x + 12, y + 11, y + 17, 4, 3), f, scale: 0.5, shade: 0.06, line: 0.8); tube([(x - 10, y + 17), (x + 10, y + 17)], 2.6, band, line: 0.5)
     }
 
-    /// Tall and a little crooked, with the biggest flowers at the bottom.
+    /// Tall and a little crooked, with the biggest flowers at the bottom and buds at the top.
     private func mallow(_ x: CGFloat, _ top: CGFloat, _ ground: CGFloat, _ t: Tone) {
-        let lean: CGFloat = Int(x).isMultiple(of: 4) ? 3 : -3
+        let lean: CGFloat = Int(x).isMultiple(of: 4) ? 3 : -3, high = ground - 12 - top
         line([(x, ground), (x + lean * 0.3, (top + ground) / 2), (x + lean, top)], 1.5, Hue.moss); leafAt(x, ground - 8, -35, 16); leafAt(x, ground - 4, -145, 16, Hue.moss)
-        for (k, r) in [(0.86, 3), (0.66, 6.5), (0.42, 8.5), (0.14, 10)] as [(CGFloat, CGFloat)] { let y = ground - 12 - (ground - 12 - top) * k, side: CGFloat = r == 6.5 || r == 10 ? 4 : -4; r < 4 ? shape(oval(x + lean * k, y, 3.4, 4), Hue.leaf, shade: 0, line: 0.7) : flower(x + lean * k + side, y, r, t, petals: 5, heart: t.deep) }
-        shape(oval(x + lean, top, 2.8, 3.4), t, shade: 0, line: 0.7)
+        for (dx, dy, r) in [(0, 0, 2.6), (-3.2, 6.5, 3), (3, 9.5, 3.2)] as [(CGFloat, CGFloat, CGFloat)] { shape(oval(x + lean + dx, top + dy - r * 0.7, r * 0.8, r), t, shade: 0, line: 0.6); shape(oval(x + lean + dx, top + dy + r * 0.3, r, r * 0.9), Hue.leaf, shade: 0, line: 0.6) }
+        for (i, (k, r)) in ([(0.64, 6.5), (0.4, 8.5), (0.14, 10)] as [(CGFloat, CGFloat)]).enumerated() { flower(x + lean * k + (i.isMultiple(of: 2) ? 4 : -4), ground - 12 - high * k, r, t, petals: 5, heart: t.deep) }
     }
 
-    /// Withies woven round a row of stakes.
+    /// Withies woven round a row of stakes. The weave has to show on dark wood too.
     private func wattle(_ x0: CGFloat, _ x1: CGFloat, _ top: CGFloat, _ bottom: CGFloat, _ gap: CGFloat, _ t: Tone, up: CGFloat) {
-        let n = max(1, Int((x1 - x0) / gap)), d = (x1 - x0) / CGFloat(n), rows = Int((bottom - top) / 6.8), k = (bottom - top) / CGFloat(rows)
+        let n = max(1, Int((x1 - x0) / gap)), d = (x1 - x0) / CGFloat(n), rows = Int((bottom - top) / 6.8), k = (bottom - top) / CGFloat(rows), withy = inkOn(t) == ink ? t : t.mixed(t.light, 0.35)
         paint(box(x0, top + 1, x1 - x0, bottom - top - 2, 2), t.deep)
         for c in 0...n { wood(box(x0 + CGFloat(c) * d - 3, top - up + (c.isMultiple(of: 2) ? 0 : 4), 6, bottom - top + up - (c.isMultiple(of: 2) ? 0 : 4), 2.5), t.shade, grain: 0) }
         for r in 0..<rows { for c in 0...n where (r + c).isMultiple(of: 2) {
             let x = x0 + CGFloat(c) * d, y = top + (CGFloat(r) + 0.5) * k, a = max(x - d, x0 - 5), b = min(x + d, x1 + 5)
-            shape(blob([(a, y), (x - d * 0.4, y - k * 0.56), (x + d * 0.4, y - k * 0.56), (b, y), (x + d * 0.4, y + k * 0.56), (x - d * 0.4, y + k * 0.56)], tension: 0.6), [t, t.light.mixed(t, 0.5), t.mixed(t.shade, 0.4)][(r * 2 + c) % 3], shade: 0.1, line: 0.8)
+            shape(blob([(a, y), (x - d * 0.4, y - k * 0.56), (x + d * 0.4, y - k * 0.56), (b, y), (x + d * 0.4, y + k * 0.56), (x - d * 0.4, y + k * 0.56)], tension: 0.6), [withy, withy.mixed(withy.light, 0.5), withy.mixed(withy.shade, 0.4)][(r * 2 + c) % 3], shade: 0.1, line: 0.8)
         } }
     }
 
@@ -260,7 +261,6 @@ extension Pen {
     private func flowerBed(_ d: Finish.Dress, _ mix: [Tone]) {
         tube([(6, 72), (5, 18), (20, 0), (36, 18), (36, 56)], 5, d.paint); for x in [15, 26] as [CGFloat] { tube([(x, x < 20 ? 6 : 7), (x, 40)], 3, d.paint, line: 0.7) }; for x in [5, 36] as [CGFloat] { dot(x, 16, 4, Hue.brass); outline(oval(x, 16, 4, 4), 0.7) }
         shape(blob([(12, 44), (40, 30), (90, 26), (140, 34), (148, 50), (146, 64), (10, 64)], tension: 0.5), Hue.moss, shade: 0.1)
-        for i in 0..<9 { leafAt(46 + CGFloat(i) * 12, 58, i.isMultiple(of: 2) ? 60 : 120, 13) }
         cloth(blob([(10, 38), (24, 27), (44, 30), (47, 44), (32, 50), (11, 49)], tension: 0.6), d.fabric.insideOut, scale: 0.8)
         for r in 0..<3 { for c in 0..<8 { let x = 54 + CGFloat(c) * 12 + (r == 1 ? 6 : 0); if x < 146 { flower(x, 31 + CGFloat(r) * 10 + CGFloat((c * 5 + r * 3) % 3) * 1.4 + abs(x - 95) * 0.05, 7.8, mix[(c + r) % 3], petals: 6) } } }
         wood(box(6, 59, 146, 10, 3), d.wood, grain: 1); tube([(138, 72), (137, 38), (146, 26), (154, 38), (154, 72)], 5, d.paint); dot(146, 26, 4, Hue.brass); outline(oval(146, 26, 4, 4), 0.7)
