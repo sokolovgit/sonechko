@@ -13,7 +13,7 @@ struct HomeScreen: View {
 
     var body: some View {
         ZStack {
-            Stage(store.home).ignoresSafeArea()
+            Stage(store.home, fps: 60).ignoresSafeArea()
             if isQuiet {
                 VStack(spacing: 10) {
                     Hud()
@@ -87,7 +87,7 @@ private struct RoomTabs: View {
 private struct HomeBar: View {
     @Environment(GameStore.self) private var store
     var body: some View {
-        let unclaimed = store.state.seen.filter { !store.state.claimed.contains($0) && !store.book.specialChains.contains(store.book[$0].chain) }.count
+        let unclaimed = store.unopened.count
         HStack(alignment: .bottom, spacing: 12) {
             side(.album, "Album", badge: unclaimed) { store.sheet = .album }
             Button { store.go(.board) } label: {
@@ -99,6 +99,7 @@ private struct HomeBar: View {
                 .paper(Color(0xA9C77F as Tone), radius: 24, weight: 2, lift: 4)
             }
             .buttonStyle(Squish())
+            .modifier(Bob(on: store.state.stats.merges == 0))
             .anchor(.board, store)
             side(.shop, "Shop", badge: 0) { store.sheet = .shop }
         }

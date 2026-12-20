@@ -72,7 +72,9 @@ final class GameStore: BoardHost {
     var now: Date { Date().addingTimeInterval(clockOffset) }
     var book: Rulebook { engine.book }
     var state: GameState { engine.state }
-    var moment: Moment? { moments.first }
+    var moment: Moment? { held > 0 ? nil : moments.first }
+    /// Finished projects whose things are still flying away. The story waits for them.
+    private var held = 0
 
     init() {
         if let save = SaveFile.load() {
@@ -116,7 +118,7 @@ final class GameStore: BoardHost {
     }
 
     func startMusic() {
-        let names = screen == .home ? ["home", "evening", "board"] : ["board", "home", "evening"]
+        let hour = Calendar.current.component(.hour, from: now), names = hour < 7 || hour >= 19 ? ["evening", "home", "board"] : ["home", "board", "evening"]
         sound.playMusic(names.compactMap { Bundle.main.url(forResource: $0, withExtension: "m4a") })
     }
 
@@ -180,7 +182,8 @@ final class GameStore: BoardHost {
                 origin = anchors[.project(project.id)].map { CGPoint(x: $0.midX, y: $0.midY) }
                 let id = project.id
                 progress.unrevealed.append(id)
-                after(0.75) { self.sheet = nil; self.goHome(then: .place(id)) }
+                sheet = nil
+                place(id, after: screen == .home ? 0.5 : 0.75)
             case let .wishGranted(wish, _):
                 origin = anchors[.wish(wish.id)].map { CGPoint(x: $0.midX, y: $0.midY) }
                 let spot = origin
@@ -222,7 +225,12 @@ final class GameStore: BoardHost {
 
     // MARK: Flying rewards
 
-    var screenSize: CGSize { fx.size }
+    /// The effects layer fills the screen, but it has no size yet while the app is starting.
+    var screenSize: CGSize {
+        if fx.size.width > 1, fx.size.height > 1 { return fx.size }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.first?.screen.bounds.size ?? CGSize(width: 402, height: 874)
+    }
 
     func shown(_ kind: Currency) -> Int {
         let real = switch kind {
@@ -294,11 +302,15 @@ final class GameStore: BoardHost {
         }
     }
 
-    private func goHome(then moment: Moment) {
+    private func place(_ id: ProjectID, after delay: TimeInterval) {
         // Placing comes before any level-up or finale that the same action caused.
         let i = moments.firstIndex { if case .levelUp = $0 { true } else if case .finale = $0 { true } else { false } } ?? moments.endIndex
-        moments.insert(moment, at: i)
-        go(.home)
+        moments.insert(.place(id), at: i)
+        held += 1
+        after(delay) {
+            self.held -= 1
+            self.go(.home)
+        }
     }
 
     func go(_ to: Screen) {
@@ -334,6 +346,8 @@ final class GameStore: BoardHost {
                 isShowtime = true
                 home.chapterChanged()
                 after(3.7) { self.catchUp(); self.isShowtime = false }
+            } else {
+                after(0.8) { self.toast(nil, "The house stays open. Stay as long as you like.") }
             }
         default: if moments.isEmpty { catchUp() }
         }
@@ -358,6 +372,11 @@ final class GameStore: BoardHost {
         enqueue(.talk(chapter.welcome))
         home.refreshMarkers()
     }
+
+    /// Things found for the first time whose present hasn't been opened.
+    var unopened: [ItemID] { state.seen.filter { !state.claimed.contains($0) && !book.specialChains.contains(book[$0].chain) } }
+
+    func openAllFinds() { for id in unopened { send(.claimDiscovery(id)) } }
 
     /// Family members who live here by now.
     var residents: [PersonID] {

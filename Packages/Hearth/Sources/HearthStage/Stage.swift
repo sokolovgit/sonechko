@@ -52,12 +52,12 @@ public final class StageView: SKView {
 public struct Stage: UIViewRepresentable {
     let scene: SKScene
     let hotArea: CGRect?
-    let isPaused: Bool
+    let fps: Int
 
-    public init(_ scene: SKScene, hotArea: CGRect? = nil, isPaused: Bool = false) {
+    public init(_ scene: SKScene, hotArea: CGRect? = nil, fps: Int = 120) {
         self.scene = scene
         self.hotArea = hotArea
-        self.isPaused = isPaused
+        self.fps = fps
     }
 
     public func makeUIView(context: Context) -> StageView {
@@ -65,7 +65,7 @@ public struct Stage: UIViewRepresentable {
         view.allowsTransparency = true
         view.backgroundColor = .clear
         view.ignoresSiblingOrder = true
-        view.preferredFramesPerSecond = 120
+        view.preferredFramesPerSecond = fps
         view.isMultipleTouchEnabled = true
         view.presentScene(scene)
         return view
@@ -74,7 +74,6 @@ public struct Stage: UIViewRepresentable {
     public func updateUIView(_ view: StageView, context: Context) {
         view.hotArea = hotArea
         if view.scene !== scene { view.presentScene(scene) }
-        if view.isPaused != isPaused { view.isPaused = isPaused }
     }
 }
 

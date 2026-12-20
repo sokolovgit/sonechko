@@ -19,7 +19,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     private var outside: [SKNode] = []
     private var weather: SKNode?
     private var builtStage = -1
-    private var light = Daylight.day
+    private(set) var light = Daylight.day
     /// The piece being chosen or built right now. It isn't shown as finished yet.
     private var pending: String?
     private var preview: SKSpriteNode?
@@ -152,7 +152,11 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         lawn.anchorPoint = CGPoint(x: 0.5, y: 1)
         lawn.position = CGPoint(x: 400, y: -1190)
         lawn.zPosition = -99
-        for n in [back, house, beams, lawn] { world.addChild(n); outside.append(n) }
+        let sky = SKSpriteNode(color: UIColor(cgColor: Place.sky(season, light).top.cg), size: CGSize(width: 3000, height: 1600))
+        sky.anchorPoint = CGPoint(x: 0.5, y: 0)
+        sky.position = CGPoint(x: 400, y: 1300)
+        sky.zPosition = -101
+        for n in [back, house, beams, lawn, sky] { world.addChild(n); outside.append(n) }
         fallingThings()
     }
 
@@ -650,7 +654,11 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         }
     }
 
-    func overview() { moveEye(to: overviewCentre, scale: overviewScale, duration: 0.8) }
+    /// The whole house. With a title above it, the camera steps back and leaves room at the top.
+    func overview(underTitle: Bool = false) {
+        let k = overviewScale * (underTitle && stage >= 2 ? 1.2 : 1), shift: CGFloat = underTitle ? screen.height * (stage >= 2 ? 0.085 : 0.03) * k : 0
+        moveEye(to: CGPoint(x: overviewCentre.x, y: overviewCentre.y + shift), scale: k, duration: 0.8)
+    }
 
     func focus(on room: Int, animated: Bool = true) {
         focus = room

@@ -1,7 +1,8 @@
 # Everything that can be done with Sonechko. Run `just` to list it.
 
 sim := env("SONECHKO_SIM", "iPhone 17")
-build := justfile_directory() / "App/build"
+# Outside ~/Documents, because macOS stops the simulator from reading apps in there.
+build := home_directory() / "Library/Developer/Xcode/DerivedData/Sonechko-just"
 bundle := "dev.sonechko.game"
 studio := "Packages/SonechkoWorld/.build/release/studio"
 
@@ -43,6 +44,7 @@ music: studio
 notes:
     mkdir -p App/Sonechko/Resources/Private
     @if [ -f private/notes.json ]; then jq -e 'type == "array" and length == 5' private/notes.json > /dev/null && cp private/notes.json App/Sonechko/Resources/Private/notes.json && echo "notes copied"; else echo "no private/notes.json, placeholders will show"; fi
+    @if grep -qF '[' App/Sonechko/Resources/Private/notes.json 2>/dev/null && jq -e 'any(.[]; test("\\[.*\\]"))' App/Sonechko/Resources/Private/notes.json > /dev/null; then echo "⚠️  NOT READY TO GIFT: private/notes.json still has a [placeholder] in it"; fi
 
 [private]
 assets: notes
@@ -61,8 +63,9 @@ run how="": build
     xcrun simctl launch --terminate-running-process "{{sim}}" {{bundle}}
 
 # Drive the running app and print its state: just do "scene 2 6" "go board" "auto 20"
+[positional-arguments]
 do *commands:
-    @scripts/remote.sh "{{sim}}" {{commands}}
+    @scripts/remote.sh "{{sim}}" "$@"
 
 # Photograph every screen into a folder
 shots folder="/tmp/sonechko-shots":

@@ -23,11 +23,11 @@ struct BoardScreen: View {
                         store.anchors[.board] = rect
                         store.board.layout(in: rect)
                     }
-                    .overlay(alignment: .top) { LuckyBar().offset(y: -8) }
                 BottomBar()
             }
             .padding(.top, 2)
             Stage(store.board, hotArea: store.storageOpen ? .zero : tray).ignoresSafeArea()
+            if tray.width > 0 { LuckyBar().position(x: tray.midX, y: tray.minY - 4).ignoresSafeArea() }
             if store.storageOpen { StorageDrawer() }
             CoachLayer(tray: tray)
         }

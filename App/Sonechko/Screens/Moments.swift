@@ -10,12 +10,14 @@ import SwiftUI
 struct TitleView: View {
     @Environment(GameStore.self) private var store
     @State private var shown = false
+    @State private var isNight = false
     var body: some View {
+        let letters: Color = isNight ? .paper : .ink, halo: Color = isNight ? .ink : .paper
         VStack {
             VStack(spacing: -4) {
-                Text("Sonechko").font(.ui(62, 800)).foregroundStyle(Color.ink)
-                    .shadow(color: Color.paper, radius: 0, x: 0, y: 3).shadow(color: .paper, radius: 5)
-                Text("a house that grows").font(.note(28)).foregroundStyle(Color.ink).shadow(color: .paper, radius: 4)
+                Text("Sonechko").font(.ui(62, 800)).foregroundStyle(letters)
+                    .shadow(color: halo, radius: 0, x: 0, y: 3).shadow(color: halo, radius: 5)
+                Text("a house that grows").font(.note(28)).foregroundStyle(letters).shadow(color: halo, radius: 4)
             }
             .scaleEffect(shown ? 1 : 0.7).opacity(shown ? 1 : 0)
             .padding(.top, 64)
@@ -30,7 +32,8 @@ struct TitleView: View {
         }
         .frame(maxWidth: .infinity)
         .onAppear {
-            store.home.overview()
+            store.home.overview(underTitle: true)
+            isNight = store.home.light == .night
             withAnimation(.spring(duration: 0.9, bounce: 0.4).delay(0.3)) { shown = true }
         }
     }

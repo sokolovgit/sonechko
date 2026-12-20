@@ -43,3 +43,4 @@ Rules of the architecture:
 - 2026-12-20 (night): all art, the app, the living house, story, music and tools built and checked in the simulator. Hidden cells became moving boxes instead of blankets, which read as ghosts and fit the story less. Story endings set their own light. Placing a project resumes after the app is killed.
 - Checked: 27 tests, 16 of 16 bot games finish, 640 automatic moves without a crash, layout on iPhone SE, 17 and 17 Pro Max, device build compiles.
 - Not checked yet: vibration, sound and speed on a real iPhone, and `just touch`, which needs a normal terminal.
+- 2026-12-20 (early morning): walked through all four chapter changes and the ending in the simulator. Fixed the finale flashing up before the last piece was placed, and the title sitting on the roof after a cold start. Build products moved out of `~/Documents`, because `simctl install` hung on apps stored there.

@@ -192,7 +192,10 @@ struct AlbumSheet: View {
 
     private var things: some View {
         VStack(spacing: 10) {
-            InkButton(title: "The family", icon: .people, kind: .warm, size: 16) { store.sheet = .family }
+            HStack(spacing: 10) {
+                InkButton(title: "The family", icon: .people, kind: .warm, size: 16) { store.sheet = .family }
+                if store.unopened.count > 1 { InkButton(title: "Open all \(store.unopened.count)", icon: .gift, size: 16, cue: .gift) { store.openAllFinds() }.modifier(Bob(on: true)) }
+            }
             ForEach(store.book.chainOrder.filter { !store.book.specialChains.contains($0) }, id: \.self) { c in chainRow(store.book.chains[c]!) }
         }
     }

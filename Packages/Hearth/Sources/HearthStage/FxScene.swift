@@ -12,6 +12,13 @@ public final class FxScene: SKScene {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// Sleeps while there's nothing to show.
+    override public func didFinishUpdate() { if children.isEmpty { view?.isPaused = true } }
+    override public func addChild(_ node: SKNode) {
+        super.addChild(node)
+        view?.isPaused = false
+    }
+
     private func flip(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x, y: size.height - p.y) }
 
     /// Pops out of `from`, hangs for a blink, then dives into `to`.

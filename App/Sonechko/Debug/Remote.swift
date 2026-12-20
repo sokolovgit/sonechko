@@ -15,7 +15,9 @@ enum Remote {
         if ProcessInfo.processInfo.arguments.contains("-fresh") { store.startOver() }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let input = folder.appending(path: "in.txt")
-        try? FileManager.default.removeItem(at: input)
+        // Commands left over from an earlier run are dropped, ones sent during launch are kept.
+        let sent = (try? FileManager.default.attributesOfItem(atPath: input.path))?[.modificationDate] as? Date
+        if let sent, Date.now.timeIntervalSince(sent) > 10 { try? FileManager.default.removeItem(at: input) }
         Task {
             while true {
                 if let text = try? String(contentsOf: input, encoding: .utf8) {

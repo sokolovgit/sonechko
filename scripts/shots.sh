@@ -6,7 +6,7 @@ sim=$1; out=$2; mkdir -p "$out"
 say() { scripts/remote.sh "$sim" "$@" > /dev/null; }
 shot() { xcrun simctl io "$sim" screenshot "$out/$1.png" > /dev/null 2>&1; echo "$out/$1.png"; }
 say skip "go home" "wait 1"
-for c in 0 1 2 3 4; do
+for c in ${CHAPTERS:-0 1 2 3 4}; do
   say "scene $c 0" "go home" "room $c" "wait 1.5"; shot "home-$c-before"
   say "scene $c 9" "room $c" "wait 2"; shot "home-$c-after"
   say "go board" "wait 1" "auto 14" "wait 0.5"; shot "board-$c"

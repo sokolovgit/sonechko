@@ -24,6 +24,15 @@ public enum Place {
         return light == .night ? t.mixed(0x46528A, 0.5) : light == .evening ? t.mixed(0xE99C70, 0.2) : t
     }
 
+    /// The sky at the very top and at the horizon.
+    public static func sky(_ season: Season, _ light: Daylight) -> (top: Tone, horizon: Tone) {
+        switch light {
+        case .day: season == .winter ? (0xBFD6E0, 0xF3EEE4) : (0xA9D3E0, 0xF7EED0)
+        case .evening: (0xD98F90, 0xFCDCA2)
+        case .night: (0x39436D, 0x8A8BB0)
+        }
+    }
+
     /// The canvas of the house from outside, in home coordinates.
     public static let houseFrame = CGRect(x: -90, y: -690, width: 980, height: 1160)
 }
@@ -317,18 +326,14 @@ extension Pen {
     /// Hills, trees and sky around the house. Canvas 1400 × 1700, horizon at 1180.
     /// `garden` leaves the lawn empty, because the real garden lies on top of it.
     func outdoors(season: Season, light: Daylight, garden: Bool) {
-        let sky: (Tone, Tone) = switch light {
-        case .day: season == .winter ? (0xBFD6E0, 0xF3EEE4) : (0xA9D3E0, 0xF7EED0)
-        case .evening: (0xD98F90, 0xFCDCA2)
-        case .night: (0x39436D, 0x8A8BB0)
-        }
-        wash(box(-5, -5, 1410, 1710, 0), sky.0, sky.1)
+        let sky = Place.sky(season, light)
+        wash(box(-5, -5, 1410, 1710, 0), sky.top, sky.horizon)
         let dim: (Tone) -> Tone = { light == .night ? $0.mixed(0x46528A, 0.5) : light == .evening ? $0.mixed(0xE99C70, 0.2) : $0 }
         func cloud(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat) { paint(blob([(x - 90 * k, y + 16 * k), (x - 60 * k, y - 18 * k), (x - 20 * k, y - 34 * k), (x + 22 * k, y - 22 * k), (x + 62 * k, y - 12 * k), (x + 92 * k, y + 16 * k), (x, y + 24 * k)], tension: 0.9), (light == .night ? Tone(0x9AA0C6) : Hue.white).alpha(light == .night ? 0.35 : 0.8)) }
         if light == .night { for i in 0..<90 { dot(CGFloat((i * 211 + 37) % 1400), CGFloat((i * 157 + 13) % 1000), i.isMultiple(of: 7) ? 3 : 1.7, Hue.cream.alpha(0.9)) }; moonShape(1120, 260, 62) } else { glow(1120, 270, 260, Hue.sunshine, 0.5); dot(1120, 270, 62, light == .evening ? 0xFFC36E : Hue.sunshine) }
         cloud(300, 240, 1.3); cloud(820, 160, 1); cloud(140, 560, 0.9); cloud(1240, 620, 1.2)
         let hill: Tone = switch season { case .spring: 0xB9CF91; case .summer: 0xA7C27F; case .autumn: 0xD3A866; case .winter: 0xEEF1EE }
-        shape(blob([(-40, 1760), (-40, 1070), (180, 990), (430, 1090), (700, 1010), (960, 1080), (1230, 980), (1440, 1060), (1440, 1760)], tension: 0.6), dim(hill.mixed(sky.1, 0.45)), shade: 0, line: 0.8)
+        shape(blob([(-40, 1760), (-40, 1070), (180, 990), (430, 1090), (700, 1010), (960, 1080), (1230, 980), (1440, 1060), (1440, 1760)], tension: 0.6), dim(hill.mixed(sky.horizon, 0.45)), shade: 0, line: 0.8)
         for (x, y, k) in [(90, 1120, 1.1), (1290, 1110, 1.2), (240, 1080, 0.8), (1150, 1080, 0.85)] as [(CGFloat, CGFloat, CGFloat)] { tree(x, y, k * 1.7, season, dim) }
         shape(blob([(-40, 1760), (-40, 1180), (240, 1140), (700, 1170), (1160, 1140), (1440, 1180), (1440, 1760)], tension: 0.6), dim(hill), shade: 0, line: 0.8)
         // The lawn in front: a path from the step, tufts, small flowers or leaves, and a postbox.
