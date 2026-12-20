@@ -104,10 +104,10 @@ extension Furnishing {
         case "pictures", "jar", "shelf", "gramophone", "dresser", "hearth": [.wood, .paint]
         case "stove", "sink", "cooker", "pendant", "telescope", "birdbath", "gate", "swing": [.paint]
         case "rug", "curtains", "windowseat", "attbed", "lanterns", "beds", "gbench", "wallpaper": [.paint, .cloth]
-        case "herbs", "larder", "clock": [.wood]
-        case "armchair", "wingchair", "catbed", "playmat", "bookcase": [.cloth]
-        case "nightlight", "horse", "veg", "feast": []
-        case "table", "ktable", "changing", "cot", "desk": [.wood, .paint, .cloth]
+        case "herbs", "larder": [.wood]
+        case "armchair", "wingchair", "catbed", "playmat": [.cloth]
+        case "nightlight", "veg", "feast": []
+        case "table", "ktable", "changing", "cot", "desk", "horse": [.wood, .paint, .cloth]
         default: [.wood, .cloth]
         }
     }
@@ -129,6 +129,7 @@ extension Furnishing {
         case "birdbath": ["Pebble", "Sage", "Blush"]
         case "lanterns": ["Terracotta", "Sage", "Lilac"]
         case "beds": ["Rose", "Lilac", "Terracotta"]
+        case "horse": ["Terracotta", "Sage", "Rose"]
         case "wallpaper": ["Milk", "Milk", "Milk"]
         default: nil
         }
@@ -138,6 +139,7 @@ extension Furnishing {
             f.shape = i % shapes
             if let paints { f.paint = Paint.index(paints[i]) }
             if project == "wallpaper" { f.cloth = papers[i] }
+            if project == "horse", i == 0 { (f.wood, f.cloth) = (4, Cloth(.gingham, "Sky")) }
             return f
         }
     }
@@ -308,7 +310,7 @@ extension Pen {
         case .confetti:
             let mix = [a, Hue.sunshine, Hue.teal, Hue.terracotta, a]
             spots(9, 7) { x, y, i in
-                let k = (i * 7 + Int(y)) % 5
+                let k = (i * 7 + Int(y.magnitude)) % 5
                 i.isMultiple(of: 3) ? dot(x, y, 1.2 * s, mix[k]) : rotated(CGFloat(k * 40 + i * 25), x, y) { paint(box(x - 2 * s, y - 0.8 * s, 4 * s, 1.7 * s, 0.4), mix[k]) }
             }
         case .berries:
