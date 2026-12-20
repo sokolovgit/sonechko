@@ -69,7 +69,7 @@ public enum Instrument: String, Sendable, CaseIterable {
     private static func plucked(_ f: Double, _ hold: Double, _ seed: UInt64, place: Double, bright: Double, fading: (Double) -> Double, shimmer: Double, nail: Double) -> [Float] {
         var noise = Noise(seed), partials: [Synth.Partial] = []
         let spot = place * (1 + noise.white() * 0.12), top = bright * (1 + noise.white() * 0.15)
-        for k in 1...14 {
+        for k in 1...24 {
             let h = Double(k), high = f * h * (1 + 0.00007 * h * h), size = sin(h * .pi * spot) / (h * sin(.pi * spot)) / (1 + high * high / (top * top))
             partials.append(.init(high, size * (1 + noise.white() * 0.1), fading(high)))
             if shimmer > 0, k < 4 { partials.append(.init(high * 1.0009, size * shimmer, 0.7)) }

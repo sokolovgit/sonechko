@@ -119,16 +119,17 @@ struct Listen {
     /// Whether two blocks sound almost exactly the same.
     static func isCopy(_ a: Block, _ b: Block) -> Bool { zip(a, b).reduce(0) { $0 + vDSP.dot($1.0, $1.1) } / Float(a.count) > 0.95 }
 
-    /// How far the sharpest corner of the wave sticks out where one bar meets the next. A click stands alone, a bright note has company.
+    /// How far the sharpest corner of the wave at a bar line sticks out from all others close by.
+    /// A click stands alone. A note has a corner in every wave, and the next one starts with more of them.
     var click: Double {
         var worst: Float = 0
         for bar in sheet.bars.dropFirst() {
-            for x in [left, right] {
-                let i = Int(bar * Synth.rate)
-                let corners: [Float] = (max(2, i - 60)..<min(x.count, i + 60)).map { k in abs(x[k] - 2 * x[k - 1] + x[k - 2]) }
-                guard let sharpest = corners.max(), let top = corners.firstIndex(of: sharpest) else { continue }
-                let others = corners.prefix(max(0, top - 4)) + corners.dropFirst(top + 5)
-                worst = max(worst, sharpest - (others.max() ?? 0))
+            let here = Int(bar * Synth.rate)
+            for x in [left, right] where here > 500 && here < x.count - 500 {
+                func corner(_ k: Int) -> Float { abs(x[k] - 2 * x[k - 1] + x[k - 2]) }
+                let top = (here - 60..<here + 60).max { corner($0) < corner($1) }!
+                let others = (here - 450..<here + 450).lazy.filter { abs($0 - top) > 4 }.map(corner).max()!
+                worst = max(worst, corner(top) - others)
             }
         }
         return Double(worst)

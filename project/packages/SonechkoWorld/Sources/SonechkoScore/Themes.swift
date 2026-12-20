@@ -71,7 +71,7 @@ public extension Theme {
 
     /// The lamps are on and somebody has found the squeeze box. A slow waltz: one long note, then a lean.
     internal static let lamplight = Theme(
-        name: "lamplight", place: .evening, metre: .three, centre: 6, light: 5,
+        name: "lamplight", place: .evening, metre: .three, centre: 6, light: 6.2,
         chords: [
             "I": "Gadd9 | Cadd9 | Gadd9 | Cadd9",
             "A": "Gadd9 | Em7 | Cadd9 | D/F# | Em7 | Cmaj7 | Dsus | D7",
@@ -96,7 +96,7 @@ public extension Theme {
         forms: [
             Form(76, [.bed("I", "few bass"), .sing("A", Lead(.reed), "waltz bass"), .sing("A2", Lead(.reed), "waltz bass"), .rest(3), .bed("B", "pluck bass pad"), .bed("I", "waltz bass"), .sing("hook", Lead(.reed), "waltz bass"), .bed("A2", "pluck bass"), .bed("I", "few bass")]),
             Form(73, [.bed("A", "pluck bass"), .sing("B", Lead(.bandura, -1, gain: 0.85), "waltz bass"), .bed("I", "few bass drops"), .rest(3), .sing("hook", Lead(.bandura, -1, gain: 1.3), "waltz bass pad"), .bed("A2", "waltz bass pad"), .bed("I", "pluck bass"), .sing("hook", Lead(.bandura, -1, gain: 1.3), "few bass pad"), .bed("B", "few bass pad")]),
-            Form(79, [.bed("I", "waltz bass"), .bed("B", "pluck bass"), .sing("A", Lead(.reed, -1, gain: 1.4), "waltz bass"), .bed("I", "few bass"), .rest(3), .sing("A2", Lead(.felt, below: .felt, gain: 1.2), "pluck bass"), .bed("B", "waltz bass pad"), .bed("I", "pluck bass"), .bed("I", "few bass drops")]),
+            Form(79, [.bed("I", "waltz bass"), .bed("B", "pluck bass"), .sing("A", Lead(.felt, below: .felt, gain: 0.85), "waltz bass"), .bed("I", "few bass"), .rest(3), .sing("A2", Lead(.reed, -1, gain: 1.9), "pluck bass"), .bed("B", "waltz bass drops"), .bed("I", "pluck bass"), .bed("I", "few bass")]),
             Form(70, [.bed("I", "few pad"), .bed("A", "few bass pad"), .bed("B", "pluck bass"), .rest(3), .bed("A2", "waltz bass drops"), .bed("I", "pluck bass"), .bed("B", "few bass pad"), .bed("I", "pluck bass")]),
         ]
     )
@@ -158,8 +158,8 @@ public extension Theme {
         ],
         forms: [
             Form(60, [.bed("I", "cradle pad"), .sing("A", Lead(.mutedBox, 1, gain: 0.65), "cradle bass"), .bed("I", "few bass"), .bed("I", "cradle bass"), .rest(2), .sing("A2", Lead(.mutedBox, 1, gain: 0.6), "cradle bass"), .bed("B", "few bass pad"), .bed("I", "few pad")]),
-            Form(57, [.bed("I", "few pad"), .sing("B", Lead(.felt, gain: 0.9), "box bass pad"), .bed("A", "cradle bass"), .rest(2), .sing("hook", Lead(.felt, gain: 1.2), "few bass"), .bed("I", "box bass"), .sing("hook", Lead(.felt, gain: 1.2), "few bass"), .bed("A2", "cradle bass pad")]),
-            Form(63, [.bed("B", "cradle bass"), .sing("A2", Lead(.reed, gain: 0.7), "cradle bass"), .bed("I", "box bass"), .bed("I", "few bass pad"), .rest(2), .sing("A", Lead(.string, below: .string, gain: 0.45), "box bass"), .bed("B", "few bass"), .bed("I", "box pad")]),
+            Form(57, [.bed("I", "few pad"), .sing("B", Lead(.felt, gain: 0.7), "box bass"), .bed("A", "cradle bass"), .rest(2), .sing("hook", Lead(.felt, gain: 1.2), "few bass"), .bed("I", "box bass"), .sing("hook", Lead(.felt, -1, gain: 2), "few bass"), .bed("A2", "cradle bass pad")]),
+            Form(63, [.bed("B", "cradle bass"), .sing("A2", Lead(.reed, -1, gain: 1.4), "cradle bass"), .bed("I", "box bass"), .bed("I", "few bass pad"), .rest(2), .sing("A", Lead(.string, below: .string, gain: 0.45), "box bass"), .bed("B", "few bass"), .bed("I", "box pad")]),
             Form(56, [.bed("I", "few pad"), .bed("A", "box bass pad"), .rest(2), .bed("B", "cradle bass"), .bed("I", "box bass"), .bed("A2", "few bass pad"), .bed("I", "cradle pad")]),
         ]
     )
@@ -263,8 +263,8 @@ public extension Theme {
             "string": Figure(.bandura, ["0 . . . 2 . . .", "0 . 3 . . . . .", ". . 1 . . . 2 .", "0 . . . . . 1 ."], gain: 0.26, pan: -0.2, room: 0.8),
         ],
         forms: [
-            Form(56, [.bed("I", "pad far"), .sing("A", Lead(.felt, gain: 1.8), "pad low"), .bed("I", "wide far"), .rest(2), .bed("wheel", "warm far"), .bed("I", "pad stars")]),
-            Form(54, [.bed("river", "warm stars low"), .sing("A2", Lead(.lowFelt, gain: 1.4), "warm low"), .rest(2), .bed("I2", "silk stars"), .bed("bridge", "warm far low")]),
+            Form(56, [.bed("I", "pad far"), .sing("A", Lead(.felt, gain: 1.5), "pad low"), .bed("I", "wide far"), .rest(2), .bed("wheel", "warm far"), .bed("I", "pad stars")]),
+            Form(54, [.bed("river", "warm stars low"), .sing("A2", Lead(.lowFelt, gain: 1.15), "warm low"), .rest(2), .bed("I2", "silk stars"), .bed("bridge", "warm far low")]),
             Form(58, [.bed("I3", "wide string"), .sing("B", Lead(.bandura, gain: 1.4), "pad low"), .bed("lantern", "pad string"), .rest(2), .bed("I3", "wide far low"), .bed("I3", "pad string")]),
             Form(52, [.bed("I4", "silk far"), .bed("stairs", "wide stars low"), .rest(2), .bed("moon", "warm far"), .bed("I4", "silk stars")]),
         ]
