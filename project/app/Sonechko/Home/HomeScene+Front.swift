@@ -157,8 +157,10 @@ extension HomeScene {
         for part in parts { facade.changed(part) }
         facade.write(store.house.front.name)
         guard parts.contains(.roof) || parts.contains(.walls), let picture else { return }
+        let front = store.house.front
         Task {
-            guard let texture = await store.art.fresh([.house(store.house.front, stage: builtStage, season, light)], 980).first else { return }
+            // She may have tried another colour while this one was being drawn.
+            guard let texture = await store.art.fresh([.house(front, stage: builtStage, season, light)], 980).first, store.house.front[.roof] == front[.roof], store.house.front[.walls] == front[.walls] else { return }
             picture.texture = texture
             facade.tuck(under: texture)
         }

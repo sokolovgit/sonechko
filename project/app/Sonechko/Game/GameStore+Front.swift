@@ -31,10 +31,7 @@ extension GameStore {
         houseHistory = []
         withAnimation(.easeInOut(duration: 0.25)) { yard = .leaving }
         diary.event("close", "front")
-        home.openFront {
-            withAnimation(.easeInOut(duration: 0.3)) { self.yard = nil }
-            self.art.trim { if case .front(.sample) = $0 { false } else { true } }
-        }
+        home.openFront { withAnimation(.easeInOut(duration: 0.3)) { self.yard = nil } }
     }
 
     func aim(_ new: Yard) {

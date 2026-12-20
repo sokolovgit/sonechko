@@ -11,6 +11,7 @@ import SwiftUI
 /// Her own house from outside, in the light of the real hour. A tap opens the door, and so does waiting.
 struct TitleView: View {
     @Environment(GameStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var calm
     @State private var shown = false
     @State private var leaving = false
     @State private var light = Daylight.day
@@ -28,7 +29,7 @@ struct TitleView: View {
                 Text(words).font(.note(isShort ? 23 : 27)).shadow(color: halo, radius: 4)
             }
             .foregroundStyle(letters)
-            .scaleEffect(shown ? 1 : 0.8).opacity(shown && !leaving ? 1 : 0)
+            .scaleEffect(shown || calm ? 1 : 0.8).opacity(shown && !leaving ? 1 : 0)
             .padding(.top, isShort ? 14 : 52)
             .allowsHitTesting(false)
             Button(action: open) { Color.clear.contentShape(Rectangle()) }

@@ -126,6 +126,8 @@ final class Facade {
             hang(part)
             for sprite in pieces[part]! { sprite.run(.pop(1.06)) }
         }
+        // The wall shows the door's frame, the little roof over it and a strip in the colour of the shutters.
+        guard part != .boxes, part != .lamp else { return }
         ticket += 1
         let mine = ticket
         Task {

@@ -465,8 +465,9 @@ extension Pen {
             for y in [0.14, 0.86] as [CGFloat] { wood(box(r.minX + 2, r.minY + r.height * y - 5, r.width - 4, 10, 2), t.light.mixed(t, 0.5), grain: 0) }
         case 2:
             for y in [0.1, 0.9] as [CGFloat] { wood(box(r.minX + 2, r.minY + r.height * y - 4, r.width - 4, 8, 2), t.light.mixed(t, 0.5), grain: 0) }
-            let y = r.minY + r.height * 0.32, k = r.width / 40
-            shape(blob([(x, y + 13 * k), (x - 13 * k, y), (x - 11 * k, y - 10 * k), (x - 4 * k, y - 11 * k), (x, y - 5 * k), (x + 4 * k, y - 11 * k), (x + 11 * k, y - 10 * k), (x + 13 * k, y)], tension: 0.7), t.deep.mixed(Hue.walnut, 0.4), shade: 0, line: 0.7)
+            // Painted on rather than cut out when the wood is dark.
+            let y = r.minY + r.height * 0.32, k = r.width / 40, heart = t.r + t.g + t.b < 1.35 ? t.light.mixed(Hue.cream, 0.5) : t.deep.mixed(Hue.walnut, 0.4)
+            shape(blob([(x, y + 13 * k), (x - 13 * k, y), (x - 11 * k, y - 10 * k), (x - 4 * k, y - 11 * k), (x, y - 5 * k), (x + 4 * k, y - 11 * k), (x + 11 * k, y - 10 * k), (x + 13 * k, y)], tension: 0.7), heart, shade: 0, line: 0.7)
         case 3:
             outline(box(r.minX + 5, r.minY + 6, r.width - 10, r.height - 12, 3), 0.6, t.light)
             line([(x, r.maxY - 16), (x + 3, r.midY), (x, r.minY + 30)], 1, Hue.moss)

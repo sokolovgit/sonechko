@@ -340,7 +340,6 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
                 ghost.anchorPoint = CGPoint(x: 0.5, y: f.bleed / f.canvas.height)
                 ghost.position = point(f.room, f.x, f.y)
                 ghost.zPosition = depth(of: f) - 0.05
-                ghost.name = "ghost"
                 ghost.color = .white
                 ghost.colorBlendFactor = 0.86
                 ghost.alpha = 0.34

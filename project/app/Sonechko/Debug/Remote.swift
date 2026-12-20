@@ -113,9 +113,10 @@ enum Remote {
             let hour = Calendar.current.component(.hour, from: store.now)
             store.clockOffset += Double(((Int(word(1)) ?? 12) - hour + 24) % 24) * 3600
             store.home.relight()
-        case "outside": // outside, outside roof, outside name, outside tap 200 600, outside in
+        case "outside": // outside, outside roof, outside name, outside tap 200 600, outside undo, outside in
             switch word(1) {
             case "in": store.goInside()
+            case "undo": store.undoFront()
             case "tap": store.home.tapFront(at: store.home.convertPoint(fromView: CGPoint(x: Double(word(2)) ?? 0, y: Double(word(3)) ?? 0)))
             case "name": store.aim(.naming)
             case "": store.yard == nil ? store.goOutside() : store.aim(.looking)
