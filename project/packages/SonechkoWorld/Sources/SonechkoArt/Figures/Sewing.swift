@@ -23,6 +23,16 @@ extension Pen {
         }
     }
 
+    /// A strap over a shoulder, to a point in front or behind. A negative `end` is on the other side. Both halves meet on top of the shoulder.
+    func strap(_ c: Unrolled, _ side: CGFloat, to end: Spot, wide: CGFloat, back: Bool = false) {
+        let edges = [-1, 1].map { (e: CGFloat) -> [Spot] in
+            let x: CGFloat = 11.4 + e * wide / 2, foot: CGFloat = end.0 + e * wide / 2, y = c.below(x)
+            return (0...6).map { k in let t = CGFloat(k) / 6; return c.at(side * (x + (foot - x) * t), y + (end.1 - y) * t, back: back) }
+        }
+        c.cover(poly(edges[0] + edges[1].reversed()), self)
+        for edge in edges + [edges.map { $0[6] }] { line(edge, 0.75) }
+    }
+
     /// Covers all of it but an opening in front, given by its right side from the neck down. Or only the line along it.
     func open(_ c: Unrolled, _ side: [Spot], line edge: Bool = false) {
         let left = side.map { (-$0.0, $0.1) }, half = c.around / 2 + 2
@@ -30,7 +40,7 @@ extension Pen {
     }
 
     /// A line once round, like a seam.
-    func round(_ c: Unrolled, _ y: CGFloat, _ scale: CGFloat = 0.6, _ tone: Tone? = nil) { line(stride(from: -c.around / 2, through: c.around / 2 + 1, by: c.around / 14).map { ($0, y) }, scale, tone) }
+    func round(_ c: Unrolled, _ y: CGFloat, _ scale: CGFloat = 0.6, _ tone: Tone? = nil) { line((-1...15).map { ((CGFloat($0) / 14 - 0.5) * c.around, y) }, scale, tone) }
     func band(_ c: Unrolled, _ y: CGFloat, _ tall: CGFloat, _ tone: Tone) { paint(box(-c.around / 2 - 1, y, c.around + 2, tall, 0), tone) }
 
     /// Knitted ribs between two heights.
@@ -111,16 +121,15 @@ extension Pen {
         line([(x + r * 0.42, y - r * 0.1), (x, y - r * 0.42), (x - r * 0.4, y), (x, y + r * 0.34), (x + r * 0.22, y + r * 0.04), (x, y - r * 0.1)], 0.42, tone.deep)
     }
 
-    /// One flower of a wreath, seen from the front, on a sheet 16 wide.
-    func bloom(_ b: Garment.Bloom) {
-        guard let heart = b.heart else { return line([(0, 7), (0.5, 0), (0, -7)], 0.6, b.tone.deep) }
+    /// The middle of a flower that's 16 wide.
+    func bloom(_ b: Garment.Bloom, _ heart: Tone) {
         let turn = 360 / CGFloat(b.petals)
         for k in 0..<b.petals {
             rotated(CGFloat(k) * turn, 0, 0) {
                 paint(oval(0, -5.4, 1.5, 1.9), b.tone.light)
                 line([(0, -2.6), (0, -5)], 0.4, b.tone.deep)
             }
-            rotated((CGFloat(k) + 0.5) * turn, 0, 0) { line([(0, -2.8), (0, -8)], 0.55, b.tone.deep) }
+            rotated((CGFloat(k) + 0.5) * turn, 0, 0) { line([(0, -2.8), (0, -6)], 0.55, b.tone.deep) }
         }
         shape(oval(0, 0, 2.7, 2.7), heart, shade: 0.2, line: 0.45)
         for k in 0..<4 { let a = CGFloat(k) * 1.6; dot(cos(a) * 1.2, sin(a) * 1.2, 0.3, heart.deep) }
@@ -150,14 +159,20 @@ extension Garment {
         }
     }
 
+    /// What goes round the back of the neck, from one side in front to the other. `end` is the one on our right.
+    static func round(neck end: V3, wide: Float) -> Strand {
+        let half = [end, V3(9.8, 69.4, -5)]
+        return Strand(path: half.map { V3(-$0.x, $0.y, $0.z) } + [V3(0, 70.6, -10.4)] + half.reversed(), wide: Array(repeating: wide, count: 5), stiff: true, turn: 180, draw: { pen, c in if wide > 1 { pen.band(c, -1, c.height + 2, c.tone.light) } })
+    }
+
     /// Two loops, a knot and two ends that swing, tied at a point in front of somebody or behind them.
-    static func bow(at p: V3, wide: Float, tall: Float, long: Float, tone: Tone? = nil, draw: Drawing? = nil) -> [Strand] {
+    static func bow(at p: V3, wide: Float, tall: Float, long: Float, tone: Tone? = nil, dye: (@Sendable (Tone, Tone) -> Tone)? = nil) -> [Strand] {
         let z = p.z + (p.z < 0 ? -1.5 : 1.5)
         let ends = [-1, 1].map { (s: Float) in
-            Strand(path: [V3(p.x + s, p.y - 1, p.z), V3(p.x + s * 3, p.y - long * 0.5, z), V3(p.x + s * 4.5, p.y - long, z)], wide: [tall * 0.16, tall * 0.24, tall * 0.3], depth: 0.3, tone: tone, draw: draw)
+            Strand(path: [V3(p.x + s, p.y - 1, p.z), V3(p.x + s * 3, p.y - long * 0.5, z), V3(p.x + s * 4.5, p.y - long, z)], wide: [tall * 0.16, tall * 0.24, tall * 0.3], depth: 0.3, tone: tone, dye: dye)
         }
         let loops = [-1, 1].map { (s: Float) in
-            Strand(path: [V3(p.x + s * tall * 0.12, p.y, p.z), V3(p.x + s * wide * 0.5, p.y + tall * 0.2, z), V3(p.x + s * wide, p.y + tall * 0.1, z)], wide: [tall * 0.22, tall * 0.5, tall * 0.46], depth: 0.45, tone: tone, tie: s > 0 ? .start : nil, knot: tall * 0.27, stiff: true, draw: draw)
+            Strand(path: [V3(p.x + s * tall * 0.12, p.y, p.z), V3(p.x + s * wide * 0.5, p.y + tall * 0.2, z), V3(p.x + s * wide, p.y + tall * 0.1, z)], wide: [tall * 0.22, tall * 0.5, tall * 0.46], depth: 0.45, tone: tone, dye: dye, tie: s > 0 ? .start : nil, knot: tall * 0.27, stiff: true)
         }
         return ends + loops
     }

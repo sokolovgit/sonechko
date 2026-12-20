@@ -10,7 +10,7 @@ extension Garment {
 
     /// Two colours that can be told from the linen and from each other. Classically that's red and black.
     private static func threads(_ c: Unrolled) -> [Character: Tone] {
-        func dark(_ t: Tone) -> Tone { t.apart(from: linen) < 0.5 ? t.deep : t }
+        func dark(_ t: Tone) -> Tone { t.apart(from: linen) < 0.62 ? t.deep : t }
         let one = dark(c.tone), two = dark(c.second)
         return ["r": one, "k": one.apart(from: two) < 0.2 ? one.deep : two]
     }
@@ -99,13 +99,10 @@ extension Garment {
     }, trims: [
         frill([V2(28.6, 18), V2(30.6, 10.5)], waves: 20, sway: 0.8, tone: Hue.white, under: true),
         Body(widths: [V2(0.9, 68), V2(0.9, 44)], shade: 0, base: .sheer, pen: 0, hugs: true) { pen, c in
-            let front = [c.at(-9.4, 11), c.at(0, 12.2), c.at(9.4, 11), c.at(12.4, 21.5), c.at(-12.4, 21.5)], strap: CGFloat = 4.2
+            let front = [c.at(-9.4, 11), c.at(0, 12.2), c.at(9.4, 11), c.at(12.4, 21.5), c.at(-12.4, 21.5)]
             for s in [-1, 1] as [CGFloat] {
-                for side in [false, true] {
-                    let strip = pen.poly([c.at(s * 11.6 - strap / 2, -1, back: side), c.at(s * 11.6 + strap / 2, -1, back: side), c.at((side ? 6 : s * 8) + (side ? s * 4 : 0) + strap / 2, side ? 22 : 13, back: side), c.at((side ? 6 : s * 8) + (side ? s * 4 : 0) - strap / 2, side ? 22 : 13, back: side)])
-                    c.cover(strip, pen)
-                    pen.outline(strip, 0.7)
-                }
+                pen.strap(c, s, to: (8, 13), wide: 4.2)
+                pen.strap(c, s, to: (-4, 22), wide: 4.2, back: true)
             }
             c.cover(pen.blob(front, tension: 0.16), pen)
             pen.outline(pen.blob(front, tension: 0.16), 0.8)

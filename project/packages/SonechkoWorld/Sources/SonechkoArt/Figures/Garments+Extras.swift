@@ -16,18 +16,20 @@ extension Garment {
     }, trims: [
         Body(widths: [V2(0.8, 67), V2(0.9, 45)], shade: 0, base: .sheer, pen: 0, hugs: true) { pen, c in
             let bib = pen.blob([c.at(-8.6, 8.6), c.at(8.6, 8.6), c.at(11.4, 21.6), c.at(-11.4, 21.6)], tension: 0.14)
-            for s in [-1, 1] as [CGFloat] { pen.line([c.at(s * 8, 10), c.at(s * 11, -1)], 1.7, c.tone.deep) }
-            pen.line([c.at(-11, -1, back: true), c.at(0, 2.4, back: true), c.at(11, -1, back: true)], 1.5, c.tone.deep)
+            for s in [-1, 1] as [CGFloat] {
+                pen.line([c.at(s * 8, 10), c.at(s * 11, -1)], 2.9)
+                pen.line([c.at(s * 8, 10), c.at(s * 11, -1)], 1.5, c.tone.light)
+            }
             c.cover(bib, pen)
             pen.outline(bib, 0.85)
             pen.line([c.at(-8, 11), c.at(8, 11)], 0.5, c.tone.deep)
         },
         Body(widths: [V2(1.4, 47.4), V2(1.5, 43.6)], shade: 0, pen: 1.3, hugs: true),
-    ], ends: bow(at: V3(0, 45.5, -17), wide: 10, tall: 7.6, long: 17))
+    ], ends: [round(neck: V3(11, 66.6, 3), wide: 1.1)] + bow(at: V3(0, 45.5, -17), wide: 10, tall: 7.6, long: 17))
 
     private static let triangle = [V2(-180, 24), V2(-160, 29), V2(-130, 38), V2(-100, 45), V2(-70, 46.5), V2(-45, 42), V2(-26, 35.5), V2(-17, 35), V2(-8, 43), V2(0, 50), V2(8, 43), V2(17, 35), V2(26, 35.5), V2(45, 42), V2(70, 46.5), V2(100, 45), V2(130, 38), V2(160, 29)]
     public static let shawl = Garment("Shawl", .accessory, body: Body(widths: [V2(12.5, 70), V2(19.8, 65.5), V2(25.6, 57), V2(28, 48), V2(28.4, 37), V2(26, 22)], depth: 0.88, sway: 0.4, shade: 5, edge: triangle) { pen, c in
-        flowers(pen, c)
+        flowers(triangle, clear: 5)(pen, c)
         pen.line(c.along(triangle, 2.6), 1.1, c.tone.clearest([c.second, Hue.white]))
     }, trims: [Body(widths: [V2(19.9, 65.5), V2(25.8, 57), V2(28.2, 48), V2(28.6, 37), V2(26.2, 17)], depth: 0.88, sway: 0.4, shade: 0, base: .sheer, pen: 0) { pen, c in
         // The fringe hangs from its border.
@@ -45,19 +47,21 @@ extension Garment {
     public static let bowTie = Garment("Bow tie", .accessory, ends: bow(at: V3(0, 58.4, 16.4), wide: 9, tall: 7.4, long: 0).filter(\.stiff))
 
     public static let satchel = Garment("Satchel", .accessory, trims: [Body(widths: [V2(1, 68), V2(1, 27)], shade: 0, base: .sheer, pen: 0, hugs: true) { pen, c in
+        let from = CGFloat(c.profile.wide(67))
+        func at(_ t: CGFloat, back: Bool = false) -> Pen.Spot { c.at(((from + 21) * t - from) * (back ? -1 : 1), 1 + 39 * t, back: back) }
         for back in [false, true] {
-            let s: CGFloat = back ? -1 : 1, strap = (0...6).map { k -> Pen.Spot in let t = CGFloat(k) / 6; return c.at(s * (-12 + 33 * t), -1 + 41 * t, back: back) }
+            let strap = (0...9).map { at(CGFloat($0) / 9, back: back) }
             pen.line(strap, 2.5)
             pen.line(strap, 1.75, Hue.walnut)
         }
-        let buckle = c.at(-1, 13)
+        let buckle = at(0.34)
         pen.outline(pen.box(buckle.0 - 1.8, buckle.1 - 1.8, 3.6, 3.6, 0.8), 0.8, Hue.brass)
-    }], ends: [Strand(path: [V3(21, 31, 8), V3(22, 24, 9), V3(22.4, 17, 9)], wide: [8.6, 9.4, 8.8], depth: 0.42, stiff: true, turn: 48) { pen, c in
+    }], ends: [Strand(path: [V3(21, 31, 8), V3(22, 24, 9), V3(22.4, 17, 9)], wide: [8.6, 9.4, 8.8], depth: 0.42, stiff: true, turn: 48, draw: { pen, c in
         let flap = pen.blob([(-14, -3), (14, -3), (12, c.height * 0.5), (0, c.height * 0.62), (-12, c.height * 0.5)], tension: 0.3)
         pen.shape(flap, c.tone.light, shade: 0, line: 0.75)
         pen.shape(pen.box(-1.8, c.height * 0.4, 3.6, c.height * 0.38, 0.8), Hue.walnut, shade: 0, line: 0.5)
         pen.shape(pen.box(-1.5, c.height * 0.6, 3, 2.6, 0.5), Hue.brass, shade: 0, line: 0.45)
-    }])
+    })], turn: -40)
 
     // MARK: Feet
 

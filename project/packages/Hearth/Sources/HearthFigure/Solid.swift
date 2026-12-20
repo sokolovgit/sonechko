@@ -181,6 +181,8 @@ public struct Solid: Sendable {
     public enum End: Sendable { case first, last }
     /// Something comes out of the first end, like a waist out of a skirt. Its far edge is hidden, and what its drawing leaves free can be seen through.
     public var open = false
+    /// Shows the far half of its drawing, as one sees it through what its drawing leaves free.
+    public var inside = false
     public var cut: Cut?
     public var tufts: [Tuft] = []
     public var patches: [Patch] = []

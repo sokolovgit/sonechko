@@ -53,20 +53,26 @@ extension Garment {
 
     /// Three strings of them, and a coin for luck.
     public static let beads = Garment("Beads", .accessory, trims: [Body(widths: [V2(0.8, 69), V2(0.8, 34)], shade: 0, base: .sheer, pen: 0, hugs: true) { pen, c in
-        pen.line([c.at(-13, 4, back: true), c.at(0, 2, back: true), c.at(13, 4, back: true)], 0.7)
-        for (low, wide, n) in [(13, 11.4, 11), (19.4, 12.6, 15), (26, 13.4, 19)] as [(CGFloat, CGFloat, Int)] {
-            for k in 0..<n {
-                // Evenly along the string, and bigger towards the middle.
-                let t = CGFloat(k) / CGFloat(n - 1) * 2 - 1, a = t * (0.72 + 0.28 * abs(t)) * .pi / 2
-                let y = 3 + (low - 3) * cos(a), p = c.at(sin(a) * wide, y), r = 2.5 - 0.7 * abs(t), w = r * c.stretch(y)
-                pen.shape(pen.oval(p.0, p.1, w, r), c.tone, shade: 0.24, line: 0.4)
-                pen.paint(pen.oval(p.0 - w * 0.3, p.1 - r * 0.35, w * 0.24, r * 0.24), Hue.white.alpha(0.85))
+        for (low, wide) in [(13, 11.4), (19.4, 12.6), (26, 13.4)] as [(CGFloat, CGFloat)] {
+            // Side by side from the middle up, smaller and smaller.
+            var a: CGFloat = 0, string: [(a: CGFloat, r: CGFloat)] = []
+            while a < 1.45 {
+                let r = 2.5 - 0.5 * a
+                string.append((a, r))
+                a += 1.75 * r / hypot(cos(a) * wide, sin(a) * hypot(low - 3, wide * 0.8))
+            }
+            for (a, r) in string.reversed() {
+                for s in a == 0 ? [1] : [-1, 1] as [CGFloat] {
+                    let y = 3 + (low - 3) * cos(a), p = c.at(s * sin(a) * wide, y), w = r * c.stretch(y)
+                    pen.shape(pen.oval(p.0, p.1, w, r), c.tone, shade: 0.24, line: 0.4)
+                    pen.paint(pen.oval(p.0 - w * 0.3, p.1 - r * 0.35, w * 0.24, r * 0.24), Hue.white.alpha(0.85))
+                }
             }
         }
         let coin = c.at(0, 30)
         pen.shape(pen.oval(coin.0, coin.1, 3.2, 3), Hue.brass, shade: 0.2, line: 0.5)
         pen.outline(pen.oval(coin.0, coin.1, 1.9, 1.8), 0.35, Hue.brass.deep)
-    }])
+    }], ends: [round(neck: V3(12.2, 62.8, 3), wide: 0.5)])
 
     /// A gathered strip of cloth that ends in scallops.
     static func frill(_ widths: [V2], waves: Int, sway: Float = 0, tone: Tone? = nil, under: Bool = false) -> Body {

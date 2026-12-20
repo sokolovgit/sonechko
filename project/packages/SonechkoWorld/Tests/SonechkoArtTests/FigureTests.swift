@@ -148,8 +148,124 @@ private func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool)
                 one.settle(at: .zero, heading: 30, act)
                 for _ in 0..<20 { _ = one.live(1 / 60) }
                 let moment = cut(one, one.live(1 / 60))
-                #expect(moment.whole && moment.quads > 300 && moment.quads < 2200, "\(build) \(act): \(moment.quads)")
+                // Boots have legs and trousers a seat. That costs, and is still within the time for six people at once.
+                #expect(moment.whole && moment.quads > 300 && moment.quads < 2400, "\(build) \(act): \(moment.quads)")
             }
+        }
+    }
+}
+
+@Suite struct WardrobeTests {
+    private static let everything = (Garment.basic + Garment.sewn + Garment.knitted).map(\.id)
+    private static let worn = [Clothes("trousers", Cloth(.plain, 24)), Clothes("boots", Cloth(.plain, 25)), Clothes("jumper", Cloth(.plain, 1))]
+
+    private func dressed(_ look: PersonLook, _ clothes: [Clothes]) -> PersonLife {
+        PersonLife(look, wearing: Clothes.outfit(clothes.reduce(Self.worn) { Clothes.putOn($1, over: $0) }))
+    }
+    /// The highest point of these solids, as far as their rings reach.
+    private func top(_ solids: [Solid], _ ids: ClosedRange<Int>) -> Float {
+        solids.filter { ids.contains($0.id) }.flatMap(\.rings).map { $0.at.y + ($0.side.y * $0.side.y + $0.front.y * $0.front.y).squareRoot() }.max() ?? -.infinity
+    }
+
+    /// Save files know clothes and hairdos by these, and the game's code by the lists. New ones only ever come at the end.
+    @Test func theNamesStayAsTheyAre() {
+        #expect(Garment.basic.map(\.id) == [
+            "jumper", "stripes", "hoodie", "blouse", "dungarees", "pyjamas", "trousers", "dress", "skirt", "cardigan", "coat", "beanie", "scarf", "boots", "shoes",
+            "tshirt", "shorts", "slippers", "nightgown", "beads",
+        ])
+        #expect(Garment.sewn.map(\.id) == [
+            "raincoat", "embroidered", "pinafore", "waistcoat", "sundress", "longskirt", "cape", "dressinggown", "smock", "wideleg", "partydress", "jacket", "apron",
+            "strawhat", "beret", "headscarf", "shawl", "bowtie", "wreath", "satchel", "wellies",
+        ])
+        #expect(Garment.knitted.map(\.id) == ["booties", "mittens", "longscarf", "cablejumper", "cablecardigan", "matching"])
+        #expect(Array(PersonLook.hairNames.prefix(10)) == ["Tousled", "Bob", "Long", "Bun", "Curls", "Ponytail", "Side part", "Braids", "Cropped", "Waves"])
+        #expect(Set(PersonLook.hairNames).count == 18)
+        #expect(Array(PersonLook.skins.prefix(6)) == [0xFCE3CF, 0xF7D2B2, 0xE9B88F, 0xD09A70, 0xAE7957, 0x8B6049] && PersonLook.skins.count == 8)
+        #expect(Array(PersonLook.hairs.prefix(9)) == [0x4B3B3B, 0x7A523F, 0xA96C45, 0xD58A4E, 0xEBC77F, 0xBDB7B5, 0xF3EEE6, 0xE3A0A8, 0x7FA9AE] && PersonLook.hairs.count == 12)
+        let slots: [String: Garment.Slot] = [
+            "nightgown": .dress, "beads": .accessory, "waistcoat": .coat, "longskirt": .dress, "cape": .coat, "dressinggown": .coat, "apron": .accessory, "shawl": .accessory,
+            "bowtie": .accessory, "wreath": .hat, "satchel": .accessory, "wellies": .shoes, "booties": .shoes, "mittens": .accessory, "longscarf": .accessory,
+            "cablejumper": .top, "cablecardigan": .coat, "matching": .top,
+        ]
+        for (id, slot) in slots { #expect(Garment.all[id]?.slot == slot, "\(id)") }
+    }
+
+    /// It stands under a card 72 points wide.
+    @Test func everythingHasAShortNameAndALine() {
+        #expect(Set(Garment.notes.keys) == Set(Self.everything))
+        for id in Self.everything {
+            let name = Garment.all[id]!.name, note = Garment.notes[id] ?? ""
+            #expect(name.split(separator: " ").count <= 2 && name.count <= 15, "\(name)")
+            #expect(note.count > 8 && note.count < 60 && (note.hasSuffix(".") || note.hasSuffix("?")), "\(id): \(note)")
+        }
+    }
+
+    @Test(arguments: everything) func fitsEverybodyInEverything(id: String) {
+        var round = PersonLook(build: .child, hair: 5), strong = PersonLook(skin: 7, hair: 15), slim = PersonLook(build: .elder, hair: 2, glasses: true)
+        (round.body, strong.body, slim.body) = (.round, .strong, .slim)
+        for look in [PersonLook(hair: 9), round, strong, slim] {
+            let one = dressed(look, [Clothes(id, Cloth(.roses, 1, 19))])
+            for act in PersonAct.allCases {
+                one.settle(at: .zero, heading: 30, act)
+                for _ in 0..<12 { _ = one.live(1 / 60) }
+                let solids = one.live(1 / 60), moment = cut(one, solids)
+                #expect(Set(solids.map(\.id)).count == solids.count, "\(act): two things share a place in the painter's order")
+                #expect(moment.whole && moment.quads > 300 && moment.quads < 4200, "\(act): \(moment.quads)")
+            }
+        }
+    }
+
+    @Test func aWholeWinterOnOnePerson() {
+        let coats = Self.everything.filter { Garment.all[$0]!.slot == .coat }, hats = Self.everything.filter { Garment.all[$0]!.slot == .hat }
+        let more = Self.everything.filter { Garment.all[$0]!.slot == .accessory }
+        for coat in coats {
+            for hat in hats {
+                for extra in more {
+                    let one = dressed(PersonLook(hair: 2), ["wideleg", "wellies", "cablejumper", coat, hat, extra].map { Clothes($0, Cloth(.gingham, 14, 0)) })
+                    for act in [PersonAct.idle, .sleep] {
+                        one.settle(at: .zero, heading: -40, act)
+                        let solids = one.live(1 / 60), moment = cut(one, solids)
+                        #expect(Set(solids.map(\.id)).count == solids.count && moment.whole && moment.quads < Strips.limit * 3 / 4, "\(coat), \(hat), \(extra): \(moment.quads)")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test(arguments: PersonLook.hairNames.indices) func noHairComesThroughAHat(hair: Int) {
+        let heads = Self.everything.filter { Garment.all[$0]!.slot == .hat && Garment.all[$0]!.shell != nil } + ["raincoat", "cape"]
+        for head in heads {
+            for build in [PersonLook.Build.adult, .child] {
+                let one = dressed(PersonLook(build: build, hair: hair), [Clothes(head, Cloth(.plain, 12))])
+                for act in [PersonAct.idle, .dance, .sleep] {
+                    one.settle(at: .zero, heading: 20, act)
+                    for _ in 0..<20 { _ = one.live(1 / 60) }
+                    let solids = one.live(1 / 60), moment = cut(one, solids)
+                    #expect(moment.whole && Set(solids.map(\.id)).count == solids.count)
+                    if act != .sleep { #expect(top(solids, 55...69) < top(solids, 200...231) + 0.5, "\(head), \(build), \(act)") }
+                }
+            }
+        }
+    }
+
+    @Test func everyHairdoIsAnotherOne() {
+        let shapes = PersonLook.hairNames.indices.map { i -> [Float] in
+            let one = PersonLife(PersonLook(hair: i))
+            one.settle(at: .zero, heading: 30)
+            let hair = one.live(1 / 60).filter { (55...69).contains($0.id) || $0.id >= 300 }.flatMap(\.rings)
+            return [Float(hair.count), hair.map(\.at.y).max()!, hair.map(\.at.y).min()!, hair.map(\.at.x).max()!].map { ($0 * 10).rounded() }
+        }
+        #expect(Set(shapes).count == shapes.count)
+    }
+
+    @MainActor @Test func cardsShowAllOfIt() {
+        for id in Self.everything {
+            let doll = Mannequin([Clothes(id, Cloth(.dots, 12, 0))]), box = doll.box
+            var tracer = Tracer(corner: .zero, size: V2(1, 1), tiles: doll.cutouts.map { _ in Tile(corner: .zero, size: V2(1, 1)) })
+            tracer.trace(doll.live(1 / 60))
+            let all = tracer.strips.target, low = all.reduce(all[0], simd_min), high = all.reduce(all[0], simd_max)
+            #expect(Float(box.minX) < low.x && Float(box.maxX) > high.x && Float(box.minY) < low.y && Float(box.maxY) > high.y, "\(id) is cut off")
+            #expect(max(high.x - low.x, high.y - low.y) > Float(box.width) * 0.45, "\(id) is lost on its card")
         }
     }
 }

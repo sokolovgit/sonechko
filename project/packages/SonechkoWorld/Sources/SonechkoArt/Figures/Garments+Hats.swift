@@ -28,7 +28,7 @@ extension Garment {
         edge: band.map { V3($0.x, $0.y, 0.7) }, tilt: V2(-3, 11),
         draw: { pen, c in
             pen.line(c.along(band, 3), 0.55, c.tone.deep)
-            for a in stride(from: Float(-180), to: 180, by: 26) { pen.line([c.spot(a, 38), c.spot(a + 2, 33)], 0.4, c.tone.deep) }
+            for a in stride(from: Float(-180), to: 180, by: 24) { pen.line([c.spot(a, 38), c.spot(a + 2, 33)], 0.4, c.tone.deep) }
         }, bobble: V2(41, 2.6)
     ))
 
@@ -37,37 +37,49 @@ extension Garment {
     public static let headscarf = Garment("Headscarf", .hat, shell: Shell(
         mass: [V2(0, 37.6), V2(20, 33.8), V2(33.6, 16), V2(36.2, -4), V2(33.4, -19), V2(21, -29), V2(0, -32.6)], back: 2.5,
         edge: kerchief.map { V3($0.x, $0.y, abs($0.x) < 90 ? 0.9 : 0.3) }, draw: { pen, c in
-            flowers(pen, c)
+            flowers(kerchief)(pen, c)
             let rim = c.tone.clearest([c.second, Hue.white])
-            pen.line(c.along(kerchief, 2.2), 1.7, rim)
-            pen.line(c.along(kerchief, 5.4), 0.5, rim)
+            pen.line(c.along(kerchief, 3), 8, c.tone)
+            pen.line(c.along(kerchief, 2.2), 2, rim)
+            pen.line(c.along(kerchief, 5.6), 0.7, rim)
         }
     ), ribbons: corners)
     private static let corners: [Strand] = {
         let knot = [-1, 1].map { (s: Float) in
             Strand(path: [V3(s * 1.4, -31, 20), V3(s * 6.4, -35.4, 24), V3(s * 11, -41.5, 25)], wide: [1.8, 3.8, 4.4], depth: 0.35, tie: s > 0 ? .start : nil, knot: 3)
         }
-        let point = Strand(path: [V3(0, -25, -33), V3(0, -33, -33.6), V3(0, -42, -33), V3(0, -50, -31)], wide: [19, 14, 7.6, 1.4], depth: 0.1) { pen, c in
-            flowers(pen, c)
+        let point = Strand(path: [V3(0, -25, -33), V3(0, -33, -33.6), V3(0, -42, -33), V3(0, -50, -31)], wide: [19, 14, 7.6, 1.4], depth: 0.1, draw: { pen, c in
+            flowers()(pen, c)
             pen.band(c, c.height * 0.93, c.height, c.tone.clearest([c.second, Hue.white]))
-        }
-        return knot + [point]
+        })
+        // Under the chin, from ear to ear.
+        let chin = [-1, 1].map { (s: Float) in Strand(path: [V3(s * 25, -19, 4), V3(s * 15, -27.6, 14), V3(0, -31, 20)], wide: [4.6, 3.4, 2], depth: 0.4, stiff: true, turn: s * 40) }
+        return chin + knot + [point]
     }()
 
     /// Plain kerchiefs and shawls have roses on them. Printed ones have enough going on.
-    static let flowers: Drawing = { pen, c in
+    static func flowers(_ border: [V2] = [], clear: CGFloat = 8) -> Drawing { { pen, c in
         guard c.fabric == nil else { return }
         let red = c.tone.clearest([0xC4586A, 0xE99A98]), pale = c.tone.clearest([Hue.white, Hue.honey])
-        let tones = c.tone.apart(from: red) > 0.3 ? [red, pale] : [pale, Hue.honey], n = max(1, (c.around / 21).rounded())
+        let tones = c.tone.apart(from: red) > 0.3 ? [red, pale] : [pale, Hue.honey]
         for row in 0...Int(c.height / 15) {
+            let y = 6 + CGFloat(row) * 15, wide = c.spread(y), n = (c.around / wide / 42).rounded() * 2
+            // Where the cloth comes together there's no room for roses.
+            guard n > 3 else { continue }
             for k in 0..<Int(n) {
-                let x = ((CGFloat(k) + (row.isMultiple(of: 2) ? 0.5 : 0)) / n - 0.5) * c.around, y = 6 + CGFloat(row) * 15
-                pen.rose(x, y, 3.7, tones[(k + row) % 2], leaves: CGFloat((k * 37 + row * 53) % 60 - 30))
-                pen.dot(x + c.around / n / 2, y - 1.5, 0.9, tones[1])
-                pen.dot(x + c.around / n / 2 - 2, y + 1, 0.7, tones[0])
+                let x = ((CGFloat(k) + (row.isMultiple(of: 2) ? 0.5 : 0)) / n - 0.5) * c.around, a = Float(x / c.around) * 360
+                // None is cut in two by the border.
+                guard border.isEmpty || [-10, 0, 10].allSatisfy({ y < c.row(border.height(at: a + $0)) - clear }) else { continue }
+                pen.c.saveGState()
+                pen.c.translateBy(x: x, y: y)
+                pen.c.scaleBy(x: wide, y: 1)
+                pen.rose(0, 0, 3.7, tones[(k + row) % 2], leaves: CGFloat((k * 37 + row * 53) % 60 - 30))
+                pen.dot(10.5, -1.5, 0.9, tones[1])
+                pen.dot(8.5, 1, 0.7, tones[0])
+                pen.c.restoreGState()
             }
         }
-    }
+    } }
 
     /// Braided on the meadow. The ribbons are as long as the day.
     public static let wreath = Garment("Flower wreath", .hat, blooms: { base, print in
@@ -81,8 +93,6 @@ extension Garment {
             ]
         }
     }, ribbons: [(-9, 0, 62), (-4.4, 1, 70), (0.4, 2, 66), (5, 0, 72), (9.4, 1, 60)].map { (x: Float, k: Int, long: Float) in
-        Strand(path: [V3(x * 0.7, 8, -35), V3(x, 8 - long * 0.33, -38), V3(x * 1.3, 8 - long * 0.66, -37), V3(x * 1.6, 8 - long, -36)], wide: [1.6, 1.8, 1.9, 2.2], depth: 0.25, draw: { pen, c in
-            pen.band(c, -1, c.height + 2, [c.tone, c.tone.clearest([c.second, Hue.white]), c.tone.light][k])
-        })
+        Strand(path: [V3(x * 0.7, 8, -35), V3(x, 8 - long * 0.33, -38), V3(x * 1.3, 8 - long * 0.66, -37), V3(x * 1.6, 8 - long, -36)], wide: [1.6, 1.8, 1.9, 2.2], depth: 0.25, dye: { [$0, $0.clearest([$1, Hue.white]), $0.light][k] })
     })
 }

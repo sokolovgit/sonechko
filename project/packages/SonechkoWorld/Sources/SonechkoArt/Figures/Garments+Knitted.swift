@@ -13,9 +13,7 @@ extension Garment {
         pen.band(c, c.height * 0.84, c.height, c.tone.light)
     })
 
-    public static let mittens = Garment("Mittens", .accessory, trims: [Body(widths: [V2(0.4, 68), V2(0.4, 60)], shade: 0, base: .sheer, pen: 0, hugs: true) { pen, c in
-        pen.line([c.at(-10.5, 5, back: true), c.at(0, 3.4, back: true), c.at(10.5, 5, back: true)], 0.65, Hue.walnut)
-    }], hand: Hue.brick)
+    public static let mittens = Garment("Mittens", .accessory, hand: Hue.brick, ends: [round(neck: V3(10.5, 63, 9), wide: 0.5)])
 
     /// It was going to be a short one.
     public static let longScarf = Garment("Long scarf", .accessory, trims: [

@@ -37,6 +37,10 @@ extension Family.Member {
         case "blouse": Cloth(.plain, 0)
         case "pyjamas": Cloth(.stripes, mine, 0)
         case "coat": Cloth(.herringbone, mine, 0)
+        case "shorts", "satchel": Cloth(.plain, 17)
+        case "nightgown": Cloth(.dots, mine, 0)
+        case "slippers": Cloth(.plain, 12)
+        case "beads", "wreath", "headscarf": Cloth(.plain, 27)
         default: Cloth(.plain, mine)
         }
     }

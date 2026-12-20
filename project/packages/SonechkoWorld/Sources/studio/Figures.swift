@@ -15,11 +15,14 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
   turn OUT.png WHO [ACT] [ANGLE…]  24 angles, or only the given ones, bigger
   acts OUT.png WHO [ACT…]          all activities, a row each
   moves OUT.png WHO MOVE           getting from one thing to another: run, jump, down, sleep, wake, uturn, pet; sit, up, bed
-  coats | hair | faces | portraits OUT.png
+  coats | faces | portraits OUT.png
+  hair OUT.png [NUMBER…]           every hairdo from six sides, or only some. x4 makes it bigger
   clothes OUT.png [GARMENT…]       garments in different cloths, from all sides and on all bodies. GARMENT may be dress=dots,12,0 with a cloth, and x4 makes it bigger
   fit OUT.png [GARMENT…]           the same on a child and an elder, over long hair, lying, dancing, carrying
+  outfit OUT.png WHO GARMENT… [WHO GARMENT…]   people dressed from head to toe
   hats OUT.png [GARMENT…]          everything for the head on every hairdo
   rail OUT.png [GARMENT…]          the cards in the wardrobe
+  steady ACT [GARMENT…]            finds what flickers: how much blinks for only one frame. ACT may also be turn
   compare OUT.png WHO              today's drawing, the new figure, and where they differ
   film OUT.mp4 SCENE               a scene in the finished first room: first, lap
   strip OUT.png SCENE FROM TO COUNT COLUMNS [X Y W H] [SCALE]   moments of a scene side by side
@@ -60,9 +63,9 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
             return actor.node
         }
     case "hair":
-        let turns: [Float] = [0, 45, 90, 135, 180, 270], n = turns.count
-        grid(PersonLook.hairNames.count * n, columns: n * 2, cell: CGSize(width: 116, height: 160), scale: 1.45, to: out) { k in
-            let i = k / n, actor = Actor(PersonLook(skin: i % 6, hair: i, hairColor: [0, 2, 3, 1, 1, 4, 2, 3, 0, 5][i], outfit: i % 6, color: i % 8))
+        let turns: [Float] = [0, 45, 90, 135, 180, 270], n = turns.count, wanted = words.dropFirst(2).compactMap { Int($0) }, all = wanted.isEmpty ? Array(PersonLook.hairNames.indices) : wanted
+        grid(all.count * n, columns: wanted.isEmpty ? n * 2 : n, cell: CGSize(width: 116, height: 168), scale: zoom(words) ?? 1.45, to: out) { k in
+            let i = all[k / n], actor = Actor(PersonLook(build: i % 7 == 6 ? .child : .adult, skin: i % PersonLook.skins.count, hair: i, hairColor: [0, 2, 3, 1, 1, 4, 2, 3, 0, 5, 9, 1, 10, 0, 3, 0, 2, 11][i], outfit: i % 6, color: i % 8))
             actor.settle("idle", heading: turns[k % n])
             for _ in 0..<30 { actor.node.live(1 / 60) }
             return actor.node
@@ -71,7 +74,7 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
         // From five sides, sitting, walking, and on three more bodies
         let all = pieces(words), turns: [Float] = [0, 45, 90, 180, 300], bodies: [PersonLook.Body] = [.slim, .round, .strong], near = zoom(words), n = near == nil ? turns.count + 2 + bodies.count : 4
         grid(all.count * n, columns: near == nil ? n : 8, cell: CGSize(width: 130, height: 160), scale: near ?? (words.count > 2 ? 2 : 1.3), to: out) { k in
-            let i = near == nil ? k % n : [0, 1, 3, 5][k % n]
+            let i = near == nil ? k % n : [0, 1, 2, 3][k % n]
             var look = studioLook(["robin", "sam", "kim", "gran"][k / n % 4])
             if i > turns.count + 1 { look.body = bodies[i - turns.count - 2] }
             return wearing(all[k / n], look, i == turns.count ? "sit" : i == turns.count + 1 ? "walk" : "idle", heading: i < turns.count ? turns[i] : i == turns.count + 1 ? 80 : 0, frames: 40 + i * 7)
@@ -86,21 +89,43 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
             let (look, act, heading, frames) = moments[k % 12]
             return wearing(all[k / 12], look, act, heading: heading, frames: frames)
         }
+    case "outfit":
+        // A name begins the next person
+        let names = ["robin", "sam", "gran", "kim", "child"], all = words.dropFirst(2).filter { zoom([$0]) == nil }.reduce(into: [[String]]()) { if names.contains($1) { $0.append([$1]) } else { $0[$0.count - 1].append($1) } }
+        let turns: [Float] = [0, 45, 90, 180, 300, 0, 80, 0], acts = ["idle", "idle", "idle", "idle", "idle", "read", "walk", "sleep"], n = turns.count
+        grid(all.count * n, columns: n, cell: CGSize(width: 140, height: 176), scale: zoom(words) ?? 1.7, to: out) { k in
+            let one = all[k / n], clothes = pieces(["", ""] + one.dropFirst()).reduce([]) { Clothes.putOn($1, over: $0) }
+            let actor = Actor(studioLook(one[0]), wearing: Clothes.outfit(clothes))
+            actor.settle(acts[k % n], heading: turns[k % n])
+            for _ in 0..<(40 + k % n * 7) { actor.node.live(1 / 60) }
+            return actor.node
+        }
     case "hats":
         let all = words.count > 2 ? pieces(words) : pieces(["", "", "beanie", "strawhat", "beret", "headscarf", "wreath", "raincoat", "cape"]), n = all.count * 2
-        grid(PersonLook.hairNames.count * n, columns: n, cell: CGSize(width: 124, height: 150), scale: 1.1, to: out) { k in
+        grid(PersonLook.hairNames.count * n, columns: n, cell: CGSize(width: 124, height: 180), scale: 1.1, to: out) { k in
             wearing(all[k % n / 2], PersonLook(skin: 1, hair: k / n, hairColor: k / n % 4), "idle", heading: k % 2 == 0 ? 25 : 140, frames: 40)
         }
     case "rail":
-        let all = pieces(words), columns = 10, side = 186, c = paper(side * columns, (side + 34) * ((all.count + columns - 1) / columns))
+        let all = pieces(words), columns = 10, side = Int(186 * (zoom(words) ?? 1)), c = paper(side * columns, (side + 34) * ((all.count + columns - 1) / columns))
         for (i, one) in all.enumerated() {
             let doll = Mannequin([one]), x = i % columns * side, y = c.height - (i / columns + 1) * (side + 34) + 34
-            if let image = Portrait.image(doll, box: doll.box, width: 62) { c.draw(image, in: CGRect(x: x, y: y, width: side, height: side)) }
+            if let image = Portrait.image(doll, box: doll.box, width: CGFloat(side) / 3) { c.draw(image, in: CGRect(x: x, y: y, width: side, height: side)) }
             let font = CTFontCreateWithName("Helvetica" as CFString, 26, nil), name = CTLineCreateWithAttributedString(NSAttributedString(string: Garment.all[one.garment]!.name, attributes: [.init(kCTFontAttributeName as String): font]))
             c.textPosition = CGPoint(x: CGFloat(x) + (CGFloat(side) - CTLineGetBoundsWithOptions(name, []).width) / 2, y: CGFloat(y - 24))
             CTLineDraw(name, c)
         }
         writePNG(c.makeImage(), to: out)
+    case "steady":
+        for one in pieces(words) {
+            // Once round, or from four sides
+            let all = (out == "turn" ? [0] : [20, 75, 160, 290] as [Float]).map { side -> (blink: Float, at: Int, side: Float, quads: Int) in
+                let node = wearing(one, studioLook("robin"), out == "turn" ? "idle" : out, heading: side, frames: 30), person = node.puppet as! PersonLife, quads = node.quads
+                let pops = blinks(node, seconds: out == "turn" ? 12 : 3) { if out == "turn" { person.turn(to: 30 * $0) } }, worst = pops.indices.max { pops[$0] < pops[$1] }!
+                return (pops[worst], worst, side, quads)
+            }
+            let worst = all.max { $0.blink < $1.blink }!
+            print(one.garment.padding(toLength: 15, withPad: " ", startingAt: 0), String(format: "%5d quads   at most %.2f%%, frame %d, heading %.0f", worst.quads, worst.blink, worst.at, worst.side))
+        }
     case "faces":
         // Every little thing that makes a face, then the bodies
         let extras = PersonLook.Extra.allCases, bodies = PersonLook.Body.allCases, people = ["robin", "sam", "gran", "kim", "child"], n = people.count

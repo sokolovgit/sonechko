@@ -39,8 +39,6 @@ extension Garment {
         pen.band(c, c.height * 0.72, c.height, c.tone.light)
         pen.round(c, c.height * 0.72, 0.7)
     }, ends: [(-1, 15), (1, 19)].map { (s: Float, long: Float) in
-        Strand(path: [V3(2 + s, 40.5, 18.6), V3(2.4 + s * 2.6, 40.5 - long * 0.5, 20.5), V3(2.6 + s * 3.4, 40.5 - long, 21.5)], wide: [1.8, 2.1, 2.5], depth: 0.4, tie: s > 0 ? .start : nil, knot: 2.6) { pen, c in
-            pen.band(c, -1, c.height + 2, c.tone.clearest([c.second, c.tone.deep]))
-        }
+        Strand(path: [V3(2 + s, 40.5, 18.6), V3(2.4 + s * 2.6, 40.5 - long * 0.5, 20.5), V3(2.6 + s * 3.4, 40.5 - long, 21.5)], wide: [1.8, 2.1, 2.5], depth: 0.4, dye: { $0.clearest([$1, $0.deep]) }, tie: s > 0 ? .start : nil, knot: 2.6)
     })
 }

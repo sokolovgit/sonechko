@@ -16,13 +16,9 @@ extension Garment {
             let p = c.at(0, [2, 11.6][k])
             for s in [-1, 1] as [CGFloat] { pen.shape(pen.blob([p, (p.0 + s * 3.4, p.1 - 1.8), (p.0 + s * 3.6, p.1 + 1.6)], tension: 0.7), tone, shade: 0, line: 0.45) }
         }
-    }, trims: [Body(widths: [V2(0.5, 68), V2(0.4, 55.5)], shade: 0, base: .sheer, pen: 0, hugs: true) { pen, c in
+    }, trims: [Body(widths: [V2(0.5, 68), V2(0.4, 55.5)], shade: 0, base: .sheer, pen: 0, hugs: true, rows: 8) { pen, c in
         for s in [-1, 1] as [CGFloat] {
-            for back in [false, true] {
-                let strap = pen.poly([c.at(s * 11.4 - 1.5, -1, back: back), c.at(s * 11.4 + 1.5, -1, back: back), c.at(s * 9.6 + 1.7, 13.5, back: back), c.at(s * 9.6 - 1.7, 13.5, back: back)])
-                c.cover(strap, pen)
-                pen.outline(strap, 0.75)
-            }
+            for back in [false, true] { pen.strap(c, s, to: (9.6, 13.5), wide: 3, back: back) }
         }
     }])
 
@@ -53,7 +49,7 @@ extension Garment {
         pen.folds(c, c.height * 0.2, c.height * 0.5, every: 6)
         pen.band(c, c.height * 0.84, c.height, c.tone.light)
         pen.round(c, c.height * 0.84, 0.5)
-    }, ends: bow(at: V3(0, 47.5, -15), wide: 16, tall: 14, long: 24) { pen, c in pen.band(c, -1, c.height + 2, c.tone.clearest([c.second, c.tone.deep])) })
+    }, ends: bow(at: V3(0, 47.5, -15), wide: 16, tall: 14, long: 24, dye: { $0.clearest([$1, $0.deep]) }))
 
     /// Wide enough to dance in.
     public static let wideTrousers = Garment("Wide trousers", .bottom, body: seat(19.6), leg: Tube(wide: V2(8.8, 13.4), middle: 10.4, sway: 0.5) { pen, c in

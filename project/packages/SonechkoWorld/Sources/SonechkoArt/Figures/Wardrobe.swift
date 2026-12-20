@@ -23,6 +23,13 @@ public struct Unrolled: Sendable {
     }
     /// The cloth is narrower at the neck than at the hips. What should stay round there has to be drawn this much wider.
     public func stretch(_ y: CGFloat) -> CGFloat { around / (2 * .pi) / max(1, CGFloat(profile.wide(profile.rows[0].y - Float(y)))) }
+    /// The same for a line of the drawing, as far down as it's drawn.
+    func spread(_ y: CGFloat) -> CGFloat {
+        let i = min(profile.rows.count - 1, max(0, Int((y / height * CGFloat(profile.rows.count - 1)).rounded())))
+        return around / (2 * .pi) / max(1, CGFloat(profile.rows[i].wide))
+    }
+    /// How far below the shoulder it gets as wide as this.
+    func below(_ x: CGFloat) -> CGFloat { CGFloat(stride(from: Float(0), to: 20, by: 0.25).first { CGFloat(profile.wide(profile.rows[0].y - $0)) >= x } ?? 0) }
     /// How far down a height above the floor lies on the cloth.
     public func row(_ y: Float) -> CGFloat { CGFloat(profile.row(y)) * height }
     /// Degrees from the front, and a height above the floor.
@@ -91,7 +98,8 @@ public struct Garment: Sendable {
         public var hem = true
         /// Peeps out from under the garment, like lace.
         public var under = false
-        public var rows = 10
+        /// Nothing means as many as its height needs.
+        public var rows: Int?
         /// Draws on the unrolled cloth: x is 0 in front and runs round to the back on both sides, y is 0 at the shoulder.
         public var draw: Drawing = { _, _ in }
     }
@@ -159,10 +167,12 @@ public struct Garment: Sendable {
     public var ribbons: [Strand] = []
     /// It lies over the arms, too, down to this height.
     public var drapes: Float?
+    /// Which way a mannequin has to look to show it, if not as usual.
+    public var turn: Float?
 
     public init(
         _ name: String, _ slot: Slot, body: Body? = nil, trims: [Body] = [], sleeve: Tube? = nil, leg: Tube? = nil, shoe: Tone? = nil, shaft: Tube? = nil, toe: Drawing? = nil, ears: Float = 0,
-        hand: Tone? = nil, shell: Shell? = nil, blooms: (@Sendable (Tone, Tone) -> [Bloom])? = nil, ends: [Strand] = [], ribbons: [Strand] = [], drapes: Float? = nil
+        hand: Tone? = nil, shell: Shell? = nil, blooms: (@Sendable (Tone, Tone) -> [Bloom])? = nil, ends: [Strand] = [], ribbons: [Strand] = [], drapes: Float? = nil, turn: Float? = nil
     ) {
         self.name = name
         self.slot = slot
@@ -180,6 +190,7 @@ public struct Garment: Sendable {
         self.ends = ends
         self.ribbons = ribbons
         self.drapes = drapes
+        self.turn = turn
     }
 }
 
@@ -325,8 +336,8 @@ extension Garment {
     public static let beanie = Garment("Beanie", .hat, shell: Shell(
         mass: [V2(0, 38), V2(19, 34), V2(31.5, 19), V2(35, 7), V2(34.5, -3), V2(18, -20), V2(0, -24)], back: 1.5,
         edge: [V3(-180, 0, 0.5), V3(-135, 1, 0.5), V3(-90, 4, 0.6), V3(-45, 8.5, 1), V3(0, 10.5, 1), V3(45, 8.5, 1), V3(90, 4, 0.6), V3(135, 1, 0.5)], draw: { pen, c in
-        for x in stride(from: -c.around / 2, to: c.around / 2, by: 7) { pen.line([(x, c.row(34)), (x, c.row(14))], 0.45, c.tone.deep) }
-        pen.line(stride(from: -c.around / 2, through: c.around / 2, by: 12).map { ($0, c.row(15)) }, 0.6)
+        pen.ribs(c, c.row(34), c.row(14), every: 7)
+        pen.round(c, c.row(15))
     }, bobble: V2(43, 8)))
 
     /// The loose threads at the end of a scarf.

@@ -92,6 +92,78 @@ import simd
         }
     }
 
+    /// Everything cut from one paper, as triangles.
+    private func pieces(_ solids: [Solid], _ paper: Paper) -> [[V2]] {
+        var t = tracer()
+        t.trace(solids)
+        let s = t.strips
+        return (0..<s.rows).flatMap { row -> [[V2]] in
+            let q = [0, 1, 3, 2].map { row * 2 + $0 }
+            guard q.allSatisfy({ Int(s.source[$0].x) == paper.rawValue }) else { return [] }
+            let p = q.map { s.target[$0] }
+            return [[p[0], p[1], p[2]], [p[0], p[2], p[3]]]
+        }
+    }
+    private func area(_ t: [V2]) -> Float { ((t[1].x - t[0].x) * (t[2].y - t[0].y) - (t[1].y - t[0].y) * (t[2].x - t[0].x)) / 2 }
+    /// How far it reaches to both sides at a height.
+    private func reach(_ pieces: [[V2]], at y: Float) -> (left: Float, right: Float) {
+        let cuts = pieces.filter { abs(area($0)) > 0.0001 }.flatMap { t in
+            (0..<3).compactMap { i -> Float? in
+                let a = t[i], b = t[(i + 1) % 3]
+                return (a.y - y) * (b.y - y) < 0 ? a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y) : nil
+            }
+        }
+        return (cuts.min() ?? 0, cuts.max() ?? 0)
+    }
+
+    @Test func aFringeIsFilledAndNothingBesideIt() {
+        let mass = Profile([V2(0, 26), V2(18, 18), V2(26, 0), V2(20, -14), V2(27, -30), V2(0, -40)], rows: 16, depth: 0.8)
+        // Locks of different lengths over the face, and locks that stand up.
+        let edge = [(-180, -38), (-100, -36), (-80, -30), (-70, 2), (-52, -8), (-40, 10), (-22, -2), (-8, 12), (10, -6), (26, 11), (44, 0), (60, 8), (80, -30), (100, -36)].map { V3(Float($0.0).radians, mass.row(Float($0.1)), 0.6) }
+        for turn in stride(from: Float(0), to: 360, by: 7) {
+            for nod in [-20, 0, 35] as [Float] {
+                for half in [Cut.Half.near, .far] {
+                    let f = Frame().turned(turn, nod: nod)
+                    var hair = Solid(0, .egg, mass.rings(f), order: 0, fill: Paper.hair.rawValue)
+                    hair.cut = Cut(edge, half: half, hug: 0.9)
+                    hair.tufts = [-60, 10, 70, 170].map { (a: Float) in Tuft(f.axes * V3(sin(a.radians) * 0.5, 0.8, cos(a.radians) * 0.5), height: 11, spread: 24) }
+                    let all = pieces([hair], .hair).map(area), wrong = min(all.filter { $0 > 0 }.reduce(0, +), -all.filter { $0 < 0 }.reduce(0, +))
+                    #expect(wrong < 0.02 * all.reduce(0) { $0 + abs($1) } + 0.5, "turned by \(turn), bent by \(nod)")
+                }
+            }
+        }
+    }
+
+    @Test func whatIsNarrowInTheMiddleIsSoOnBothSides() {
+        let wavy = Profile([V2(0, 34), V2(30, 14), V2(36, 0), V2(26, -20), V2(37, -40), V2(0, -54)], rows: 18)
+        for turn in [0, 40, 90, 200] as [Float] {
+            let all = pieces([Solid(0, .egg, wavy.rings(Frame().turned(turn)), order: 0, fill: Paper.skin.rawValue)], .skin)
+            for (y, wide) in [(0, 36), (-20, 26), (-38, 37)] as [(Float, Float)] {
+                let r = reach(all, at: y)
+                #expect(abs(r.left + wide) < 2 && abs(r.right - wide) < 2, "\(r) at \(y), turned by \(turn)")
+            }
+        }
+    }
+
+    @Test func aSkirtOnALapIsCoveredToItsEdges() {
+        // The lower, the further forward it lies.
+        var skirt = Solid(0, .tube, (0..<8).map { i in let t = Float(i) / 7; return Ring(V3(0, 40 - 24 * t, 16 * t * t), side: V3(18 + 12 * t, 0, 0), front: V3(0, 0, 15 + 14 * t)) }, order: 0, fill: Paper.skin.rawValue)
+        (skirt.wrap, skirt.open, skirt.ends) = (Paper.hair.rawValue, true, .zero)
+        let hem = reach(pieces([skirt], .hair), at: 18)
+        #expect(hem.left < -28.6 && hem.right > 28.6)
+        // What's open isn't filled, and one can look inside and see the back of it.
+        #expect(pieces([skirt], .skin).isEmpty)
+        func middle(_ s: Solid) -> Float {
+            var t = tracer()
+            t.trace([s])
+            let i = t.strips.target.indices.min { abs(t.strips.target[$0].x) + abs(t.strips.target[$0].y - 30) < abs(t.strips.target[$1].x) + abs(t.strips.target[$1].y - 30) }!
+            return t.strips.source[i].x - Float(Paper.hair.rawValue)
+        }
+        #expect(abs(middle(skirt) - 0.5) < 0.1)
+        skirt.inside = true
+        #expect(abs(middle(skirt) - 0.5) > 0.4)
+    }
+
     @Test func nearlyEqualDepthsKeepTheirOrder() {
         var t = tracer()
         func top(_ depth: Float) -> Int {

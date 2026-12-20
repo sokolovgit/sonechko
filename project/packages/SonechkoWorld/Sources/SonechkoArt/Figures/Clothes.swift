@@ -131,13 +131,21 @@ public final class Mannequin: Puppet {
     public init(_ clothes: [Clothes]) {
         // Hair without tails, because what hangs from clothes is kept.
         life = PersonLife(PersonLook(hair: 8), wearing: clothes.compactMap(\.made))
-        life.settle(at: .zero, heading: 14)
+        life.settle(at: .zero, heading: life.figure.wearing.lazy.compactMap(\.turn).first ?? 14)
         for _ in 0..<30 { _ = life.live(1 / 60) }
         box = Self.frame(live(0))
     }
 
     public func live(_ dt: Float) -> [Solid] {
         life.live(dt).filter { PersonDrawing.isCloth($0.id) }.flatMap { s -> [Solid] in
+            var s = s
+            // Mittens on a string hang closer together than hands.
+            if life.figure.wearing.allSatisfy({ $0.hand != nil }) {
+                let middle = s.rings[s.rings.count / 2].at.x
+                for i in s.rings.indices { s.rings[i].at.x -= (s.form == .line ? s.rings[i].at.x : middle) * 0.45 }
+            }
+            // No foot and no shoe makes the end of a trouser leg round.
+            if PersonDrawing.isLeg(s.id) { s.ends.y = 0 }
             guard s.open else { return [s] }
             // Nobody is in the way, so the inside of the back can be seen.
             var back = s
@@ -145,8 +153,8 @@ public final class Mannequin: Puppet {
             if let lining = life.figure.lining(s.id) {
                 (back.open, back.wrap, back.fill) = (false, nil, lining)
             } else if s.id >= 100, s.ink == nil {
-                // Strings and straps go all the way round. On the far side they're further up.
-                back.rings = s.rings.map { Ring($0.at + V3(0, 2 * simd_length($0.front) * 0.2, 0), side: $0.side, front: -$0.front) }
+                // Straps and fringes go all the way round.
+                back.inside = true
             } else { return [s] }
             return [back, s]
         }

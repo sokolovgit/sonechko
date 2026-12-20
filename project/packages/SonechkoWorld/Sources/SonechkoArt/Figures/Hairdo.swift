@@ -27,6 +27,10 @@ public struct Hairdo: Sendable {
     public var strands: [[V2]] = []
     /// Balls of hair, like a bun: where, and how big.
     public var knots: [(at: V3, size: Float)] = []
+    /// A big one with curls all round.
+    public var cloud: (at: V3, size: Float)?
+    /// A braid once round the head: how high, how thick, and in how many turns.
+    public var garland: (up: Float, size: Float, turns: Int)?
     public var tails: [Strand] = []
 }
 
@@ -42,6 +46,8 @@ public struct Strand: Sendable {
     public var waves = 0
     /// Nothing means hair, or the cloth of the garment.
     public var tone: Tone?
+    /// Its colour, if it's one of the cloth's: what it's dyed in, and the print.
+    public var dye: (@Sendable (Tone, Tone) -> Tone)?
     /// A ribbon in the colour of the clothes, at the start or at the tip.
     public var tie: Tie?
     public enum Tie: Sendable { case start, tip }
@@ -58,7 +64,7 @@ public struct Strand: Sendable {
 extension Hairdo {
     static func of(_ look: PersonLook) -> Hairdo { all.indices.contains(look.hair) ? all[look.hair] : tousled }
     /// In the order of `PersonLook.hairNames`.
-    static let all = [tousled, bob, long, bun, curls, ponytail, sidePart, braids, cropped, waves]
+    static let all = [tousled, bob, long, bun, curls, ponytail, sidePart, braids, cropped, waves, fringed, twoBuns, longBraid, puff, pixie, locs, quiff, crownBraid]
 
     static let bob = Hairdo(
         mass: [V2(0, 34), V2(20, 30.5), V2(31.5, 13), V2(34.2, -7), V2(31.5, -22), V2(21, -28.5), V2(0, -30)],
@@ -118,6 +124,67 @@ extension Hairdo {
         mass: pulled, back: 1, edge: swept, ears: false,
         strands: [[V2(0, 32), V2(0, 24), V2(-13, 17.5)], [V2(20, 30), V2(42, 20), V2(62, 9)], [V2(180, 31), V2(180, 8), V2(180, -16)], [V2(-125, 22), V2(-112, 6), V2(-102, -8)], [V2(125, 22), V2(112, 6), V2(102, -8)]],
         tails: [-1, 1].map { s in Strand(path: [V3(s * 28, -9, -5), V3(s * 32, -18, -4), V3(s * 33.5, -33, -2), V3(s * 34, -49, 0)], wide: [6, 7.4, 7, 5], waves: 4, tie: .tip) }
+    )
+
+    /// A bob with a fringe, cut with a ruler.
+    static let fringed = Hairdo(
+        mass: [V2(0, 34.5), V2(21, 31), V2(33, 13), V2(36.6, -6), V2(36.4, -17), V2(31, -24), V2(0, -26)], back: 1.8,
+        edge: [
+            V3(-180, -23, 0), V3(-140, -23, 0), V3(-105, -22.5, 0), V3(-82, -21, 0), V3(-72, -20, 0.1), V3(-66, -8, 0.5), V3(-60, 2.5, 0.9), V3(-40, 4, 1), V3(-14, 5, 1), V3(14, 5, 1), V3(40, 4, 1), V3(60, 2.5, 0.9),
+            V3(66, -8, 0.5), V3(72, -20, 0.1), V3(82, -21, 0), V3(105, -22.5, 0), V3(140, -23, 0),
+        ],
+        ears: false,
+        strands: [[V2(-8, 30), V2(-13, 18), V2(-15, 7)], [V2(10, 30), V2(16, 18), V2(18, 7)], [V2(34, 28), V2(44, 16), V2(47, 6)], [V2(-34, 28), V2(-42, 16), V2(-45, 6)], [V2(120, 24), V2(118, 6), V2(120, -14)], [V2(-120, 24), V2(-118, 6), V2(-120, -14)], [V2(172, 26), V2(176, 6), V2(174, -14)]]
+    )
+    static let twoBuns = Hairdo(
+        mass: pulled, back: 1, edge: swept,
+        strands: [[V2(0, 32), V2(0, 25), V2(-13, 17.5)], [V2(8, 31), V2(38, 24), V2(62, 9)], [V2(180, 31), V2(180, 8), V2(180, -16)], [V2(-130, 24), V2(-112, 20), V2(-92, 16)], [V2(130, 24), V2(112, 20), V2(92, 16)]],
+        knots: [(V3(-24, 29, -4), 11), (V3(24, 29, -4), 11)]
+    )
+    /// It took a whole film to braid.
+    static let longBraid = Hairdo(
+        mass: [V2(0, 34), V2(19, 30), V2(31, 12.5), V2(33, -3), V2(30.5, -17), V2(19, -26), V2(0, -28)], back: 1.4, edge: swept, ears: false,
+        strands: [[V2(-20, 32), V2(14, 25), V2(46, 14)], [V2(-34, 29), V2(-8, 21), V2(8, 17.5)], [V2(-150, 24), V2(-190, 10), V2(-234, -8)], [V2(-120, 10), V2(-168, -4), V2(-230, -15)]],
+        tails: [Strand(path: [V3(25, -14, 6), V3(29, -25, 15), V3(27, -40, 20), V3(25.6, -56, 21.4), V3(25, -71, 21.4)], wide: [7, 8, 7.8, 7, 5.2], waves: 6, tie: .tip)]
+    )
+    /// Held up by a band, and then it does what it wants.
+    static let puff = Hairdo(
+        mass: pulled, back: 1,
+        edge: [V3(-180, -17, 1), V3(-140, -17, 1), V3(-106, -9, 1), V3(-90, 0, 1), V3(-76, -1, 1), V3(-48, 13.5, 1), V3(0, 19.5, 1), V3(48, 13.5, 1), V3(76, -1, 1), V3(90, 0, 1), V3(106, -9, 1), V3(140, -17, 1)],
+        strands: [[V2(0, 32), V2(-26, 25), V2(-56, 14)], [V2(0, 32), V2(26, 25), V2(56, 14)], [V2(180, 30), V2(150, 14), V2(138, -10)], [V2(180, 30), V2(210, 14), V2(222, -10)]],
+        cloud: (V3(0, 44, -5), 23)
+    )
+    static let pixie = Hairdo(
+        mass: [V2(0, 33), V2(19, 29.5), V2(31.2, 13), V2(32.4, -2), V2(28.4, -15), V2(15, -23), V2(0, -24.5)], back: 1.4,
+        edge: [
+            V3(-180, -20, 1), V3(-160, -16, 1), V3(-140, -19, 1), V3(-120, -12, 1), V3(-102, -6, 1), V3(-90, 1, 1), V3(-80, -7, 0.9), V3(-72, -12, 0.9), V3(-65, -1, 1), V3(-50, 7, 1), V3(-30, 12, 1), V3(-12, 8, 0.9), V3(2, 12, 1),
+            V3(18, 6, 0.9), V3(34, 10, 1), V3(50, 3, 0.9), V3(62, 5, 1), V3(70, -12, 0.9), V3(80, -7, 0.9), V3(90, 1, 1), V3(102, -6, 1), V3(120, -12, 1), V3(140, -19, 1), V3(160, -16, 1),
+        ],
+        locks: [Lock(round: -70, up: 74, height: 5), Lock(round: 100, up: 66, height: 5.5), Lock(round: 180, up: 50, height: 5)],
+        strands: [[V2(-60, 28), V2(-20, 26), V2(14, 12)], [V2(-70, 24), V2(-34, 20), V2(-14, 11)], [V2(-50, 31), V2(16, 28), V2(44, 13)], [V2(165, 24), V2(162, 6), V2(160, -10)], [V2(-140, 22), V2(-138, 4), V2(-140, -12)]]
+    )
+    static let locs = Hairdo(
+        mass: [V2(0, 35), V2(20, 31.5), V2(32.6, 14), V2(34.4, -4), V2(31, -18), V2(18, -26), V2(0, -28)], back: 1.8,
+        edge: [V3(-180, -22, 0.4), V3(-140, -22, 0.4), V3(-106, -16, 0.5), V3(-90, -8, 0.6), V3(-76, -6, 0.8), V3(-62, 4, 1), V3(-46, 12, 1), V3(-16, 18, 1), V3(16, 17, 1), V3(46, 12, 1), V3(62, 4, 1), V3(76, -6, 0.8), V3(90, -8, 0.6), V3(106, -16, 0.5), V3(140, -22, 0.4)],
+        ears: false,
+        strands: stride(from: Float(-165), through: 165, by: 30).map { [V2($0 * 0.4, 33), V2($0 * 0.8, 24), V2($0, 8)] },
+        tails: [(-78, -34, 0), (-114, -44, 1), (-150, -50, 0), (150, -50, 1), (114, -44, 0), (78, -34, 1)].map { (a: Float, low: Float, k: Int) in
+            let x = sin(a.radians), z = cos(a.radians), up: Float = k == 0 ? -2 : -6
+            return Strand(path: [V3(x * 30.5, up, z * 29 - 1.5), V3(x * 35, up - 12, z * 33 - 2), V3(x * 35.5, (up + low) / 2 - 6, z * 33.5 - 2), V3(x * 34.5, low, z * 32.5 - 2)], wide: [4.2, 4.6, 4.5, 3.6], waves: 3)
+        }
+    )
+    /// Up, over, and it stays there.
+    static let quiff = Hairdo(
+        mass: [V2(0, 36), V2(19, 32), V2(30.6, 15), V2(31.4, 0), V2(27.6, -14), V2(15, -23), V2(0, -25)], back: 0.6,
+        edge: [V3(-180, -16, 1), V3(-140, -15, 1), V3(-108, -7, 1), V3(-92, 2, 1), V3(-76, 0, 1), V3(-58, 12, 1), V3(-30, 19, 1), V3(0, 21, 1), V3(30, 18, 1), V3(58, 11, 1), V3(76, 0, 1), V3(92, 2, 1), V3(108, -7, 1), V3(140, -15, 1)],
+        locks: [Lock(round: 24, up: 70, height: 19, spread: 36, long: 1.6), Lock(round: -50, up: 72, height: 9, spread: 28, long: 1.5), Lock(round: 84, up: 58, height: 7, spread: 20)],
+        strands: [[V2(-40, 22), V2(-30, 30), V2(10, 35)], [V2(-12, 22), V2(0, 30), V2(40, 34)], [V2(18, 21), V2(30, 28), V2(70, 31)], [V2(170, 26), V2(164, 8), V2(168, -8)], [V2(-150, 24), V2(-146, 6), V2(-150, -8)]]
+    )
+    /// Braided round the head like a crown.
+    static let crownBraid = Hairdo(
+        mass: pulled, back: 1, edge: swept,
+        strands: [[V2(0, 33), V2(0, 27), V2(0, 22)], [V2(60, 31), V2(60, 26), V2(62, 20)], [V2(-60, 31), V2(-60, 26), V2(-62, 20)], [V2(180, 2), V2(176, -8), V2(178, -16)], [V2(140, 0), V2(136, -8), V2(138, -14)], [V2(-140, 0), V2(-136, -8), V2(-138, -14)]],
+        garland: (18, 6.6, 15)
     )
 
     // MARK: What several of them share

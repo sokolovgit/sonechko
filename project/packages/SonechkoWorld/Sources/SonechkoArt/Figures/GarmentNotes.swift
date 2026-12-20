@@ -8,7 +8,7 @@ extension Garment {
         "dungarees": "Seven pockets, none of them empty.",
         "pyjamas": "Also a Sunday suit.",
         "trousers": "They know the way to the sofa.",
-        "dress": "Twirl before buying. Twirl after, too.",
+        "dress": "One twirl is never enough.",
         "skirt": "Every pleat ironed. Until somebody sat down.",
         "cardigan": "Smells of home, in a good way.",
         "coat": "Last year's chestnut is still in the pocket.",
