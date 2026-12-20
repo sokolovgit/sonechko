@@ -1,0 +1,21 @@
+# Screens
+
+Two places, **home** and **board**, and paper sheets that slide over them. Everything important is within reach of one thumb.
+
+| Screen | What's there |
+|---|---|
+| **Home** | The house. Drag to look around, pinch to zoom, tap people, tap furniture to change its look. Pins mark what can be made next and turn gold when it's ready |
+| **Board** | Wish cards, the board, an info bar between Home and the cupboard |
+| **Project / wish** | Who wants it, what they say, what's needed, what they give |
+| **Legend** | Every level of a family of items |
+| **Album** | Things, chapter pictures, the ladybug's notes |
+| **Shop** | See [`fake-shop.md`](fake-shop.md) |
+
+## Rules
+
+- **One thing at a time.** Story, level-ups and presents queue up and never stack. Several levels at once become one celebration.
+- **Ready things come to the front:** the card slides forward, turns green and bounces. So does the Home button when a project can be built.
+- **Say why not.** "No room", "Still resting", "Out of sunshine" appear on the piece that was tapped.
+- **The first minutes are coached** by the family, one sentence and one pointing hand at a time, and then never again.
+- Touch targets are 44 points or close to it. Layout is checked on iPhone SE, 17 and 17 Pro Max.
+- Reduce Motion turns off screen shakes. Vibration, sounds and music have their own sliders. Buttons have VoiceOver labels, but the board itself can't be played with VoiceOver.

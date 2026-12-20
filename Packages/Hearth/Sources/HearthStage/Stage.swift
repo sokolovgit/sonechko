@@ -97,6 +97,12 @@ public extension SKAction {
         .scaleX(to: 1.16, y: 0.82, duration: 0.06).eased(.easeOut), .scaleX(to: 0.94, y: 1.08, duration: 0.08).eased(), .scale(to: 1, duration: 0.08).eased(),
     ])
 
+    /// A tiny sign of life.
+    static let fidget: SKAction = .sequence([
+        .scaleX(to: 1.05, y: 0.94, duration: 0.12).eased(), .group([.scaleX(to: 0.97, y: 1.05, duration: 0.13).eased(), .moveBy(x: 0, y: 2.5, duration: 0.13).eased(.easeOut)]),
+        .group([.scaleX(to: 1.02, y: 0.98, duration: 0.11).eased(), .moveBy(x: 0, y: -2.5, duration: 0.11).eased(.easeIn)]), .scale(to: 1, duration: 0.1).eased(),
+    ])
+
     static let wiggle: SKAction = .repeat(.sequence([.rotate(toAngle: 0.1, duration: 0.05), .rotate(toAngle: -0.1, duration: 0.1), .rotate(toAngle: 0, duration: 0.05)]), count: 2)
 
     /// Flies along a soft arch and arrives accelerating.

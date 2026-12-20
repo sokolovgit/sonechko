@@ -4,7 +4,33 @@ A cozy merge-2 game for iPhone (native Swift), made as a personal gift for one p
 
 ## Status
 
-Phase 1: **game design**. There is no Xcode project or app code yet. The vision and setting are approved. Next step: design the core loop. Progress is tracked in `docs/design/README.md`.
+**The whole game is playable**, all five chapters. Vision and setting are approved; the other design docs describe what was built and wait for review. Next: playtest on a real iPhone, then polish. Progress is tracked in `docs/plans/2026-12-20-build-the-game.md`.
+
+## Map
+
+| Where | What |
+|---|---|
+| `Packages/Hearth/Sources/HearthCore` | The rules. Deterministic: `perform(Action, at:)` returns `[Happening]`. No clocks, no UI |
+| `…/HearthInk` | The pen that draws everything |
+| `…/HearthSound` | Offline synth and mixer |
+| `…/HearthLab` | Bot player and content checks |
+| `…/HearthStage` | iPhone only: board scene, effects, vibration, sound playback. `Cue` names every moment worth feeling |
+| `Packages/SonechkoWorld/Sources/SonechkoContent` | Items, chapters, balance, story |
+| `…/SonechkoArt` | All drawings. `Sprite` lists them |
+| `…/SonechkoScore` | Sound effects and music |
+| `…/studio` | Command-line tool behind most `just` recipes |
+| `App/Sonechko` | The app. `GameStore` owns the game; screens send it actions |
+
+Rules of the architecture: content never touches the engine; animation, sound and vibration react to happenings; every cue has one owner.
+
+## Working on it
+
+- `just test` after changing rules, content or story. `just sim 16` after changing numbers.
+- **Look at what you draw:** `just art /tmp/a.png cloth cat`, `just room /tmp/r.png 2`, then read the image.
+- **Drive the real app:** `just run`, then `just do "scene 2 6" "go board" "auto 20"`. It prints the game state. Commands are in `App/Sonechko/Debug/Remote.swift`. `just shots` photographs every screen.
+- Take screenshots with `xcrun simctl io "iPhone 17" screenshot /tmp/s.png`.
+- Always build in Release. Drawing in Debug is about 30 times slower.
+- The notes' text comes from `private/notes.json`, copied into the app by `just notes`. Never print or quote it in public files.
 
 ## Hard rules
 
@@ -39,15 +65,14 @@ Phase 1: **game design**. There is no Xcode project or app code yet. The vision 
 
 Swift code intelligence comes from the `swift-lsp` plugin.
 
-## Tech direction (tentative, settled in tech design)
+## Tech
 
-- Swift 6. SwiftUI for screens. SpriteKit or SwiftUI for the merge board, decided in tech design.
-- iPhone, portrait, one-handed play. Minimum iOS version decided later (depends on the player's phone).
-- Saves stored on the device only (SwiftData or Codable files). Local notifications are allowed.
+- Swift 6. SwiftUI for screens and sheets, SpriteKit for the board, the home and effects.
+- iPhone, portrait, one-handed play. iOS 26 or later.
+- Saves are one JSON file on the device, with a backup. Local notifications are allowed but not used.
 - In-game text language: English.
 - Distribution: TestFlight for one or two testers. The free Personal Team is enough during development.
 
 ## Tooling roadmap
 
-- **Before coding:** upgrade to macOS 26.6+ and Xcode 27.3, then run `claude plugin install xcode@claude-plugins-official --scope project`. Apple's plugin builds, runs and tests the app, renders SwiftUI previews, drives the simulator and searches Apple's docs. Without the upgrade, use XcodeBuildMCP (`getsentry/MobileBuildMCP`) instead.
-- **Art pipeline** (image generation, asset workflow): decided after the art direction doc exists.
+- **Optional:** upgrade to macOS 26.6+ and Xcode 27.3, then run `claude plugin install xcode@claude-plugins-official --scope project`. Apple's plugin builds, runs and tests the app, renders SwiftUI previews, drives the simulator and searches Apple's docs. Without the upgrade, use XcodeBuildMCP (`getsentry/MobileBuildMCP`) instead.

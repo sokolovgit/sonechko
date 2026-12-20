@@ -4,15 +4,33 @@ A cozy merge game for iPhone: a personal gift project, built AI-first with [Clau
 
 *Sonechko* (Ukrainian *сонечко*) means "little sun", and it's also the word for a ladybug.
 
-**Status:** designing the game. There is no app yet.
+Two people move into a tiny one-room house. Merge scraps into furniture, choose how everything looks, and watch the family and the house grow together over five chapters.
+
+**Status:** the whole game is playable, from the first empty room to the last party.
 
 ## How it's built
 
-1. **Design first.** Everything about the game is decided in [`docs/design/`](docs/design/README.md) before any code is written.
+1. **Design first.** What the game is and why is in [`docs/design/`](docs/design/README.md).
 2. **Claude Code with project plugins and skills:**
    - Plugins from the official marketplace, enabled in [`.claude/settings.json`](.claude/settings.json): `superpowers` (brainstorm → design → plan → TDD), `playground` (interactive tuning explorers), `swift-lsp` (Swift code intelligence).
    - Skills in [`.claude/skills/`](.claude/skills/): a custom `merge-game-design` skill, plus pinned third-party skills for UI/UX, Apple's design guidelines, game feel, SpriteKit, SwiftUI, Swift concurrency and Swift Testing. Sources and licenses are listed in [`.claude/skills/SOURCES.md`](.claude/skills/SOURCES.md).
-3. **Native Swift app** (later): SwiftUI and maybe SpriteKit. No backend, no real payments.
+3. **Native Swift**, with no image or sound files: every picture, sound and tune is made by code. No backend, no real payments.
+
+```
+Packages/Hearth/          our merge-game engine: rules, ink drawing, sound synthesis, a bot player, the board
+Packages/SonechkoWorld/   this game's world: items, story, art, music, and the `studio` tool
+App/                      the iPhone app
+```
+
+Run `just` to see everything it can do. You need Xcode 26, [`just`](https://just.systems) and `jq`. Then:
+
+```sh
+just run        # build and start in the simulator
+just test       # rules, content, story, and a bot that plays the whole game
+just sim 16     # how the pacing feels, in numbers
+```
+
+To put it on an iPhone, create `App/Local.xcconfig` with `DEVELOPMENT_TEAM = XXXXXXXXXX`, connect the phone and run `just install`.
 
 Run `claude` in this folder. When you trust the folder, Claude Code offers to install the project plugins.
 
@@ -24,4 +42,4 @@ git config core.hooksPath .githooks
 
 ## License
 
-The game itself is all rights reserved. The bundled third-party skills keep their own MIT licenses (see `LICENSE.txt` in each skill folder).
+The game itself is all rights reserved. The typefaces Shantell Sans and Caveat are under the SIL Open Font License (see `App/Sonechko/Resources/Fonts`). The bundled third-party skills keep their own MIT licenses (see `LICENSE.txt` in each skill folder).

@@ -60,6 +60,13 @@ case "icon":
         CGImageDestinationAddImage(out, c.makeImage()!, nil)
         CGImageDestinationFinalize(out)
     }
+case "sounds":
+    let all = Effects.render()
+    for (name, samples) in all {
+        let peak = samples.map(abs).max() ?? 0, rms = sqrt(samples.reduce(0) { $0 + $1 * $1 } / Float(samples.count))
+        print("\(name)  \(String(format: "%.2f s  peak %.2f  level %.3f", Double(samples.count) / 44100, peak, rms))")
+    }
+    print("\(all.count) sounds, \(Set(all.map(\.0)).count) names")
 case "music":
     // studio music FOLDER   writes every piece as .m4a
     for name in Music.names {
@@ -84,6 +91,13 @@ default:
       check           find mistakes in the content
       sim [games]     a bot plays the whole game; prints pacing
       chains          every chain with costs
+      art OUT WHAT    contact sheet: chain ids, cat, people, baby, looks, icons, board, room0 to room4
+      home OUT ROOM   a furnished room, or all, or stage0 to stage4
+      music FOLDER    render the music
+      icon OUT        the app icon
+      sounds          length and loudness of every sound effect
+      speed           how long drawing takes
+      trace           one bot game, move by move
     """)
 }
 

@@ -26,13 +26,13 @@ Rules of the architecture:
 
 - [x] 1. HearthCore with tests
 - [x] 2. All content as data; validator; bot; pacing tuned
-- [ ] 3. Item art, producers that stand out
-- [ ] 4. App shell, board scene, feedback, all board systems (legend, storage, levels, parcels, shop)
-- [ ] 5. Home scene: the dollhouse, family figures, projects, styles, story
-- [ ] 6. Music and sound
-- [ ] 7. Debug remote control and screenshot tour
+- [x] 3. Item art, producers that stand out
+- [x] 4. App shell, board scene, feedback, all board systems (legend, storage, levels, parcels, shop)
+- [x] 5. Home scene: the dollhouse, family figures, projects, styles, story
+- [x] 6. Music and sound
+- [x] 7. Debug remote control and screenshot tour
 - [ ] 8. Polish passes on chapter 1, then chapters 2 to 5
-- [ ] 9. Design docs brought up to date, installed on the iPhone
+- [ ] 9. Design docs brought up to date (done), installed on the iPhone (waiting for the phone)
 
 ## Log
 
@@ -40,3 +40,6 @@ Rules of the architecture:
 - 2026-12-20: user asked for a soft hand-painted look like Cats & Soup (qualities only, nothing copied): thin rough brown ink, flat dusty fills, one soft shade, chubby shapes, tiny faces, frame-by-frame loops at ~10 fps with line boil. The family stays people, with a cat; characters are kept apart from the rules.
 - 2026-12-20: parts feed producers (our own mechanic) after the bot showed boards drowning in parts. Coins buy wallpapers and floors. Bot: 16/16 games finish, about 15 bot-days, 10 h of perfect play, median 11 free cells.
 - User allowed local commits on this branch. No pushing. Test in the simulator; the iPhone isn't connected.
+- 2026-12-20 (night): all art, the app, the living house, story, music and tools built and checked in the simulator. Hidden cells became moving boxes instead of blankets, which read as ghosts and fit the story less. Story endings set their own light. Placing a project resumes after the app is killed.
+- Checked: 27 tests, 16 of 16 bot games finish, 640 automatic moves without a crash, layout on iPhone SE, 17 and 17 Pro Max, device build compiles.
+- Not checked yet: vibration, sound and speed on a real iPhone, and `just touch`, which needs a normal terminal.

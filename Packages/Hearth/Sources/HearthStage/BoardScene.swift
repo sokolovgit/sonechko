@@ -31,6 +31,7 @@ public final class BoardScene: SKScene {
     private var lastSecond = 0
     private var idleSince: TimeInterval = 0
     private var clock: TimeInterval = 0
+    private var nextHop: TimeInterval = 0
     var liveSparks = 0
 
     /// How far above the finger a held piece floats.
@@ -708,6 +709,10 @@ public final class BoardScene: SKScene {
             let time = host.now
             for node in shown.values { node.updateDial(now: time) }
             updateGlow()
+        }
+        if now > nextHop {
+            nextHop = now + .random(in: 0.7...1.9)
+            if let node = shown.values.filter({ $0.item.isPlain && !$0.isWrapped && !$0.hasActions() && !$0.body.hasActions() }).randomElement(), node !== drag?.node { node.body.run(.fidget) }
         }
         if drag == nil, now - idleSince > 6 {
             idleSince = now

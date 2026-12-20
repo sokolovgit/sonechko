@@ -179,15 +179,21 @@ final class GameStore: BoardHost {
             case let .projectDone(project, _):
                 origin = anchors[.project(project.id)].map { CGPoint(x: $0.midX, y: $0.midY) }
                 let id = project.id
+                progress.unrevealed.append(id)
                 after(0.75) { self.sheet = nil; self.goHome(then: .place(id)) }
             case let .wishGranted(wish, _):
                 origin = anchors[.wish(wish.id)].map { CGPoint(x: $0.midX, y: $0.midY) }
-                after(0.36) { self.fire(.wish) }
+                let spot = origin
+                after(0.36) {
+                    self.fire(.wish)
+                    if let spot { self.fx.hearts(self.art.texture(.icon(.heart), 22), at: spot, count: 4) }
+                }
             case let .leveledUp(level, reward): enqueue(.levelUp(level, reward))
             case let .chapterFinished(i): enqueue(.finale(i))
             case let .bought(what): if what == "daily" { fire(.gift) } else if what.hasPrefix("deal") { fire(.coin) } else { fire(.gift) }
             case .slotBought: fire(.gift)
             case let .refused(why, nil): refuse(why)
+            case .refused(.noEnergy, _): after(0.6) { if self.sheet == nil, self.moment == nil { self.sheet = .energy } }
             case .styled, .decorated: fire(.restyle)
             default: break
             }
@@ -279,7 +285,14 @@ final class GameStore: BoardHost {
 
     // MARK: Moments
 
-    func enqueue(_ moment: Moment) { moments.append(moment) }
+    func enqueue(_ moment: Moment) {
+        // Several levels at once are one celebration.
+        if case let .levelUp(level, more) = moment, moments.count > 1, case let .levelUp(_, reward) = moments[moments.count - 1] {
+            moments[moments.count - 1] = .levelUp(level, Reward(coins: reward.coins + more.coins, gems: reward.gems + more.gems, energy: reward.energy + more.energy, items: reward.items + more.items))
+        } else {
+            moments.append(moment)
+        }
+    }
 
     private func goHome(then moment: Moment) {
         // Placing comes before any level-up or finale that the same action caused.
@@ -307,6 +320,9 @@ final class GameStore: BoardHost {
             progress.created.insert(who)
             home.familyChanged()
             if moments.isEmpty { catchUp() }
+        case let .place(id):
+            progress.unrevealed.removeAll { $0 == id }
+            if moments.isEmpty { catchUp() }
         case let .finale(i):
             progress.finales = max(progress.finales, i + 1)
             progress.pictures[i] = now
@@ -327,6 +343,7 @@ final class GameStore: BoardHost {
     /// Whatever part of the story hasn't been shown yet. Works from the save, so nothing is lost if the app closes.
     func catchUp() {
         guard moments.isEmpty else { return }
+        if let waiting = progress.unrevealed.first { return enqueue(.place(waiting)) }
         if engine.chapterDone, progress.finales <= state.chapter { return enqueue(.finale(state.chapter)) }
         if engine.chapterDone, book.chapters.indices.contains(state.chapter + 1) {
             send(.startNextChapter)

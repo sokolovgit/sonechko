@@ -95,7 +95,7 @@ private struct HomeBar: View {
                     Art(.board, 42)
                     Text("Make things").font(.ui(21, 800)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.8)
                 }
-                .frame(maxWidth: .infinity).frame(height: 72)
+                .padding(.horizontal, 10).frame(maxWidth: .infinity).frame(height: 72)
                 .paper(Color(0xA9C77F as Tone), radius: 24, weight: 2, lift: 4)
             }
             .buttonStyle(Squish())

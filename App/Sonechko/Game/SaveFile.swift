@@ -15,7 +15,8 @@ struct Progress: Codable, Equatable {
     /// Chapters whose finale has been seen.
     var finales = 0
     var created: Set<PersonID> = []
-    var coach: Set<String> = []
+    /// Projects that are paid for but haven't had their moment at home yet.
+    var unrevealed: [ProjectID] = []
     var coachDone = false
     /// What was asked for at the hug counter and has been received in real life.
     var kept: [String: Int] = [:]

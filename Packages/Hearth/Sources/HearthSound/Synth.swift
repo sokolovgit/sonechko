@@ -9,8 +9,14 @@ public enum Synth {
         let n = Int(seconds * rate)
         return (0..<n).map { i in
             let t = Double(i) / rate
-            return Float(max(-1, min(1, f(t) * gain * min(1, (seconds - t) / 0.012))))
+            return Float(soft(f(t) * gain * min(1, (seconds - t) / 0.012)))
         }
+    }
+
+    /// Leaves quiet sound alone and rounds off anything close to the limit, so loud moments stay warm.
+    private static func soft(_ x: Double) -> Double {
+        let size = abs(x)
+        return size <= 0.7 ? x : (0.7 + 0.28 * tanh((size - 0.7) / 0.28)) * (x < 0 ? -1 : 1)
     }
 
     /// Semitones above middle C to hertz.
