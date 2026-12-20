@@ -14,6 +14,7 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 switch arguments.first {
 case "check": exit(check())
 case "sim": simulate(games: arguments.dropFirst().first.flatMap { Int($0) } ?? 12, habits: arguments.contains("evenings") ? .longEvenings : .init())
+case "wall": digAll(games: arguments.dropFirst().first.flatMap { Int($0) } ?? 400)
 case "chains": listChains()
 case "art":
     // studio art OUT.png WHAT...   where WHAT is a chain id, or cat
@@ -118,6 +119,7 @@ default:
     studio: tools for making Sonechko
       check           find mistakes in the content
       sim [games] [evenings]   a bot plays the whole game, in short sittings or in long evenings; prints pacing
+      wall [games]    a bot spends afternoons at the old wall, careful and careless; prints who finishes and how long it takes
       chains          every chain with costs
       art OUT WHAT    contact sheet: chain ids, cat, people, baby, looks, icons, board, room0 to room4
       home OUT ROOM   a furnished room, or all, or stage0 to stage4

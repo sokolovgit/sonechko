@@ -139,6 +139,13 @@ public struct Chain: Sendable, Identifiable {
 
     public func item(_ tier: Int) -> ItemID { items[min(max(tier, 1), items.count) - 1] }
     public var top: Int { steps.count }
+
+    /// The things themselves, for a board with a simpler book than the one at home. `rank` is the first one's place in that book.
+    public func things(from rank: Int = 0) -> [Item] {
+        steps.indices.map { i in
+            Item(id: items[i], chain: id, tier: i + 1, step: steps[i], cost: pow(2, Double(i)), next: i + 1 < top ? items[i + 1] : nil, grown: nil, rank: rank + i)
+        }
+    }
 }
 
 public struct Reward: Codable, Sendable, Equatable {

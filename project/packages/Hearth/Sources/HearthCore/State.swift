@@ -222,6 +222,8 @@ public enum Action: Codable, Sendable, Equatable {
     case buyDeal(Int)
     /// Coins for something the rules don't know about, like a new shape for a chair.
     case pay(Int, String)
+    /// A present from somewhere the rules don't know about, like an afternoon out.
+    case receive(Reward, from: String)
     case catchLadybug
     case tick
 }

@@ -327,6 +327,15 @@ import Testing
         #expect(g.state.promises["hug"] == 2)
     }
 
+    @Test func presentsFromElsewhereComeToTheDoorAndIntoTheCounters() {
+        var g = game([.item("yarn.1")])
+        g.perform(.move(from: 0, to: 1), at: t0)
+        let coins = g.state.coins
+        #expect(g.perform(.receive(Reward(coins: 5, items: ["box.1"]), from: "an outing"), at: t0) == [.earned(.coins, 5, from: nil), .doorstepGrew(1)])
+        #expect(g.state.coins == coins + 5 && g.state.doorstep.map(\.item) == ["box.1"])
+        #expect(!g.canUndo, "a present is final")
+    }
+
     @Test func storageHoldsThingsAndGrows() {
         var g = game([.item("yarn.3")]) { $0.freeSlots = 1 }
         g.perform(.stow(0, slot: nil), at: t0)
