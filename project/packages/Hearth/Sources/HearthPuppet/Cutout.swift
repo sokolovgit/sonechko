@@ -80,9 +80,12 @@ public struct Sheet: @unchecked Sendable {
                     }
                     c.translateBy(x: box.midX, y: box.minY)
                     c.scaleBy(x: density * cutout.fine, y: density * cutout.fine)
-                    for turn in [-1, 1, 0] as [CGFloat] {
+                    let w = cutout.size.width, beside = [-1.5, 0.5].map { CGRect(x: $0 * w, y: -w, width: w, height: 3 * w) }
+                    // Once for the cloth, and once more for what crosses its end, which lies over what's on the other side.
+                    for (turn, crosses) in [(-1, false), (1, false), (0, false), (-1, true), (1, true), (0, true)] as [(CGFloat, Bool)] {
                         c.saveGState()
-                        c.translateBy(x: turn * cutout.size.width, y: 0)
+                        c.translateBy(x: turn * w, y: 0)
+                        if crosses { c.clip(to: beside) }
                         cutout.draw(Pen(c, seed: 2))
                         c.restoreGState()
                     }

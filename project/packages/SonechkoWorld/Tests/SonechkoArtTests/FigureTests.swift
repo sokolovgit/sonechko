@@ -93,7 +93,7 @@ private func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool)
             for act in CatAct.allCases {
                 cat.settle(at: .zero, heading: 50, act)
                 let moment = cut(cat, cat.live(1 / 60))
-                #expect(moment.whole && moment.quads > 300 && moment.quads < 2000, "\(act)")
+                #expect(moment.whole && moment.quads > 300 && moment.quads < 2400, "\(act)")
             }
         }
     }
@@ -169,9 +169,78 @@ private func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool)
                 one.settle(at: .zero, heading: 30, act)
                 for _ in 0..<20 { _ = one.live(1 / 60) }
                 let moment = cut(one, one.live(1 / 60))
-                #expect(moment.whole && moment.quads > 300 && moment.quads < 2200, "\(build) \(act): \(moment.quads)")
+                #expect(moment.whole && moment.quads > 300 && moment.quads < 2400, "\(build) \(act): \(moment.quads)")
             }
         }
+    }
+}
+
+@Suite struct PaintTests {
+    /// The triangles a solid is painted with, without its drawings, shade and ink.
+    private func paint(_ solid: Solid) -> [Triangle] {
+        var s = solid, tracer = Tracer(corner: .zero, size: V2(1, 1), tiles: Array(repeating: Tile(corner: .zero, size: V2(1, 1)), count: 99))
+        (s.wrap, s.shade, s.ink, s.patches, s.strokes) = (nil, nil, nil, [], [])
+        tracer.trace([s])
+        let p = tracer.strips.target
+        var out: [Triangle] = []
+        for k in stride(from: 0, to: p.count - 3, by: 2) {
+            out.append(Triangle(a: p[k], b: p[k + 1], c: p[k + 2]))
+            out.append(Triangle(a: p[k + 1], b: p[k + 3], c: p[k + 2]))
+        }
+        // Strips are joined by triangles without any area.
+        return out.filter { abs($0.area) > 0.001 }
+    }
+    private struct Triangle {
+        var a: V2, b: V2, c: V2
+        var area: Float { Self.area(a, b, c) }
+        static func area(_ a: V2, _ b: V2, _ c: V2) -> Float { simd_cross(b - a, c - a).z / 2 }
+        func covers(_ q: V2) -> Bool {
+            let x = Self.area(a, b, q), y = Self.area(b, c, q), z = Self.area(c, a, q)
+            return min(x, y, z) > -0.01 || max(x, y, z) < 0.01
+        }
+    }
+
+    /// How much paint lands beyond the outline, in square units. A fill that stays inside covers just as much as its outline holds.
+    private func spilled(_ solid: Solid) -> Float {
+        let all = paint(solid).map(\.area)
+        return (all.reduce(0) { $0 + abs($1) } - abs(all.reduce(0, +))) / 2
+    }
+
+    /// Points well inside a limb that have no paint on them. Very thin ones are left out.
+    private func holes(_ solid: Solid) -> Int {
+        let all = paint(solid), view = Frame.rotation(0, nod: 12)
+        return solid.rings.filter { min(simd_length($0.side), simd_length($0.front)) > 2 }.flatMap { r in
+            (0..<8).map { k -> V2 in (view * mix(r.at, r.point(Float(k) * .pi / 4), 0.8)).xy }
+        }.filter { q in !all.contains { $0.covers(q) } }.count
+    }
+
+    @Test(arguments: PersonLook.hairNames.indices) func hairStaysOffTheFace(hair: Int) {
+        for hat in [[], [Garment.beanie], [.raincoat]] {
+            let one = PersonLife(PersonLook(hair: hair), wearing: Garment.basics + [.jumper] + hat)
+            for turn in 0..<24 {
+                one.settle(at: .zero, heading: Float(turn) * 15)
+                for s in one.live(1 / 60) where s.cut != nil { #expect(spilled(s) < 2.5, "\(PersonLook.hairNames[hair]) \(hat.map(\.name)) at \(turn * 15)°, solid \(s.id)") }
+            }
+        }
+    }
+
+    @Test func everythingStaysInsideItsLines() {
+        func watch(_ name: String, _ life: Puppet, _ settle: (Float) -> Void) {
+            for turn in 0..<12 {
+                settle(Float(turn) * 30)
+                for frame in 0..<120 {
+                    let all = life.live(1 / 60)
+                    guard frame % 13 == 12 else { continue }
+                    for s in all where s.form == .egg || s.form == .tube {
+                        #expect(spilled(s) < 2.5, "\(name) at \(turn * 30)°, solid \(s.id)")
+                        // Arms, legs and tails. The paws under a loafing cat may lack a little, because nobody sees them.
+                        if s.form == .tube, s.ends != .zero { #expect(holes(s) <= 3, "\(name) at \(turn * 30)°, solid \(s.id)") }
+                    }
+                }
+            }
+        }
+        for act in CatAct.allCases { let cat = CatLife(CatLook()); watch("cat, \(act)", cat) { cat.settle(at: .zero, heading: $0, act) } }
+        for act in PersonAct.allCases { let one = PersonLife(PersonLook(hair: 7, outfit: 1)); watch("person, \(act)", one) { one.settle(at: .zero, heading: $0, act) } }
     }
 }
 

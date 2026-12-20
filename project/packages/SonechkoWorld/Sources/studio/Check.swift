@@ -77,8 +77,85 @@ import SpriteKit
         row("\(name): ink at zoom 1", String(format: "%.1f px, 15%% more or less", today), String(format: "median %.1f px, middle half %.1f to %.1f", m, widths[widths.count / 4], widths[widths.count * 3 / 4]), abs(m / today - 1) < 0.15)
     }
 
+    // From all sides, in all the hair and clothes there are
+    var all: [(String, Float, () -> Puppet)] = CatLook.Coat.allCases.enumerated().map { i, coat in
+        ("\(coat) cat", Float(Scenes.catUnit), { let cat = CatLife(CatLook(coat: coat, marks: i % 4)); cat.settle(at: .zero, i % 2 == 0 ? .sit : .loaf); return cat })
+    }
+    func person(_ name: String, _ look: PersonLook, _ wearing: [Garment]? = nil) { all.append((name, Float(Scenes.personUnit), { let one = PersonLife(look, wearing: wearing); one.settle(at: .zero); return one })) }
+    // Dark hair can't be told from ink, so they're all fair.
+    for i in PersonLook.hairNames.indices { person("\(PersonLook.hairNames[i]), outfit \(i % 6)", PersonLook(skin: i % 3, hair: i, hairColor: 5, outfit: i % 6, color: i % 8, glasses: i % 3 == 0)) }
+    for clothes in [[Garment.raincoat], [.blouse, .pleatedSkirt], [.jumper, .scarf, .beanie]] { person(clothes.map(\.name).joined(separator: " and ").lowercased(), studioLook("robin"), Garment.basics + clothes) }
+    var gaps: [(Float, String)] = [], spots: [(Int, String)] = []
+    for (name, unit, make) in all {
+        let puppet = make(), node = FigureNode(puppet, unit: CGFloat(unit))
+        for i in 0..<24 {
+            (puppet as? CatLife)?.turn(to: Float(i) * 15)
+            (puppet as? PersonLife)?.turn(to: Float(i) * 15)
+            for _ in 0..<40 { _ = puppet.live(1 / 60) }
+            node.live(1 / 60)
+            let found = flaws(node)
+            gaps.append((found.gap, "\(name) at \(i * 15)°"))
+            spots.append((found.spot, "\(name) at \(i * 15)°"))
+        }
+    }
+    gaps.sort { $0.0 > $1.0 }
+    spots.sort { $0.0 > $1.0 }
+    row("Longest stretch of outline without ink", "at most 6 px", String(format: "%.1f px, %@, in \(gaps.count) pictures", gaps[0].0, gaps[0].1), gaps[0].0 <= 6)
+    for (long, place) in gaps.dropFirst().prefix(loud ? 12 : 0) where long > 2 { print(String(format: "      %.1f %@", long, place)) }
+    row("Biggest spot of shade or paint outside", "none", "\(spots[0].0) px\(spots[0].0 > 0 ? ", \(spots[0].1)" : "")", spots[0].0 < 4)
+
     six(long ? 43200 : 900)
 }
+
+/// Mistakes in a picture of one figure, in pixels at zoom 1: the longest stretch of its edge without ink, and the biggest spot of shade or paint that has left it.
+@MainActor private func flaws(_ node: FigureNode) -> (gap: Float, spot: Int) {
+    // Twice as large as on the phone
+    let size = CGSize(width: 150, height: 150), w = 900, scene = SKScene(size: size), stand = SKNode()
+    stand.position = CGPoint(x: 75, y: 25)
+    node.removeFromParent()
+    stand.addChild(node)
+    scene.addChild(stand)
+    var px = [UInt8](repeating: 0, count: w * w * 4)
+    guard let film = lens.expose(scene, at: 0, width: w, height: w) else { return (.infinity, .max) }
+    film.getBytes(&px, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, w), mipmapLevel: 0)
+    node.removeFromParent()
+    let solid: [Bool] = (0..<w * w).map { px[$0 * 4 + 3] > 200 }
+    let ink: [Bool] = (0..<w * w).map { i in
+        let blue = Int(px[i * 4]), green = Int(px[i * 4 + 1]), red = Int(px[i * 4 + 2])
+        return solid[i] && blue + 5 * green + 2 * red < 960
+    }
+    func around(_ a: [Bool], _ r: Int) -> [Bool] {
+        func spread(_ a: [Bool], _ step: Int) -> [Bool] {
+            var b = a
+            for i in a.indices where a[i] { for d in -r...r where a.indices.contains(i + d * step) { b[i + d * step] = true } }
+            return b
+        }
+        return spread(spread(a, 1), w)
+    }
+    /// Patches of neighbouring pixels: how long and how many.
+    func patches(_ a: [Bool]) -> [(long: Int, count: Int)] {
+        var left = a, out: [(Int, Int)] = []
+        for start in a.indices where left[start] {
+            var stack = [start], x = (w, 0), y = (w, 0), count = 0
+            left[start] = false
+            while let i = stack.popLast() {
+                count += 1
+                x = (min(x.0, i % w), max(x.1, i % w)); y = (min(y.0, i / w), max(y.1, i / w))
+                for d in [-w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1] where a.indices.contains(i + d) && left[i + d] { left[i + d] = false; stack.append(i + d) }
+            }
+            out.append((max(x.1 - x.0, y.1 - y.0) + 1, count))
+        }
+        return out
+    }
+    let inked = around(ink, 5), body = around(solid, 3), inside = w + 1..<w * (w - 1) - 1
+    let bare: [Bool] = solid.indices.map { i in
+        guard inside.contains(i), solid[i], !inked[i] else { return false }
+        return !solid[i - 1] || !solid[i + 1] || !solid[i - w] || !solid[i + w]
+    }
+    let spot: [Bool] = solid.indices.map { px[$0 * 4 + 3] > 10 && !body[$0] }
+    return (Float(patches(bare).map(\.long).max() ?? 0) / 2, (patches(spot).map(\.count).max() ?? 0) / 4)
+}
+@MainActor private let lens = Camera()!
 
 /// From every activity to every other one: how far a joint goes in one frame, as the body sees it, the worst first.
 @MainActor private func jumps<Act: Equatable>(_ acts: [Act], names: [String], seconds: Float, _ make: (Act) -> (life: Puppet, change: (Act) -> Void, slides: () -> [Float])) -> (jumps: [(Float, String)], slide: Float) {

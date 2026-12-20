@@ -61,8 +61,8 @@ extension Hairdo {
         edge: parted(to: -53), ears: false, strands: combed
     )
     static let waves = Hairdo(
-        mass: [V2(0, 34), V2(20, 30.5), V2(32, 14), V2(37.5, -6), V2(32.5, -22), V2(39, -39), V2(29, -51), V2(12, -50), V2(0, -49)], fall: (0.5, 9),
-        edge: parted(to: -47), ears: false, strands: combed
+        mass: [V2(0, 34), V2(20, 30.5), V2(32, 14), V2(37.5, -5), V2(32.5, -21), V2(39.5, -38), V2(33, -50), V2(14, -53), V2(0, -53)], fall: (0.5, 9),
+        edge: parted(to: -50), ears: false, strands: combed
     )
 
     static let tousled = Hairdo(

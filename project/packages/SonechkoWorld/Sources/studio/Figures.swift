@@ -9,7 +9,7 @@ import SpriteKit
 import UniformTypeIdentifiers
 
 private let help = """
-studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gran, kim, child
+studio figure COMMAND OUT ...      WHO is cat, person, one of robin, sam, gran, kim, child, or SKIN,HAIR,TONE,OUTFIT,COLOUR
   sheet OUT.png WHO ACT [HEADING]  12 moments of an activity
   turn OUT.png WHO [ACT] [ANGLE…]  24 angles, or only the given ones, bigger
   acts OUT.png WHO [ACT…]          all activities, a row each
@@ -85,7 +85,9 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
 }
 
 func studioLook(_ name: String) -> PersonLook {
-    switch name {
+    let n = name.split(separator: ",").compactMap { Int($0) }
+    if n.count == 5 { return PersonLook(skin: n[0], hair: n[1], hairColor: n[2], outfit: n[3], color: n[4]) }
+    return switch name {
     case "sam": PersonLook(skin: 3, hair: 0, hairColor: 0, outfit: 0, color: 2)
     case "gran": PersonLook(build: .elder, skin: 1, hair: 1, hairColor: 5, outfit: 0, color: 4, glasses: true)
     case "child": PersonLook(build: .child, skin: 2, hair: 5, hairColor: 3, outfit: 5, color: 4)
@@ -243,7 +245,9 @@ extension Actor {
     guard let a = old.image(width: size.width, scale: k), let b = Camera()!.photograph(scene, at: 0, width: w, height: h) else { return nil }
     func pixels(_ i: CGImage) -> [UInt8] {
         var px = [UInt8](repeating: 0, count: w * h * 4)
-        CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(i, in: CGRect(x: 0, y: 0, width: w, height: h))
+        px.withUnsafeMutableBytes {
+            CGContext(data: $0.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(i, in: CGRect(x: 0, y: 0, width: w, height: h))
+        }
         return px
     }
     return (a, b, pixels(a), pixels(b), w, h)
@@ -270,7 +274,9 @@ extension Actor {
         let tone: (UInt8, UInt8, UInt8) = x && y ? (200, 200, 200) : x ? (220, 80, 60) : y ? (60, 120, 220) : (255, 255, 255)
         (map[i * 4], map[i * 4 + 1], map[i * 4 + 2]) = tone
     }
-    let both = CGContext(data: &map, width: p.w, height: p.h, bitsPerComponent: 8, bytesPerRow: p.w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!.makeImage()!
+    let both = map.withUnsafeMutableBytes {
+        CGContext(data: $0.baseAddress, width: p.w, height: p.h, bitsPerComponent: 8, bytesPerRow: p.w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!.makeImage()!
+    }
     let c = paper(p.w * 3, p.h)
     for (i, image) in [p.a, p.b, both].enumerated() { c.draw(image, in: CGRect(x: i * p.w, y: 0, width: p.w, height: p.h)) }
     writePNG(c.makeImage(), to: path)
