@@ -73,7 +73,7 @@ extension Pen {
             shade(68, 18, top: 10, hem: 24, high: 24, waves: 4)
             shape(oval(68, 49, 6.5, 5), Hue.white, shade: 0, line: 0.7)
             line([(86, 44), (87, 56)], 0.7); dot(87, 58, 2.2, Hue.brass)
-        default:
+        case 8:
             glow(50, 48, 50, Hue.sunshine, 0.5)
             line([(50, 3), (50, 24)], 1.6, Hue.brass.shade)
             for s in [-1, 1] as [CGFloat] {
@@ -83,6 +83,104 @@ extension Pen {
             tube([(50, 28), (50, 72)], 10, Hue.white)
             for (x, y, k) in [(32, 24, 1), (68, 24, 1), (50, 12, 1), (14, 36, 1.1), (86, 36, 1.1)] as [(CGFloat, CGFloat, CGFloat)] { shade(x, y, top: 5 * k, hem: 10.5 * k, high: 17 * k, waves: 2) }
             for (x, y) in [(50, 82), (33, 80), (67, 80), (14, 68), (86, 68)] as [(CGFloat, CGFloat)] { shape(blob([(x, y - 7), (x + 6, y + 2), (x, y + 10), (x - 6, y + 2)]), PaintBox.clay.main, shade: 0.15, line: 0.7) }
+        case 9: lanternTree()
+        case 10: sunflowerWindow()
+        case 11: lighthouse()
+        default: littleMoon()
         }
+    }
+
+    private func lanternTree() {
+        let p = PaintBox.light, bark = PaintBox.wood.deep
+        func lantern(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ t: Tone) {
+            glow(x, y, r * 1.9, Hue.sunshine, 0.5)
+            shape(oval(x, y, r, r * 0.9), t, shade: 0.12, line: 0.9) { paint(oval(x - r * 0.3, y - r * 0.15, r * 0.28, r * 0.42), Hue.white.alpha(0.85)) }
+            outline(oval(x, y, r * 0.42, r * 0.88), 0.5, p.deep.shade)
+            for s in [-1, 1] as [CGFloat] { shape(box(x - r * 0.45, y + s * r * 0.92 - 1.5, r * 0.9, 3, 1), PaintBox.toy.main, shade: 0, line: 0.7) }
+        }
+        glow(50, 38, 50, Hue.sunshine, 0.4)
+        shape(blob([(20, 92), (30, 86), (50, 82), (70, 85), (82, 92), (50, 95)], tension: 0.7), PaintBox.wool.deep, shade: 0.1) { for (x, y) in [(29, 91), (37, 88), (66, 88), (74, 92)] as [(CGFloat, CGFloat)] { for d in [-2, 0, 2] as [CGFloat] { line([(x + d * 0.5, y + 1), (x + d, y - 3)], 0.8, PaintBox.wool.pale) } } }
+        for twig in [[(50, 66), (30, 46), (13, 38)], [(50, 62), (36, 36), (24, 13)], [(50, 60), (52, 30), (47, 7)], [(52, 62), (62, 32), (73, 8)], [(52, 66), (72, 46), (88, 22)], [(52, 70), (74, 58), (92, 46)]] as [[(CGFloat, CGFloat)]] {
+            line(twig, 2.6, Hue.ink)
+            if let (x, y) = twig.last { shape(blob([(x, y - 5), (x + 2.6, y), (x, y + 2), (x - 2.6, y)], tension: 0.6), Hue.white, shade: 0, line: 0.7) }
+        }
+        shape(blob([(39, 90), (46, 78), (46, 64), (42, 54), (51, 60), (61, 53), (55, 66), (55, 78), (62, 90), (50, 88)], tension: 0.5), bark)
+        for (x, y, r, t) in [(14, 52, 10, p.main), (27, 30, 10.5, p.pale), (48, 19, 10, p.main), (70, 24, 11, p.main), (85, 41, 9.5, p.deep), (87, 64, 8.5, p.main), (35, 57, 9.5, p.deep), (59, 47, 11, p.pale)] as [(CGFloat, CGFloat, CGFloat, Tone)] { lantern(x, y, r, t) }
+        for s in [-1, 1] as [CGFloat] { rotated(-20, 69, 70) { shape(blob([(69, 70), (69 + s * 5, 66), (69 + s * 5.6, 71), (69 + s * 2.6, 73.5)], tension: 0.7), Hue.white, shade: 0, line: 0.7) } }
+    }
+
+    private func sunflowerWindow() {
+        let p = PaintBox.light
+        func arch(_ e: CGFloat) -> CGPath {
+            path { c in
+                c.move(to: CGPoint(x: 18 + e, y: 80 - e))
+                c.addLine(to: CGPoint(x: 18 + e, y: 40))
+                c.addCurve(to: CGPoint(x: 50, y: 4 + e * 1.3), control1: CGPoint(x: 18 + e, y: 22), control2: CGPoint(x: 36, y: 10 + e))
+                c.addCurve(to: CGPoint(x: 82 - e, y: 40), control1: CGPoint(x: 64, y: 10 + e), control2: CGPoint(x: 82 - e, y: 22))
+                c.addLine(to: CGPoint(x: 82 - e, y: 80 - e))
+                c.closeSubpath()
+            }
+        }
+        for (i, t) in [p.main, PaintBox.clay.main, p.main, p.deep, PaintBox.cloth.deep, p.main, PaintBox.green.main, p.main].enumerated() {
+            let x = 18 + CGFloat(i) * 8
+            paint(poly([(x, 82), (x + 8, 82), (x + 17 + CGFloat(i) * 0.6, 96), (x + 8 + CGFloat(i) * 0.6, 96)]), t.alpha(0.85))
+        }
+        shape(arch(0), PaintBox.paper.pale)
+        let x: CGFloat = 50, y: CGFloat = 39
+        shape(arch(5), p.pale, shade: 0) {
+            for i in 0..<12 {
+                let a = (CGFloat(i) + 0.5) * .pi / 6, b = a + .pi / 6
+                shape(poly([(x, y), (x + cos(a) * 60, y + sin(a) * 60), (x + cos(b) * 60, y + sin(b) * 60)]), [p.main, p.main, PaintBox.clay.main][i % 3], shade: 0, line: 1)
+            }
+            line([(50, 46), (50, 80)], 2.4, PaintBox.green.deep)
+            leafAt(50, 72, -28, 24, PaintBox.green.main); leafAt(50, 74, 208, 24, PaintBox.green.main)
+            for i in 0..<12 {
+                let a = CGFloat(i) * 30
+                rotated(a, x, y) { shape(blob([(x, y - 6), (x + 5, y - 13), (x, y - 22), (x - 5, y - 13)], tension: 0.5), i.isMultiple(of: 2) ? p.deep : 0xF7DA78, shade: 0, line: 1) }
+            }
+            shape(oval(x, y, 8, 8), PaintBox.wood.main, shade: 0, line: 1.1)
+            for (dx, dy) in [(-3, -2), (2, -4), (0, 1), (4, 2), (-2, 4)] as [(CGFloat, CGFloat)] { dot(x + dx, y + dy, 1.1, p.deep) }
+        }
+        shape(box(12, 78, 76, 6, 2), PaintBox.paper.pale)
+    }
+
+    private func lighthouse() {
+        let p = PaintBox.light, sea = PaintBox.clay, red = PaintBox.toy
+        rotated(-7, 50, 25) {
+            for s in [-1, 1] as [CGFloat] { for far in [45, 33] as [CGFloat] { paint(poly([(50 + s * 5, 21), (50 + s * far, 25 - far * 0.4), (50 + s * far, 25 + far * 0.4), (50 + s * 5, 29)]), p.main.alpha(0.42)) } }
+        }
+        glow(50, 25, 26, Hue.sunshine, 0.8)
+        line([(78, 91), (85, 95), (90, 90), (94, 92)], 1.4)
+        shape(box(90, 87, 6.5, 6, 1.5), Hue.white, shade: 0, line: 0.9); for y in [88.8, 91.4] as [CGFloat] { line([(96.5, y), (99, y)], 0.8) }
+        shape(poly([(40, 36), (60, 36), (67, 90), (33, 90)]), p.main) { for y in [46, 68] as [CGFloat] { paint(poly([(30, y + 3), (70, y - 4), (70, y + 7), (30, y + 14)]), Hue.white) } }
+        shape(blob([(45, 88), (45, 77), (50, 72), (55, 77), (55, 88)], tension: 0.4), red.main, shade: 0, line: 0.9); dot(53, 81, 0.9, Hue.brass)
+        shape(oval(50, 58, 3.2, 4), sea.deep, shade: 0, line: 0.9)
+        shape(box(43, 18, 14, 15, 1), Hue.white, shade: 0); paint(oval(50, 26, 4.4, 5.4), Hue.sunshine)
+        for x in [46.5, 53.5] as [CGFloat] { line([(x, 18), (x, 33)], 0.7) }
+        shape(box(35, 32, 30, 5, 1.5), red.main, shade: 0.1)
+        shape(blob([(39, 19), (43, 11), (50, 7), (57, 11), (61, 19)], tension: 0.4), red.main)
+        shape(oval(50, 5.4, 2.4, 2.4), Hue.brass, shade: 0, line: 0.8)
+        shape(oval(48, 92, 36, 5), PaintBox.wood.deep, shade: 0)
+        shape(frilled([(15, 85), (81, 85), (81, 91), (15, 91)], [6, 0, 1, 0], 2.6), sea.main, shade: 0) { line([(17, 89), (28, 87.4), (40, 89), (52, 87.4), (64, 89), (79, 87.4)], 1, Hue.white) }
+        rotated(-6, 22, 80) { shape(poly([(12, 78), (32, 78), (28, 84), (16, 84)]), Hue.white, shade: 0.1, line: 0.9); shape(poly([(16.5, 78), (22, 70), (27.5, 78)]), Hue.white, shade: 0, line: 0.9) }
+    }
+
+    private func littleMoon() {
+        let p = PaintBox.light
+        glow(44, 42, 50, Hue.sunshine, 0.7)
+        line([(52, 8), (70, 5), (86, 12), (91, 24)], 1.5, Hue.brass.deep)
+        for (x, y, long, r, t) in [(64, 33, 27, 6.6, p.deep), (78, 45, 37, 5.2, Hue.white), (90, 36, 14, 4.6, p.deep)] as [(CGFloat, CGFloat, CGFloat, CGFloat, Tone)] { line([(x, y - long), (x, y - r)], 0.7, Hue.brass.deep); star(x, y, r, t, line: 0.9) }
+        let moon = oval(44, 43, 38, 38).subtracting(oval(62, 34, 29.5, 29.5))
+        shape(moon, p.main, shade: 0.05) {
+            wash(box(0, 0, 100, 100, 0), p.pale.mixed(p.main, 0.6), p.deep)
+            for (x, y, r) in [(15, 35, 4), (23, 66, 5), (51, 74, 3.4), (11, 49, 2.4), (31, 17, 3)] as [(CGFloat, CGFloat, CGFloat)] { paint(oval(x, y, r, r * 0.85), p.deep.shade.alpha(0.5)) }
+        }
+        line([(20, 47), (25, 51), (30.5, 48.5)], 1.4); for (a, b) in [((21.5, 49.5), (19.5, 52)), ((25.5, 51), (25.5, 54))] as [((CGFloat, CGFloat), (CGFloat, CGFloat))] { line([a, b], 0.9) }
+        paint(oval(23, 58.5, 4.2, 2.8), PaintBox.cloth.deep)
+        line([(32, 59), (36.5, 63), (42, 62)], 1.3)
+        line([(76, 63), (80, 66)], 0.8)
+        rotated(14, 83, 72) { shape(poly([(78, 69), (83, 64.5), (88, 69), (88, 80), (78, 80)]), Hue.white, shade: 0, line: 0.9); paint(heart(83, 74.5, 2.8), PaintBox.toy.main); dot(83, 68, 0.8) }
+        let cloud = ([(20, 85, 10), (36, 80, 13), (55, 82, 12), (72, 87, 9), (46, 89, 12)] as [(CGFloat, CGFloat, CGFloat)]).map { oval($0, $1, $2, $2 * 0.78) }
+        shape(cloud.dropFirst().reduce(cloud[0]) { $0.union($1) }, Hue.white, shade: 0.1) { for (x, y, r) in [(30, 96, 15), (62, 97, 13)] as [(CGFloat, CGFloat, CGFloat)] { paint(oval(x, y, r, r * 0.5), PaintBox.clay.pale) } }
     }
 }

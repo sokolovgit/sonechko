@@ -101,7 +101,7 @@ extension Pen {
             outline(oval(33, 23, 4, 4.4), 1.3)
             shape(blob([(16, 33), (14, 24), (18, 14), (30, 14), (33, 24), (30, 33)], tension: 0.5), Hue.cream) { paint(box(8, 20, 34, 5, 0), PaintBox.clay.main) }
             shape(box(62, 18, 20, 15, 2), Hue.brass); shape(box(65, 21, 14, 9, 1), Hue.white, shade: 0, line: 0.5)
-        default:
+        case 9:
             for x in [25, 75] as [CGFloat] { shape(oval(x, 91, 6, 4.5), p.deep, shade: 0) }
             wood(box(18, 14, 64, 75, 3), p.main, grain: 0)
             wood(blob([(13, 18), (15, 11), (35, 11), (50, 3), (65, 11), (85, 11), (87, 18)], tension: 0.35), p.deep, grain: 0)
@@ -116,7 +116,116 @@ extension Pen {
             }
             handle(46.5, 54); handle(53.5, 54)
             shape(blob([(62, 82), (73, 80), (81, 92), (73, 96), (66, 89)], tension: 0.6), PaintBox.cloth.main, shade: 0.12)
+        case 10: fourPosterBed()
+        case 11: windingStaircase()
+        default: treeHouse()
         }
+    }
+
+    private func fourPosterBed() {
+        let p = PaintBox.wood
+        func post(_ x: CGFloat) {
+            wood(blob([(x - 2.6, 22), (x + 2.6, 22), (x + 2.6, 50), (x + 5, 59), (x + 2.6, 66), (x + 5, 70), (x + 5, 94), (x - 5, 94), (x - 5, 70), (x - 2.6, 66), (x - 5, 59), (x - 2.6, 50)], tension: 0.3), p.main, grain: 0)
+            line([(x - 4, 66), (x + 4, 66)], 0.8)
+        }
+        func curtain(_ side: CGFloat) {
+            func at(_ dx: CGFloat, _ y: CGFloat) -> (CGFloat, CGFloat) { (48 + side * dx, y) }
+            shape(blob([at(43, 24), at(17, 24), at(22, 35), at(34, 49), at(31, 60), at(35, 72), at(43, 72), at(40, 50)], tension: 0.45), Hue.cream, shade: 0.12) {
+                for d in [36, 28] as [CGFloat] { line([at(d, 26), at(38, 48)], 0.6, Hue.straw.deep) }
+            }
+            tube([at(42, 49), at(33, 50)], 4, Hue.brass, line: 0.8)
+        }
+        func slipper(_ x: CGFloat, _ y: CGFloat) {
+            shape(blob([(x - 7, y + 2), (x - 6, y - 3), (x, y - 5), (x + 6, y - 1), (x + 6, y + 3)], tension: 0.6), PaintBox.cloth.main, shade: 0.1, line: 0.9)
+            shape(oval(x - 1, y - 4.5, 2.4, 2.2), Hue.white, shade: 0, line: 0.7)
+        }
+
+        wood(blob([(12, 80), (12, 45), (17, 37), (23, 37), (27, 45), (27, 80)], tension: 0.5), p.deep, grain: 0)
+        rotated(-24, 32, 52) { shape(blob([(20, 46), (32, 44), (44, 46), (45, 53), (43, 60), (32, 61), (21, 60), (19, 53)], tension: 0.8), Hue.white, shade: 0.12) }
+        shape(box(16, 61, 70, 18, 3), Hue.white, shade: 0.08)
+        shape(blob([(40, 60), (54, 55), (74, 55), (86, 60), (88, 80), (78, 77), (68, 81), (58, 77), (48, 81), (38, 78)], tension: 0.5), PaintBox.wool.main) {
+            for (x, y) in [(56, 63), (69, 62), (81, 65), (52, 73), (63, 71), (75, 73)] as [(CGFloat, CGFloat)] { star(x, y, 3.8, Hue.cream, line: 0) }
+        }
+        shape(poly([(39, 60), (45, 57.5), (44, 80), (37, 78)]), Hue.cream, shade: 0.08)
+        wood(box(10, 78, 76, 9, 2), p.main, grain: 1)
+        curtain(-1); curtain(1)
+        post(8); post(88)
+        for i in 0..<7 { let x = 13 + CGFloat(i) * 10; shape(blob([(x, 22), (x + 10, 22), (x + 10, 28), (x + 5, 33), (x, 28)], tension: 0.4), PaintBox.wool.main, shade: 0.06, line: 0.8) }
+        wood(blob([(16, 16), (26, 14), (34, 7), (48, 4), (62, 7), (70, 14), (80, 16)], tension: 0.4), p.deep, grain: 0)
+        star(48, 10.2, 5.2, Hue.brass, line: 0.8)
+        wood(box(3, 14, 90, 10, 3), p.main, grain: 1)
+        shape(oval(8, 10.5, 4, 4), p.pale)
+        shape(blob([(79, 11), (82, 3), (89, 3), (94, 10), (94, 20), (90, 13)], tension: 0.7), PaintBox.toy.main) { for x in [83.5, 90] as [CGFloat] { line([(x + 1, 0), (x, 16)], 1.8, Hue.cream) } }
+        shape(box(78, 10, 13, 5.5, 2), Hue.white, shade: 0, line: 0.8)
+        shape(oval(92.5, 21, 2.8, 2.8), Hue.white, shade: 0, line: 0.8)
+        slipper(38, 93); slipper(54, 94)
+    }
+
+    private func windingStaircase() {
+        let p = PaintBox.wood, n = 9, high: CGFloat = 6.7, wide = 2 * CGFloat.pi / 10
+        func turn(_ step: CGFloat) -> CGFloat { 2.1 - step * wide }
+        /// On step `i`, `k` of the way along it and `out` of the way from the post to the rim.
+        func on(_ i: Int, _ k: CGFloat, out: CGFloat = 1, down: CGFloat = 0) -> (CGFloat, CGFloat) {
+            let a = turn(CGFloat(i) + k)
+            return (50 + cos(a) * 39 * out, 75.5 - CGFloat(i) * high + sin(a) * 14 * out + down)
+        }
+        func tread(_ i: Int) {
+            let along: [CGFloat] = [0, 0.25, 0.5, 0.75, 1.04], thick: CGFloat = 5, rim = along.map { on(i, $0) }
+            func side(_ k: CGFloat, _ deep: CGFloat) {
+                shape(poly([on(i, k, out: 0), on(i, k), on(i, k, down: deep), on(i, k, out: 0, down: deep)]), p.deep, shade: 0, line: 0.8)
+                paint(poly([on(i, k, out: 0.4), on(i, k, out: 0.78), on(i, k, out: 0.78, down: deep), on(i, k, out: 0.4, down: deep)]), PaintBox.toy.deep)
+            }
+            if cos(turn(CGFloat(i))) > 0.05 { side(0, high) }
+            if cos(turn(CGFloat(i) + 1)) < -0.05 { side(1.04, thick) }
+            if sin(turn(CGFloat(i) + 0.5)) > 0 { shape(poly(rim + along.reversed().map { on(i, $0, down: thick) }), p.main, shade: 0, line: 0.8) }
+            let top = poly([on(i, 0, out: 0)] + rim)
+            shape(top, p.pale, shade: 0, line: 0) { paint(poly(along.map { on(i, $0, out: 0.78) } + along.reversed().map { on(i, $0, out: 0.4) }), PaintBox.toy.main) }
+            outline(top, 0.8)
+            line([on(i, 0.5), on(i, 0.5, down: -14)], 1.3, p.deep)
+        }
+        func depth(_ i: Int) -> CGFloat { sin(turn(CGFloat(i) + 0.5)) }
+        func rail(_ steps: ClosedRange<Int>) { tube(steps.flatMap { i in [0, 0.5].map { on(i, $0, down: -15 - $0 * high) } }, 3.6, Hue.brass, line: 0.9) }
+        let order = (0..<n).sorted { depth($0) < depth($1) }
+        for i in order where depth(i) < 0 { tread(i) }
+        rail(0...8)
+        wood(box(46.5, 8, 7, 74, 2), p.deep, grain: 0)
+        shape(oval(50, 6.5, 4.4, 4.4), Hue.brass)
+        for i in order where depth(i) >= 0 { tread(i) }
+        rail(0...2)
+        wood(box(28, 68, 6.5, 24, 1.5), p.main, grain: 0)
+        tube([(22, 64), (27, 66), (36, 66)], 4.6, Hue.cream, line: 0.9)
+        for d in [0, 3.4] as [CGFloat] { line([(20.5 + d, 63), (18 + d, 57)], 0.8) }
+        shape(oval(33, 60, 7, 6.6), Hue.brass, shade: 0.12)
+        line([(30, 63), (28.6, 59), (32, 55.8), (36.4, 58), (35.8, 62), (32.6, 62.6), (31.8, 60), (33.6, 59.2)], 0.8)
+    }
+
+    private func treeHouse() {
+        let p = PaintBox.wood
+        let crown = ([(21, 39, 18), (30, 20, 15), (52, 15, 14), (72, 20, 15), (80, 39, 17), (11, 53, 8), (89, 53, 7), (50, 40, 26)] as [(CGFloat, CGFloat, CGFloat)]).map { wavy($0, $1, $2, $2 * 0.94, 8, dip: 0.88) }
+        shape(crown.dropFirst().reduce(crown[0]) { $0.union($1) }, 0x97995A, shade: 0.06) {
+            for (x, y, r, t) in [(84, 48, 15, 0x7F8A52), (15, 50, 13, 0x7F8A52), (24, 32, 12, 0xC8B95A), (35, 15, 10, 0xD9C56E), (56, 9, 10, 0xD9C56E), (77, 22, 11, 0xC8B95A), (86, 36, 8, 0xC98A3C), (10, 42, 6, 0xC98A3C), (67, 12, 6, 0xC98A3C)] as [(CGFloat, CGFloat, CGFloat, Tone)] { paint(wavy(x, y, r, r * 0.9, 7, dip: 0.86), t) }
+            for (x, y) in [(17, 31), (27, 24), (33, 11), (45, 8), (60, 9), (74, 15), (82, 25), (88, 36), (12, 45), (90, 49), (24, 42), (77, 42)] as [(CGFloat, CGFloat)] { line([(x - 3, y + 1.6), (x, y - 1.6), (x + 3, y + 1.6)], 0.8, Hue.ink.alpha(0.7)) }
+        }
+        wood(blob([(33, 95), (41, 85), (43, 72), (38, 62), (62, 62), (58, 72), (59, 85), (67, 95), (50, 92)], tension: 0.4), p.deep, grain: 0)
+        for s in [-1, 1] as [CGFloat] { tube([(50 + s * 24, 66), (50 + s * 8, 79)], 4, p.deep, line: 0.9) }
+        for x in [72, 81] as [CGFloat] { line([(x, 64), (x + 1, 95)], 1.2, Hue.straw.deep) }
+        for y in [70, 76.5, 83, 89.5] as [CGFloat] { wood(box(69.5, y, 14.5, 3.4, 1), p.pale, grain: 0) }
+        line([(22, 65), (21, 74), (22.5, 82)], 0.9)
+        shape(box(18.6, 81, 8, 8.5, 1.5), Hue.silver, shade: 0.16, line: 0.9); paint(box(19.4, 83.6, 6.4, 3, 0), PaintBox.toy.main)
+
+        rotated(-2, 48, 60) {
+            shape(box(62, 18, 7, 14, 1), p.pale, line: 0.9)
+            wood(box(27, 38, 43, 23, 1), p.main, grain: 0)
+            for y in [44, 50, 56] as [CGFloat] { line([(27, y), (70, y)], 0.6, p.deep) }
+            shape(blob([(32, 61), (32, 49), (38.5, 43), (45, 49), (45, 61)], tension: 0.4), p.pale)
+            shape(box(34.5, 50, 8, 4.6, 1), Hue.ink.deep, shade: 0, line: 0.6); for x in [36.8, 40.4] as [CGFloat] { dot(x, 52.4, 1.3, Hue.white) }
+            shape(box(51, 45, 14, 11, 1.5), Hue.sunshine, shade: 0); line([(58, 45), (58, 56)], 0.8); line([(51, 50.5), (65, 50.5)], 0.8)
+            shape(poly([(17, 42), (26, 32), (48, 16), (71, 32), (81, 42)]), p.deep, shade: 0.06) { for r in 0..<4 { for c in 0..<9 { outline(oval(12 + CGFloat(c) * 9 + CGFloat(r % 2) * 4.5, 18 + CGFloat(r) * 7, 4.5, 4.2), 0.5, p.pale.alpha(0.7)) } } }
+            shape(oval(48, 31, 4.8, 4.8), Hue.sunshine, shade: 0, line: 0.9); line([(48, 26.4), (48, 35.6)], 0.6); line([(43.4, 31), (52.6, 31)], 0.6)
+            line([(48, 17), (48, 8)], 1.3); star(48, 7, 5.4, Hue.brass, line: 0.9)
+        }
+        wood(box(12, 60, 76, 6.5, 2), p.pale, grain: 1)
+        for (a, b) in [(14, 27), (69, 86)] as [(CGFloat, CGFloat)] { for x in stride(from: a, through: b, by: (b - a) / 2) { line([(x, 60), (x, 52)], 1.4, p.deep) }; line([(a - 1, 52), (b + 1, 52)], 1.6, p.deep) }
     }
 
     func pencil(_ x: CGFloat, _ y: CGFloat, _ long: CGFloat) {

@@ -77,7 +77,7 @@ extension Pen {
             shape(box(4, 74, 90, 7, 3), p.deep, shade: 0)
             wheel(22, 83, 9); wheel(42, 83, 9); wheel(74, 80, 12)
         case 7: rockingHorse(52.5, 92, 0.92, coat: p.main, mane: Hue.cream, rocker: Hue.brass, cloth: Fabric(Hue.cream, .dots, accent: PaintBox.wool.main))
-        default:
+        case 8:
             shape(box(66, 12, 10, 22, 1), p.deep, shade: 0)
             shape(box(13, 40, 74, 50, 2), p.main)
             shape(poly([(5, 43), (50, 6), (95, 43)]), p.deep, shade: 0.08) { for r in 0..<5 { for c in 0..<11 { outline(oval(0 + CGFloat(c) * 10 + CGFloat(r % 2) * 5, 8 + CGFloat(r) * 8, 5, 4.4), 0.5, p.pale) } } }
@@ -89,6 +89,70 @@ extension Pen {
             shape(box(25, 79, 16, 2.6, 1), PaintBox.wood.main, shade: 0, line: 0.6); line([(33, 81), (33, 87)], 1)
             for (x, r) in [(61, 2.6), (70, 2.6)] as [(CGFloat, CGFloat)] { paint(oval(x, 79, r, r), Hue.white) ; dot(x + 0.5, 79, 1.1) }
             shape(box(8, 88, 84, 5, 2), PaintBox.green.main, shade: 0)
+        case 9: puppetTheatre()
+        default: toyVillage()
         }
+    }
+
+    private func puppetTheatre() {
+        let p = PaintBox.toy
+        func sock(_ x: CGFloat, _ y: CGFloat) {
+            tube([(x, y + 20), (x - 1, y + 8), (x + 1, y - 1)], 12, Hue.cream, line: 0.95)
+            for d in [7, 13] as [CGFloat] { line([(x - 6.6, y + d + 0.6), (x + 5.6, y + d)], 2.6, PaintBox.wool.main) }
+            shape(blob([(x + 7, y + 3), (x + 16, y + 4), (x + 17, y + 7), (x + 8, y + 9)], tension: 0.5), PaintBox.berry.pale, shade: 0, line: 0.8)
+            shape(blob([(x - 6, y + 2), (x - 6, y - 7), (x + 1, y - 11), (x + 12, y - 7), (x + 18, y - 2), (x + 17, y + 3), (x + 8, y + 4.5), (x, y + 6)], tension: 0.7), Hue.cream, shade: 0.1, line: 0.95) { paint(oval(x + 18, y - 1, 6, 7), PaintBox.wool.main) }
+            for d in [1, 7] as [CGFloat] { shape(oval(x + d, y - 10.4 + d * 0.16, 3.2, 3.2), Hue.white, shade: 0, line: 0.8); dot(x + d + 0.8, y - 10 + d * 0.16, 1.3) }
+        }
+        func spoon(_ x: CGFloat, _ y: CGFloat) {
+            line([(x, y + 24), (x, y + 10)], 3, PaintBox.wood.pale.shade)
+            shape(poly([(x, y + 9.4), (x + 7.5, y + 24), (x - 7.5, y + 24)]), PaintBox.clay.main, shade: 0.1, line: 0.9)
+            shape(oval(x, y, 6.8, 8.8), PaintBox.wood.pale, shade: 0.12)
+            for s in [-1, 1] as [CGFloat] {
+                dot(x + s * 2.6, y - 1.2, 1.1); paint(oval(x + s * 4, y + 2.4, 1.5, 1), PaintBox.cloth.deep)
+                shape(blob([(x, y + 10.8), (x + s * 5.4, y + 7.8), (x + s * 5.4, y + 13.8)], tension: 0.7), Hue.brass, shade: 0, line: 0.8)
+            }
+            line([(x - 2.4, y + 3.2), (x, y + 5), (x + 2.4, y + 3.2)], 0.9)
+        }
+
+        for (x, s) in [(17, -1), (83, 1)] as [(CGFloat, CGFloat)] { line([(x, 20), (x, 3)], 1.4, Hue.brass.deep); shape(poly([(x, 3.5), (x + s * 10.5, 7), (x, 11)]), Hue.brass, shade: 0, line: 0.9) }
+        shape(box(24, 20, 52, 46, 1), PaintBox.paper.deep, shade: 0)
+        for (x, y, r) in [(40, 34, 2.8), (50, 31, 2), (63, 33, 2.4)] as [(CGFloat, CGFloat, CGFloat)] { star(x, y, r, PaintBox.light.main, line: 0) }
+        sock(38, 49); spoon(64, 47)
+        for s in [-1, 1] as [CGFloat] {
+            shape(blob([(50 + s * 28, 22), (50 + s * 11, 23), (50 + s * 18.5, 34), (50 + s * 24, 46), (50 + s * 21.5, 56), (50 + s * 23, 67), (50 + s * 28, 67)], tension: 0.5), p.main, shade: 0.1) { for d in [24, 19.5] as [CGFloat] { line([(50 + s * d, 24), (50 + s * 26, 46), (50 + s * (d + 3), 66)], 0.7, p.deep) } }
+            tube([(50 + s * 28.4, 47.5), (50 + s * 22.6, 48)], 4, Hue.brass, line: 0.8)
+        }
+        shape(frilled([(27, 69), (73, 69), (75, 92.5), (25, 92.5)], [0, 0, 5, 0], 2.8), p.main) { for x in [30.8, 40.4, 50, 59.6, 69.2] as [CGFloat] { paint(poly([(x - 2, 66), (x + 2, 66), (x + 2 + (x - 50) * 0.05, 98), (x - 2 + (x - 50) * 0.05, 98)]), Hue.cream) } }
+        wood(box(16, 64, 68, 7, 2.5), Hue.brass, grain: 0)
+        shape(frilled([(20, 20), (80, 20), (80, 26.5), (20, 26.5)], [0, 0, 6, 0], 3.2), Hue.brass, shade: 0.06)
+        shape(blob([(9.5, 23.5), (12, 15), (24, 15), (34, 9), (50, 4), (66, 9), (76, 15), (88, 15), (90.5, 23.5)], tension: 0.5), p.main)
+        shape(oval(50, 14, 14, 6.8), Hue.cream, shade: 0, line: 0.8); star(50, 14, 6, Hue.brass, line: 0.9)
+    }
+
+    private func toyVillage() {
+        let p = PaintBox.toy, leaf = PaintBox.green
+        func house(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ wall: Tone, _ roof: Tone, lit: Bool = true) {
+            shape(box(x - w / 2, y - h, w, h, 1), wall, shade: 0.1, line: 0.95)
+            shape(poly([(x - w / 2 - 3.6, y - h + 1.4), (x, y - h - w * 0.72), (x + w / 2 + 3.6, y - h + 1.4)]), roof, shade: 0.1, line: 0.95)
+            if lit { shape(box(x - 2.4, y - h + 4, 4.8, 5.4, 0.6), PaintBox.light.main, shade: 0, line: 0.7) }
+        }
+        func fir(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat) { line([(x, y), (x, y - 5 * k)], 1.8, Hue.bark); for (d, w) in [(4, 7), (10, 5.4)] as [(CGFloat, CGFloat)] { shape(poly([(x - w * k, y - d * k), (x + w * k, y - d * k), (x, y - (d + 11) * k)]), leaf.deep, shade: 0.1, line: 0.9) } }
+        shape(oval(50, 81, 46, 14), p.deep, shade: 0); shape(oval(50, 76.6, 46, 14), p.main, shade: 0.04)
+        shape(oval(50, 75, 33, 7.6), leaf.main, shade: 0, line: 0.7)
+        outline(oval(50, 77, 39.6, 10.6), 2.6, Hue.cream)
+
+        shape(poly([(66, 72), (83, 72), (80, 38), (69, 38)]), p.pale, shade: 0.12); shape(poly([(65, 39.4), (74.5, 25), (84, 39.4)]), p.main, shade: 0.1)
+        shape(box(72, 52, 5, 6, 0.6), PaintBox.light.main, shade: 0, line: 0.7)
+        for k in 0..<4 { rotated(CGFloat(k) * 90 + 24, 74.5, 36) { shape(poly([(73.5, 34), (75.5, 34), (79.5, 12.6), (73, 12.6)]), Hue.cream, shade: 0, line: 0.8); line([(74.5, 34), (74, 12.6)], 0.7) } }
+        shape(oval(74.5, 36, 2.2, 2.2), Hue.brass, shade: 0, line: 0.8)
+        fir(12, 71, 1); house(26, 71, 18, 14, Hue.cream, p.main); fir(62, 70, 0.8); fir(90, 73, 0.75)
+        house(47, 68, 18, 33, p.pale, p.deep, lit: false)
+        shape(oval(47, 44, 5.4, 5.4), Hue.white, shade: 0, line: 0.9); line([(47, 44), (47, 40.6)], 1); line([(47, 44), (49.6, 45)], 1)
+        shape(blob([(43.4, 68), (43.4, 59), (47, 55.6), (50.6, 59), (50.6, 68)], tension: 0.4), Hue.brass, shade: 0, line: 0.8)
+
+        for (x, t) in [(51, Hue.brass), (67, PaintBox.clay.main)] as [(CGFloat, Tone)] { shape(box(x - 6.6, 80, 13.2, 8.4, 1.5), t, shade: 0.08, line: 0.95); for d in [-3.4, 3.4] as [CGFloat] { shape(oval(x + d, 89.6, 2.6, 2.6), p.deep, shade: 0, line: 0.8) } }
+        shape(box(31, 73, 11, 15.4, 1.5), p.main, shade: 0.08, line: 0.95); shape(box(21, 79, 13, 9.4, 2), p.main, shade: 0.08, line: 0.95); shape(box(23, 72, 4.6, 7.4, 1), Hue.brass, shade: 0, line: 0.8)
+        shape(box(33.6, 75.8, 5.8, 5, 0.6), Hue.cream, shade: 0, line: 0.7); for x in [25.6, 36.6] as [CGFloat] { shape(oval(x, 89.4, 3.4, 3.4), p.deep, shade: 0, line: 0.8) }
+        for (x, y, r) in [(21, 66, 3.4), (14, 60, 4.4)] as [(CGFloat, CGFloat, CGFloat)] { shape(wavy(x, y, r, r * 0.9, 6, dip: 0.86), Hue.white, shade: 0, line: 0.8) }
     }
 }

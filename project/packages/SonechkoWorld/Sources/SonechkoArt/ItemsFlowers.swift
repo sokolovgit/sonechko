@@ -20,10 +20,6 @@ extension Pen {
             shape(oval(x, y, 5.6 * k, 4 * k), PaintBox.light.deep, shade: 0, line: 0.8) { for d in [-1.5, 1.8] as [CGFloat] { paint(box(x + d * k - 0.9 * k, y - 5 * k, 1.8 * k, 10 * k, 0), Hue.ink) } }
         }
         func blossom(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ t: Tone) { flower(x, y, r, t, petals: 5, heart: Hue.brass) }
-        func rosette(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ t: Tone) {
-            shape(wavy(x, y, r, r * 0.96, 6, dip: 0.9), t, shade: 0.12, line: 0.85)
-            line([(x - r * 0.5, y), (x, y - r * 0.55), (x + r * 0.45, y), (x, y + r * 0.4), (x - r * 0.2, y)], 0.8, t.deep)
-        }
 
         switch tier {
         case 1:
@@ -67,13 +63,55 @@ extension Pen {
             for (i, (x, y)) in arch.enumerated() { leafAt(x, y, CGFloat(i * 53), 13, i.isMultiple(of: 2) ? green.main : green.deep) }
             for (i, (x, y)) in arch.enumerated() { rosette(x, y, i.isMultiple(of: 2) ? 9 : 7, [p.main, Hue.white, p.pale, Hue.white][i % 4]) }
             for (x, long) in [(14, 5), (24, 3), (76, 3), (86, 5), (50, 2)] as [(CGFloat, Int)] { for k in 0..<long { for s in [-1, 1] as [CGFloat] { shape(oval(x + s * (4 - CGFloat(k) * 0.6), (x == 50 ? 22 : 48) + CGFloat(k) * 7, 4.4, 4.2), [p.main, Hue.white, p.pale][k % 3], shade: 0, line: 0.6) } } }
-        default:
+        case 8:
             for x in [16, 84] as [CGFloat] { line([(x, 60), (x, 20)], 2.4, Hue.straw.deep) }
             for x in [27, 73] as [CGFloat] { shape(oval(x, 82, 12, 12), Hue.brass); shape(oval(x, 82, 8, 8), Hue.cream, shade: 0, line: 0.7); for k in 0..<4 { let a = CGFloat(k) * .pi / 4; line([(x - cos(a) * 8, 82 - sin(a) * 8), (x + cos(a) * 8, 82 + sin(a) * 8)], 0.8) } }
             for (x, y, t) in [(18, 50, Hue.white), (30, 42, p.main), (44, 47, Hue.white), (57, 41, p.main), (70, 47, p.pale), (83, 49, Hue.white), (36, 53, p.pale), (64, 54, p.main)] as [(CGFloat, CGFloat, Tone)] { blossom(x, y, 11.5, t) }
             shape(box(8, 57, 84, 18, 4), p.main); shape(heart(50, 66.5, 5), Hue.white, shade: 0, line: 0.7)
             line([(92, 62), (98, 58)], 2.4, Hue.straw.deep)
             for i in 0..<6 { let x = 6 + CGFloat(i) * 14.7; shape(blob([(x, 8), (x + 14.7, 8), (x + 14.7, 22), (x + 7.3, 29), (x, 22)], tension: 0.4), i.isMultiple(of: 2) ? p.main : Hue.white, shade: 0.08) }
+        case 9: flowerClock()
+        default: rosePavilion()
         }
+    }
+
+    private func rosette(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ t: Tone) {
+        shape(wavy(x, y, r, r * 0.96, 6, dip: 0.9), t, shade: 0.12, line: 0.85)
+        line([(x - r * 0.5, y), (x, y - r * 0.55), (x + r * 0.45, y), (x, y + r * 0.4), (x - r * 0.2, y)], 0.8, t.deep)
+    }
+
+    private func flowerClock() {
+        let p = PaintBox.bloom, leaf = PaintBox.green, x: CGFloat = 50, y: CGFloat = 42
+        func on(_ hour: CGFloat, _ r: CGFloat) -> (CGFloat, CGFloat) { let a = hour / 6 * .pi - .pi / 2; return (x + cos(a) * r, y + sin(a) * r) }
+        for (a, b, turn) in [(36, 81, 206), (64, 81, -26)] as [(CGFloat, CGFloat, CGFloat)] { leafAt(a, b, turn, 14, leaf.main) }
+        shape(oval(x, y, 33, 33), leaf.deep, shade: 0)
+        for i in 0..<12 { let (a, b) = on(CGFloat(i), 30); flower(a, b, 10.2, i == 0 ? Hue.white : i.isMultiple(of: 3) ? p.main : p.pale, petals: i == 0 ? 6 : 5, heart: Hue.brass) }
+        shape(oval(x, y, 20, 20), leaf.pale, shade: 0.05)
+        for i in 0..<12 { let (a, b) = on(CGFloat(i), 16); dot(a, b, i.isMultiple(of: 3) ? 2 : 1.1, Hue.white) }
+        for (hour, long, width) in [(10.1, 10.5, 4.6), (1.7, 15.5, 3.6)] as [(CGFloat, CGFloat, CGFloat)] { tube([(x, y), on(hour, long)], width, Hue.brass, line: 1) }
+        flower(x, y, 4.8, p.deep, petals: 5, heart: Hue.brass)
+        let (u, v) = (79, 17) as (CGFloat, CGFloat)
+        for s in [-1, 1] as [CGFloat] { rotated(24, u, v) { shape(blob([(u, v), (u + s * 6.6, v - 6.4), (u + s * 8.6, v - 0.6), (u + s * 4.2, v + 4.8)], tension: 0.8), Hue.white, shade: 0, line: 0.9) } }
+        rotated(24, u, v) { line([(u, v - 4.4), (u, v + 4.4)], 1.7) }
+        shape(blob([(35, 80), (65, 80), (62, 88), (57, 95), (43, 95), (38, 88)], tension: 0.35), p.deep) { paint(box(20, 86.5, 60, 3.4, 0), Hue.brass) }
+        shape(box(31, 76, 38, 7, 2.5), p.deep, shade: 0.1)
+    }
+
+    private func rosePavilion() {
+        let p = PaintBox.bloom, leaf = PaintBox.green
+        shape(oval(50, 91, 45, 5), p.pale, shade: 0.08); shape(oval(50, 86.5, 39, 4.6), p.pale, shade: 0)
+        for x in [30, 70] as [CGFloat] { tube([(x, 46), (x, 82)], 4, Hue.cream.shade, line: 0.8) }
+        line([(50, 76), (50, 87)], 2, PaintBox.wood.main)
+        shape(blob([(36, 69), (50, 67), (64, 69), (66, 78), (58, 76), (50, 79), (42, 76), (34, 78)], tension: 0.5), Hue.white, shade: 0.06)
+        moved(38.6, 48.4, scale: 0.21) { clayItem(6) }
+        for x in [14, 86] as [CGFloat] { tube([(x, 44), (x, 84)], 5.6, Hue.white); shape(box(x - 5, 85, 10, 4, 1.5), Hue.white, shade: 0, line: 0.9) }
+        for s in [-1, 1] as [CGFloat] {
+            line([(50 + s * 39, 84), (50 + s * 33, 74), (50 + s * 39, 62), (50 + s * 34, 50)], 1.5, leaf.deep)
+            for (y, r, t) in [(76, 5, p.deep), (64, 5.6, p.main), (53, 5, p.deep)] as [(CGFloat, CGFloat, Tone)] { leafAt(50 + s * 37, y + 3, s > 0 ? 30 : 150, 9, leaf.main); rosette(50 + s * 36, y, r, t) }
+        }
+        line([(50, 10), (50, 4)], 1.4); shape(oval(50, 5, 2.8, 2.8), Hue.brass, shade: 0, line: 0.8)
+        shape(blob([(6, 45), (10, 32), (22, 19), (38, 11), (50, 9), (62, 11), (78, 19), (90, 32), (94, 45), (50, 49)], tension: 0.5), leaf.deep)
+        for (a, b, r, t) in [(18, 34, 9, p.main), (31, 22, 9, p.deep), (47, 17.5, 9, p.main), (64, 19, 9, p.deep), (79, 30, 9, p.main), (34, 37, 9.5, p.deep), (51, 32, 9.5, p.pale), (68, 37, 9.5, p.deep)] as [(CGFloat, CGFloat, CGFloat, Tone)] { rosette(a, b, r, t) }
+        for i in 0..<9 { let t = CGFloat(i) / 8; rosette(9 + t * 82, 45.5 + sin(t * .pi) * 3.4, 6.4, [p.deep, Hue.white, p.main][i % 3]) }
     }
 }

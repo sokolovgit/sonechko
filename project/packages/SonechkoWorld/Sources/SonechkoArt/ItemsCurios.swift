@@ -85,7 +85,7 @@ extension Pen {
             shape(blob([(22, 42), (22, 20), (34, 13), (50, 4), (66, 13), (78, 20), (78, 42)], tension: 0.35), p.main)
             shape(oval(50, 27, 16.5, 16.5), Hue.brass, shade: 0); clockFace(50, 27, 12.5, 8)
             for x in [25, 75] as [CGFloat] { shape(oval(x, 15, 3.6, 4.6), Hue.brass, shade: 0, line: 0.8) }
-        default:
+        case 8:
             for (a, b) in [(22, 93), (70, 93), (48, 95)] as [(CGFloat, CGFloat)] { tube([(46, 58), (a, b)], 5, PaintBox.wood.deep) }
             rotated(-30, 46, 52) {
                 shape(box(4, 46, 24, 13, 3), p.deep)
@@ -94,6 +94,58 @@ extension Pen {
                 shape(box(84, 35, 8, 35, 3), p.deep); line([(30, 46), (50, 46)], 1.4, p.pale); line([(64, 43), (80, 43)], 1.4, p.pale)
             }
             shape(oval(46, 58, 7, 7), Hue.brass); star(16, 30, 7, PaintBox.light.main, line: 0.8); star(34, 12, 5, PaintBox.light.main, line: 0.8)
+        case 9: globe()
+        default: orrery()
         }
+    }
+
+    private func globe() {
+        let p = PaintBox.curio, x: CGFloat = 46, y: CGFloat = 43
+        shape(blob([(22, 95), (28, 87), (42, 84), (50, 84), (64, 87), (70, 95)], tension: 0.5), p.deep)
+        tube([(46, 79), (46, 86)], 6, Hue.brass)
+        let arm = path { $0.addArc(center: CGPoint(x: x, y: y), radius: 36.5, startAngle: -1.15, endAngle: 1.99, clockwise: false) }
+        shape(arm.copy(strokingWithWidth: 4.4, lineCap: .round, lineJoin: .round, miterLimit: 2), Hue.brass, shade: 0.1)
+        shape(oval(x, y, 33, 33), p.main, shade: 0.12) {
+            rotated(-14, x, y) {
+                for land in [
+                    [(38, 39), (39, 30), (45, 25), (54, 20), (65, 21), (75, 31), (79, 43), (72, 50), (67, 46), (61, 42), (53, 40), (46, 42)],
+                    [(43, 46), (53, 44), (62, 48), (68, 54), (61, 61), (58, 70), (52, 72), (49, 62), (42, 57), (39, 51)],
+                    [(13, 35), (19, 22), (29, 16), (33, 23), (27, 31), (23, 40), (16, 43)], [(17, 51), (26, 50), (32, 57), (27, 68), (21, 71), (17, 62)],
+                ] as [[(CGFloat, CGFloat)]] { shape(blob(land, tension: 0.6), Hue.cream, shade: 0.06, line: 0.9) }
+            }
+            for (a, b) in [(21, 60), (69, 66), (41, 72), (72, 58)] as [(CGFloat, CGFloat)] { line([(a - 5, b), (a - 1.6, b - 1.6), (a + 1.6, b), (a + 5, b - 1.6)], 0.8, p.pale) }
+            paint(blob([(20, 42), (23, 27), (34, 17), (30, 27), (24, 40)], tension: 0.8), Hue.white.alpha(0.28))
+        }
+        for (a, b) in [(61, 9.6), (31, 76.4)] as [(CGFloat, CGFloat)] { shape(oval(a, b, 3.4, 3.4), Hue.brass, shade: 0, line: 0.9) }
+        line([(57, 34), (57, 27)], 1.2); shape(heart(57, 23, 5.4), PaintBox.toy.main, shade: 0.1, line: 0.9)
+        for k in 0..<5 { let t = CGFloat(k) / 5; dot(62 + t * 20, 27 - sin(t * .pi) * 9 - t * 4, 1, Hue.white) }
+        rotated(-18, 88, 20) { shape(poly([(79, 24), (98, 16), (88, 29), (87, 25)]), Hue.white, shade: 0, line: 0.95); line([(87, 25), (98, 16)], 0.7) }
+    }
+
+    private func orrery() {
+        let p = PaintBox.curio
+        func track(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ width: CGFloat, tilt: CGFloat, front: Bool) {
+            rotated(tilt, x, y) { clipped(box(-30, front ? y : y - 80, 160, 80, 0)) { shape(oval(x, y, rx, ry).copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 2), Hue.brass, shade: 0, line: 0.7) } }
+        }
+        func planet(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ t: Tone, _ ink: Tone = Hue.white) {
+            shape(oval(x, y, r, r), t, shade: 0.16); paint(oval(x - r * 0.35, y - r * 0.5, r * 0.26, r * 0.15), Hue.white.alpha(0.7))
+            for s in [-1, 1] as [CGFloat] { dot(x + s * r * 0.36, y + r * 0.04, 1, ink) }
+            line([(x - r * 0.24, y + r * 0.34), (x, y + r * 0.48), (x + r * 0.24, y + r * 0.34)], 0.8, ink)
+        }
+        let tracks: [(CGFloat, CGFloat)] = [(22, 7), (40, 14.5)]
+        for (a, b) in tracks { track(50, 40, a, b, 1.9, tilt: -9, front: false) }
+        shape(oval(31, 31, 4.6, 4.6), PaintBox.cloth.main, shade: 0.16)
+        tube([(50, 78), (50, 46)], 4, Hue.brass)
+        sun(50, 28, 10)
+        for (a, b) in tracks { track(50, 40, a, b, 1.9, tilt: -9, front: true) }
+        planet(86, 40, 7.6, PaintBox.clay.main, Hue.ink); planet(34, 55, 6.6, p.pale); planet(67, 54, 10, p.main)
+        track(15, 38, 13, 4.2, 2, tilt: -16, front: false); planet(15, 38, 9.4, p.main); track(15, 39, 13, 4.2, 2, tilt: -16, front: true)
+
+        shape(blob([(20, 74), (80, 74), (85, 90), (15, 90)], tension: 0.15), p.main); shape(box(11, 88, 78, 7, 2), p.deep, shade: 0.1); shape(box(17, 71, 66, 5.6, 2), p.deep, shade: 0.1)
+        for (x, r, n) in [(44.4, 5.4, 9), (54.4, 3.9, 7)] as [(CGFloat, CGFloat, Int)] {
+            for k in 0..<n { rotated(CGFloat(k) / CGFloat(n) * 360, x, 82) { shape(box(x - 1.2, 82 - r - 1.5, 2.4, 3.6, 0.4), Hue.brass, shade: 0, line: 0.6) } }
+            shape(oval(x, 82, r, r), Hue.brass, shade: 0.06, line: 0.8); shape(oval(x, 82, r * 0.36, r * 0.36), p.deep, shade: 0, line: 0.7)
+        }
+        line([(82, 82), (92, 82), (92, 73)], 2, Hue.brass.deep, smooth: false); shape(oval(92, 71, 3.6, 3.6), PaintBox.toy.main, shade: 0.1, line: 0.9)
     }
 }
