@@ -101,6 +101,7 @@ enum Remote {
             case "energy": .energy
             case "settings": .settings
             case "family": .family
+            case "person": .person(PersonID(word(2)))
             case "post": .post
             case "road": .road
             case "project": .project(ProjectID(word(2)))
@@ -117,7 +118,7 @@ enum Remote {
             store.catchUp()
         case "load": // load PATH: a save file from `studio play`
             if let data = try? Data(contentsOf: URL(filePath: word(1))), let save = try? SaveFile(data: data) { store.load(save) }
-        case "style", "build", "open": store.remoteControl?(words)
+        case "style", "build", "open", "wear": store.remoteControl?(words)
         case "brush": // brush bed, brush wall 0, brush floor 1, brush basket, brush off
             switch word(1) {
             case "off": store.closeBrush()
@@ -145,6 +146,7 @@ enum Remote {
         case "pad": store.isDrawing = true
         case "who": // who a armchair, who b floor 0 200 390 dance, who cat lap a, who a look b, who gather 1
             let home = store.home
+            if word(2) == "tap", let one = home.people[PersonID(word(1))] { home.pet(one, at: CGPoint(x: 200, y: 400)); break }
             if word(1) == "gather" { home.gather(in: Int(word(2)) ?? 0); break }
             if word(1) == "play", let scene = HomeScene.LittleScene(rawValue: word(2)) { home.play = Task { await home.play(scene) }; break }
             guard let who = home.people[PersonID(word(1))] as? FigureResident else { break }

@@ -107,8 +107,8 @@ extension Garment {
     public static let basics = [Garment("Trousers", .bottom, leg: Tube(wide: V2(6.8, 6.5), tone: 0x7F95AE)), Garment("Boots", .shoes, shoe: Hue.walnut)]
 
     /// What somebody with this look wears.
-    static func outfit(_ look: PersonLook) -> [Garment] {
-        let plain: Tone = [0x7F95AE, 0xA67A55, 0xB9A18A, 0x8A7F88][look.color % 4]
+    public static func outfit(_ look: PersonLook) -> [Garment] {
+        let plain = look.legs
         let trousers = Garment("Trousers", .bottom, leg: Tube(wide: V2(6.8, 6.5), tone: plain)), boots = Garment("Boots", .shoes, shoe: Hue.walnut)
         switch look.outfit {
         case 1: return [Garment("Trousers", .bottom, leg: Tube(wide: V2(6.8, 6.5))), boots, dungarees]

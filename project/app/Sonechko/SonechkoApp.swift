@@ -59,6 +59,7 @@ private struct SheetLayer: View {
             case .energy: EnergySheet(onClose: close)
             case .settings: SettingsSheet(onClose: close)
             case .family: FamilySheet(onClose: close)
+            case let .person(who): CreateView(who: who, family: store.family, isEditing: true, onDone: close)
             case .post: PostSheet(onClose: close)
             case .road: RoadSheet(onClose: close)
             case let .project(id): ProjectSheet(id: id, onClose: close).id(id)
@@ -74,7 +75,7 @@ private struct MomentLayer: View {
         Group {
             switch store.moment {
             case .title: TitleView()
-            case let .create(who): CreateView(who: who) { store.finishMoment() }.id(who)
+            case let .create(who): CreateView(who: who, family: store.family) { store.finishMoment() }.id(who)
             case let .talk(lines): TalkView(lines: lines) { store.finishMoment() }
             case .box: BoxView()
             case .news: NewsView()
