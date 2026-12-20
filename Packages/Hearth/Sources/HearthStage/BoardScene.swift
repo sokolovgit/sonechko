@@ -1,3 +1,4 @@
+#if os(iOS)
 import HearthCore
 import SpriteKit
 
@@ -782,3 +783,4 @@ extension BoardScene {
         ]))
     }
 }
+#endif

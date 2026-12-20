@@ -1,3 +1,4 @@
+#if os(iOS)
 import SpriteKit
 
 /// A clear layer above everything else, for rewards in flight, hearts and confetti. Points have y down, like SwiftUI.
@@ -80,3 +81,4 @@ public final class FxScene: SKScene {
         }
     }
 }
+#endif

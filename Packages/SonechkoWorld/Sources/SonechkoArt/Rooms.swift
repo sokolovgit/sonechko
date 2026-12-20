@@ -333,7 +333,7 @@ extension Pen {
         // The lawn in front: a path from the step, tufts, small flowers or leaves, and a postbox.
         let lawn = dim(hill)
         shape(blob([(508, 1150), (592, 1150), (604, 1230), (650, 1340), (760, 1470), (820, 1760), (610, 1760), (580, 1500), (516, 1350), (500, 1240)], tension: 0.6), dim(season == .winter ? 0xE2DED5 : 0xE5CFA8), shade: 0.03, line: 0.7)
-        for (x, y, r) in [(552, 1190, 26), (566, 1262, 30), (604, 1340, 34), (654, 1430, 38), (694, 1530, 42), (712, 1640, 46)] as [(CGFloat, CGFloat, CGFloat)] { shape(oval(x, y, r, r * 0.42), dim(0xD8C29C), shade: 0.1, line: 0.7) }
+        for (x, y, r) in [(552, 1190, 26), (566, 1262, 30), (604, 1340, 34), (654, 1430, 38), (694, 1530, 42), (712, 1640, 46)] as [(CGFloat, CGFloat, CGFloat)] { paint(oval(x, y, r, r * 0.42), dim(season == .winter ? 0xF3F0EA : 0xF1E2C2)) }
         for i in 0..<90 {
             let x = CGFloat((i * 223 + 61) % 1390), y = 1180 + CGFloat((i * 137 + 29) % 500)
             if x > 480, x < 840, abs(x - 540 - (y - 1180) * 0.35) < 120 { continue }

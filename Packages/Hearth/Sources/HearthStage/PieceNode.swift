@@ -1,3 +1,4 @@
+#if os(iOS)
 import HearthCore
 import SpriteKit
 
@@ -205,3 +206,4 @@ final class PieceNode: SKNode {
 
     var isWrapped: Bool { tissue != nil }
 }
+#endif

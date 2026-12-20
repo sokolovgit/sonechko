@@ -1,3 +1,4 @@
+#if os(iOS)
 import HearthCore
 import SpriteKit
 import SwiftUI
@@ -106,3 +107,4 @@ public extension SKAction {
         return SKAction.follow(path, asOffset: false, orientToPath: false, duration: duration).eased(.easeIn)
     }
 }
+#endif

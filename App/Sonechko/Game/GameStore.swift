@@ -9,7 +9,7 @@ import SwiftUI
 enum Screen: String { case home, board }
 
 /// Something she opened herself.
-enum Sheets: Equatable { case legend(ItemID), album, shop, energy, settings, family, daily, project(ProjectID) }
+enum Sheets: Equatable { case legend(ItemID), wish(Int), album, shop, energy, settings, family, daily, project(ProjectID) }
 
 /// Something the story shows, one at a time.
 enum Moment: Equatable {
@@ -46,6 +46,8 @@ final class GameStore: BoardHost {
     /// Rewards still flying through the air, so counters tick up when they land.
     private(set) var inFlight: [Currency: Int] = [:]
     var storageOpen = false
+    /// The house is putting on a show, so controls stay out of the way.
+    private(set) var isShowtime = false
     var isActive = true
 
     @ObservationIgnored var anchors: [AnchorID: CGRect] = [:]
@@ -311,8 +313,9 @@ final class GameStore: BoardHost {
         case .note:
             if engine.chapterDone, book.chapters.indices.contains(state.chapter + 1) {
                 send(.startNextChapter)
+                isShowtime = true
                 home.chapterChanged()
-                after(1.4) { self.catchUp() }
+                after(3.7) { self.catchUp(); self.isShowtime = false }
             }
         default: if moments.isEmpty { catchUp() }
         }
@@ -393,6 +396,19 @@ final class GameStore: BoardHost {
         screen = .home
         board.rebuild()
         home.rebuild()
+    }
+
+    /// Puts items straight on the board, for scenarios.
+    func conjure(_ items: [ItemID]) {
+        var state = engine.state
+        for id in items {
+            guard let spot = state.cells.indices.first(where: { state.cells[$0].cover == .open && state.cells[$0].piece == nil }) ?? state.cells.indices.first(where: { state.cells[$0].cover == .covered }) else { return }
+            let charges = engine.maxCharges(id)
+            state.cells[spot] = CellState(cover: .open, piece: Piece(id: state.nextID, item: id, charges: charges))
+            state.nextID += 1
+        }
+        engine = Engine(book: book, state: state)
+        board.rebuild()
     }
 
     /// Replaces the whole game, for scenarios and tests.

@@ -51,6 +51,7 @@ private struct SheetLayer: View {
         Group {
             switch store.sheet {
             case let .legend(id): LegendSheet(start: id, onClose: close)
+            case let .wish(id): WishSheet(id: id, onClose: close).id(id)
             case .album: AlbumSheet(onClose: close)
             case .shop: ShopSheet(onClose: close)
             case .energy: EnergySheet(onClose: close)

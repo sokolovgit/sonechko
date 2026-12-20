@@ -1,3 +1,4 @@
+#if os(iOS)
 import CoreHaptics
 
 /// Plays the vibration for each cue. Bigger and rarer moments get longer, fuller patterns.
@@ -110,3 +111,4 @@ public final class Haptics {
         }
     }
 }
+#endif

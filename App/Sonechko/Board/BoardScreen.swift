@@ -132,9 +132,7 @@ struct WishRow: View {
         .frame(height: 128)
     }
 
-    private func openWish(_ w: Wish) {
-        if let need = zip(w.needs, store.engine.readiness(w.needs)).first(where: { !$0.1 })?.0 ?? w.needs.first { store.sheet = .legend(need) }
-    }
+    private func openWish(_ w: Wish) { store.sheet = .wish(w.id) }
 }
 
 /// One person asking for something. Items tick off one by one; when all are there, the card turns green.

@@ -9,7 +9,7 @@ struct HomeScreen: View {
     @Environment(GameStore.self) private var store
     @State private var zoomedOut = false
 
-    private var isQuiet: Bool { store.moment == nil }
+    private var isQuiet: Bool { store.moment == nil && !store.isShowtime }
 
     var body: some View {
         ZStack {
@@ -141,20 +141,42 @@ struct ProjectSheet: View {
     }
 
     private func wish(_ project: Project, _ story: ProjectStory) -> some View {
-        let have = store.engine.readiness(project.needs), ready = have.allSatisfy(\.self)
+        let ready = store.engine.spots(for: project.needs) != nil
         return VStack(spacing: 14) {
+            Asking(who: project.person, line: store.family.fill(story.ask), needs: project.needs, reward: project.reward)
+            if ready {
+                InkButton(title: "Build it!", icon: .paint, size: 20) { store.send(.giveProject(id)) }.modifier(Bob(on: true))
+            } else if store.screen == .home {
+                InkButton(title: "Make the pieces", icon: .board, kind: .warm, size: 18) {
+                    onClose()
+                    store.go(.board)
+                }
+            }
+        }
+        .padding(.horizontal, 16).padding(.bottom, 22).padding(.top, 4)
+        .anchor(.project(id), store)
+    }
+}
+
+/// Somebody, what they say, what they need and what they give for it.
+private struct Asking: View {
+    @Environment(GameStore.self) private var store
+    let who: PersonID, line: String, needs: [ItemID], reward: Reward
+    var body: some View {
+        let have = store.engine.readiness(needs)
+        VStack(spacing: 14) {
             HStack(alignment: .bottom, spacing: 4) {
-                Face(project.person, ready ? .love : .happy, 84)
+                Face(who, have.allSatisfy(\.self) ? .love : .happy, 84)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(store.family.name(project.person)).font(.ui(14, 700)).foregroundStyle(Color.soft)
-                    Text(store.family.fill(story.ask)).font(.ui(17, 600)).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true)
+                    Text(store.family.name(who)).font(.ui(14, 700)).foregroundStyle(Color.soft)
+                    Text(line).font(.ui(17, 600)).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 14).padding(.vertical, 10)
                 .paper(.linen, radius: 18, weight: 1.4, lift: 0)
                 Spacer(minLength: 0)
             }
             HStack(spacing: 10) {
-                ForEach(Array(zip(project.needs, have).enumerated()), id: \.offset) { _, need in
+                ForEach(Array(zip(needs, have).enumerated()), id: \.offset) { _, need in
                     Button { store.fire(.tap); store.sheet = .legend(need.0) } label: {
                         VStack(spacing: 3) {
                             NeedTile(item: need.0, have: need.1, size: 68)
@@ -166,19 +188,30 @@ struct ProjectSheet: View {
             }
             HStack(spacing: 8) {
                 Text("You'll get").font(.ui(14, 600)).foregroundStyle(Color.soft)
-                RewardStrip(reward: project.reward, size: 21)
-            }
-            if ready {
-                InkButton(title: "Build it!", icon: .paint, size: 20) { store.send(.giveProject(id)) }.modifier(Bob(on: true))
-            } else {
-                InkButton(title: "Make the pieces", icon: .board, kind: .warm, size: 18) {
-                    onClose()
-                    store.go(.board)
-                }
+                RewardStrip(reward: reward, size: 21)
             }
         }
-        .padding(.horizontal, 16).padding(.bottom, 22).padding(.top, 4)
-        .anchor(.project(id), store)
+    }
+}
+
+/// A small wish. It can be swapped for another one if it doesn't suit.
+struct WishSheet: View {
+    @Environment(GameStore.self) private var store
+    let id: Int
+    let onClose: () -> Void
+    var body: some View {
+        if let wish = store.state.wishes.first(where: { $0.id == id }) {
+            Sheet(title: "A small wish", tall: false, onClose: onClose) {
+                VStack(spacing: 14) {
+                    Asking(who: wish.person, line: store.book.tastes.first { $0.person == wish.person }.map { $0.lines[wish.line % $0.lines.count] } ?? "", needs: wish.needs, reward: wish.reward)
+                    InkButton(title: "Wish for something else  ·  \(store.engine.swapPrice(wish))", icon: .coins, kind: .quiet, size: 15) {
+                        store.send(.swapWish(id))
+                        onClose()
+                    }
+                }
+                .padding(.horizontal, 16).padding(.bottom, 22).padding(.top, 4)
+            }
+        }
     }
 }
 

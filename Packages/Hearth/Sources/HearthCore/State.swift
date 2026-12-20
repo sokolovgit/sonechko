@@ -15,6 +15,12 @@ public struct Piece: Codable, Sendable, Equatable, Identifiable {
     /// Set while the piece floats in a soap bubble.
     public var bubbleUntil: Date?
 
+    public init(id: Int, item: ItemID, charges: Int) {
+        self.id = id
+        self.item = item
+        self.charges = charges
+    }
+
     public var isBubble: Bool { bubbleUntil != nil }
     public func isWaiting(at now: Date) -> Bool { readyAt.map { $0 > now } ?? false }
 }
@@ -23,6 +29,10 @@ public struct CellState: Codable, Sendable, Equatable {
     public enum Cover: String, Codable, Sendable { case open, wrapped, covered }
     public var cover: Cover
     public var piece: Piece?
+    public init(cover: Cover, piece: Piece?) {
+        self.cover = cover
+        self.piece = piece
+    }
 }
 
 public struct Wish: Codable, Sendable, Equatable, Identifiable {

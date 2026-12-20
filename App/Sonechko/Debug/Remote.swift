@@ -63,6 +63,7 @@ enum Remote {
             let view = window?.hitTest(p, with: nil)
             hits.append("\(Int(p.x)),\(Int(p.y)): \((view as? SKView)?.scene.map { "\(type(of: $0))" } ?? view.map { "\(type(of: $0))" } ?? "nothing")")
         case "use": store.send(.use(from: spot(word(1)), on: spot(word(2))))
+        case "give": store.conjure(words.dropFirst().map { ItemID($0) })
         case "sell": store.send(.sell(spot(word(1))))
         case "stow": store.send(.stow(spot(word(1)), slot: nil))
         case "unstow": store.send(.unstow(slot: spot(word(1)), to: nil))
@@ -78,6 +79,7 @@ enum Remote {
             store.sheet = switch word(1) {
             case "legend": .legend(ItemID(word(2)))
             case "album": .album
+            case "wish": store.state.wishes.first.map { .wish($0.id) }
             case "shop": .shop
             case "energy": .energy
             case "settings": .settings
@@ -88,7 +90,7 @@ enum Remote {
             }
         case "auto": await autoplay(store, steps: Int(word(1)) ?? 20)
         case "scene": scene(store, word(1), Int(word(2)) ?? 9)
-        case "style", "build": store.remoteControl?(words)
+        case "style", "build", "open": store.remoteControl?(words)
         case "moment":
             let i = Int(word(2)) ?? 0
             switch word(1) {

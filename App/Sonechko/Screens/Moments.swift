@@ -259,7 +259,11 @@ struct FinaleView: View {
                 }
             }
         }
-        .onAppear { store.home.focus(on: chapter) }
+        .onAppear {
+            store.remoteControl = { _ in showsPicture = true }
+            store.home.focus(on: chapter)
+            store.home.gather(in: chapter)
+        }
     }
 }
 
@@ -360,6 +364,7 @@ struct NoteView: View {
             }
         }
         .onAppear {
+            store.remoteControl = { _ in withAnimation { open = true } }
             withAnimation(.easeOut(duration: 1.6)) { landed = true }
             store.after(1.6) { store.fire(.ladybug) }
         }

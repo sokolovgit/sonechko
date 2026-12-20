@@ -401,7 +401,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         let bubble = SKSpriteNode(texture: SKTexture(image: image), size: size)
         bubble.name = "speech"
         bubble.anchorPoint = CGPoint(x: 0.5, y: 0)
-        let k = eye.xScale, half = self.size.width * k / 2 - size.width * k / 2 - 8 * k
+        let k = eye.xScale, half = screen.width * k / 2 - size.width * k / 2 - 8 * k
         bubble.position = CGPoint(x: min(max(who.node.position.x, eye.position.x - half), eye.position.x + half), y: who.node.position.y + (who.who == .cat ? 52 : store.family[who.who].look.build == .baby ? 70 : 122))
         bubble.zPosition = 120
         bubble.setScale(0.2 * k)
@@ -423,9 +423,9 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
 
     private func look(at f: Furnishing, zoom: CGFloat) {
         let wide = f.size.width > 250, p = f.project == "wallpaper" ? point(2, 200, 190) : point(f.room, f.x, f.y - f.size.height / 2)
-        let k = wide ? max(zoom, (f.size.width + 60) / size.width) : zoom
+        let k = wide ? max(zoom, (f.size.width + 60) / screen.width) : zoom
         // The panel covers the lower part of the screen, so aim a little above the middle.
-        moveEye(to: CGPoint(x: p.x, y: p.y - size.height * 0.13 * k), scale: k, duration: 0.7)
+        moveEye(to: CGPoint(x: p.x, y: p.y - screen.height * 0.13 * k), scale: k, duration: 0.7)
     }
 
     func tryStyle(_ id: ProjectID, _ style: Int) {
@@ -578,7 +578,22 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
             store.fire(.chapter)
             shakeEye(9)
         }
-        store.after(3.2) { [self] in focus(on: min(stage, 4)) }
+        store.after(2.6) { [self] in
+            focus(on: min(stage, 4))
+            gather(in: min(stage, 4))
+        }
+    }
+
+    /// Everyone comes and stands together in one room.
+    func gather(in room: Int) {
+        let crowd = store.residents.compactMap { people[$0] }, wide = Place.size(room).width
+        for (i, r) in crowd.enumerated() {
+            let step: CGFloat = min(82, (wide - 110) / CGFloat(max(1, crowd.count - 1)))
+            let x = wide / 2 + (CGFloat(i) - CGFloat(crowd.count - 1) / 2) * step, y: CGFloat = room == 4 ? 402 : i.isMultiple(of: 2) ? 400 : 390
+            r.hurry(to: .init(room: room, x: x, y: y, depth: depth(room, y + 20), key: "crowd\(i)"), i.isMultiple(of: 2) ? .idle : .wave, .sit)
+            r.isBusy = false
+            r.relaxLater()
+        }
     }
 
     func decorChanged(_ slot: String) {
@@ -606,6 +621,9 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
 
     // MARK: Camera
 
+    /// The scene's own size is zero while it's off screen, so measure the layer that's always there.
+    private var screen: CGSize { store.screenSize }
+
     private var overviewScale: CGFloat { stage == 0 ? 1.5 : stage == 4 ? 2.25 : 2.15 }
     private var overviewCentre: CGPoint {
         switch stage {
@@ -620,7 +638,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
 
     func focus(on room: Int, animated: Bool = true) {
         focus = room
-        let o = Place.origin(room), s = Place.size(room), k = room == 4 ? 1.35 : 432 / max(1, size.width)
+        let o = Place.origin(room), s = Place.size(room), k = room == 4 ? 1.35 : 432 / screen.width
         moveEye(to: CGPoint(x: o.x + s.width / 2, y: -(o.y + s.height / 2) + 6), scale: k, duration: animated ? 0.7 : 0)
     }
 
@@ -646,7 +664,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         eye.position.y = min(top, max(bottom, eye.position.y))
     }
 
-    private var canExplore: Bool { store.moment == nil && store.sheet == nil }
+    private var canExplore: Bool { store.moment == nil && store.sheet == nil && !store.isShowtime }
 
     @objc private func panned(_ g: UIPanGestureRecognizer) {
         guard canExplore, let view else { return }

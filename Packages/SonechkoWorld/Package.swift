@@ -19,6 +19,6 @@ let package = Package(
             .product(name: "HearthCore", package: "Hearth"), .product(name: "HearthInk", package: "Hearth"),
             .product(name: "HearthLab", package: "Hearth"), .product(name: "HearthSound", package: "Hearth"),
         ]),
-        .testTarget(name: "SonechkoContentTests", dependencies: ["SonechkoContent", .product(name: "HearthLab", package: "Hearth")]),
+        .testTarget(name: "SonechkoContentTests", dependencies: ["SonechkoArt", "SonechkoContent", .product(name: "HearthCore", package: "Hearth"), .product(name: "HearthLab", package: "Hearth")]),
     ]
 )

@@ -1,3 +1,4 @@
+#if os(iOS)
 import AVFoundation
 
 /// Plays short sounds from memory and music from files, mixed politely with whatever else is playing.
@@ -107,3 +108,4 @@ public final class SoundBox {
         music.play()
     }
 }
+#endif
