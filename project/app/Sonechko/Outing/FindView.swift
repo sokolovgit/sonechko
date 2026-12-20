@@ -168,8 +168,9 @@ struct FindView: View {
         if isFirst { store.after(0.75) { store.fire(.ready); glint() } }
     }
 
+    /// Only once it's clean, and mended if it was broken. Before that it would fly away and the afternoon couldn't go on.
     private func done() {
-        guard !leaving else { return }
+        guard !leaving, stage == (relic.isBroken ? .joined : .clean) else { return }
         if relic.isBroken { day.mend(id, seam) }
         withAnimation(.spring(duration: 0.5, bounce: 0.1)) { leaving = true }
         store.after(0.42) { day.putAway(id) }
