@@ -7,8 +7,11 @@ package struct Rehearsal {
     private static let lengths = Dictionary(uniqueKeysWithValues: Theme.all.flatMap { theme in theme.forms.indices.map { ("\(theme.name)-\($0 + 1)", Arrangement(theme, form: $0 + 1).length) } })
 
     private var programme: Programme
+    private var seed: UInt64
     /// Every recording in the order it was played.
     package private(set) var played: [String] = []
+    /// What each session began with.
+    package private(set) var openers: [String] = []
     package private(set) var sounds: [String] = []
     package private(set) var rests: [Double] = []
     /// For every tune that began at the board, how much of it was up where merges play.
@@ -18,10 +21,15 @@ package struct Rehearsal {
     package init(seed: UInt64, pace: Programme.Pace = .nowAndThen) {
         programme = Programme(seed: seed)
         programme.pace = pace
+        self.seed = seed
     }
 
-    /// One session that starts at an hour of a day. Every ten minutes she spends two at home, the rest at the board.
+    /// One session, from opening the game at an hour of a day until closing it. Every ten minutes she spends two at home, the rest at the board.
     package mutating func play(minutes: Double, day: Int, hour: Int, chapter: Int, staysHome: Bool = false) {
+        let pace = programme.pace, before = played.count
+        seed &+= 7919
+        programme = Programme(memory: programme.memory, seed: seed)
+        programme.pace = pace
         var t = 0.0, quiet = 0.0
         while t < minutes * 60 {
             let now = Double(hour) * 3600 + t
@@ -42,6 +50,7 @@ package struct Rehearsal {
             }
         }
         seconds += t
+        openers.append(played[before])
     }
 
     /// The whole story at the pace of the bot, in sessions of 45 minutes at the given hours.

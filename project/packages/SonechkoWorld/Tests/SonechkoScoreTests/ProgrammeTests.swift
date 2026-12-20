@@ -1,5 +1,6 @@
 import Foundation
 import HearthSound
+import SonechkoLab
 @testable import SonechkoScore
 import Testing
 
@@ -38,7 +39,9 @@ import Testing
     @Test(arguments: [(0, 16), (1, 20), (4, 32)]) func nothingComesBackBeforeEverythingWasHeard(chapter: Int, open: Int) {
         for seed in 1...30 as ClosedRange<UInt64> {
             var programme = Programme(seed: seed)
-            #expect(Set(pieces(open, &programme, hour: [9, 20, 23][Int(seed) % 3], chapter: chapter).map(\.name)).count == open)
+            // By day the theme of the night only helps out while there's little else.
+            let hour = [9, 20, 23][Int(seed) % 3], open = hour == 9 && chapter > 0 ? open - 4 : open
+            #expect(Set(pieces(open, &programme, hour: hour, chapter: chapter).map(\.name)).count == open)
         }
     }
 
@@ -65,10 +68,39 @@ import Testing
         }
     }
 
-    @Test func aNewChapterBringsItsOwnTheme() {
-        var programme = Programme(seed: 8)
-        _ = pieces(14, &programme, chapter: 0)
-        #expect(pieces(3, &programme, chapter: 1).contains { $0.name.hasPrefix("kitchen") })
+    @Test func theNightThemeStaysInTheNight() {
+        for chapter in 1..<5 {
+            var day = Rehearsal(seed: 1), evening = Rehearsal(seed: 2)
+            for i in 0..<20 {
+                day.play(minutes: 45, day: i, hour: 8 + i % 10, chapter: chapter)
+                evening.play(minutes: 45, day: i, hour: 19 + i % 3, chapter: chapter)
+            }
+            func share(_ her: Rehearsal) -> Double { Double(her.played.filter { $0.hasPrefix("small-hours") }.count) / Double(her.played.count) }
+            #expect(share(day) == 0)
+            #expect(share(evening) < 0.16)
+        }
+    }
+
+    @Test func aNewChapterIntroducesItself() {
+        for (i, theme) in ["kitchen", "nursery", "attic", "garden"].enumerated() {
+            for turns in 1...12 {
+                var programme = Programme(seed: UInt64(turns))
+                for _ in 0..<turns { _ = programme.next(in: scene(chapter: i)) }
+                programme.arrive()
+                #expect(programme.next(in: scene(chapter: i + 1)) == .play("\(theme)-1", volume: 1))
+                // Only once, and not again when its turn comes later.
+                #expect(pieces(6, &programme, chapter: i + 1).allSatisfy { $0.name != "\(theme)-1" })
+            }
+        }
+    }
+
+    @Test func aRestCanBeCutShort() {
+        var programme = Programme(seed: 1)
+        for _ in 0..<4 { _ = programme.next(in: scene()) }
+        guard case .rest = programme.next(in: scene()) else { Issue.record("This should be in the middle of a rest"); return }
+        programme.endRest()
+        guard case .play = programme.next(in: scene()) else { Issue.record("The rest goes on"); return }
+        guard case .rest = programme.next(in: scene()) else { Issue.record("The next rest should be as long as ever"); return }
     }
 
     @Test(arguments: [(Programme.Pace.nowAndThen, 90.0...150.0, 45.0...90.0), (.often, 40...70, 25...45), (.always, 12...25, 12...25)])
@@ -144,16 +176,27 @@ import Testing
         }
     }
 
-    @Test func coldStartsDiffer() {
-        var memory = Programme.Memory(), first: [String] = []
-        for launch in 0..<12 {
-            var programme = Programme(memory: memory, seed: UInt64(launch + 1))
-            // A short session every day, at the same hour.
-            guard case let .play(name, _) = programme.next(in: scene(20, after: Double(launch) * 86400)) else { continue }
-            first.append(name)
-            memory = programme.memory
+    /// A session of 45 minutes every day at the same hour, which is how a habit looks.
+    @Test(arguments: 0..<5) func noSessionBeginsLikeTheOnesBefore(chapter: Int) {
+        var same = 0, all = 0
+        for hour in [9, 13, 20, 23] {
+            for seed in 1...25 as ClosedRange<UInt64> {
+                var her = Rehearsal(seed: seed)
+                for day in 0..<8 { her.play(minutes: 45, day: day, hour: hour, chapter: chapter) }
+                for i in 1..<8 { #expect(!her.openers[max(0, i - 4)..<i].contains(her.openers[i]), "\(hour):00: \(her.openers)") }
+                let themes = her.openers.map { $0.dropLast(2) }
+                same += zip(themes, themes.dropFirst()).filter { $0 == $1 }.count
+                all += 7
+            }
         }
-        #expect(zip(first, first.dropFirst()).allSatisfy { $0 != $1 })
-        #expect(Set(first).count >= 8, "\(first)")
+        #expect(Double(same) / Double(all) < 0.15, "\(same) of \(all) days began with the theme of the day before")
+    }
+
+    @Test func shortVisitsBeginDifferentlyToo() {
+        for seed in 1...25 as ClosedRange<UInt64> {
+            var her = Rehearsal(seed: seed)
+            for visit in 0..<24 { her.play(minutes: 5, day: visit / 6, hour: [8, 10, 13, 17, 20, 22][visit % 6], chapter: 1) }
+            for i in 1..<24 { #expect(!her.openers[max(0, i - 4)..<i].contains(her.openers[i]), "\(her.openers)") }
+        }
     }
 }
