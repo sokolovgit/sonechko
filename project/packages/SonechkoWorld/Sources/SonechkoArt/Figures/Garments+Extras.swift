@@ -4,8 +4,12 @@ import HearthInk
 
 /// Little things that make an outfit, and what goes on the feet.
 extension Garment {
-    private static let skirt = [V2(-180, 44), V2(-140, 43), V2(-118, 38), V2(-104, 26), V2(-95, 17), V2(-80, 14.2), V2(-40, 13), V2(0, 12.6), V2(40, 13), V2(80, 14.2), V2(95, 17), V2(104, 26), V2(118, 38), V2(140, 43)]
-    public static let apron = Garment("Apron", .accessory, body: Body(widths: [V2(1, 46), V2(1.2, 34), V2(2.4, 11)], sway: 0.6, shade: 4, edge: skirt, hugs: true) { pen, c in
+    /// Only in front. Round the sides as well, it was a bag.
+    private static let skirt = [
+        V2(-180, 45), V2(-110, 45), V2(-86, 44), V2(-77, 36), V2(-72, 24), V2(-67, 15.6), V2(-52, 13.4), V2(-24, 12.8), V2(0, 12.6), V2(24, 12.8), V2(52, 13.4), V2(67, 15.6), V2(72, 24), V2(77, 36),
+        V2(86, 44), V2(110, 45),
+    ]
+    public static let apron = Garment("Apron", .accessory, body: Body(widths: [V2(1, 46), V2(1.4, 34), V2(5.4, 11)], sway: 0.6, shade: 4, edge: skirt, hugs: true) { pen, c in
         pen.line(c.along(skirt, 2.4), 0.5, c.tone.deep)
         pen.folds(c, 2, 6, every: 8)
         // Somebody is never without a spoon.

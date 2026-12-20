@@ -36,7 +36,11 @@ extension Garment {
 
     /// Three layers, and a bow that arrives a little after her.
     public static let partyDress = Garment("Party dress", .dress, body: Body(widths: [V2(9.6, 67.2), V2(15.4, 63.5), V2(18, 51), V2(18.4, 46.5), V2(27, 28), V2(32.6, 13)], sway: 0.9) { pen, c in
-        for k in -2...2 { let p = c.at(CGFloat(k) * 2.6, 9.6 + CGFloat(2 - abs(k)) * 0.8); pen.shape(pen.oval(p.0, p.1, 1.2, 1.2), Hue.white, shade: 0, line: 0.35) }
+        // The cloth is gathered in at the chest, so round pearls have to be drawn wide there.
+        for k in -2...2 {
+            let y = 9.6 + CGFloat(2 - abs(k)) * 0.8, p = c.at(CGFloat(k) * 2.7, y)
+            pen.shape(pen.oval(p.0, p.1, 1.05 * c.stretch(y), 1.05), Hue.white, shade: 0.2, line: 0.3)
+        }
     }, trims: [
         frill([V2(31, 20), V2(34.4, 9)], waves: 18, sway: 0.9),
         frill([V2(18.4, 47), V2(26, 34), V2(31.4, 21)], waves: 16, sway: 0.9),

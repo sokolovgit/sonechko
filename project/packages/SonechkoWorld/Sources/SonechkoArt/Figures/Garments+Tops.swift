@@ -8,10 +8,13 @@ extension Garment {
 
     // MARK: A shirt with cross-stitch, as it has been sewn in Ukraine for longer than anybody remembers
 
-    /// Two colours that can be told from the linen and from each other. Classically that's red and black.
+    /// Two colours that can be told from the linen and from each other, the clearer one most. Classically that's red and black,
+    /// and that's what a cloth too pale to be seen on linen gets.
     private static func threads(_ c: Unrolled) -> [Character: Tone] {
+        let chosen = ([c.tone] + (c.fabric.map { [$0.accent] } ?? [])).filter { $0.apart(from: linen) > 0.3 }.sorted { $0.apart(from: linen) > $1.apart(from: linen) }
+        guard let first = chosen.first else { return ["r": 0xA9513F, "k": 0x4B3B3B] }
         func dark(_ t: Tone) -> Tone { t.apart(from: linen) < 0.62 ? t.deep : t }
-        let one = dark(c.tone), two = dark(c.second)
+        let one = dark(first), two = chosen.count > 1 ? dark(chosen[1]) : one.deep
         return ["r": one, "k": one.apart(from: two) < 0.2 ? one.deep : two]
     }
     /// The star of eight petals, with a little cross between two of them.

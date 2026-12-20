@@ -18,7 +18,8 @@ extension Garment {
         pen.line([(sun.0 - 1.4, sun.1 + 1.2), (sun.0, sun.1 + 2), (sun.0 + 1.4, sun.1 + 1.2)], 0.4)
     }, trims: [Body(widths: [V2(10.4, 68), V2(13.6, 65.8), V2(14, 63.2)], shade: 0, pen: 1.2)], sleeve: Tube(wide: V2(6.2, 7), reach: 0.5) { pen, c in pen.round(c, c.height * 0.8, 0.5, c.tone.deep) })
 
-    public static let shorts = Garment("Shorts", .bottom, body: seat(), leg: Tube(wide: V2(7.8, 8.6), reach: 0.66) { pen, c in
+    /// Above the knee. Any longer, and under a jumper they're only trousers.
+    public static let shorts = Garment("Shorts", .bottom, body: seat(), leg: Tube(wide: V2(7.8, 8.6), reach: 0.45) { pen, c in
         pen.band(c, c.height * 0.72, c.height, c.tone.light)
         pen.round(c, c.height * 0.72, 0.7)
     })
@@ -53,17 +54,18 @@ extension Garment {
 
     /// Three strings of them, and a coin for luck.
     public static let beads = Garment("Beads", .accessory, trims: [Body(widths: [V2(0.8, 69), V2(0.8, 34)], shade: 0, base: .sheer, pen: 0, hugs: true) { pen, c in
-        for (low, wide) in [(13, 11.4), (19.4, 12.6), (26, 13.4)] as [(CGFloat, CGFloat)] {
+        // Apart enough to be three strings, and not a bib.
+        for (low, wide, top) in [(12, 10.6, 2.6), (18.8, 12, 3.4), (25.8, 13.2, 4.2)] as [(CGFloat, CGFloat, CGFloat)] {
             // Side by side from the middle up, smaller and smaller.
             var a: CGFloat = 0, string: [(a: CGFloat, r: CGFloat)] = []
             while a < 1.45 {
-                let r = 2.5 - 0.5 * a
+                let r = 2.05 - 0.45 * a
                 string.append((a, r))
-                a += 1.75 * r / hypot(cos(a) * wide, sin(a) * hypot(low - 3, wide * 0.8))
+                a += 1.8 * r / hypot(cos(a) * wide, sin(a) * hypot(low - top, wide * 0.8))
             }
             for (a, r) in string.reversed() {
                 for s in a == 0 ? [1] : [-1, 1] as [CGFloat] {
-                    let y = 3 + (low - 3) * cos(a), p = c.at(s * sin(a) * wide, y), w = r * c.stretch(y)
+                    let y = top + (low - top) * cos(a), p = c.at(s * sin(a) * wide, y), w = r * c.stretch(y)
                     pen.shape(pen.oval(p.0, p.1, w, r), c.tone, shade: 0.24, line: 0.4)
                     pen.paint(pen.oval(p.0 - w * 0.3, p.1 - r * 0.35, w * 0.24, r * 0.24), Hue.white.alpha(0.85))
                 }

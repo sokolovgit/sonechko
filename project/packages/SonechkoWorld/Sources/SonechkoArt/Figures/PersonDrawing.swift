@@ -237,9 +237,9 @@ struct PersonDrawing {
             fist.wrap = mitten.hand.wrap
             fist.tufts = [Tuft(chest.axes * simd_normalize(V3(-s * 0.8, 0.35, 0.3)), height: 3.4, spread: 24, along: chest.axes.columns.2, stretch: 2)]
             add(fist, shade: 1.4, pen: 1.65)
-            // They hang on the string that goes round the neck.
+            // They hang on the string that goes round the neck. It runs in front of the arm, so under the sleeve it was never seen from the front.
             let neck = chest(figure.outside(V3(s * 10.5, 63, 9), by: 1)), low = mix(neck, wrist, 0.5) - V3(0, 5, 0)
-            thread(Part.string + i, [neck, chest(figure.outside(chest.local(low), by: 1)), wrist], order - 0.4)
+            thread(Part.string + i, [neck, chest(figure.outside(chest.local(low), by: 1)), wrist], order + Float(sleeves.count) * 0.8 - 0.4)
         }
     }
 
@@ -355,9 +355,10 @@ struct PersonDrawing {
                 return Stroke(paper.hairLine, width: 1.1, [m + V2(-0.2, 0.03), m + V2(-0.05, -0.05), m + V2(0.14, 0.01), m + V2(0.02, 0.06)])
             }
         }
+        // The band round its foot. A ball of its own showed its whole top, like a plate.
+        let foot = stride(from: Float(-180), through: 180, by: 15).map { V2($0.radians, 0.72) }
+        puff.strokes += [Stroke(paper.ink, width: 4.6, foot, lift: 0.6), Stroke(figure.ribbon, width: 3.2, foot, lift: 0.7)]
         add(puff, shade: size * 0.26)
-        let neck = Frame(mix(head.at, middle, 0.66), axes: head.axes)
-        add(Solid(Part.knot + 1, .egg, Self.ball.rings(neck).map { Ring(neck.at + ($0.at - neck.at) * (4 * big), side: $0.side * (size * 0.62), front: $0.front * (size * 0.62)) }, order: order + (near ? 1 : 0.8), fill: figure.ribbon), shade: 1.2, pen: 1.6)
     }
 
     /// Hats and hoods, over the hair.
@@ -404,9 +405,10 @@ struct PersonDrawing {
 
     // MARK: Whatever hangs and swings
 
-    /// Ribbons on the back of a hat are further away than its inside. Scarves hang under the arms and what they hold.
-    private func layer(_ soft: PersonFigure.Soft, _ order: Float) -> Float {
-        if soft.isRibbon, order < 0 { return -48 }
+    /// Ribbons on the back of a hat are further away than its inside, and on our side of the head they lie over what they're tied to.
+    /// Scarves hang under the arms and what they hold.
+    private func layer(_ soft: PersonFigure.Soft, _ order: Float, root: V3) -> Float {
+        if soft.isRibbon { return order < 0 ? -48 : (view * (root - bones.head.at)).z > 0 ? max(order, Self.top + 9.5) : order }
         return soft.onHead ? order : min(order, figure.front + 0.5)
     }
 
@@ -419,7 +421,7 @@ struct PersonDrawing {
     private mutating func strands() {
         for (i, line) in moment.ends.enumerated() {
             let soft = figure.soft[i], strand = soft.strand, scale = soft.onHead ? big : 1, axes = (soft.onHead ? bones.head : bones.chest).axes, mid = line.count / 2, id = Part.strand + i * 2
-            let order = layer(soft, place(line[mid], strand.wide[mid] * strand.depth))
+            let order = layer(soft, place(line[mid], strand.wide[mid] * strand.depth), root: line[0])
             if strand.wide[mid] < 1 {
                 thread(id, line, order)
                 continue

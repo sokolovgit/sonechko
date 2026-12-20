@@ -131,19 +131,26 @@ public final class Mannequin: Puppet {
     public init(_ clothes: [Clothes]) {
         // Hair without tails, because what hangs from clothes is kept.
         life = PersonLife(PersonLook(hair: 8), wearing: clothes.compactMap(\.made))
-        life.settle(at: .zero, heading: life.figure.wearing.lazy.compactMap(\.turn).first ?? 14)
+        // From the front a pair of shoes looks like two cups.
+        let wearing = life.figure.wearing, heading = wearing.lazy.compactMap(\.turn).first ?? (wearing.allSatisfy { $0.slot == .shoes } ? 55 : 14)
+        life.settle(at: .zero, heading: heading)
+        // The head looks where the body does, so that a hat can be shown from behind.
+        life.interest = .point(V3(sin(heading.radians) * 1000, 90, cos(heading.radians) * 1000))
         for _ in 0..<30 { _ = life.live(1 / 60) }
         box = Self.frame(live(0))
     }
 
     public func live(_ dt: Float) -> [Solid] {
-        life.live(dt).filter { PersonDrawing.isCloth($0.id) }.flatMap { s -> [Solid] in
+        let flat = life.figure.wearing.contains { $0.body?.hugs == true }
+        return life.live(dt).filter { PersonDrawing.isCloth($0.id) }.flatMap { s -> [Solid] in
             var s = s
             // Mittens on a string hang closer together than hands.
             if life.figure.wearing.allSatisfy({ $0.hand != nil }) {
                 let middle = s.rings[s.rings.count / 2].at.x
                 for i in s.rings.indices { s.rings[i].at.x -= (s.form == .line ? s.rings[i].at.x : middle) * 0.45 }
             }
+            // What only lies on somebody is flat without them, like an apron on its hook. Round, it was a bag.
+            if flat { s.rings = s.rings.map { Ring(V3($0.at.x, $0.at.y, $0.at.z * 0.4), side: $0.side * V3(1, 1, 0.4), front: $0.front * V3(1, 1, 0.4)) } }
             // No foot and no shoe makes the end of a trouser leg round.
             if PersonDrawing.isLeg(s.id) { s.ends.y = 0 }
             guard s.open else { return [s] }
