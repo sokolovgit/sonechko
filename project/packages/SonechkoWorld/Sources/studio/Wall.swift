@@ -55,6 +55,8 @@ func wallSheet(_ what: String) -> [(String, CGSize, (CGContext) -> Void)] {
     case "buried": return (ids + tins).map { sheetEntry(.wall(.find($0, .buried))) }
     case "broken": return ids.filter { Relic[$0]!.isBroken }.flatMap { id in [.clean, .shard(0), .shard(1), .shard(2), .mended(nil), .mended(0), .mended(20), .mended(30)].map { sheetEntry(.wall(.find(id, $0))) } }
     case "tins": return tins.map { sheetEntry(.wall(.find($0, .clean))) }
+    case "places": return (0...6).map { sheetEntry(.wall(.place($0, Season.allCases[[1, 1, 2, 1, 3, 0, 1][$0]]))) }
+    case "papers": return ([.invitation, .postcard(3, .summer), .postcard(5, .autumn), .postcard(6, .winter), .signpost(waiting: false), .signpost(waiting: true), .mark(.done), .mark(.now), .mark(.later), .clod(0), .clod(1), .clod(2), .worm] as [WallArt]).map { sheetEntry(.wall($0)) }
     case "keepsakes": return ids.map { sheetEntry(.wall(.keepsake($0, .mended(nil)))) }
     default: return []
     }
@@ -73,7 +75,7 @@ func digPicture(visit: Int, moves: Int, seed: UInt64, scale: CGFloat = 2) -> CGI
 
 func pitPicture(_ outing: Outing, scale: CGFloat) -> CGImage? {
     let columns = outing.book.rules.columns, rows = outing.book.rules.rows, pit = Sprite.wall(.pit(columns: columns, rows: rows, .summer)), rim = (pit.canvas.width - CGFloat(columns) * 50) / 2
-    return Raster.image(pit.canvas, scale: scale) { c in
+    return Raster.image(pit.canvas, scale: scale, grain: 0.6) { c in
         func put(_ sprite: Sprite, _ x: CGFloat, _ y: CGFloat, _ width: CGFloat, turned: Bool = false) {
             let k = width / sprite.canvas.width
             c.saveGState()
@@ -84,8 +86,6 @@ func pitPicture(_ outing: Outing, scale: CGFloat) -> CGImage? {
             sprite.draw(in: c)
             c.restoreGState()
         }
-        c.setFillColor(Place.lawn(.summer, .day).cg)
-        c.fill(CGRect(origin: .zero, size: pit.canvas))
         pit.draw(in: c)
         func middle(_ spot: Spot) -> CGPoint { CGPoint(x: rim + CGFloat(spot % columns) * 50 + 25, y: rim + CGFloat(spot / columns) * 50 + 25) }
         for find in outing.state.buried {
@@ -103,4 +103,40 @@ func pitPicture(_ outing: Outing, scale: CGFloat) -> CGImage? {
             put(.item(item.id.rawValue), p.x, p.y, 50 * (item.isProducer ? 0.94 : 0.88))
         }
     }
+}
+
+/// studio outing OUT STEP SEASON [SEED]   about what an iPhone shows: the place, the two who came along, the caretaker and the pit
+func outingPicture(step: Int, season: Season, seed: UInt64, scale: CGFloat = 2) -> CGImage? {
+    let size = CGSize(width: 402, height: 874), line: CGFloat = 340
+    var digger = Digger(Outing(book: OldWall.book), habits: .careful, seed: seed)
+    digger.play(Int(seed) * 7, with: [.a, .b])
+    let pit = pitPicture(digger.outing, scale: scale * 1.07)
+    return Raster.image(size, scale: scale) { c in
+        func put(_ sprite: Sprite, _ x: CGFloat, _ y: CGFloat, _ k: CGFloat) {
+            c.saveGState()
+            c.translateBy(x: x, y: y)
+            c.scaleBy(x: k, y: k)
+            sprite.draw(in: c)
+            c.restoreGState()
+        }
+        put(.wall(.place(step, season)), 0, line - Place.wallGround, 1)
+        let guests: [(PersonLook, CGFloat, CGFloat)] = [(PersonLook(skin: 3, hair: 8, hairColor: 5, outfit: 1, color: 6), 201, 0.66), (PersonLook(skin: 1, hair: 1, hairColor: 2, outfit: 1, color: 1), 66, 0.78), (PersonLook(skin: 2, hair: 0, hairColor: 0, outfit: 0, color: 2), 336, 0.78)]
+        for (look, x, k) in guests { put(.ornament(.shadow), x - 40 * k, line - 18 * k, 0.8 * k); put(.person(look, .idle, 2), x - 75 * k, line - 180 * k - (k < 0.7 ? 8 : 0), k) }
+        if let pit {
+            let w = CGFloat(pit.width) / scale, h = CGFloat(pit.height) / scale
+            c.saveGState()
+            c.translateBy(x: 201 - w / 2, y: line - 14 + h)
+            c.scaleBy(x: 1, y: -1)
+            c.draw(pit, in: CGRect(x: 0, y: 0, width: w, height: h))
+            c.restoreGState()
+        }
+    }
+}
+
+/// studio wallart OUT WHAT NUMBER WIDTH   one picture of a sheet, as big as needed
+func wallPicture(_ what: String, _ number: Int, width: CGFloat) -> CGImage? {
+    let list = wallSheet(what)
+    guard list.indices.contains(number) else { return nil }
+    let (_, size, draw) = list[number], k = width / size.width
+    return Raster.image(CGSize(width: width, height: size.height * k), scale: 1, unit: k) { draw($0) }
 }

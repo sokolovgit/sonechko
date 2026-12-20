@@ -18,6 +18,8 @@ case "wall": digAll(games: arguments.dropFirst().first.flatMap { Int($0) } ?? 40
 case "dig":
     func number(_ i: Int) -> Int? { arguments.indices.contains(i) ? Int(arguments[i]) : nil }
     save(digPicture(visit: (number(2) ?? 1) - 1, moves: number(3) ?? 0, seed: UInt64(number(4) ?? 1)), to: arguments[1])
+case "outing": save(outingPicture(step: Int(arguments[2]) ?? 0, season: Season.allCases[Int(arguments[3]) ?? 1], seed: arguments.dropFirst(4).first.flatMap { UInt64($0) } ?? 2), to: arguments[1])
+case "wallart": save(wallPicture(arguments[2], Int(arguments[3]) ?? 0, width: CGFloat(Double(arguments[4]) ?? 600)), to: arguments[1])
 case "chains": listChains()
 case "art":
     // studio art OUT.png WHAT...   where WHAT is a chain id, or cat

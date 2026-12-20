@@ -12,13 +12,24 @@ public enum WallArt: Hashable, Sendable {
     case find(String, FindLook)
     /// The same on a shelf at home, on a square canvas.
     case keepsake(String, FindLook)
+    /// Behind the school, after so many finished pits. The postcard shows the middle of it.
+    case place(Int, Season), postcard(Int, Season)
+    case signpost(waiting: Bool), invitation
+    case mark(Mark)
+    case clod(Int), worm
+
+    public enum Mark: Sendable { case done, now, later }
 
     var canvas: CGSize {
         switch self {
         case let .pit(c, r, _): CGSize(width: CGFloat(c) * 50 + Ground.rim * 2, height: CGFloat(r) * 50 + Ground.rim * 2)
         case .earth: Ground.canvas
         case let .find(id, _): Relic[id]?.size ?? CGSize(width: 100, height: 100)
-        case .keepsake: CGSize(width: 100, height: 100)
+        case .keepsake, .mark, .clod, .worm: CGSize(width: 100, height: 100)
+        case .place: Place.wallSize
+        case .postcard: CGSize(width: 402, height: 268)
+        case .signpost: CGSize(width: 100, height: 140)
+        case .invitation: CGSize(width: 300, height: 170)
         }
     }
     var isFlat: Bool { false }
@@ -37,6 +48,13 @@ extension Pen {
         case let .earth(layers, variant, crumbs, hole): earth(layers, variant: variant, crumbs: crumbs, hole: hole)
         case let .find(id, look): find(id, look)
         case let .keepsake(id, look): keepsake(id, look)
+        case let .place(step, season): behindTheSchool(step, season)
+        case let .postcard(step, season): postcardView(step, season)
+        case let .signpost(waiting): signpost(waiting: waiting)
+        case .invitation: invitation()
+        case let .mark(state): pitMark(state)
+        case let .clod(i): clod(i)
+        case .worm: surprisedWorm()
         }
     }
 
