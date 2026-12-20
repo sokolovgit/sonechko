@@ -51,7 +51,14 @@ import Testing
         #expect(sheet.tones(at: rest.lowerBound + 1) == [])
         #expect(sheet.tones(at: piece.length) == [0, 4, 7, 9])
         #expect(sheet.bars == sheet.bars.sorted() && sheet.bars.count == piece.sections.last!.bars.upperBound + 1)
-        #expect((4...8).contains(sheet.hook.count) && sheet.hook.last!.at < 1.2)
+    }
+
+    @Test func aWishIsShortAndEndsAtTheTop() {
+        for theme in Theme.all {
+            let hook = Arrangement.hook(of: theme), last = hook.last!
+            #expect((4...8).contains(hook.count) && last.at < 1.3, "\(theme.name): \(hook.count) notes in \(last.at) s")
+            #expect(hook.allSatisfy { $0.pitch <= last.pitch } && theme.home.has(last.pitch), "\(theme.name): \(hook.map(\.pitch))")
+        }
     }
 }
 
@@ -109,7 +116,8 @@ import Testing
         for theme in Theme.all {
             let sheet = Arrangement(theme, form: 1).sheet
             for tones in Self.chords + [[]] { for note in sheet.hook { #expect(sounds.contains(Duet.sound(Duet.clashes(note.pitch, with: tones) ? note.pitch - 1 : note.pitch)), "\(theme.name) \(note.pitch)") } }
-            for note in Arrangement.pitches(of: theme) { #expect(sounds.contains(Duet.sound(note))) }
+            // The last note of a wish sparkles, and so does the third of a run that plays the tune.
+            for note in Arrangement.pitches(of: theme) { for sparkle in 0...1 { #expect(sounds.contains(Duet.sound(note, sparkle: sparkle)), "\(theme.name) \(note)") } }
         }
         for sound in RoomSound.allCases { #expect(sounds.contains(sound.rawValue)) }
     }
