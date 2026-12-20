@@ -37,7 +37,8 @@ final class Facade {
         spill = SKSpriteNode(texture: home.store.art.texture(.front(.spill), 100), size: CGSize(width: 420, height: 315))
         node.zPosition = 100
         put(wall, in: plan.frame, z: 0)
-        put(plate, in: plan.plate, z: 4)
+        // Nothing falls in front of the name.
+        put(plate, in: plan.plate, z: 61)
         wall.texture = draw(wallArt, plan.frame.width)
         write(front.name)
         for part in [Front.Part.door, .shutters, .boxes, .lamp] { hang(part) }
@@ -168,6 +169,18 @@ final class Facade {
         guard let i = posts.indices.randomElement() else { return }
         posts[i] = busy(posts[i], isNew: false)
         show(posts[i].window)
+    }
+
+    /// A finger on a window: whoever stands there is glad to see her. Answers who that was.
+    func greet(at p: CGPoint) -> [PersonID] {
+        guard let window = plan.windows.firstIndex(where: { $0.glass.contains(p) }) else { return [] }
+        let there = posts.indices.filter { posts[$0].window == window }
+        for i in there {
+            posts[i].act = posts[i].act == .wave ? .cheer : .wave
+            posts[i].catAct = posts[i].catAct == .knead ? .bat : .knead
+        }
+        if !there.isEmpty { show(window) }
+        return there.map { posts[$0].who }
     }
 
     private func show(_ window: Int) {

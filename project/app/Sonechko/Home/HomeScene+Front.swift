@@ -73,7 +73,7 @@ extension HomeScene {
     /// The door opens, the front swings away and the camera walks in, to the room she was in last.
     func openFront(then done: @escaping () -> Void = {}) {
         guard let facade else { return done() }
-        store.fire(.open)
+        store.fire(.door)
         guard !UIAccessibility.isReduceMotionEnabled else {
             // Nothing moves: one picture fades into the other.
             let veil = SKSpriteNode(color: UIColor(Color.linen), size: CGSize(width: 2000, height: 3000))
@@ -129,11 +129,14 @@ extension HomeScene {
         return touch.location(in: view).y < view.bounds.height - yard.covered
     }
 
-    /// A tap on the house points the brush at whatever is there.
+    /// A tap on the house points the brush at whatever is there. Somebody at a window comes first, unless she's painting already.
     func tapFront(at p: CGPoint) {
-        guard let facade, store.yard != .leaving else { return }
-        let at = CGPoint(x: p.x, y: -p.y)
-        if facade.plan.plate.insetBy(dx: -8, dy: -6).contains(at) {
+        guard let facade, let view, store.yard != .leaving else { return }
+        let at = CGPoint(x: p.x, y: -p.y), there = store.yard == .looking ? facade.greet(at: at) : []
+        if !there.isEmpty {
+            store.fire(there == [.cat] ? .purr : .heart)
+            store.fx.hearts(store.art.texture(.icon(.heart), 22), at: view.convert(convertPoint(toView: p), to: nil))
+        } else if facade.plan.plate.insetBy(dx: -8, dy: -6).contains(at) {
             store.fire(.tap)
             store.aim(.naming)
         } else if let part = facade.plan.part(at: at) {
