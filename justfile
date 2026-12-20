@@ -34,6 +34,10 @@ art out *what: studio
 room out which="all" done="9" style="0": studio
     {{studio}} home {{out}} {{which}} {{done}} {{style}}
 
+# Draw a full random board, to judge the art where it's used: just board /tmp/b.png 3
+board out number="1": studio
+    {{studio}} board {{out}} {{number}}
+
 [private]
 studio:
     @cd {{packages}}/SonechkoWorld && swift build -c release --product studio 2>&1 | grep -E "error|warning: unused" || true
