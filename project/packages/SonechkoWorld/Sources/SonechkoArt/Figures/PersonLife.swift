@@ -20,7 +20,7 @@ public final class PersonLife: Puppet {
     public private(set) var joints: [V3] = []
     /// How far each foot on the floor moved since the last frame, in figure units.
     public private(set) var slides: [Float] = []
-    private var standing: [V2?] = []
+    private var footprints = Footprints()
     /// The middle of the lap, seen from `place`, while there is one.
     public private(set) var lap: V3?
     /// Off the floor: on a seat, in a bed, or on the way there. Then they belong to that piece of furniture.
@@ -39,7 +39,7 @@ public final class PersonLife: Puppet {
 
     private var blink: Blink, glances: Glances, shift: Now, breath = Breath(3.8), aim = V3.zero
     private var weight = Spring<Float>(0), weightGoal: Float = 0, squash = Spring<Float>(0), bounce = Spring<Float>(0)
-    private var hands = (Spring(V3.zero), Spring(V3.zero)), settled = false, hair = Spring(V3.zero), hem = Spring(V3.zero), chains: [Chain]
+    private var hands = [Spring(V3.zero), Spring(V3.zero)], settled = false, hair = Spring(V3.zero), hem = Spring(V3.zero), chains: [Chain]
     private var face = Face(), faceGoal = Face(), swap: (eyes: Float, mouth: Float) = (1, 1), prop = Prop.none, propSize = Spring<Float>(0)
 
     public init(_ look: PersonLook, seed: Int = 1, wearing: [Garment]? = nil) {
@@ -183,78 +183,82 @@ public final class PersonLife: Puppet {
     public func live(_ dt: Float) -> [Solid] {
         time += dt
         advance(dt)
-        let ready = plan.isEmpty && pending == nil
+        let ready = plan.isEmpty && pending == nil, gettingUp = posture == .stand && (hop != nil || pending != nil || !plan.isEmpty)
         if ready { actTime += dt }
-        let gettingUp = hop != nil || pending != nil || (posture == .stand && !plan.isEmpty)
-        if !gettingUp, posture == .stand, walk.move(dt), let goal = next { arrive(goal) } else if posture != .stand { walk.move(dt) }
+        if !gettingUp, walk.move(dt), posture == .stand, let goal = next { arrive(goal) }
         fly(dt)
 
-        var p = base, held = false
-        let speed = walk.speed, k = min(1, speed / 50)
+        var p = base
+        let k = min(1, walk.speed / 50)
         if ready, hop == nil { perform(&p, k) }
         if k > 0 { stride(&p, k) }
         if let halfLife = cut { carry.change(to: p, halfLife: halfLife); cut = nil }
         p = carry.smooth(p, dt)
         rest(&p, dt, busy: k)
-        held = posture != .stand || hop != nil
-
-        let root = stage(p), bones = figure.skeleton(p, root)
-
-        // Feet
-        let turn = Frame().turned(walk.heading), size: [Point3] = [p.footLeft, p.footRight]
-        let at = size.map { s -> V2 in let v = turn.axes * V3(s.x, 0, s.z); return walk.at + V2(v.x, v.z) }
-        let gait = Gait(stride: figure.build.stride, stance: 0.58, lift: 5.5, beats: [0, 0.5], shuffle: 0.17)
-        steps.move(at, way: walk.way, left: walk.left, gait: gait, held: [held, held], dt)
-        let feet = (0..<2).map { i -> V3 in
-            let floor = Floor.spot(steps.feet[i].at - walk.at, lift: steps.feet[i].lift) + V3(0, size[i].y, 0)
-            return grips[i].follow(held ? root(size[i].v) : floor, on: held, dt)
-        }
-        for i in 0..<2 { toes[i].follow(steps.feet[i].swing.map { 34 * (1 - $0) * (1 - $0) - 16 * ramp($0, 0.55, 0.9) } ?? 0, halfLife: 0.02, dt) }
-
-        // Hands swing after the body, quickly
-        let here = V3(walk.at.x, height, walk.at.y)
-        let wish = (bones.chest(figure.outside(p.left.v)) + here, bones.chest(figure.outside(p.right.v)) + here)
-        if !settled { hands = (Spring(wish.0), Spring(wish.1)); hair = Spring(bones.head.at + here); hem = Spring(bones.hips(0, 15, 0) + here); settled = true }
-        hands.0.follow(wish.0, halfLife: 0.045, dt)
-        hands.1.follow(wish.1, halfLife: 0.045, dt)
-        let lag = walk.way * 0.035, left = hands.0.value - here + V3(lag.x, 0, lag.y), right = hands.1.value - here + V3(lag.x, 0, lag.y)
-
-        // Hair and hem come last
-        hair.swing(bones.head.at + here, rate: 2.6, damping: 0.42, dt)
-        hem.swing(bones.hips(0, 15, 0) + here, rate: 2.3, damping: 0.42, dt)
-        func most(_ v: V3, _ l: Float) -> V3 { let n = simd_length(v); return n > l ? v * (l / n) : v }
-        let hairLag = most((hair.value - here - bones.head.at) * 0.8, 5), hemLag = most((hem.value - here - bones.hips(0, 15, 0)) * 0.7, 6)
-
-        var ends = figure.hang(bones, lie: p.lie)
-        for i in ends.indices {
-            ends[i] = chains[i].follow(ends[i].map { $0 + here }, dt).map { $0 - here }
-            ends[i] = figure.lay(ends[i], i, on: bones)
-        }
-
-        joints = [bones.hips(0, 26, 0), bones.chest(0, 55, 0), bones.head.at, left, right, feet[0], feet[1]]
-        let stood = standing
-        standing = steps.feet.enumerated().map { i, f in f.swing == nil && !held ? walk.at + V2(feet[i].x, feet[i].z) : nil }
-        slides = zip(stood, standing).compactMap { a, b in a.flatMap { a in b.map { simd_distance(a, $0) } } }
-
-        lap = posture == .sit && hop == nil && plan.isEmpty ? bones.hips(0, 24, 20) : nil
-
         express(dt)
-        var things = figure.props.solids(prop, left: left, right: right, chest: bones.chest, body: root, tip: 24 * drink, t: time)
-        let wanted = plan.isEmpty && !(act == .walk) ? Self.prop(act) : prop == Self.prop(act) ? prop : .none
-        if wanted != prop { propSize.follow(0, halfLife: 0.05, dt); if propSize.value < 0.12 { prop = wanted } } else { propSize.swing(prop == .none ? 0 : 1, rate: 3.2, damping: 0.6, dt) }
-        if abs(propSize.value - 1) > 0.01 {
-            let hold = prop == .book || prop == .box || prop == .needles || prop == .broom ? (left + right) / 2 : right, s = max(0.01, propSize.value)
-            for i in things.indices { things[i].rings = things[i].rings.map { Ring(hold + ($0.at - hold) * s, side: $0.side * s, front: $0.front * s) } }
-        }
 
-        let moment = PersonMoment(hands: [left, right], feet: feet, toes: toes.map(\.value), hem: V2(hemLag.x, hemLag.z), hair: hairLag, ends: ends, face: face, held: things)
-        var out = figure.solids(p, bones, moment, view: Frame.rotation(0, nod: 12))
-        if abs(p.squash) > 0.002 {
-            let s = simd_float3x3(diagonal: V3(1 - p.squash * 0.5, 1 + p.squash, 1 - p.squash * 0.5))
-            for i in out.indices { out[i].rings = out[i].rings.map { Ring(s * $0.at, side: s * $0.side, front: s * $0.front) } }
-        }
-        return out
+        let root = stage(p), bones = figure.skeleton(p, root), feet = feet(p, root, dt), hands = hands(p, bones, dt)
+        joints = [bones.hips(0, 26, 0), bones.chest(0, 55, 0), bones.head.at] + hands + feet
+        lap = posture == .sit && hop == nil && plan.isEmpty ? bones.hips(0, 24, 20) : nil
+        let (hem, hair, ends) = trail(p, bones, dt)
+        let moment = PersonMoment(hands: hands, feet: feet, toes: toes.map(\.value), hem: hem, hair: hair, ends: ends, face: face, held: things(bones, hands, dt))
+        settled = true
+        return figure.solids(p, bones, moment, view: Frame.rotation(0, nod: 12)).squashed(p.squash)
     }
+
+    private var here: V3 { V3(walk.at.x, height, walk.at.y) }
+
+    private func feet(_ p: PersonPose, _ root: Frame, _ dt: Float) -> [V3] {
+        let held = posture != .stand || hop != nil, turn = Frame().turned(walk.heading), spots = [p.footLeft, p.footRight]
+        let rest = spots.map { s -> V2 in let v = turn.axes * V3(s.x, 0, s.z); return walk.at + V2(v.x, v.z) }
+        steps.move(rest, way: walk.way, left: walk.left, gait: Gait(stride: figure.build.stride, stance: 0.58, lift: 5.5, beats: [0, 0.5], shuffle: 0.17), held: [held, held], dt)
+        let feet = steps.feet.enumerated().map { i, foot -> V3 in
+            toes[i].follow(foot.swing.map { 34 * (1 - $0) * (1 - $0) - 16 * ramp($0, 0.55, 0.9) } ?? 0, halfLife: 0.02, dt)
+            let floor = Floor.spot(foot.at - walk.at, lift: foot.lift) + V3(0, spots[i].y, 0)
+            return grips[i].follow(held ? root(spots[i].v) : floor, on: held, dt)
+        }
+        slides = footprints.slides(zip(feet, steps.feet).map { at, foot in foot.swing == nil && !held ? walk.at + V2(at.x, at.z) : nil })
+        return feet
+    }
+
+    /// Hands come a little after the body.
+    private func hands(_ p: PersonPose, _ bones: PersonFigure.Skeleton, _ dt: Float) -> [V3] {
+        let lag = walk.way * 0.035
+        return [p.left, p.right].enumerated().map { i, spot in
+            let goal = bones.chest(figure.outside(spot.v)) + here
+            if !settled { hands[i] = Spring(goal) }
+            hands[i].follow(goal, halfLife: 0.045, dt)
+            return hands[i].value - here + V3(lag.x, 0, lag.y)
+        }
+    }
+
+    /// Hem, hair and everything that hangs come last.
+    private func trail(_ p: PersonPose, _ bones: PersonFigure.Skeleton, _ dt: Float) -> (hem: V2, hair: V3, ends: [[V3]]) {
+        func behind(_ spring: inout Spring<V3>, _ at: V3, rate: Float, _ share: Float, most: Float) -> V3 {
+            if !settled { spring = Spring(at + here) }
+            spring.swing(at + here, rate: rate, damping: 0.42, dt)
+            let off = (spring.value - here - at) * share, l = simd_length(off)
+            return l > most ? off * (most / l) : off
+        }
+        let top = behind(&hair, bones.head.at, rate: 2.6, 0.8, most: 5), low = behind(&hem, bones.hips(0, 15, 0), rate: 2.3, 0.7, most: 6)
+        let ends = figure.hang(bones, lie: p.lie).enumerated().map { i, line in
+            figure.lay(chains[i].follow(line.map { $0 + here }, dt).map { $0 - here }, i, on: bones)
+        }
+        return (V2(low.x, low.z), top, ends)
+    }
+
+    /// What they hold. It grows in their hands and shrinks away again, because nobody has pockets that big.
+    private func things(_ bones: PersonFigure.Skeleton, _ hands: [V3], _ dt: Float) -> [Solid] {
+        let solids = figure.props.solids(prop, left: hands[0], right: hands[1], chest: bones.chest, body: bones.root, tip: 24 * drink, t: time)
+        let wanted = plan.isEmpty && act != .walk ? Self.prop(act) : prop == Self.prop(act) ? prop : .none
+        if wanted == prop { propSize.swing(prop == .none ? 0 : 1, rate: 3.2, damping: 0.6, dt) } else {
+            propSize.follow(0, halfLife: 0.05, dt)
+            if propSize.value < 0.12 { prop = wanted }
+        }
+        guard abs(propSize.value - 1) > 0.01 else { return solids }
+        return solids.scaled(V3(repeating: max(0.01, propSize.value)), about: [.book, .box, .needles, .broom].contains(prop) ? (hands[0] + hands[1]) / 2 : hands[1])
+    }
+
     private var grips = [Handover<Bool>(), Handover<Bool>()], toes = [Spring<Float>(0), Spring<Float>(0)]
 
     /// Where the whole person is: upright, or tipped over to lie with the head to our left.

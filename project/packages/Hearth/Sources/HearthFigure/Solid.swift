@@ -187,6 +187,19 @@ public struct Solid: Sendable {
     }
 }
 
+extension Array where Element == Solid {
+    /// Everything smaller, or bigger, as seen from one point.
+    public func scaled(_ k: V3, about p: V3 = .zero) -> [Solid] {
+        map { s in
+            var s = s
+            s.rings = s.rings.map { Ring(p + ($0.at - p) * k, side: $0.side * k, front: $0.front * k) }
+            return s
+        }
+    }
+    /// Flatter and wider, or taller and thinner, with the feet on the floor. `k` is how much taller.
+    public func squashed(_ k: Float) -> [Solid] { abs(k) < 0.002 ? self : scaled(V3(1 - k * 0.5, 1 + k, 1 - k * 0.5)) }
+}
+
 /// The shape of something turned on a lathe, from top to bottom: half widths by height, with a smooth curve through them.
 public struct Profile: Sendable {
     public struct Row: Sendable { public var y: Float, wide: Float, deep: Float, ahead: Float }

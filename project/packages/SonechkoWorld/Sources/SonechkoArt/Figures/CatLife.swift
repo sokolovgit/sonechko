@@ -171,7 +171,7 @@ public final class CatLife: Puppet {
         if let p = plan.first { show(p.pose, p.halfLife) } else { show(posture(act), act == .sleep ? 0.2 : 0.13); actTime = act == .stretch ? actTime : 0 }
     }
 
-    private var standing: [V2?] = []
+    private var footprints = Footprints()
 
     // MARK: One moment
 
@@ -214,17 +214,8 @@ public final class CatLife: Puppet {
         let line = tail.follow(wag(p, dt).map { root($0.v) + here }, dt).map { $0 - here }
 
         joints = p.beads.map { root(p[keyPath: $0].x, p[keyPath: $0].y, p[keyPath: $0].z) } + [root(p.head.v)] + paws + line
-        let stood = standing
-        standing = steps.feet.enumerated().map { i, f in f.swing == nil && hold[i].value < 0.01 ? walk.at + V2(paws[i].x, paws[i].z) : nil }
-        slides = zip(stood, standing).compactMap { a, b in a.flatMap { a in b.map { simd_distance(a, $0) } } }
-
-        var out = figure.solids(p, root, paws: paws, free: hold.map(\.value), tail: line, view: Frame.rotation(0, nod: 12))
-        let flat = p.squash
-        if abs(flat) > 0.002 {
-            let s = simd_float3x3(diagonal: V3(1 - flat * 0.5, 1 + flat, 1 - flat * 0.5))
-            for i in out.indices { out[i].rings = out[i].rings.map { Ring(s * $0.at, side: s * $0.side, front: s * $0.front) } }
-        }
-        return out
+        slides = footprints.slides(zip(paws, steps.feet).enumerated().map { i, paw in paw.1.swing == nil && hold[i].value < 0.01 ? walk.at + V2(paw.0.x, paw.0.z) : nil })
+        return figure.solids(p, root, paws: paws, free: hold.map(\.value), tail: line, view: Frame.rotation(0, nod: 12)).squashed(p.squash)
     }
 
     static func gait(_ speed: Float) -> Gait {

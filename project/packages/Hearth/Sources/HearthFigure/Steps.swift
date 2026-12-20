@@ -96,6 +96,17 @@ public struct Steps: Sendable {
     public mutating func carry(_ by: V2) { for i in feet.indices { feet[i].at += by } }
 }
 
+/// Watches whether feet that stand really stay where they are, for tests and measurements.
+public struct Footprints: Sendable {
+    private var last: [V2?] = []
+    public init() {}
+    /// How far each of them has moved since the last frame. Pass nothing for a foot in the air.
+    public mutating func slides(_ now: [V2?]) -> [Float] {
+        defer { last = now }
+        return zip(last, now).compactMap { a, b in a.flatMap { a in b.map { simd_distance(a, $0) } } }
+    }
+}
+
 /// A hand or a paw that goes over from one thing to another: from the floor to the mouth, from the knee to a mug.
 /// It takes the difference along and lets it fade, the longer the further it is.
 public struct Handover<Thing: Equatable & Sendable>: Sendable {
