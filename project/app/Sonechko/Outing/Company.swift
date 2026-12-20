@@ -111,8 +111,9 @@ final class Company {
         if let cat = m.cat {
             let acts: [CatAct] = [.wash, .stretch, .loaf, .bat], act = acts.randomElement()!
             if Bool.random(), !asking.contains(.cat) {
-                // It owns the whole edge.
-                cat.go(to: m.floor(CGPoint(x: .random(in: width * 0.12...width * 0.88), y: m.home.y)), heading: .random(in: -25...25))
+                // It owns the whole edge, but it sits beside people rather than in front of them.
+                let x = [width / 3, width * 2 / 3, m.home.x].randomElement()! + .random(in: -8...8)
+                cat.go(to: m.floor(CGPoint(x: x, y: m.home.y)), heading: .random(in: -25...25))
                 m.busy = 0
             } else {
                 cat.begin(act)

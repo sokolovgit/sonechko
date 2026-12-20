@@ -21,7 +21,7 @@ final class Afternoon: DigHost {
     private(set) var outing: Outing
     private(set) var step = Step.choose
     var selected: Spot?
-    /// Who hangs on which side. A bubble stays where it is until it's dealt with.
+    /// What's asked for on the left and on the right.
     private(set) var bubbles: [RequestID?] = [nil, nil]
     /// Whose words can be seen. After a while only what they need is left.
     private(set) var spoken: Set<RequestID> = []
@@ -219,15 +219,18 @@ final class Afternoon: DigHost {
 
     func request(_ id: RequestID?) -> Request? { outing.requests.first { $0.id == id } }
 
+    /// The two who came along each ask on their own side. The caretaker in the middle takes the side that's left, the same one as before if it can.
     private func hangUpBubbles() {
         guard step == .dig else { return }
-        let open = outing.requests.sorted { Self.place($0.asker) < Self.place($1.asker) }
-        var new = bubbles.map { id in open.contains { $0.id == id } ? id : nil }
+        let open = outing.requests
+        var new: [RequestID?] = [nil, nil]
+        for request in open { if case let .guest(i) = request.asker, new.indices.contains(i), new[i] == nil { new[i] = request.id } }
         for request in open where !new.contains(request.id) {
-            let side = new[0] == nil && (new[1] != nil || Self.place(request.asker) <= 0.5) ? 0 : 1
+            let free = new.indices.filter { new[$0] == nil }
+            guard let side = free.first(where: { bubbles[$0] == request.id }) ?? free.first else { continue }
             new[side] = request.id
-            speak(request.id)
         }
+        for id in new.compactMap(\.self) where !bubbles.contains(id) { speak(id) }
         company.asking = Set(open.map(who))
         guard new != bubbles else { return }
         withAnimation(.spring(duration: 0.45, bounce: 0.3)) { bubbles = new }
