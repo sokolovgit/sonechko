@@ -348,6 +348,49 @@ import Testing
         #expect(g.state.given.contains("yarn.3"))
     }
 
+    @Test func aNewWishAsksForSomethingElseThanWhatWasJustGivenOrGivenBack() {
+        for seed in 0..<30 as Range<UInt64> {
+            var g = Engine(book: book([.item("bag.4"), .item("can.4")]) { ($0.wishTaps, $0.thanksBelow) = ([4, 8], 1) }, seed: seed, now: t0)
+            (g.state.chapter, g.state.chaptersFinished, g.state.favourites) = (1, 1, ["yarn"])
+            g.state.wishes = []
+            g.fillWishes()
+            for round in 0..<12 {
+                let wish = g.state.wishes[round % g.state.wishes.count]
+                for need in wish.needs { g.state.cells[g.freeSpots[0]].piece = g.make(need) }
+                let log = g.perform(.giveWish(wish.id), at: t0)
+                let back = log.compactMap { if case let .thanked(piece, _, _) = $0 { piece.item } else { nil } }
+                for case let .wishArrived(new) in log {
+                    #expect(Set(new.needs).isDisjoint(with: wish.needs + back), "seed \(seed): \(new.needs) right after giving \(wish.needs) and getting \(back)")
+                }
+                for spot in g.state.cells.indices where g.piece(at: spot).map({ g.book[$0.item].isGood }) ?? false { g.state.cells[spot].piece = nil }
+            }
+        }
+    }
+
+    @Test func aSwappedWishComesBackAsSomethingElse() {
+        for seed in 0..<30 as Range<UInt64> {
+            var g = Engine(book: book([.item("bag.4"), .item("can.4")]) { $0.wishTaps = [4, 8] }, seed: seed, now: t0)
+            (g.state.chapter, g.state.chaptersFinished, g.state.favourites, g.state.coins) = (1, 1, ["yarn"], 1000)
+            for _ in 0..<6 {
+                let old = g.state.wishes[0]
+                let new = g.perform(.swapWish(old.id), at: t0).compactMap { if case let .wishArrived(w) = $0 { w } else { nil } }.first
+                #expect(new.map { Set($0.needs).isDisjoint(with: old.needs) } ?? false, "seed \(seed): \(old.needs) became \(new?.needs ?? [])")
+            }
+        }
+    }
+
+    /// As on the phone: the project needs the big ones of a family, and another family is asked for twice already.
+    @Test func aWishKeepsItsSizeWhenAFamilyHasOnlyTinyThingsLeftToAskFor() {
+        for seed in 0..<30 as Range<UInt64> {
+            var g = Engine(book: book([.item("bag.4"), .item("can.4")]) { ($0.wishGap, $0.wishTaps) = (1, [3, 30, 40]) }, seed: seed, now: t0)
+            g.state.favourites = ["rose"]
+            g.state.wishes = [Wish(id: 900, person: "x", line: 0, size: 0, needs: ["rose.2"], reward: Reward(), ribbon: nil), Wish(id: 901, person: "x", line: 0, size: 2, needs: ["rose.3"], reward: Reward(), ribbon: nil)]
+            g.fillWishes()
+            let new = g.state.wishes.first { $0.size == 1 }
+            #expect(new.map { $0.needs.reduce(0) { $0 + g.taps(for: $1) } >= 0.4 * 0.8 * 30 * 0.68 } ?? false, "seed \(seed): \(new?.needs ?? [])")
+        }
+    }
+
     @Test func thereAreFewWishesAtFirst() {
         var g = game([.item("bag.4"), .item("yarn.3")]) { $0.wishesAtFirst = [1] }
         #expect(g.state.wishes.map(\.size) == [0])

@@ -140,24 +140,31 @@ extension Engine {
     }
 
     /// Leaves alone what projects are short of, unless there's nothing else to ask for.
+    /// A wish asks for something about its size, and not for what was just given or given back, while anything else will do.
     private mutating func newWish(_ size: Int) -> Wish? {
         let budget = rules.wishTaps[size] * (0.8 + state.random.unit() * 0.4)
-        guard rules.wishGap > 0 else { return newWish(size, budget, from: cast, clear: false) }
         // Not everybody talks about the same family either.
         let asked = Dictionary(grouping: state.wishes.flatMap(\.needs).map { book[$0].chain }, by: \.self).filter { $0.value.count > 1 }.keys
-        for (families, clear) in [(cast.subtracting(scarce).subtracting(asked), true), (cast.subtracting(asked), true), (cast, true), (cast, false)] {
-            let able = families.filter { best(of: $0, for: budget, not: wanted, clear: clear) != nil }
-            if let wish = newWish(size, budget, from: able, clear: clear) { return wish }
+        let free = rules.wishGap > 0 ? cast.subtracting(scarce) : cast
+        // How much of what was lately given each try remembers: all of it, only the last wish, then nothing.
+        let tries: [(Set<ChainID>, clear: Bool, memory: Int, sized: Bool)] = [
+            (free.subtracting(asked), true, 6, true), (cast.subtracting(asked), true, 6, true), (cast, true, 6, true),
+            (cast, true, 6, false), (cast, true, 2, false), (cast, false, 2, false), (cast, false, 0, false),
+        ]
+        for (families, clear, memory, sized) in tries {
+            let clear = clear && rules.wishGap > 0, taken = wanted.union(state.lately.suffix(memory))
+            let able = families.filter { best(of: $0, for: budget, not: taken, clear: clear, sized: sized) != nil }
+            if let wish = newWish(size, budget, from: able, clear: clear, memory: memory, sized: sized) { return wish }
         }
         return nil
     }
 
-    private mutating func newWish(_ size: Int, _ budget: Double, from cast: Set<ChainID>, clear: Bool) -> Wish? {
+    private mutating func newWish(_ size: Int, _ budget: Double, from cast: Set<ChainID>, clear: Bool, memory: Int, sized: Bool) -> Wish? {
         let asking = Set(state.wishes.map(\.person))
         let able = book.tastes.filter { $0.chapters.contains(state.chapter) && $0.chains.contains(where: cast.contains) }, fresh = able.filter { !asking.contains($0.person) }
         guard var taste = state.random.pick(fresh.isEmpty ? able : fresh) else { return nil }
         // Two wishes never compete for the same thing.
-        var taken = wanted
+        var taken = wanted.union(state.lately.suffix(memory))
 
         var needs: [ItemID] = []
         if size < 2, state.random.chance(0.6), let found = somethingLyingAround(upTo: budget, not: taken, from: cast, clear: clear) {
@@ -170,7 +177,7 @@ extension Engine {
             let second = size > 0 && state.random.chance(size == rules.wishTaps.count - 1 ? 0.6 : 0.4) ? state.random.pick(liked.filter { $0 != first }) : nil
             // The first need takes the larger share, so a wish has one clear goal.
             for (family, share) in [(first, second == nil ? 1 : 0.68), (second, 0.32)] {
-                guard let family, let need = best(of: family, for: budget * share, not: taken, clear: clear) else { continue }
+                guard let family, let need = best(of: family, for: budget * share, not: taken, clear: clear, sized: sized && family == first) else { continue }
                 needs.append(need)
                 taken.insert(need)
             }
@@ -191,10 +198,11 @@ extension Engine {
     }
 
     /// The highest level this many taps can pay for. Something that nobody has been given yet comes first, if it isn't much smaller.
-    private func best(of family: ChainID, for budget: Double, not taken: Set<ItemID>, clear: Bool) -> ItemID? {
+    /// When it has to be about the size of the wish, nothing much smaller will do.
+    private func best(of family: ChainID, for budget: Double, not taken: Set<ItemID>, clear: Bool, sized: Bool = false) -> ItemID? {
         let options = book.chains[family]!.items.filter { book[$0].isGood && (2...rules.wishTop).contains(book[$0].tier) && !book.isHeirloom($0) && !taken.contains($0) && !(clear && isProjectWork($0)) }
-        let payable = options.filter { taps(for: $0) <= budget * 1.3 }
-        return payable.last { !state.given.contains($0) && taps(for: $0) >= budget * 0.4 } ?? payable.last ?? options.first
+        let payable = options.filter { taps(for: $0) <= budget * 1.3 }, big = payable.filter { taps(for: $0) >= budget * 0.4 }
+        return big.last { !state.given.contains($0) } ?? big.last ?? (sized ? nil : payable.last ?? options.first)
     }
 
     /// Small wishes like to ask for what's already there, or one merge away. So lonely things find somebody.
@@ -251,6 +259,7 @@ extension Engine {
         let wish = state.wishes.remove(at: i), thanks = thanks(for: wish)
         for s in spots { state.cells[s].piece = nil }
         state.given.formUnion(wish.needs)
+        state.lately = Array((state.lately + wish.needs + [thanks].compactMap { $0 }).suffix(6))
         state.stats.wishes += 1
         log.append(.wishGranted(wish, from: spots))
         if let thanks {
@@ -275,7 +284,9 @@ extension Engine {
     mutating func swapWish(_ id: Int) {
         guard let i = state.wishes.firstIndex(where: { $0.id == id }) else { return refuse(.notPossible) }
         guard pay(swapPrice(state.wishes[i])) else { return }
-        replaceWish(state.wishes.remove(at: i).size, at: i)
+        let old = state.wishes.remove(at: i)
+        state.lately = Array((state.lately + old.needs).suffix(6))
+        replaceWish(old.size, at: i)
     }
 
     private mutating func replaceWish(_ size: Int, at i: Int) {

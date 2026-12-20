@@ -60,6 +60,8 @@ public struct Player {
         public var sunshine: [String: Int] = [:]
         public var looks: [ChainID: Int] = [:]
         public var minutes = 0.0
+        /// Wishes that came, those that asked again for something just given or given back, and those far smaller than their size.
+        public var wishesCame = 0, echoes = 0, smallWishes = 0
     }
 
     public private(set) var engine: Engine
@@ -67,6 +69,7 @@ public struct Player {
     private let habits: Habits
     private var report = Report()
     private var played = 0.0, lastProject = 0.0, lastTrace = 0.0, taps = 0
+    private var lately: [ItemID] = []
     public private(set) var counts: [String: Int] = [:]
     public var trace = false
     /// Every move with its time, if `keepsDiary` is on.
@@ -125,8 +128,17 @@ public struct Player {
             lastProject = played
             if isFirstSitting { report.firstSession.append("\(clock) project \(p.id)") }
         case let .leveledUp(n, _): if isFirstSitting { report.firstSession.append("\(clock) level \(n)") }
-        case .wishGranted: if isFirstSitting, engine.state.stats.wishes <= 3 { report.firstSession.append("\(clock) wish \(engine.state.stats.wishes)") }
-        case .thanked, .grew, .parcelOpened, .warmedUp, .uncovered, .clockStruck, .napEnded, .trainLeft, .ladybugArrived, .bubbled, .bubbleKept, .marketChanged, .gotBooster, .served:
+        case let .wishGranted(wish, _):
+            lately = (lately + wish.needs).suffix(6)
+            if isFirstSitting, engine.state.stats.wishes <= 3 { report.firstSession.append("\(clock) wish \(engine.state.stats.wishes)") }
+        case let .wishArrived(wish):
+            report.wishesCame += 1
+            if wish.needs.contains(where: lately.contains) { report.echoes += 1 }
+            if wish.needs.reduce(0, { $0 + engine.taps(for: $1) }) < engine.book.balance.wishTaps[wish.size] * 0.4 { report.smallWishes += 1 }
+        case let .thanked(piece, _, _):
+            lately = (lately + [piece.item]).suffix(6)
+            report.happened["thanked", default: 0] += 1
+        case .grew, .parcelOpened, .warmedUp, .uncovered, .clockStruck, .napEnded, .trainLeft, .ladybugArrived, .bubbled, .bubbleKept, .marketChanged, .gotBooster, .served:
             report.happened[String(describing: happening).prefix { $0 != "(" }.description, default: 0] += 1
         default: break
         }

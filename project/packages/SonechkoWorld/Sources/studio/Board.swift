@@ -7,6 +7,7 @@ import HearthLab
 import ImageIO
 import SonechkoArt
 import SonechkoContent
+import SonechkoSave
 import UniformTypeIdentifiers
 
 /// Draws a board the way the app does, 50 points to a cell.
@@ -104,4 +105,46 @@ func replay(_ path: String, at moment: String, to out: String) {
     let stop = session.opening.time.addingTimeInterval(seconds), engine = session.replay(World.book, until: stop)
     print("level \(engine.state.level), sunshine \(engine.state.energy), coins \(engine.state.coins), \(engine.state.placed.count) projects, \(engine.freeSpots.count) free cells")
     save(boardPicture(engine, at: stop), to: out)
+}
+
+/// studio wishes SESSION…   every wish as it comes and goes, with the moment, the board and what the projects wait for.
+func wishes(_ paths: [String]) {
+    for session in sessions(paths) {
+        if let zone = TimeZone(identifier: session.opening.timeZone) { NSTimeZone.default = zone }
+        var known = Set(session.opening.state.wishes.map(\.id))
+        print("SESSION \(session.opening.time.formatted(date: .omitted, time: .shortened)): " + session.opening.state.wishes.map { "\($0.person.rawValue) \($0.needs.map(\.rawValue))" }.joined(separator: " | "))
+        session.replay(World.book) { engine, entry, happened in
+            let now = Set(engine.state.wishes.map(\.id)), time = Int(entry.time.timeIntervalSince(session.opening.time))
+            for h in happened { if case let .wishGranted(wish, _) = h { print(String(format: "%3d:%02d  granted %d ", time / 60, time % 60, wish.id) + "\(wish.needs.map(\.rawValue))") } }
+            for w in engine.state.wishes where !known.contains(w.id) {
+                let lying = w.needs.map { engine.spots(holding: $0).count }
+                print(String(format: "%3d:%02d  new %d ", time / 60, time % 60, w.id) + "\(w.person.rawValue) size \(w.size) wants \(w.needs.map(\.rawValue)) (on the board: \(lying)) · projects need \(engine.openNeeds.map(\.rawValue))")
+            }
+            known = now
+        }
+    }
+}
+
+/// studio wishes SAVE.json give N   opens a save and gives a wish N times, making whatever it needs, and prints every wish that comes.
+func givingWishes(from path: String, rounds: Int) {
+    guard let data = FileManager.default.contents(atPath: path), let save = try? SaveFile(data: data) else { return print("no save at \(path)") }
+    var engine = Engine(book: World.book, state: save.state), now = Date()
+    print("projects need \(engine.openNeeds.map(\.rawValue)), wishes: " + engine.state.wishes.map { "\($0.size):\($0.needs.map(\.rawValue))" }.joined(separator: " "))
+    for round in 0..<rounds {
+        now += 20
+        guard let wish = engine.state.wishes.first(where: { engine.spots(for: $0.needs) != nil }) ?? engine.state.wishes.min(by: { $0.size < $1.size }) else { return print("no wishes") }
+        if engine.spots(for: wish.needs) == nil {
+            var state = engine.state
+            for need in wish.needs {
+                guard let spot = state.cells.indices.first(where: { state.cells[$0].cover == .open && state.cells[$0].piece == nil }) else { return print("the board is full") }
+                state.cells[spot].piece = Piece(id: state.nextID, item: need)
+                state.nextID += 1
+            }
+            engine = Engine(book: World.book, state: state)
+        }
+        let log = engine.perform(.giveWish(wish.id), at: now)
+        let back = log.compactMap { if case let .thanked(piece, _, _) = $0 { piece.item.rawValue } else { nil } }
+        let came = log.compactMap { if case let .wishArrived(w) = $0 { "\(w.size):\(w.needs.map(\.rawValue)) (\(Int(w.needs.reduce(0) { $0 + engine.taps(for: $1) })) taps)" } else { nil } }
+        print(String(format: "%2d ", round + 1) + "gave \(wish.size):\(wish.needs.map(\.rawValue)) got back \(back) · then " + came.joined(separator: ", "))
+    }
 }

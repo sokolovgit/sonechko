@@ -104,6 +104,8 @@ case "music-check":
     exit(checkMusic(in: arguments[1]) == 0 ? 0 : 1)
 case "diary": readDiary(Array(arguments.dropFirst()))
 case "replay": replay(arguments[1], at: arguments[2], to: arguments[3])
+case "wishes" where arguments.count == 4 && arguments[1].hasSuffix(".json"): givingWishes(from: arguments[1], rounds: Int(arguments[3]) ?? 20)
+case "wishes": wishes(Array(arguments.dropFirst()))
 case "figure": figure(Array(arguments.dropFirst()))
 case "play":
     // studio play CHAPTER PART OUT.json [SEED]   a game as the bot would have it at the start of that part, both counted from 1

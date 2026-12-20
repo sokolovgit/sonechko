@@ -91,6 +91,8 @@ private func details(_ manner: Player.Manner, _ reports: [Player.Report], _ book
     let sessions = reports.flatMap(\.sessionLengths)
     print(String(format: "  sittings: middle %.1f min, longest %.0f | ends: ", median(sessions) ?? 0, sessions.max() ?? 0) + tally(reports.map(\.endings), games))
     print("  in a game, on average: " + tally(reports.map(\.happened), games) + ", best run \(median(reports.map(\.bestRun)) ?? 0)")
+    let came = max(1, reports.map(\.wishesCame).reduce(0, +))
+    print(String(format: "  wishes: %d a game, %.0f%% asked again for something just given or given back, %.0f%% far smaller than their size", came / max(1, games), Double(reports.map(\.echoes).reduce(0, +)) * 100 / Double(came), Double(reports.map(\.smallWishes).reduce(0, +)) * 100 / Double(came)))
     let looks = reports.map(\.looks), producers = book.chainOrder.filter(book.producers.contains)
     print("  looks at the end: " + producers.map { p in "\(p) \(median(looks.compactMap { $0[p] }) ?? 0)" }.joined(separator: ", "))
     let r = reports[0]
