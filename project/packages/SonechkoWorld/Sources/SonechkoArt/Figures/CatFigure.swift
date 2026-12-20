@@ -35,7 +35,7 @@ public struct CatFigure: Sendable {
                         pen.line([(turn * (0.5 - long), y + 1.5), (turn * (0.5 - long * 0.5), y + 0.4), (turn * 0.5, y), (turn * (0.5 + long * 0.5), y + 0.4), (turn * (0.5 + long), y + 1.5)], 1.5, mark)
                     }
                 }
-                pen.paint(pen.oval(0, 45, 13, 17), belly.alpha(0.9))
+                pen.paint(pen.oval(0, 42, 12.5, 18), belly.alpha(0.9))
             }
             case .skull: .wrapped(around: 140, 46) { pen in
                 func at(_ x: Float, _ y: Float) -> (CGFloat, CGFloat) { let p = Self.skull.spot(x, y); return (CGFloat(p.x) / (2 * .pi) * 140, CGFloat(p.y) * 46) }
@@ -75,7 +75,7 @@ public struct CatFigure: Sendable {
     /// `free` says which paws are off the floor and busy.
     /// The body is 0 in the painter's order and the head 50 in front of or behind it. Everything else finds its place between them.
     func solids(_ p: CatPose, _ root: Frame, paws: [V3], free: [Float] = [0, 0, 0, 0], tail line: [V3], view: simd_float3x3) -> [Solid] {
-        let pen: Float = 2.2
+        let pen: Float = 2
         func seen(_ rings: [Ring]) -> [Ring] { rings.map { Ring(view * $0.at, side: view * $0.side, front: view * $0.front) } }
         var out: [Solid] = []
 
@@ -104,7 +104,7 @@ public struct CatFigure: Sendable {
         for (i, foot) in paws.enumerated() {
             let s: Float = i % 2 == 0 ? 1 : -1, front = i < 2, hold = front ? p.chest : p.rump
             let hip = root(hold.x + s * hold.wide * 0.52, hold.y - (front ? 5 : 2), hold.z + (front ? 2 : 1))
-            let bend = reach(from: hip, to: foot + V3(0, 1, 0), 14, 14, hint: root.axes * V3(s * 0.15, 0, front ? -1 : 1), stretch: 1.6)
+            let bend = reach(from: hip, to: foot + V3(0, 1, 0), 14, 14, hint: root.axes * (front ? V3(s * 0.15, 0, -1) : V3(s * 0.05, 0.7, 1)), stretch: 1.6)
             let sizes: [Float] = front ? [6, 5, 4.6] : [8.5, 6, 4.7]
             // Legs that hardly stand out from the body stay behind it, like the front ones of a sitting cat.
             let leg = Solid(Part.leg.rawValue + i, .tube, .along([hip, bend.middle, bend.end], sizes.map { V2($0, $0) }, cuts: 3, side: root.axes.columns.0), order: place((bend.middle + bend.end) / 2, 4.5, under: 9 - 13 * free[i]), fill: (look.marks == 3 ? Paper.sock : .coat).rawValue)
@@ -123,7 +123,7 @@ public struct CatFigure: Sendable {
             p.phi += slide * share
             return p
         }
-        skull.patches = [feature(.muzzle, 0, -11, 12, 8.5, under: true, 0.5)]
+        skull.patches = [feature(.muzzle, 0, -10.8, 13, 9, under: true, 0.5)]
         skull.patches.append(p.yawn < 0.15 ? feature(.mouth, 0, -10, 5.5, 3, 0.8) : feature(.yawn, 0, -10.5 - 1.5 * p.yawn, 4 + 1.5 * p.yawn, 6 * p.yawn, 0.6))
         let open = p.lids > 0.28
         for s in [-1, 1] as [Float] {
@@ -140,12 +140,12 @@ public struct CatFigure: Sendable {
             let tip = lean * (1 - 0.3 * ear.fold) + V3(s * 7, -9, -9) * ear.fold
             let wide = V3(7.8, -5.6 * s, -3 * s) * (1 - 0.15 * ear.fold), deep = V3(s * 2.4, 0, 6)
             let cone = [1, 0.86, 0.62, 0.32, 0].map { (u: Float) -> Ring in
-                let k = 1 - u * 0.86
+                let k = 1 - u * 0.8
                 return Ring(base(tip * u), side: base.axes * (wide * k), front: base.axes * (deep * k))
             }
             var solid = Solid((s > 0 ? Part.leftEar : .rightEar).rawValue, .tube, cone, order: top + (near > 0 ? 3 : -3), fill: Paper.coat.rawValue)
             solid.ends = V2(0.9, 0.2)
-            solid.patches = [Patch(Paper.innerEar.rawValue, phi: 0, row: 0.5, wide: 0.95, tall: 0.45, under: true)]
+            solid.patches = [Patch(Paper.innerEar.rawValue, phi: 0, row: 0.58, wide: 0.72, tall: 0.36, under: true)]
             out.append(shaded(solid, 0.1, ink: pen * 0.95, [(.head, ramp(near, 0, 0.12))]))
         }
         return out

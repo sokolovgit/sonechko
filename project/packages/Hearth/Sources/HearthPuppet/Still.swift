@@ -24,6 +24,8 @@ public final class Camera {
         return CGContext(data: &bytes, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: info)?.makeImage()
     }
 
+    /// Milliseconds this thread has worked so far, without the time other programs took from it.
+    public static var worked: Double { Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e6 }
     /// Milliseconds the last picture took on the processor and on the graphics chip.
     public private(set) var cost: (cpu: Double, gpu: Double) = (0, 0)
 
@@ -36,7 +38,7 @@ public final class Camera {
         }
         guard let film, let buffer = queue.makeCommandBuffer() else { return nil }
         if renderer.scene !== scene { renderer.scene = scene }
-        let start = DispatchTime.now().uptimeNanoseconds
+        let start = Self.worked
         renderer.update(atTime: time)
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = film
@@ -45,9 +47,9 @@ public final class Camera {
         pass.colorAttachments[0].storeAction = .store
         renderer.render(withViewport: CGRect(x: 0, y: 0, width: width, height: height), commandBuffer: buffer, renderPassDescriptor: pass)
         buffer.commit()
-        let ready = DispatchTime.now().uptimeNanoseconds
+        cost.cpu = Self.worked - start
         buffer.waitUntilCompleted()
-        cost = (Double(ready - start) / 1e6, (buffer.gpuEndTime - buffer.gpuStartTime) * 1000)
+        cost.gpu = (buffer.gpuEndTime - buffer.gpuStartTime) * 1000
         return film
     }
 }

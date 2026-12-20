@@ -31,11 +31,12 @@ public struct Steps: Sendable {
         public var lift: Float = 0
         /// How far it is through its step. Nothing while it stands.
         public var swing: Float?
-        var from = V2.zero
         var high: Float = 1
     }
     public private(set) var feet: [Foot] = []
     public private(set) var phase: Float = 0
+    /// How fast a foot may pass the body, in units a second.
+    public var quick: Float = 340
     private var walking = false
 
     public init() {}
@@ -44,9 +45,9 @@ public struct Steps: Sendable {
 
     /// - Parameters:
     ///   - rest: where each foot would stand under a body at rest.
-    ///   - way: how the body moves over the floor, in units a second.
+    ///   - way: how the body moves over the floor, in units a second, and how far it still goes.
     ///   - held: feet that something else is using, like a paw being washed.
-    public mutating func move(_ rest: [V2], way: V2, gait: Gait, held: [Bool] = [], _ dt: Float) {
+    public mutating func move(_ rest: [V2], way: V2, left: Float = .infinity, gait: Gait, held: [Bool] = [], _ dt: Float) {
         guard feet.count == rest.count else { return stand(rest) }
         let speed = simd_length(way), along = speed > 1 ? way / speed : .zero, goes = speed > 6
         if goes, !walking {
@@ -62,59 +63,87 @@ public struct Steps: Sendable {
                 feet[i] = Foot(at: rest[i])
                 continue
             }
-            let p = (phase + gait.beats[i]).truncatingRemainder(dividingBy: 1), off = rest[i] - feet[i].at
+            let p = (phase + gait.beats[i]).truncatingRemainder(dividingBy: 1), off = rest[i] - feet[i].at, flies = p >= gait.stance
             if feet[i].swing == nil {
                 let others = feet.indices.contains { $0 != i && feet[$0].swing != nil && abs($0 - i) != 2 }
                 let late = goes && simd_dot(off, along) > reach * 1.3
-                if goes ? (p >= gait.stance || late) : (simd_length(off) > 1.6 && !others) {
-                    feet[i].from = feet[i].at
+                if goes ? (flies || late) : (simd_length(off) > 1.6 && !others) {
                     feet[i].swing = 0
                     feet[i].high = goes ? 1 : min(1, 0.35 + simd_length(off) / 20)
                 }
             }
-            guard var t = feet[i].swing else { continue }
-            if goes {
-                let air = gait.stride * (1 - gait.stance) / max(speed, 1)
-                t = max(t + dt / max(0.07, min(air, 0.3)), p >= gait.stance ? (p - gait.stance) / (1 - gait.stance) : 0)
-            } else {
-                t += dt / gait.shuffle
-            }
-            let land = goes ? rest[i] + along * (reach + (1 - min(1, t)) * gait.stride * (1 - gait.stance)) : rest[i]
-            if t >= 1 {
-                feet[i] = Foot(at: land)
-            } else {
-                feet[i].swing = t
-                feet[i].at = mix(feet[i].from, land, eased(t))
-                feet[i].lift = gait.lift * feet[i].high * sin(.pi * t)
+            guard let t = feet[i].swing else { continue }
+            let air = goes ? max(0.05, flies ? (1 - p) * gait.stride / speed : 0) : gait.shuffle * (1 - t)
+            let on = min(1, t + max((1 - t) * dt / max(air, dt), goes ? dt / 0.34 : 0))
+            // It lands as far ahead as the body will be then, and half a step more, but never beyond the place where everybody stops.
+            let land = goes ? rest[i] + along * min(left, reach + speed * air) : rest[i]
+            // It goes on from where it is, so a change of plans can't make it jump.
+            let go = (land - feet[i].at) * ((Self.course(on) - Self.course(t)) / max(0.0001, 1 - Self.course(t)))
+            let far = simd_length(go - way * dt), most = quick * dt, share = far > most ? most / far : 1
+            feet[i].at += (go - way * dt) * share + way * dt
+            let now = t + (on - t) * share
+            if now >= 0.999 { feet[i] = Foot(at: feet[i].at) } else {
+                feet[i].swing = now
+                feet[i].lift = gait.lift * feet[i].high * sin(.pi * now)
             }
         }
     }
 
+    /// How a foot gets from one place to the next: softer at both ends, but not so much that it has to rush between them.
+    private static func course(_ t: Float) -> Float { t * 0.35 + eased(t) * 0.65 }
+
     /// Moves everything along, when the floor itself is left behind in a jump.
-    public mutating func carry(_ by: V2) { for i in feet.indices { feet[i].at += by; feet[i].from += by } }
+    public mutating func carry(_ by: V2) { for i in feet.indices { feet[i].at += by } }
+}
+
+/// A hand or a paw that goes over from one thing to another: from the floor to the mouth, from the knee to a mug.
+/// It takes the difference along and lets it fade, the longer the further it is.
+public struct Handover<Thing: Equatable & Sendable>: Sendable {
+    private var gap = Spring(V3.zero), halfLife: Float = 0.05
+    private var at: V3?, thing: Thing?
+
+    public init() {}
+
+    public mutating func follow(_ goal: V3, on thing: Thing, _ dt: Float) -> V3 {
+        if let at, self.thing != thing {
+            gap = Spring(at - goal)
+            halfLife = max(0.045, simd_length(at - goal) * 0.0019)
+        }
+        self.thing = thing
+        gap.follow(.zero, halfLife: halfLife, dt)
+        at = goal + gap.value
+        return at!
+    }
 }
 
 /// The way across the floor: starts quickly, leans into the turns, slows down and arrives.
 public struct Walk: Sendable {
     public var at: V2
-    /// Degrees. 0 looks towards us, 90 to the right.
-    public var heading: Float
     public private(set) var speed: Float = 0
-    /// How fast the heading changes, for leaning.
-    public private(set) var turning: Float = 0
     public private(set) var path: [V2] = []
     /// Where to look once there.
     public var facing: Float?
-    public var pace: Float = 80
-    /// Half of a turn takes this long.
-    public var nimble: Float = 0.09
+    public var pace: Float
+    /// Half of a small turn takes this long, and no turn is faster than so many degrees a second.
+    public var nimble: Float, spin: Float
+    private var compass: Spring<Float>
 
-    public init(at: V2 = .zero, heading: Float = 0) {
+    public init(at: V2 = .zero, heading: Float = 0, pace: Float = 80, nimble: Float = 0.09, spin: Float = 700) {
         self.at = at
-        self.heading = heading
+        self.pace = pace
+        self.nimble = nimble
+        self.spin = spin
+        compass = Spring(heading)
     }
 
+    /// Degrees. 0 looks towards us, 90 to the right.
+    public var heading: Float { wrapped(compass.value) }
+    /// How fast the heading changes, for leaning.
+    public var turning: Float { compass.speed }
+
     public var isWalking: Bool { !path.isEmpty }
+    /// How far it still is.
+    public var left: Float { path.indices.reduce(0) { $0 + simd_distance(path[$1], $1 == 0 ? at : path[$1 - 1]) } }
     public var way: V2 { V2(sin(heading.radians), cos(heading.radians)) * speed }
 
     public mutating func go(_ path: [V2], facing: Float? = nil) {
@@ -126,16 +155,14 @@ public struct Walk: Sendable {
     /// True in the moment of arriving.
     @discardableResult
     public mutating func move(_ dt: Float) -> Bool {
-        let before = heading
-        defer { turning = dt > 0 ? wrapped(heading - before) / dt : 0 }
         guard let goal = path.first else {
             speed = glide(speed, to: 0, halfLife: 0.05, dt)
             if speed > 1 { at += way * dt } else { speed = 0 }
-            if let facing { turn(to: facing, dt) }
+            turn(to: facing ?? heading, dt)
             return false
         }
         let off = goal - at, left = simd_length(off)
-        let rest = path.indices.dropFirst().reduce(left) { $0 + simd_distance(path[$1], path[$1 - 1]) }
+        let rest = self.left
         turn(to: atan2(off.x, off.y).degrees, dt)
         let ahead = simd_dot(off / max(0.001, left), V2(sin(heading.radians), cos(heading.radians)))
         // Slower in turns, and early enough before the end.
@@ -152,7 +179,15 @@ public struct Walk: Sendable {
     }
 
     private mutating func turn(to goal: Float, _ dt: Float) {
-        let off = wrapped(goal - heading)
-        heading = wrapped(heading + off * (1 - exp2(-dt / nimble)))
+        var off = wrapped(goal - compass.value)
+        // Half way round there's no telling which side is shorter. It keeps the one it has begun with.
+        if abs(off) > 120, off * compass.speed < -1 { off -= off > 0 ? 360 : -360 }
+        let before = compass.value
+        compass.follow(before + off, halfLife: nimble, dt)
+        let most = spin * dt
+        if abs(compass.value - before) > most {
+            compass.speed = compass.value > before ? spin : -spin
+            compass.value = before + compass.speed * dt
+        }
     }
 }

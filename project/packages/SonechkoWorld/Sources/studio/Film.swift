@@ -72,8 +72,8 @@ enum Scenes {
     @MainActor static func first(_ look: PersonLook, _ coat: CatLook) -> (set: RoomSet, length: Float) {
         let set = RoomSet(), cat = CatLife(coat, seed: 3), person = PersonLife(look, seed: 5)
         let bed = Furnishing.byProject["bed"]!, chair = Furnishing.byProject["armchair"]!
-        var catOn: CGFloat?, personOn: CGFloat?
-        let c = set.add(cat, unit: catUnit) { catOn }, p = set.add(person, unit: personUnit) { personOn }
+        var goal = chair
+        let c = set.add(cat, unit: catUnit) { cat.isUp ? set.depth(bed.y) + 0.5 : nil }, p = set.add(person, unit: personUnit) { person.isUp ? set.depth(goal.y) + 0.3 : nil }
         func cf(_ x: CGFloat, _ y: CGFloat) -> V2 { c.floor(CGPoint(x: x, y: -y)) }
         func pf(_ x: CGFloat, _ y: CGFloat) -> V2 { p.floor(CGPoint(x: x, y: -y)) }
         func lift(_ from: CGFloat, _ to: CGFloat, _ unit: CGFloat) -> Float { Float((from - to) / unit) }
@@ -99,30 +99,32 @@ enum Scenes {
             finger.position = CGPoint(x: c.position.x + CGFloat(x) * catUnit, y: c.position.y + 88 * catUnit)
         }
 
-        set.at(4.0) { person.go(to: pf(252, 384), via: [pf(206, 338), pf(296, 336), pf(322, 356), pf(300, 380)], heading: -60) }
-        set.at(8.5) { person.turn(to: -178) }
-        set.at(9.1) { person.turn(to: 0) }
-        set.at(9.8) { personOn = set.depth(chair.y) + 0.3; person.sit(at: pf(252, 356), height: lift(356, 336, personUnit), from: pf(252, 384), .tea) }
+        set.at(4.0) { person.go(to: pf(250, 384), via: [pf(204, 338), pf(296, 336), pf(322, 356), pf(300, 380)], heading: -60) }
+        set.at(9.3) { person.turn(to: -178) }
+        set.at(9.95) { person.turn(to: 0) }
+        set.at(10.7) { person.sit(at: pf(252, 356), height: lift(356, 336, personUnit), from: pf(252, 384), .tea) }
 
-        set.at(8.2) { cat.interest = .nothing; cat.go(to: cf(236, 402), then: .walk) }
-        set.at(10.2) { cat.go(to: cf(176, 356), via: [cf(196, 398)], then: .sit) }
-        set.at(12.9) { catOn = set.depth(bed.y) + 0.5; cat.jump(to: cf(146, 340), height: lift(340, 298, catUnit), heading: -80, then: .sleep) }
+        set.at(8.4) { cat.interest = .nothing; cat.go(to: cf(232, 403), then: .walk) }
+        set.at(10.4) { cat.go(to: cf(178, 356), via: [cf(196, 398)], then: .sit) }
+        set.at(13.2) { cat.jump(to: cf(146, 340), height: lift(340, 298, catUnit), heading: -80, then: .sleep) }
 
-        set.at(14.2) { personOn = nil; person.sit(at: pf(82, 342), height: lift(342, 292, personUnit), via: [pf(200, 378)], from: pf(84, 366), .sleep) }
-        let blanket = set.piece("bed+")
+        set.at(15.2) { goal = bed; person.sit(at: pf(82, 342), height: lift(342, 292, personUnit), via: [pf(196, 380)], from: pf(84, 368), .sleep) }
+        // The blanket comes up over whoever lies down, and their breath lifts it.
+        let blanket = set.piece("bed+"), right = blanket.position.x + blanket.size.width / 2
         blanket.zPosition = set.depth(bed.y) + 0.4
+        blanket.anchorPoint.x = 1
+        blanket.position.x = right
         blanket.isHidden = true
-        set.at(16.9) { personOn = set.depth(bed.y) + 0.3 }
-        set.at(17.9) {
-            // Pulls the blanket up.
-            blanket.isHidden = false
-            let right = blanket.position.x + blanket.size.width / 2
-            blanket.anchorPoint.x = 1
-            blanket.position.x = right
-            blanket.xScale = 0.35
-            blanket.run(.scaleX(to: 1, duration: 0.45))
+        var up: Float = 0
+        let finish = set.each
+        set.each = { dt in
+            finish(dt)
+            up = min(1, max(0, up + (person.lying > 0.55 ? dt / 0.6 : -dt / 0.3)))
+            blanket.isHidden = up == 0
+            blanket.xScale = CGFloat(0.4 + 0.6 * eased(up))
+            blanket.yScale = 1 + 0.02 * CGFloat(person.breathing * up)
         }
-        return (set, 20.5)
+        return (set, 21.5)
     }
 
     @MainActor static func named(_ name: String) -> (set: RoomSet, length: Float) {

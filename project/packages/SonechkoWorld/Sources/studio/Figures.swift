@@ -58,6 +58,7 @@ func studioLook(_ name: String) -> PersonLook {
     switch name {
     case "sam": PersonLook(skin: 3, hair: 0, hairColor: 0, outfit: 0, color: 2)
     case "gran": PersonLook(build: .elder, skin: 1, hair: 1, hairColor: 5, outfit: 0, color: 4, glasses: true)
+    case "kim": PersonLook(skin: 4, hair: 0, hairColor: 1, outfit: 1, color: 3, glasses: true)
     default: PersonLook(skin: 1, hair: 1, hairColor: 2, outfit: 1, color: 1)
     }
 }
@@ -102,6 +103,8 @@ func studioLook(_ name: String) -> PersonLook {
         moments(cat, cell: wide, feet: CGPoint(x: 95, y: 24), scale: 2.4, columns: 6, at: (0..<18).map { from + (to - from) * Float($0) / 17 }, follow: ["run"].contains(words[2]), to: words[1]) { t in
             for (at, act) in cues where abs(at - t) < 1 / 121 { act() }
         }
+    case "check": checkFigures(loud: words.contains("loud"))
+    case "six": six(words.dropFirst().first.flatMap { Int($0) } ?? 900)
     case "film": shoot(words.count > 2 ? words[2] : "first", to: words[1])
     case "strip":
         // studio figure strip OUT.png SCENE FROM TO COUNT COLUMNS [X Y W H] [SCALE]   moments of a scene side by side
@@ -147,6 +150,18 @@ func studioLook(_ name: String) -> PersonLook {
         let figure = PersonFigure(studioLook(words[2])), node = FigureNode(Sheet(figure.cutouts, density: 4))
         node.show(figure.standIn(turn: 0))
         compare(.person(studioLook(words[2]), .idle, 0), node, feet: CGPoint(x: 75, y: 180), to: words[1])
+    case "pens":
+        // studio figure pens FOLDER   today's drawings and the new figures at the size of the game, to compare their lines
+        let one = studioLook("robin"), folder = words[1]
+        for (name, old, puppet, unit) in [("cat", Sprite.cat(CatLook(), .sit, 0), CatLife(CatLook()) as Puppet, Scenes.catUnit), ("person", .person(one, .idle, 0), PersonLife(one), Scenes.personUnit)] {
+            // Four times as fine as the phone, to measure parts of a pixel.
+            writePNG(old.image(width: old.canvas.width * unit, scale: 12), to: "\(folder)/\(name)-today.png")
+            let scene = SKScene(size: CGSize(width: old.canvas.width * unit, height: old.canvas.height * unit)), stand = SKNode()
+            stand.position = CGPoint(x: scene.size.width / 2, y: 8)
+            stand.addChild(FigureNode(puppet, unit: unit, sharpness: 8))
+            scene.addChild(stand)
+            writePNG(Camera()!.photograph(scene, at: 0, width: Int(scene.size.width * 12), height: Int(scene.size.height * 12)), to: "\(folder)/\(name)-new.png")
+        }
     case "today":
         // studio figure today OUT.png   today's people, big
         let robin = PersonLook(skin: 1, hair: 1, hairColor: 2, outfit: 1, color: 1), sam = PersonLook(skin: 3, hair: 0, hairColor: 0, outfit: 0, color: 2)
@@ -160,32 +175,47 @@ func studioLook(_ name: String) -> PersonLook {
     }
 }
 
-/// How much two pictures of the same one cover each other: shared pixels as a part of all.
-@MainActor func compare(_ old: Sprite, _ new: FigureNode, feet: CGPoint, to path: String) {
-    let k: CGFloat = 4, size = old.canvas, w = Int(size.width * k), h = Int(size.height * k)
-    let scene = SKScene(size: size)
-    new.position = CGPoint(x: feet.x, y: size.height - feet.y)
-    scene.addChild(new)
-    guard let a = old.image(width: size.width, scale: k), let b = Camera()!.photograph(scene, at: 0, width: w, height: h) else { return }
+/// Two pictures of the same one as plain pixels: today's drawing and the new figure.
+@MainActor private func pair(_ old: Sprite, _ new: FigureNode, feet: CGPoint) -> (a: CGImage, b: CGImage, pa: [UInt8], pb: [UInt8], w: Int, h: Int)? {
+    let k: CGFloat = 4, size = old.canvas, w = Int(size.width * k), h = Int(size.height * k), scene = SKScene(size: size), stand = SKNode()
+    stand.position = CGPoint(x: feet.x, y: size.height - feet.y)
+    stand.addChild(new)
+    scene.addChild(stand)
+    guard let a = old.image(width: size.width, scale: k), let b = Camera()!.photograph(scene, at: 0, width: w, height: h) else { return nil }
     func pixels(_ i: CGImage) -> [UInt8] {
         var px = [UInt8](repeating: 0, count: w * h * 4)
         CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(i, in: CGRect(x: 0, y: 0, width: w, height: h))
         return px
     }
-    let pa = pixels(a), pb = pixels(b)
-    var both = 0, any = 0, map = [UInt8](repeating: 255, count: w * h * 4)
-    for i in 0..<(w * h) {
-        let x = pa[i * 4 + 3] > 127, y = pb[i * 4 + 3] > 127
+    return (a, b, pixels(a), pixels(b), w, h)
+}
+
+/// Shared pixels as a part of all.
+@MainActor func overlap(_ old: Sprite, _ new: FigureNode, feet: CGPoint) -> Double {
+    guard let p = pair(old, new, feet: feet) else { return 0 }
+    var both = 0, any = 0
+    for i in 0..<(p.w * p.h) {
+        let x = p.pa[i * 4 + 3] > 127, y = p.pb[i * 4 + 3] > 127
         if x && y { both += 1 }
         if x || y { any += 1 }
+    }
+    return Double(both) / Double(max(1, any))
+}
+
+/// Today's drawing, the new figure, and where they differ: red was there, blue is new.
+@MainActor func compare(_ old: Sprite, _ new: FigureNode, feet: CGPoint, to path: String) {
+    guard let p = pair(old, new, feet: feet) else { return }
+    var map = [UInt8](repeating: 255, count: p.w * p.h * 4)
+    for i in 0..<(p.w * p.h) {
+        let x = p.pa[i * 4 + 3] > 127, y = p.pb[i * 4 + 3] > 127
         let tone: (UInt8, UInt8, UInt8) = x && y ? (200, 200, 200) : x ? (220, 80, 60) : y ? (60, 120, 220) : (255, 255, 255)
         (map[i * 4], map[i * 4 + 1], map[i * 4 + 2]) = tone
     }
-    print(String(format: "overlap %.1f%%", Double(both) / Double(any) * 100))
-    let c = CGContext(data: nil, width: w * 3, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    let space = CGColorSpace(name: CGColorSpace.sRGB)!, info = CGImageAlphaInfo.noneSkipLast.rawValue
+    let both = CGContext(data: &map, width: p.w, height: p.h, bitsPerComponent: 8, bytesPerRow: p.w * 4, space: space, bitmapInfo: info)!.makeImage()!
+    let c = CGContext(data: nil, width: p.w * 3, height: p.h, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: info)!
     c.setFillColor((0xF6E8CE as Tone).cg)
-    c.fill(CGRect(x: 0, y: 0, width: w * 3, height: h))
-    let both3 = CGContext(data: &map, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!.makeImage()!
-    for (i, image) in [a, b, both3].enumerated() { c.draw(image, in: CGRect(x: i * w, y: 0, width: w, height: h)) }
+    c.fill(CGRect(x: 0, y: 0, width: c.width, height: c.height))
+    for (i, image) in [p.a, p.b, both].enumerated() { c.draw(image, in: CGRect(x: i * p.w, y: 0, width: p.w, height: p.h)) }
     writePNG(c.makeImage(), to: path)
 }

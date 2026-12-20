@@ -10,6 +10,8 @@ public final class FigureNode: SKNode {
     public let puppet: Puppet?
     /// Points for one figure unit.
     public let unit: CGFloat
+    /// What the drawings take up in memory.
+    public private(set) var sheetBytes = 0.0
     private var tracer: Tracer
     private var veil: SKEffectNode?
 
@@ -43,6 +45,7 @@ public final class FigureNode: SKNode {
 
     private func setUp(_ sheet: Sheet) {
         let s = Self.stage
+        sheetBytes = Double(sheet.image.width * sheet.image.height * 4)
         sprite.texture = SKTexture(cgImage: sheet.image)
         sprite.size = s.size
         sprite.anchorPoint = CGPoint(x: -s.minX / s.width, y: -s.minY / s.height)
@@ -75,6 +78,13 @@ public final class FigureNode: SKNode {
             last = time
             (node as? FigureNode)?.live(dt)
         }), withKey: "life")
+    }
+
+    /// Every width the pen had in the last picture, in points.
+    public func penWidths() -> [CGFloat] {
+        tracer.measurePens()
+        live(0)
+        return (tracer.pens ?? []).map { CGFloat($0) * unit }
     }
 
     /// SpriteKit draws about 20000 of these a frame, for the whole scene.

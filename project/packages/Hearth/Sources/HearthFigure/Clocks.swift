@@ -108,10 +108,13 @@ public struct Chain: Sendable {
     /// Swings a second near the root and at the tip.
     public var rate: (root: Float, tip: Float)
     public var damping: Float
+    /// No point goes further than this in a second.
+    public var quick: Float
 
-    public init(rate: (root: Float, tip: Float) = (4.5, 2), damping: Float = 0.45) {
+    public init(rate: (root: Float, tip: Float) = (4.5, 2), damping: Float = 0.45, quick: Float = 420) {
         self.rate = rate
         self.damping = damping
+        self.quick = quick
     }
 
     public mutating func shift(_ by: V3) { for i in points.indices { points[i].value += by } }
@@ -121,10 +124,12 @@ public struct Chain: Sendable {
         guard points.count == goal.count else { points = goal.map { Spring($0) }; return goal }
         points[0] = Spring(goal[0])
         for i in 1..<goal.count {
-            let k = Float(i) / Float(goal.count - 1)
+            let k = Float(i) / Float(goal.count - 1), before = points[i].value
             points[i].swing(goal[i], rate: rate.root + (rate.tip - rate.root) * k, damping: damping, dt)
             let off = points[i].value - points[i - 1].value, l = simd_length(off), long = simd_distance(goal[i], goal[i - 1])
             if l > 0.001 { points[i].value = points[i - 1].value + off * (mix(long, l, 0.15) / l) }
+            let go = points[i].value - before, far = simd_length(go)
+            if far > quick * dt { points[i].value = before + go * (quick * dt / far) }
         }
         return points.map(\.value)
     }

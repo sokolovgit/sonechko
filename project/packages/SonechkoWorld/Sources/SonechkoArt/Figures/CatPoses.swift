@@ -15,13 +15,13 @@ struct CatPose: Numbers {
     var rump = Bead(9.5, -10, 24, 18.5), loin = Bead(20, -8, 26, 18.5), back = Bead(33, -4, 21.5, 15.5), chest = Bead(44, 0, 15.5, 12.5), neck = Bead(52, 3, 9, 9)
     /// How round the hind end is.
     var round: Float = 0.42
-    var head = Spot(0, 65.5, 7), turn: Float = 0, nod: Float = -11, tilt: Float = 0
+    var head = Spot(0, 67, 7), turn: Float = 0, nod: Float = -11, tilt: Float = 0
     /// Where the eyes go before the head follows.
     var look = Spot()
     var lids: Float = 1, yawn: Float = 0
     var earLeft = Ear(), earRight = Ear()
-    var frontLeft = Spot(10, 3.8, 11), frontRight = Spot(-10, 3.8, 11), backLeft = Spot(12, 3.8, 5), backRight = Spot(-12, 3.8, 5)
-    var tail0 = Spot(16, 7, -14), tail1 = Spot(38, 7, -14), tail2 = Spot(42, 24, -12), tail3 = Spot(33, 38, -11)
+    var frontLeft = Spot(10, 4.2, 9), frontRight = Spot(-10, 4.2, 9), backLeft = Spot(11, 3.8, -2), backRight = Spot(-11, 3.8, -2)
+    var tail0 = Spot(16, 7, -14), tail1 = Spot(35.5, 7.5, -14), tail2 = Spot(39.5, 25, -12), tail3 = Spot(32.5, 39.5, -11)
     /// The whole cat: nose up, and flatter or taller.
     var pitch: Float = 0, squash: Float = 0
 

@@ -245,7 +245,7 @@ public struct PersonFigure: Sendable {
         let sleeves = dressed.filter { $0.garment.sleeve != nil }
         for i in 0..<2 {
             let s: Float = i == 0 ? -1 : 1, shoulder = chest(V3(s * 16.5, 55 + p.shrug, 0)), tuck = i == 0 ? p.tuckLeft : p.tuckRight
-            let arm = reach(from: shoulder, to: hands[i], 14.5, 10.5, hint: chest.axes * simd_normalize(V3(s * (1 - tuck * 0.75), -0.15 - 0.7 * tuck, -0.35 - 0.3 * tuck)), stretch: 1.6)
+            let arm = reach(from: shoulder, to: hands[i], 12.5, 10.5, hint: chest.axes * simd_normalize(V3(s * (0.6 - 0.4 * tuck), -0.2 - 0.65 * tuck, -0.75)), stretch: 1.75)
             let order = place((arm.middle + arm.end) / 2, 4), points = (view * simd_normalize(arm.end - arm.middle)).z
             for (layer, d) in sleeves.enumerated() {
                 let sleeve = d.garment.sleeve!, wrist = arm.end + (arm.middle - arm.end) * (1.2 - 0.82 * sleeve.reach)

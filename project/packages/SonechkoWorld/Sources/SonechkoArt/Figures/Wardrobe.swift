@@ -87,11 +87,11 @@ extension Garment {
         for x in stride(from: -c.around / 2, to: c.around / 2, by: 6) { pen.line([(x, c.row(25)), (x, c.height + 1)], 0.4, c.tone.deep) }
     }, trims: [Body(widths: [V2(10, 68), V2(13, 66), V2(14, 63.4), V2(12.6, 61.6)], shade: 0, pen: 1.2)], sleeve: Tube(wide: V2(5.4, 5)))
 
-    static let dungarees = Garment("Dungarees", .top, body: Body(widths: [V2(9, 67.5), V2(15.5, 63.5), V2(21, 47), V2(22.4, 34), V2(22.8, 24), V2(21.6, 19.4)], base: Hue.cream) { pen, c in
+    static let dungarees = Garment("Dungarees", .top, body: Body(widths: [V2(9, 67.5), V2(15.5, 63.5), V2(20.5, 47), V2(21.5, 35), V2(23.6, 25), V2(24.4, 19.6)], base: Hue.cream) { pen, c in
         for y in stride(from: CGFloat(8), to: 30, by: 7) { pen.paint(pen.box(-c.around / 2, c.at(0, y).1, c.around, 2.7, 0), Hue.terracotta.alpha(0.55)) }
         // The bib in front, lower at the sides, up again at the back where the straps cross.
         let half = c.around / 2, hem = c.height + 4
-        let top = [(-half - 4, c.row(42)), (-half + 10, c.row(42)), (-half + 22, c.row(33))] + [c.at(-20.6, 34), c.at(-13, 20), c.at(13, 20), c.at(20.6, 34)] + [(half - 22, c.row(33)), (half - 10, c.row(42)), (half + 4, c.row(42))]
+        let top = [(-half - 4, c.row(42)), (-half + 10, c.row(42)), (-half + 22, c.row(33))] + [c.at(-20, 34), c.at(-13, 20), c.at(13, 20), c.at(20, 34)] + [(half - 22, c.row(33)), (half - 10, c.row(42)), (half + 4, c.row(42))]
         for s in [-1, 1] as [CGFloat] {
             pen.line([c.at(s * 12, 21), c.at(s * 13.8, 5)], 1.5, c.tone.deep)
             pen.line([c.at(s * 9, 27, back: true), c.at(0, 16, back: true), c.at(-s * 11, 4, back: true)], 1.5, c.tone.deep)

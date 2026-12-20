@@ -27,6 +27,9 @@ public struct Tracer: Sendable {
     public var tiles: [Tile]
     /// How far we look down on the figure, in degrees.
     public var pitch: Float = 12
+    /// Widths of all outlines, if somebody wants to measure them.
+    public private(set) var pens: [Float]?
+    public mutating func measurePens() { pens = [] }
     private var order: [Int] = []
     private var lengths: [Int: Float] = [:]
 
@@ -39,15 +42,19 @@ public struct Tracer: Sendable {
 
     public mutating func trace(_ solids: [Solid]) {
         strips.clear()
-        let view = view
-        var posed: [Int: [Ring]] = [:]
-        for s in solids { posed[s.id] = s.rings.map { Ring(view * $0.at, side: view * $0.side, front: view * $0.front) } }
-        let byID = Dictionary(uniqueKeysWithValues: solids.map { ($0.id, $0) })
+        let view = view, posed = solids.map { s in s.rings.map { Ring(view * $0.at, side: view * $0.side, front: view * $0.front) } }
+        let place = Dictionary(uniqueKeysWithValues: solids.indices.map { (solids[$0].id, $0) })
+        var rooms: [Int: Volume] = [:]
         sort(solids)
         for id in order {
-            guard let s = byID[id], let rings = posed[id], !rings.isEmpty else { continue }
-            let around = s.melts.compactMap { m in m.strength > 0.01 ? posed[m.id].map { (Volume($0, ends: byID[m.id]!.form == .tube ? byID[m.id]!.ends : .zero), m.strength) } : nil }
-            draw(s, rings, melting: around)
+            guard let i = place[id], !posed[i].isEmpty else { continue }
+            let around = solids[i].melts.compactMap { m -> (Volume, Float)? in
+                guard m.strength > 0.01, let k = place[m.id] else { return nil }
+                let room = rooms[k] ?? Volume(posed[k], ends: solids[k].form == .tube ? solids[k].ends : .zero)
+                rooms[k] = room
+                return (room, m.strength)
+            }
+            draw(solids[i], posed[i], melting: around)
         }
     }
 
@@ -134,9 +141,10 @@ public struct Tracer: Sendable {
         if !tufts.isEmpty { angles.sort() }
         var points: [Rim] = []
         points.reserveCapacity(angles.count)
+        let flat = r.map { (at: $0.at.xy, side: $0.side.xy, front: $0.front.xy) }
         func far(_ j: Int, _ d: V2) -> Float {
-            let a = simd_dot(r[j].side.xy, d), b = simd_dot(r[j].front.xy, d)
-            return simd_dot(r[j].at.xy, d) + (a * a + b * b).squareRoot()
+            let q = flat[j], a = simd_dot(q.side, d), b = simd_dot(q.front, d)
+            return simd_dot(q.at, d) + (a * a + b * b).squareRoot()
         }
         var best = 0
         for a in angles {
@@ -175,6 +183,8 @@ public struct Tracer: Sendable {
     private func tube(_ r: [Ring], ends: V2) -> Loop {
         let n = r.count, steps = 5
         var sides: ([Rim], [Rim]) = ([], [])
+        sides.0.reserveCapacity(n)
+        sides.1.reserveCapacity(n)
         let whole = (r[n - 1].at - r[0].at).xy, far = simd_length(whole)
         let general = far > 0.5 ? whole / far : V2(0, -1)
         var along = general, first = general
@@ -326,8 +336,13 @@ public struct Tracer: Sendable {
                 k = next
             } while k != first
             // Slivers at the very edge would only be a blot.
-            let area = points.indices.reduce(Float(0)) { sum, i in let a = points[i].at, b = points[(i + 1) % points.count].at; return sum + a.x * b.y - a.y * b.x }
-            if points.count > 3, abs(area) > 24 { loops.append(Loop(points: points, half: half ?? points.count / 2)) }
+            var area: Float = 0, round: Float = 0
+            for i in points.indices {
+                let a = points[i].at, b = points[(i + 1) % points.count].at
+                area += a.x * b.y - a.y * b.x
+                round += simd_distance(a, b)
+            }
+            if points.count > 3, abs(area) > round * 1.7 { loops.append(Loop(points: points, half: half ?? points.count / 2)) }
         }
         return loops
     }
@@ -438,7 +453,7 @@ public struct Tracer: Sendable {
         let last = Float(rings.count - 1), n = line.points.count
         let pts = line.points.map { p -> (V2, Float) in
             let q = Surface(rings, p.y * last).point(p.x)
-            return ((q.at + q.out * line.lift).xy, ramp(q.out.z, -0.02, 0.2))
+            return ((q.at + q.out * line.lift).xy, ramp(q.out.z, 0.08, 0.36))
         }
         strips.begin()
         for i in 0..<n {
@@ -470,6 +485,7 @@ public struct Tracer: Sendable {
             let edge = min(1, min(run, max(0, total - run)) / max(0.01, taper))
             let w = ink.width * 0.5 * (0.95 + 0.36 * Wobble.at(q.mark / 11, ink.seed + 5)) * (0.3 + 0.7 * edge) * q.edge
             guard w > 0.17 else { strips.begin(); continue }
+            pens?.append(w * 2)
             let h = out * (w * miter * Ribbon.bleed)
             strips.row(q.at + h, tile.at(0, 0.5), q.at - h, tile.at(1, 0.5))
         }
@@ -493,7 +509,7 @@ public struct Tracer: Sendable {
             lengths[key] = length
         }
         var out: [Rim] = [], half = 0
-        out.reserveCapacity(m + 24)
+        out.reserveCapacity(m * 2 + 24)
         for i in 0..<m {
             let a = raw[good[i]], b = raw[good[(i + 1) % m]], gap = simd_distance(a.at, b.at)
             if good[i] == loop.half { half = out.count }

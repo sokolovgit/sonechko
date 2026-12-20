@@ -16,12 +16,20 @@ public final class PersonLife: Puppet {
     public var heading: Float { walk.heading }
     public private(set) var height: Float = 0
     public private(set) var act = PersonAct.idle
+    public private(set) var joints: [V3] = []
+    /// How far each foot on the floor moved since the last frame, in figure units.
+    public private(set) var slides: [Float] = []
+    private var standing: [V2?] = []
+    /// Off the floor: on a seat, in a bed, or on the way there. Then they belong to that piece of furniture.
+    public var isUp: Bool { hop != nil && hopIn <= 0 || height > (floor?.height ?? 0) + 1 && floor != nil }
     /// What they look at. A point is in figure units, seen from where they are.
     public var interest = Interest.nothing
+    /// 0 to 1: how full the lungs are, and how far they've lain down. A blanket follows both.
+    public private(set) var breathing: Float = 0, lying: Float = 0
     /// Overrides the mood that goes with the activity.
     public var mood: Mood?
 
-    private var walk = Walk(), steps = Steps(), carry = Carry<PersonPose>()
+    private var walk: Walk, steps = Steps(), carry = Carry<PersonPose>()
     private var base = PersonPose(), posture = Posture.stand, plan: [(pose: PersonPose, seconds: Float, halfLife: Float)] = []
     private var planTime: Float = 0, actTime: Float = 0, time: Float = 0, cut: Float?
     private var next: (act: PersonAct, seat: (at: V2, height: Float)?)?, hop: Hop?, floor: (at: V2, height: Float)?
@@ -37,18 +45,14 @@ public final class PersonLife: Puppet {
         blink = Blink(seed)
         glances = Glances(seed + 1, gaps: 1.1...3.8, range: V3(30, 7, 5))
         shift = Now(seed + 2, gaps: 2.6...6)
-        walk.nimble = 0.12
-        walk.pace = figure.frame.pace
+        walk = Walk(pace: figure.frame.pace, nimble: 0.11, spin: 520)
     }
 
     // MARK: What they can be asked to do
 
     /// Is there at once, without getting up and walking.
     public func settle(at p: V2, height: Float = 0, heading: Float = 0, _ act: PersonAct = .idle) {
-        let pace = walk.pace
-        walk = Walk(at: p, heading: heading)
-        walk.nimble = 0.12
-        walk.pace = pace
+        walk = Walk(at: p, heading: heading, pace: walk.pace, nimble: walk.nimble, spin: walk.spin)
         self.height = height
         (plan, next, hop, cut, floor) = ([], nil, nil, nil, height > 0 ? (p + V2(0, 34), 0) : nil)
         self.act = act
@@ -57,6 +61,7 @@ public final class PersonLife: Puppet {
         base = Self.pose(posture)
         carry = Carry()
         steps = Steps()
+        grips = [Handover(), Handover()]
         settled = false
         prop = Self.prop(act)
         propSize = Spring(1)
@@ -173,14 +178,15 @@ public final class PersonLife: Puppet {
     public func live(_ dt: Float) -> [Solid] {
         time += dt
         advance(dt)
-        if plan.isEmpty { actTime += dt }
+        let ready = plan.isEmpty && pending == nil
+        if ready { actTime += dt }
         let gettingUp = hop != nil || pending != nil || (posture == .stand && !plan.isEmpty)
         if !gettingUp, posture == .stand, walk.move(dt), let goal = next { arrive(goal) } else if posture != .stand { walk.move(dt) }
         fly(dt)
 
         var p = base, held = false
         let speed = walk.speed, k = min(1, speed / 50)
-        if plan.isEmpty, hop == nil { perform(&p, k) }
+        if ready, hop == nil { perform(&p, k) }
         if k > 0 { stride(&p, k) }
         if let halfLife = cut { carry.change(to: p, halfLife: halfLife); cut = nil }
         p = carry.smooth(p, dt)
@@ -193,12 +199,12 @@ public final class PersonLife: Puppet {
         let turn = Frame().turned(walk.heading), size: [Spot] = [p.footLeft, p.footRight]
         let at = size.map { s -> V2 in let v = turn.axes * V3(s.x, 0, s.z); return walk.at + V2(v.x, v.z) }
         let gait = Gait(stride: figure.frame.stride, stance: 0.58, lift: 5.5, beats: [0, 0.5], shuffle: 0.17)
-        steps.move(at, way: walk.way, gait: gait, held: [held, held], dt)
-        onFloor.follow(held ? 0 : 1, halfLife: 0.05, dt)
-        if !settled { onFloor = Spring(held ? 0 : 1) }
-        let w = min(1, max(0, onFloor.value))
-        let feet = (0..<2).map { i in mix(root(size[i].v), Floor.spot(steps.feet[i].at - walk.at, lift: steps.feet[i].lift) + V3(0, size[i].y, 0), w) }
-        let toes = steps.feet.map { f -> Float in f.swing.map { (34 * (1 - $0) * (1 - $0) - 16 * ramp($0, 0.55, 0.9)) * w } ?? 0 }
+        steps.move(at, way: walk.way, left: walk.left, gait: gait, held: [held, held], dt)
+        let feet = (0..<2).map { i -> V3 in
+            let floor = Floor.spot(steps.feet[i].at - walk.at, lift: steps.feet[i].lift) + V3(0, size[i].y, 0)
+            return grips[i].follow(held ? root(size[i].v) : floor, on: held, dt)
+        }
+        for i in 0..<2 { toes[i].follow(steps.feet[i].swing.map { 34 * (1 - $0) * (1 - $0) - 16 * ramp($0, 0.55, 0.9) } ?? 0, halfLife: 0.02, dt) }
 
         // Hands swing after the body, quickly
         let here = V3(walk.at.x, height, walk.at.y)
@@ -214,6 +220,11 @@ public final class PersonLife: Puppet {
         func most(_ v: V3, _ l: Float) -> V3 { let n = simd_length(v); return n > l ? v * (l / n) : v }
         let hairLag = most((hair.value - here - bones.head.at) * 0.8, 5), hemLag = most((hem.value - here - bones.hips(0, 15, 0)) * 0.7, 6)
 
+        joints = [bones.hips(0, 26, 0), bones.chest(0, 55, 0), bones.head.at, left, right, feet[0], feet[1]]
+        let stood = standing
+        standing = steps.feet.enumerated().map { i, f in f.swing == nil && !held ? walk.at + V2(feet[i].x, feet[i].z) : nil }
+        slides = zip(stood, standing).compactMap { a, b in a.flatMap { a in b.map { simd_distance(a, $0) } } }
+
         express(dt)
         var things = figure.props.solids(prop, left: left, right: right, chest: bones.chest, body: root, t: time)
         let wanted = plan.isEmpty && !(act == .walk) ? Self.prop(act) : prop == Self.prop(act) ? prop : .none
@@ -223,14 +234,14 @@ public final class PersonLife: Puppet {
             for i in things.indices { things[i].rings = things[i].rings.map { Ring(hold + ($0.at - hold) * s, side: $0.side * s, front: $0.front * s) } }
         }
 
-        var out = figure.solids(p, bones, hands: [left, right], feet: feet, toes: toes, hem: V2(hemLag.x, hemLag.z), hairLag: hairLag, face: face, held: things, view: Frame.rotation(0, nod: 12))
+        var out = figure.solids(p, bones, hands: [left, right], feet: feet, toes: toes.map(\.value), hem: V2(hemLag.x, hemLag.z), hairLag: hairLag, face: face, held: things, view: Frame.rotation(0, nod: 12))
         if abs(p.squash) > 0.002 {
             let s = simd_float3x3(diagonal: V3(1 - p.squash * 0.5, 1 + p.squash, 1 - p.squash * 0.5))
             for i in out.indices { out[i].rings = out[i].rings.map { Ring(s * $0.at, side: s * $0.side, front: s * $0.front) } }
         }
         return out
     }
-    private var onFloor = Spring<Float>(1)
+    private var grips = [Handover<Bool>(), Handover<Bool>()], toes = [Spring<Float>(0), Spring<Float>(0)]
 
     /// Where the whole person is: upright, or tipped over to lie with the head to our left.
     private func stage(_ p: PersonPose) -> Frame {
@@ -238,7 +249,7 @@ public final class PersonLife: Puppet {
         // We look down a little, which makes people shorter than they were drawn.
         f.axes.columns.1 *= 1.022
         guard p.lie > 0.001 else { return f }
-        let l = min(1, max(0, p.lie)), tipped = Frame(V3(56, 7, 0) * l).turned(tilt: -80 * l)
+        let l = min(1, max(0, p.lie)), tipped = Frame(V3(54, -4, 0) * l).turned(tilt: -76 * l)
         return Frame(tipped.at, axes: tipped.axes * f.axes)
     }
 
@@ -279,9 +290,8 @@ public final class PersonLife: Puppet {
         squash.speed -= 1.1
         bounce.speed -= 45
         steps = Steps()
-        if posture == .stand { floor = nil; settledFeet() }
+        if posture == .stand { floor = nil }
     }
-    private func settledFeet() { onFloor = Spring(1) }
 
     private func stride(_ p: inout PersonPose, _ k: Float) {
         let c = steps.phase * 2 * .pi, pass = c - 0.58 * .pi, brisk = figure.frame.size < 0.8 ? Float(1.5) : 1
@@ -309,6 +319,8 @@ public final class PersonLife: Puppet {
         let asleep = act == .sleep && plan.isEmpty, calm = (1 - busy) * (hop == nil ? 1 : 0)
         breath.seconds = asleep ? 4.6 : 3.8 - 1.2 * busy
         let air = breath.move(dt) - 0.4
+        breathing = air + 0.4
+        lying = p.lie
         p.shrug += air * 1.3
         p.hips.y += air * 0.35 * calm
         p.left.y += air * 0.9; p.right.y += air * 0.9
@@ -417,7 +429,7 @@ public final class PersonLife: Puppet {
             p.left = Spot(-4 + 7 * x, 57 + 2 * lift, 14); p.right = Spot(11 + 10 * x, 40 + 4 * lift, 16); p.tuckLeft = 0.5; p.tuckRight = 0.3
             p.lean += 4.5 * x; p.twist += 13 * x; p.hipTurn += 5 * x; p.hips.x += 2 * x; p.bend += 8 - 3 * lift; p.nod += 9; p.turn -= 8 * x
         case .hammer:
-            let long: Float = 0.86, u = (t / long).truncatingRemainder(dividingBy: 1), raise = window(u, 0.02, 0.62, rise: 0.4, fall: 0.11)
+            let long: Float = 0.86, u = (t / long).truncatingRemainder(dividingBy: 1), raise = window(u, 0.02, 0.64, rise: 0.4, fall: 0.13)
             hit = raise
             let jolt = u > 0.6 ? exp(-(u - 0.6) * 22) * cos((u - 0.6) * 50) : 0
             p.right = mix(Spot(29, 42, 17), Spot(31, 80, 0), raise) + Spot(0, 3 * jolt, 0); p.tuckRight = 0.1

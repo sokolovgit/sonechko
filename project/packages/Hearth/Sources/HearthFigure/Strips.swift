@@ -41,11 +41,11 @@ public struct Strips: Sendable {
     mutating func begin() { fresh = true }
 
     mutating func row(_ a: V2, _ ta: V2, _ b: V2, _ tb: V2) {
-        guard rows < Self.limit else { return }
+        guard source.count < 2 * Self.limit else { return }
         let a = (a - corner) / size, b = (b - corner) / size
         if fresh, let s = source.last, let t = target.last {
-            source += [s, s, ta, ta]
-            target += [t, t, a, a]
+            for _ in 0..<2 { source.append(s); target.append(t) }
+            for _ in 0..<2 { source.append(ta); target.append(a) }
         }
         fresh = false
         source.append(ta)
