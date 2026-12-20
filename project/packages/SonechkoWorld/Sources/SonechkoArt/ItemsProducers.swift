@@ -2,8 +2,7 @@ import CoreGraphics
 import Foundation
 import HearthInk
 
-/// Tiers 1 to 3 are loose pieces. Tiers 4 to 11 are the eight looks of a producer.
-/// Looks 3, 5 and 8 have an outline of their own, the others add one clear part to the look before.
+/// Tiers 1 to 3 are loose pieces. Tiers 4 to 11 are the eight looks of a producer, and each has an outline of its own.
 extension Pen {
     /// When it `rests`, lids are closed, fires are out and shutters are shut.
     func producer(_ chain: String, _ tier: Int, rests: Bool = false) {
@@ -32,13 +31,13 @@ extension Pen {
 
     func knob(_ x: CGFloat, _ y: CGFloat) { shape(oval(x, y, 2.6, 2.6), Hue.brass, shade: 0, line: 0.6) }
 
-    /// Woven willow, green while it's fresh. `rim` runs along its edge.
-    func wicker(_ p: CGPath, rim: [(CGFloat, CGFloat)] = [], fresh: Bool = false) {
+    /// Woven willow. `rim` runs along its edge.
+    func wicker(_ p: CGPath, _ t: Tone = Hue.straw, rim: [(CGFloat, CGFloat)] = []) {
         let b = p.boundingBoxOfPath
-        shape(p, fresh ? 0xDDD6A4 : Hue.straw, shade: 0.15) {
-            for r in 0..<7 { for c in 0..<14 where (r + c).isMultiple(of: 2) { paint(box(b.minX + CGFloat(c) * 7, b.minY + CGFloat(r) * 7, 6.4, 6, 2), fresh ? 0x9FA368 : Hue.bark.alpha(0.33)) } }
+        shape(p, t, shade: 0.15) {
+            for r in 0..<7 { for c in 0..<14 where (r + c).isMultiple(of: 2) { paint(box(b.minX + CGFloat(c) * 7, b.minY + CGFloat(r) * 7, 6.4, 6, 2), t.deep.alpha(0.5)) } }
         }
-        if !rim.isEmpty { tube(rim, 6, fresh ? 0xC6BE86 : PaintBox.wood.pale) }
+        if !rim.isEmpty { tube(rim, 6, PaintBox.wood.pale) }
     }
 
     /// A reel of thread standing at (x, y).
@@ -102,7 +101,7 @@ extension Pen {
         }
     }
 
-    /// Water under a mill, around a lighthouse.
+    /// Water under a mill.
     func stream(_ y: CGFloat) {
         shape(blob([(2, y + 2), (15, y - 2), (30, y + 2), (48, y - 2), (66, y + 2), (84, y - 2), (98, y + 2), (95, y + 11), (50, y + 12), (5, y + 11)], tension: 0.6), PaintBox.clay.main, shade: 0.06) {
             for (x, d) in [(16, 6), (46, 5), (74, 7)] as [(CGFloat, CGFloat)] { line([(x - 7, y + d), (x, y + d - 2), (x + 7, y + d)], 1, Hue.white) }

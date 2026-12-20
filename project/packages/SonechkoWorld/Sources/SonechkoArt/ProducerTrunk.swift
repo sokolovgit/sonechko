@@ -6,7 +6,7 @@ extension Pen {
     // MARK: Trunk: curiosities and paper. A rounded lid with two straps, and in the end a museum with that roof
 
     func trunk(_ tier: Int, _ rests: Bool) {
-        let dusk = PaintBox.curio, ink = PaintBox.paper, oak = PaintBox.wood, hide: Tone = 0x9A5F3C
+        let dusk = PaintBox.curio, ink = PaintBox.paper, oak = PaintBox.wood, hide: Tone = 0x9A5F3C, cedar: Tone = 0xB07A4C
         func lid(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGPath { blob([(x - w, y), (x - w * 0.97, y - h * 0.62), (x - w * 0.62, y - h * 0.94), (x, y - h), (x + w * 0.62, y - h * 0.94), (x + w * 0.97, y - h * 0.62), (x + w, y)], tension: 0.5) }
         func stickers() {
             shape(oval(33, 78, 9.5, 7.5), PaintBox.toy.main, shade: 0, line: 0.8); line([(28, 78), (38, 78)], 1.1, Hue.white)
@@ -27,9 +27,9 @@ extension Pen {
             extras()
         }
         /// Lid up, with a light inside.
-        func open(_ t: Tone, trim: Tone, _ fill: () -> Void) {
+        func open(_ t: Tone, trim: Tone, lining: Tone? = nil, _ fill: () -> Void) {
             if rests { return shut(t, trim: trim) }
-            wood(lid(50, 52, 43, 50), t.shade, grain: 0); shape(lid(50, 54, 35, 43), t.deep, shade: 0, line: 0.8); glow(50, 44, 40, Hue.sunshine, 0.75)
+            wood(lid(50, 52, 43, 50), t, grain: 0); shape(lid(50, 54, 35, 43), lining ?? t.deep, shade: 0, line: 0.8); glow(50, 44, 40, Hue.sunshine, lining == nil ? 0.75 : 0.5)
             fill()
             wood(box(6, 51, 88, 42, 4), t, grain: 2)
             for x in [17, 72] as [CGFloat] { shape(box(x, 51, 11, 42, 1), trim, shade: 0, line: 0.8) }
@@ -82,15 +82,14 @@ extension Pen {
                 shape(box(29, 74, 42, 13, 2), Hue.cream, shade: 0.1, line: 0.8); knob(50, 80.5)
             }
         }
-        /// Small drawers with labels. The third one is never quite shut.
-        func drawers(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ rows: Int, _ columns: Int, _ t: Tone, third: Bool = false) {
+        /// Small drawers with labels.
+        func drawers(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ rows: Int, _ columns: Int, _ t: Tone) {
             let h: CGFloat = 13, step = (w - 4) / CGFloat(columns)
             shape(box(x, y, w, h * CGFloat(rows) + 3, 2), t)
             for r in 0..<rows { for c in 0..<columns {
-                let a = x + 3 + CGFloat(c) * step, b = y + 2.5 + CGFloat(r) * h, ajar = third && r * columns + c == 2 && !rests
-                if ajar { shape(box(a, b, step - 2, h - 2, 1), 0x3A2C3F, shade: 0, line: 0.8); glow(a + step / 2, b + 2, 12, Hue.sunshine, 0.9); for d in [-2.6, 2.6] as [CGFloat] { dot(a + step / 2 - 1 + d, b + 4, 1.5, Hue.white) } }
-                shape(box(a - (ajar ? 1 : 0), b + (ajar ? 6 : 0), step - (ajar ? 0 : 2), h - (ajar ? 4 : 2), 1.5), Hue.cream, shade: 0.06, line: 0.8); dot(a + step / 2 - 1, b + (ajar ? 10.5 : 7.6), 1.6, Hue.brass.deep)
-                if !ajar { line([(a + step * 0.22, b + 3), (a + step * 0.62, b + 3)], 0.8, ink.main) }
+                let a = x + 3 + CGFloat(c) * step, b = y + 2.5 + CGFloat(r) * h
+                shape(box(a, b, step - 2, h - 2, 1.5), Hue.cream, shade: 0.06, line: 0.8); dot(a + step / 2 - 1, b + 7.6, 1.6, Hue.brass.deep)
+                line([(a + step * 0.22, b + 3), (a + step * 0.62, b + 3)], 0.8, ink.main)
             } }
         }
 
@@ -113,21 +112,41 @@ extension Pen {
         case 5:
             rotated(-5, 44, 30) { suitcase(44, 29, 0.45) }
             moved(6, 11, scale: 0.88) { shut(ink.main, trim: Hue.straw, stickers) }
-        case 6: open(oak.main, trim: Hue.straw) { globe(29, 56, 12); moved(38, 18, scale: 0.36) { curioItem(3) }; books(64, 56) }
+        case 6: open(dusk.main, trim: cedar, lining: cedar) { globe(29, 56, 12); moved(37, 14, scale: 0.4) { curioItem(3) }; books(64, 56) }
         case 7:
             moved(11, -2, scale: 0.78) { open(dusk.main, trim: Hue.brass) { globe(29, 56, 12); moved(34, 6, scale: 0.46) { curioItem(6) }; books(67, 56, 0.9) } }
             drawers(5, 67, 90, 2, 5, dusk.main)
         case 8: wonders()
-        case 9, 10:
-            let shop = tier == 10
-            if shop { shape(box(1, 12, 98, 81, 2), dusk.pale, shade: 0.1) }
-            moved(shop ? 30 : 23, shop ? 25 : 11, scale: shop ? 0.69 : 0.8) { wonders() }
-            let top: CGFloat = shop ? 56 : 46
-            drawers(1, top, 35, shop ? 2 : 3, 2, dusk.main, third: true)
-            if shop {
-                moved(1, 24, scale: 0.31) { cat(CatLook(coat: .grey), .sleep, 0) }
-                if rests { tube([(2, 9), (98, 9)], 11, dusk.main) } else { awning(-1, 2, 102, 7, dusk.main, Hue.cream, high: 22) }
-            } else { moved(0, 9, scale: 0.38) { curioItem(6) } }
+        case 9:
+            // The third drawer is never quite shut.
+            globe(34, 27, 12.5); books(54, 27, 1.15)
+            for x in [17, 73] as [CGFloat] { shape(box(x, 87, 10, 7, 3), Hue.brass, shade: 0) }
+            shape(box(15, 31, 70, 59, 3), dusk.main); shape(box(10, 25, 80, 8, 3), dusk.deep, shade: 0.1)
+            for r in 0..<3 { for c in 0..<2 {
+                let x = 19.5 + CGFloat(c) * 31.5, y = 36 + CGFloat(r) * 17.5, ajar = r == 1 && c == 0 && !rests
+                if ajar {
+                    shape(box(x, y, 29.5, 15, 2), dusk.deep.deep, shade: 0); glow(x + 14.7, y + 7, 22, Hue.sunshine, 0.9)
+                    for d in [-5.4, 5.4] as [CGFloat] { shape(oval(x + 14.7 + d, y + 3.6, 4, 4.4), Hue.white, shade: 0, line: 0.8); dot(x + 15.6 + d, y + 4.2, 1.7) }
+                }
+                shape(box(x - (ajar ? 2.5 : 0), y + (ajar ? 8.5 : 0), 29.5 + (ajar ? 5 : 0), ajar ? 12 : 15, 2), Hue.cream, shade: 0.1)
+                let middle = y + (ajar ? 14.5 : 7.5)
+                shape(box(x + 8, middle - 4.6, 13.5, 4.6, 1), [ink.main, PaintBox.toy.main, ink.pale][(r + c) % 3], shade: 0, line: 0.7); knob(x + 14.7, middle + 3.4)
+            } }
+        case 10:
+            for x in [40, 62] as [CGFloat] { line([(x, 20), (x, 6)], 1.4) }
+            for x in [66, 73] as [CGFloat] { shape(box(x, 6, 5, 9, 1), Hue.brass, shade: 0) }
+            shape(box(34, 2.5, 46, 6, 2.5), Hue.brass, shade: 0.12); handle(28, 5.5, 8, 7.6, 5, Hue.brass)
+            shape(box(5, 22, 90, 71, 2), ink.main, shade: 0.08)
+            shape(box(11, 39, 53, 41, 2), Hue.brass, shade: 0.06)
+            window(box(14, 42, 47, 35, 1), dark: rests) {
+                line([(28, 36), (28, 50)], 0.9); shape(oval(28, 54, 5, 5), Hue.brass, shade: 0, line: 0.8); shape(oval(28, 54, 3, 3), Hue.white, shade: 0, line: 0.5)
+                globe(50, 62, 6)
+                shape(box(16, 71, 43, 8, 3), PaintBox.toy.main, shade: 0.1, line: 0.9)
+                moved(13.5, 34.5, scale: 0.4) { cat(CatLook(coat: .grey), .sleep, 0) }
+            }
+            shape(box(8, 78, 59, 6, 2), dusk.deep, shade: 0.1)
+            shape(box(70, 42, 20, 51, 2), dusk.main); window(box(74, 47, 12, 19, 1.5), dark: rests); knob(75, 75)
+            if rests { tube([(3, 25), (97, 25)], 12, dusk.main) } else { awning(-1, 17, 102, 7, dusk.main, Hue.cream, high: 22) }
         default:
             line([(50, 12), (50, -5)], 1.8); shape(rests ? poly([(50, -5), (56, 6), (50, 8)]) : poly([(50, -5), (70, 0), (50, 6)]), ink.main, shade: 0, line: 0.9)
             shape(box(2, 88, 96, 6, 1), Hue.cream, shade: 0.06); shape(box(7, 83, 86, 6, 1), Hue.cream, shade: 0.06)

@@ -31,12 +31,11 @@ func boardPicture(_ engine: Engine, at now: Date, scale: CGFloat = 2) -> CGImage
             if cell.cover == .covered { put(.cover((spot * 13 + spot / columns * 7) % 20), x, y, 50); continue }
             guard let piece = cell.piece else { continue }
             let item = engine.book[piece.item], wrapped = cell.cover == .wrapped, resting = item.isProducer && piece.isWaiting(at: now)
-            if item.isProducer { put(.mat(item.id.rawValue, ready: !resting), x, y, 49) } else if item.isTreat { put(.doily, x, y, 49) }
-            if !item.isProducer { put(.ornament(.shadow), x, y + 18, 39) }
-            put(resting ? .resting(item.id.rawValue) : .item(item.id.rawValue), x, y, 50 * (item.isProducer ? 0.94 : 0.88) * (wrapped ? 0.8 : piece.isBubble ? 0.76 : 1), alpha: wrapped ? 0.82 : resting ? 0.85 : 1)
+            if item.isProducer { put(.mat(item.id.rawValue, ready: !resting), x, y + 14.5, 50) } else if item.isTreat { put(.doily, x, y, 49) } else { put(.ornament(.shadow), x, y + 18, 39) }
+            put(resting ? .resting(item.id.rawValue) : .item(item.id.rawValue), x, y, 50 * (item.isProducer ? 0.86 : 0.88) * (wrapped ? 0.8 : piece.isBubble ? 0.76 : 1), alpha: resting ? 0.85 : 1)
             if wrapped { put(.tissue, x, y, 49) }
             if piece.isBubble { put(.bubble, x, y, 50) }
-            if item.isProducer, !resting { put(.ornament(.sunBadge), x + 16.5, y + 15, 17) }
+            if item.isProducer, !resting { put(.ornament(.sunBadge), x + 18, y + 18, 14) }
             if wanted.contains(item.id), cell.cover == .open, !piece.isBubble { put(.ornament(.tick), x - 16, y - 16, 16) }
         }
     }

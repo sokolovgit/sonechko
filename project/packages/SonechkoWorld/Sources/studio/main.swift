@@ -34,7 +34,7 @@ case "art":
         if what == "looks" { for i in 0..<10 { list.append(sheetEntry(.portrait(PersonLook(skin: i % 6, hair: i, hairColor: (i * 2 + 1) % 9, outfit: i % 6, color: i % 8, glasses: i % 4 == 3), Mood.allCases[i % 8], blink: false))) } }
         if what == "board" { list += [.cover(0), .cover(1), .cover(2), .cover(3), .tissue, .bubble, .doily, .ladybug(open: 0, 0), .ladybug(open: 10, 2)].map(sheetEntry) }
         if what.hasPrefix("room") { let r = Int(what.dropFirst(4)) ?? 0; for f in Furnishing.all where f.room == r { list += (0..<3).map { sheetEntry(.furniture(f.project, style: $0, 0)) } } }
-        if what == "icons" { list += Icon.allCases.map { sheetEntry(.icon($0)) } + ([.shadow, .spark, .petal, .ring, .selection, .tick, .sleep, .dial(7), .dial(20), .sunBadge, .growBadge, .stitches(filled: 1, of: 3), .stitches(filled: 7, of: 10), .halo, .postbox(mail: true), .postbox(mail: false)] as [Ornament]).map { sheetEntry(.ornament($0)) } }
+        if what == "icons" { list += Icon.allCases.map { sheetEntry(.icon($0)) } + ([.shadow, .spark, .petal, .ring, .selection, .tick, .sleep, .dial(7), .dial(20), .sunBadge, .growBadge, .buttons(0), .buttons(5), .halo, .postbox(mail: true), .postbox(mail: false)] as [Ornament]).map { sheetEntry(.ornament($0)) } }
         if what == "mats" { for id in makers { list += (4...11).map { sheetEntry(.mat("\(id).\($0)", ready: true)) } } }
         if what == "resting" { for id in makers { list += (4...11).map { sheetEntry(.resting("\(id).\($0)")) } } }
         if what == "tray" { list.append(sheetEntry(.ornament(.tray(columns: 7, rows: 9)))) }

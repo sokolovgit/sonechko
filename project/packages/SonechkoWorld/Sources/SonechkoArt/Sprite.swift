@@ -18,14 +18,15 @@ public enum Sprite: Hashable, Sendable {
     case house(stage: Int, Season), beams(stage: Int), outdoors(Season, Daylight, garden: Bool)
     case icon(Icon), ornament(Ornament)
     case cover(Int), tissue, bubble, doily
-    /// Takes the producer's item id. The rim shows what it makes, the edge its level.
+    /// Takes the producer's item id. The rug lies on the floor: its rim shows what comes out, its edge the level.
     case mat(String, ready: Bool)
     /// Wings open from 0 to 10, frame 0 ..< 8.
     case ladybug(open: Int, Int)
 
     public var canvas: CGSize {
         switch self {
-        case .item, .resting, .cover, .tissue, .mat, .doily, .bubble, .ladybug, .icon: CGSize(width: 100, height: 100)
+        case .item, .resting, .cover, .tissue, .doily, .bubble, .ladybug, .icon: CGSize(width: 100, height: 100)
+        case .mat: CGSize(width: 100, height: 40)
         case let .ornament(o): o.canvas
         case .cat: CGSize(width: 120, height: 110)
         case let .furniture(id, _, _): Furnishing.byProject[id.replacingOccurrences(of: "+", with: "")]?.canvas ?? CGSize(width: 100, height: 100)

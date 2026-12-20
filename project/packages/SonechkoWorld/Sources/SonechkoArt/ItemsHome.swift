@@ -5,8 +5,8 @@ import HearthInk
 extension Pen {
     // MARK: Light
 
-    func flame(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat = 1) {
-        glow(x, y, 26 * k, Hue.sunshine, 0.65)
+    func flame(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat = 1, halo: CGFloat = 22) {
+        glow(x, y, halo * k, Hue.sunshine, 0.65)
         shape(blob([(x, y - 13 * k), (x + 6.5 * k, y), (x, y + 7 * k), (x - 6.5 * k, y)], tension: 0.75), Hue.sunshine, shade: 0, line: 0.75)
         paint(oval(x, y + 2 * k, 2.6 * k, 3.6 * k), Hue.white)
     }

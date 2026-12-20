@@ -60,8 +60,8 @@ extension Pen {
         switch tier {
         case 1:
             rotated(34, 50, 44) {
-                tube([(50, 2), (50, 22)], 13, Hue.silver); shape(box(40, 20, 20, 9, 3), Hue.brass, shade: 0.1)
-                shape(poly([(41, 29), (59, 29), (82, 54), (18, 54)]), green.main)
+                tube([(50, 2), (50, 22)], 13, Hue.slate); shape(box(40, 20, 20, 9, 3), Hue.brass, shade: 0.1)
+                shape(poly([(41, 29), (59, 29), (82, 54), (18, 54)]), green.deep)
                 shape(oval(50, 55, 33, 10), Hue.white, shade: 0.06); for (i, d) in ([-22, -11, 0, 11, 22, -15, -5, 6, 16] as [CGFloat]).enumerated() { dot(50 + d, i < 5 ? 53 : 58, 1.9) }
             }
             drops([(15, 72), (30, 82), (46, 90), (24, 92), (8, 88)], 1.25)
@@ -73,8 +73,9 @@ extension Pen {
             drops([(24, 74)], 1.4); shape(oval(26, 91, 20, 4.6), water.main, shade: 0, line: 0.9); outline(oval(26, 91, 9, 1.8), 0.7, Hue.white)
         case 3:
             tube([(20, 38), (50, 3), (80, 38)], 3, Hue.iron, line: 0.7); tube([(40, 10), (60, 10)], 6, oak.main)
-            shape(blob([(16, 38), (84, 38), (74, 92), (26, 92)], tension: 0.15), Hue.silver) { paint(box(0, 56, 100, 14, 0), green.main) }
-            for y in [56, 70] as [CGFloat] { line([(19, y), (81, y)], 0.8) }
+            shape(blob([(16, 38), (84, 38), (74, 92), (26, 92)], tension: 0.15), Hue.silver) { paint(box(0, 52, 100, 22, 0), green.deep) }
+            for y in [52, 74] as [CGFloat] { line([(18, y), (82, y)], 0.8) }
+            for x in [34, 50, 66] as [CGFloat] { flower(x, 63, 6, Hue.white, petals: 5, heart: Hue.brass) }
             shape(oval(50, 38, 34, 9), Hue.silver.shade, shade: 0); paint(oval(50, 40, 28, 6), water.main)
         case 4:
             tin(54, 92, 1); if !rests { drops([(2, 46), (10, 52), (3, 60)]) }; snail(54, 41, 1.6)
@@ -100,20 +101,29 @@ extension Pen {
             wood(box(0, top, 100, 11, 2), oak.main, grain: 1)
             snail(framed ? 62 : 37, framed ? top : 23, framed ? 1.1 : 1.15)
         case 8: greenhouse(); painted(22, 94, 0.45); snail(60, 85, 1.2)
-        case 9, 10:
-            let up: CGFloat = tier == 10 ? 9 : 0
-            moved(28, 14 - up, scale: 0.75) { greenhouse() }
-            moved(0, -up) {
-                planks(box(1, 46, 38, 47, 1), oak.pale, 5); shape(box(13, 59, 17, 34, 1), green.deep, shade: 0.08); shape(heart(21.5, 68, 4.4), rests ? Hue.silver : Hue.sunshine, shade: 0, line: 0.8); knob(26, 78)
-                shingles(poly([(-4, 49), (20, 25), (44, 49)]), green.main, 8)
-                tube([(5, 92), (2, 40)], 3, Hue.straw, line: 0.8); line([(-3, 39), (9, 37)], 2.2, Hue.slate, smooth: false); for i in 0..<5 { let d = CGFloat(i) * 3; line([(-3 + d, 39 - d * 0.16), (-4 + d, 32 - d * 0.16)], 1.4, Hue.slate) }
-                line([(3, 52), (7, 57)], 0.7, pink.main); rotated(14, 8, 61) { shape(box(4, 56, 8, 10, 1), Hue.white, shade: 0, line: 0.7); line([(6, 60), (10, 60)], 0.6); line([(6, 63), (9, 63)], 0.6) }
-            }
-            if tier == 9 { painted(47, 94, 0.42); snail(21, 25, 1) } else {
-                shape(blob([(3, 94), (7, 82), (30, 79), (70, 80), (93, 82), (97, 94)], tension: 0.4), Hue.walnut, shade: 0.06)
-                for (x, k) in [(12, 1), (31, 3), (50, 2), (69, 1), (88, 3)] as [(CGFloat, Int)] { potted(x, 94, 0.8, k) }
-                painted(38, 79, 0.36); snail(62, 80, 1.1)
-            }
+        case 9:
+            planks(box(19, 40, 62, 53, 1), green.pale, 7)
+            shape(box(44, 53, 25, 40, 1), lavender.main, shade: 0.08); line([(46, 90), (67, 57)], 1.6, lavender.deep); for y in [57, 89] as [CGFloat] { line([(46, y), (67, y)], 1.6, lavender.deep) }
+            shape(heart(56.5, 65, 5), rests ? Hue.silver : Hue.sunshine, shade: 0, line: 0.8); knob(48.5, 75)
+            window(box(25, 56, 14, 15, 1), dark: rests); line([(32, 56), (32, 71)], 0.8); shape(box(22.5, 71, 19, 7, 1.5), oak.pale, shade: 0.08, line: 0.9)
+            for (x, t) in [(26, pink.main), (32, lavender.main), (38, pink.main)] as [(CGFloat, Tone)] { flower(x, 69.5, 5, t, petals: 5, heart: Hue.brass) }
+            shingles(poly([(8, 46), (24, 15), (76, 15), (92, 46)]), green.deep, 10)
+            for (x, y, t) in [(20, 24, green.main), (74, 17, green.main), (88, 41, green.main)] as [(CGFloat, CGFloat, Tone)] { for a in [-150, -90, -30] as [CGFloat] { leafAt(x, y, a, 12, t) } }
+            for (x, y, t) in [(20, 23, lavender.main), (70, 15, Hue.white), (79, 18, lavender.main), (87, 40, lavender.main)] as [(CGFloat, CGFloat, Tone)] { flower(x, y, 6.4, t, petals: 5, heart: Hue.brass) }
+            tube([(11, 93), (7, 34)], 3.8, Hue.straw, line: 0.85); line([(-3, 33), (16, 31)], 2.8, Hue.slate, smooth: false); for i in 0..<5 { let d = CGFloat(i) * 4.5; line([(-2.4 + d, 33 - d * 0.1), (-3.4 + d, 23 - d * 0.1)], 1.8, Hue.slate) }
+            line([(8.4, 50), (13, 55)], 0.8, pink.deep); rotated(14, 15, 62) { shape(box(10, 55, 11, 13, 1.5), Hue.white, shade: 0, line: 0.8); shape(heart(15.5, 61.6, 3), pink.main, shade: 0, line: 0.5) }
+            snail(46, 14, 1.15)
+        case 10:
+            for (a, t) in [(-154, green.main), (-26, green.main)] as [(CGFloat, Tone)] { leafAt(50, 44, a, 52, t) }
+            tube([(50, 50), (51, 34), (48, 18)], 6, green.deep, line: 0.9)
+            shape(blob([(48, -8), (58, 2), (57, 15), (48, 22), (39, 15), (38, 2)], tension: 0.8), lavender.main, shade: 0.1); for s in [-1, 1] as [CGFloat] { line([(48 + s * 4, 18), (48 + s * 3, 4)], 0.8, lavender.deep); leafAt(48, 22, s > 0 ? -58 : -122, 13, green.deep) }
+            shape(blob([(17, 56), (83, 56), (73, 93), (27, 93)], tension: 0.15), green.main)
+            for (x, y, t) in [(28, 67, Hue.white), (75, 68, lavender.main), (33, 83, lavender.main), (70, 84, Hue.white)] as [(CGFloat, CGFloat, Tone)] { flower(x, y, 6.6, t, petals: 5, heart: Hue.brass) }
+            shape(arch(40, 64, 20, 30), lavender.main); window(oval(50, 74, 4.2, 4.2), dark: rests); knob(56, 83)
+            shape(box(12, 44, 76, 15, 4), green.deep, shade: 0.1)
+            for (x, k) in [(6, 1.0), (92, 1.0), (79, 0.86)] as [(CGFloat, CGFloat)] { moved(x, 95, scale: k) { line([(0, -10), (0, -18)], 1.8, green.deep); for a in [205, -25] as [CGFloat] { leafAt(0, -17, a, 10, green.main) }; pot(0, 0, 14, 12, earthen) } }
+            if !rests { drops([(88, 22), (94, 32)], 1.1) }
+            snail(26, 44, 1.2)
         default:
             func palm(_ x: CGFloat, _ y: CGFloat) {
                 tube([(x - 1, 41), (x + 2, 30), (x, y)], 6, oak.pale)

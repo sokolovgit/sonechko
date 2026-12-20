@@ -65,21 +65,37 @@ extension Pen {
             shape(blob([(2, 36), (6, 22), (26, 13), (50, 11), (74, 13), (94, 22), (98, 36), (50, 33)], tension: 0.5), Hue.white) { for i in 0..<5 { let x = 2 + CGFloat(i) * 20; paint(poly([(x + 3, 0), (x + 12, 0), (x + 10, 44), (x, 44)]), pink.main) } }
             lights([(8, 38), (22, 36.5), (36, 36), (50, 36), (64, 36), (78, 36.5), (92, 38)], lit: !rests)
         }
-        func tent(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat) {
+        /// A round tent with its flap open, or tied shut. `fill` is what can be seen inside.
+        func tent(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat, _ t: Tone, _ fill: () -> Void = {}) {
             moved(x, y, scale: k) {
-                striped(poly([(-27, -44), (27, -44), (30, 0), (-30, 0)]), 14, Hue.white, gold)
-                shape(rests ? poly([(-2, -44), (2, -44), (2, 0), (-2, 0)]) : poly([(0, -44), (11, 0), (-11, 0)]), rests ? gold.deep : pink.deep, shade: 0)
-                line([(0, -84), (0, -98)], 1.6); if !rests { shape(poly([(0, -98), (17, -93), (0, -87)]), pink.deep, shade: 0, line: 0.9) } else { shape(poly([(0, -98), (5, -86), (0, -84)]), pink.deep, shade: 0, line: 0.9) }
-                shape(blob([(0, -86), (12, -64), (36, -42), (18, -38), (0, -42), (-18, -38), (-36, -42), (-12, -64)], tension: 0.25), gold) { for s in [-1, 1] as [CGFloat] { paint(poly([(0, -90), (s * 10, -36), (s * 24, -36)]), Hue.white) } }
+                striped(poly([(-35, -46), (35, -46), (38, 0), (-38, 0)]), 15.2, Hue.white, t)
+                let way = blob([(0, -44), (9, -26), (17, 0), (-17, 0), (-9, -26)], tension: 0.35)
+                shape(way, rests ? t.deep : Hue.walnut.deep, shade: 0) { if !rests { glow(0, -10, 30, Hue.sunshine, 1); fill() } }
+                if rests { line([(0, -42), (0, 0)], 1.2); shape(box(-6, -20, 12, 5, 2), Hue.brass, shade: 0, line: 0.8) } else { for s in [-1, 1] as [CGFloat] { shape(blob([(s * 1, -45), (s * 10, -27), (s * 18, 0), (s * 26, 0), (s * 20, -22), (s * 12, -45)], tension: 0.4), t, shade: 0.12); shape(oval(s * 18.5, -20, 3, 3), Hue.brass, shade: 0, line: 0.8) } }
+                line([(0, -88), (0, -101)], 1.8); shape(rests ? poly([(0, -101), (6, -89), (0, -87)]) : poly([(0, -101), (19, -95.5), (0, -90)]), t.deep, shade: 0, line: 0.95)
+                let top = blob([(0, -90), (14, -68), (44, -45), (44, -40), (29, -35), (15, -41), (0, -35), (-15, -41), (-29, -35), (-44, -40), (-44, -45), (-14, -68)], tension: 0.3)
+                shape(top, Hue.white) { for (a, b) in [(-45, -29), (-9, 9), (29, 45)] as [(CGFloat, CGFloat)] { paint(poly([(0, -92), (a, -32), (b, -32)]), t) } }
+            }
+        }
+        /// A drum with its sticks crossed on it.
+        func drum(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat) {
+            moved(x, y, scale: k) {
+                shape(box(-13, -17, 26, 17, 3), sky.main); line([(-13, -15), (-6.5, -2), (0, -15), (6.5, -2), (13, -15)], 1.3, Hue.white, smooth: false)
+                shape(oval(0, -17, 13, 4), Hue.white, shade: 0); for s in [-1, 1] as [CGFloat] { line([(s * 10, -27), (-s * 6, -18)], 1.8, oak.pale); dot(-s * 6, -18, 2.2, oak.main) }
             }
         }
         /// The big wheel, with a seat at every spoke.
-        func ferris(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {
-            for s in [-1, 1] as [CGFloat] { tube([(x, y), (x + s * r * 0.62, y + r * 1.42)], 4, oak.pale, line: 0.8) }
-            for i in 0..<4 { let a = CGFloat(i) * .pi / 4; line([(x - cos(a) * r, y - sin(a) * r), (x + cos(a) * r, y + sin(a) * r)], 1.2, pink.deep) }
-            outline(oval(x, y, r, r), 3.4); outline(oval(x, y, r, r), 1.8, Hue.white)
-            shape(oval(x, y, r * 0.18, r * 0.18), Hue.brass)
-            for i in 0..<8 { let a = CGFloat(i) * .pi / 4, u = x + cos(a) * r, v = y + sin(a) * r, t = [pink.main, Hue.sunshine, sky.main, Hue.white][i % 4]; shape(blob([(u - 5.4, v - 1), (u + 5.4, v - 1), (u + 4, v + 7), (u - 4, v + 7)], tension: 0.5), t, shade: 0.1, line: 0.8) }
+        func ferris(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, seats n: Int = 8) {
+            for s in [-1, 1] as [CGFloat] { tube([(x, y), (x + s * r * 0.6, y + r * 1.42)], max(4, r * 0.15), pink.deep, line: 0.9) }
+            for i in 0..<n / 2 { let a = CGFloat(i) * 2 * .pi / CGFloat(n); line([(x - cos(a) * r, y - sin(a) * r), (x + cos(a) * r, y + sin(a) * r)], max(1.4, r * 0.06), pink.deep) }
+            let rim = oval(x, y, r, r).copy(strokingWithWidth: max(3.4, r * 0.13), lineCap: .round, lineJoin: .round, miterLimit: 2)
+            shape(rim, Hue.white, shade: 0, line: 0.8)
+            shape(oval(x, y, r * 0.26, r * 0.26), pink.main, shade: 0.1); star(x, y, r * 0.17, Hue.brass, line: 0.7)
+            for i in 0..<n {
+                let a = CGFloat(i) * 2 * .pi / CGFloat(n), u = x + cos(a) * r, v = y + sin(a) * r, t = [pink.main, Hue.sunshine, sky.main, Hue.sunshine][i % 4], w = r * 2.1 / CGFloat(n)
+                shape(blob([(u - w, v), (u + w, v), (u + w * 0.74, v + w * 1.25), (u - w * 0.74, v + w * 1.25)], tension: 0.5), t, shade: 0.12)
+                shape(blob([(u - w * 1.14, v + 0.5), (u - w * 0.5, v - w * 0.9), (u + w * 0.5, v - w * 0.9), (u + w * 1.14, v + 0.5)], tension: 0.5), i.isMultiple(of: 2) ? Hue.white : pink.main, shade: 0, line: 0.9)
+            }
         }
 
         switch tier {
@@ -109,17 +125,16 @@ extension Pen {
             shape(box(4, 74, 86, 7, 2), oak.main, line: 0.9); for x in [24, 70] as [CGFloat] { wheel(x, 80, 14) }
         case 8: wagon()
         case 9:
-            tent(31, 92, 0.94)
-            moved(27, 21, scale: 0.74) { wagon() }
-            if !rests { note(54, 26); note(64, 16, 0.8) }
+            tent(50, 93, 1.01, pink.main) { drum(0, -1, 0.8) }
+            lights((0..<7).map { i in let u = (CGFloat(i) - 3) / 3; return (50 + u * 45, 51 + abs(u) * 2 - (i.isMultiple(of: 2) ? 0 : 4)) }, lit: !rests)
+            if !rests { note(12, 34, 1.4); note(84, 26, 1.2); note(95, 42) }
         case 10:
-            ferris(66, 28, 25)
-            tent(26, 92, 0.78)
-            moved(24, 35, scale: 0.6) { wagon() }
+            ferris(50, 38, 35)
+            shape(box(8, 84, 84, 10, 3), pink.deep, shade: 0.1); lights((0..<8).map { (14 + CGFloat($0) * 10.3, 89) }, lit: !rests)
+            tent(50, 86, 0.36, gold)
         default:
-            streamers(50, 22, 0.6)
-            ferris(27, 32, 23); tent(70, 68, 0.72)
-            lights([(34, 10), (46, 14), (57, 12)], lit: !rests)
+            for s in [-1, 1] as [CGFloat] { tent(50 + s * 29.4, 70, 0.52, s < 0 ? gold : sky.main) }
+            ferris(50, 31, 27)
             striped(box(6, 62, 88, 31, 3), 17.6)
             shape(box(1, 55, 98, 12, 3), pink.deep); lights((0..<9).map { (7 + CGFloat($0) * 10.8, 61) }, lit: !rests)
             shape(arch(36, 66, 28, 27, rise: 14), Hue.brass); window(arch(40, 71, 20, 22, rise: 10), dark: rests); star(50, 67, 7, Hue.white)

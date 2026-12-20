@@ -38,14 +38,24 @@ extension Pen {
             for i in 0..<drawers { shape(box(27 + CGFloat(i) * 24, top + 11, 22, 14, 2), Hue.straw, shade: 0.1, line: 0.8); knob(38 + CGFloat(i) * 24, top + 18) }
             wood(box(3, top, 94, 12, 3), oak.main, grain: 1)
         }
-        func vice(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat) {
+        /// Two oak jaws at the front of a table whose top is at `y`, with a board between them. The screw points at us, its handle is red.
+        func vice(_ x: CGFloat, _ y: CGFloat) {
+            if !rests {
+                wood(box(x - 13, y - 47, 26, 60, 2), Hue.straw, grain: 2, vertical: true)
+                outline(heart(x, y - 29, 7.5), 1.1, red.main)
+            }
+            wood(box(x - 22, y - 3, 44, 32, 4), oak.pale, grain: 2)
+            for s in [-1, 1] as [CGFloat] { dot(x + s * 17, y + 3, 1.4, oak.deep) }
+            shape(oval(x, y + 14, 9, 9), Hue.silver); shape(oval(x, y + 14, 5.4, 5.4), Hue.slate.light, shade: 0, line: 0.8)
+            tube([(x - 17, y + 25), (x + 17, y + 3)], 4.6, red.main)
+            for s in [-1, 1] as [CGFloat] { shape(oval(x + s * 17.5, y + 14 - s * 11.3, 4.4, 4.4), red.main, shade: 0.1) }
+        }
+        /// A plane with a curl of wood coming out of it.
+        func plane(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat) {
             moved(x, y, scale: k) {
-                if !rests { wood(box(-4, -50, 10, 44, 1), Hue.cream, grain: 1, vertical: true) }
-                tube([(-40, -20), (12, -20)], 6, Hue.silver, line: 0.9)
-                tube([(-41, -33), (-41, -7)], 3.6, Hue.brass, line: 0.9); for d in [-34, -6] as [CGFloat] { shape(oval(-41, d, 4, 4), Hue.brass, shade: 0, line: 0.9) }
-                shape(poly([(-6, -34), (-20, -34), (-27, -27), (-27, -12), (-6, -12)]), red.main)
-                shape(poly([(8, -34), (28, -34), (42, -29), (28, -22), (24, -12), (33, -6), (33, 0), (4, 0), (4, -6), (12, -12), (8, -18)]), red.main)
-                for d in [-11, 7] as [CGFloat] { shape(box(d, -36, 6, 15, 1), Hue.silver, shade: 0, line: 0.9) }
+                tube([(-4, -12), (-12, -22), (-24, -18), (-24, -7), (-15, -8)], 5, Hue.straw, line: 0.9)
+                wood(blob([(-18, 0), (-18, -11), (14, -11), (20, -7), (20, 0)], tension: 0.2), oak.pale, grain: 1)
+                shape(poly([(-5, -10), (3, -10), (8, -21), (2, -23)]), Hue.silver, shade: 0, line: 0.9); shape(oval(13, -14, 4.4, 4.4), red.main)
             }
         }
         /// The end of a trunk with its rings.
@@ -67,13 +77,38 @@ extension Pen {
             tube([(0, 42), (50, 5), (100, 42)], 5.5, Hue.cream)
             window(oval(50, 27, 7.5, 7.5), dark: rests); line([(50, 19.5), (50, 34.5)], 0.8); line([(42.5, 27), (57.5, 27)], 0.8)
         }
-        /// Boards under a roof of their own.
-        func rack(_ x: CGFloat, _ y: CGFloat) {
-            moved(x, y) {
-                for (i, t) in [oak.pale, Hue.straw, oak.main, Hue.cream, oak.pale].enumerated() { wood(box(3 + CGFloat(i) * 6, -38 - CGFloat(i * 3 % 5) * 2, 6.4, 38 + CGFloat(i * 3 % 5) * 2, 1), t, grain: 0) }
-                wood(box(0, -44, 5, 44, 1), oak.deep, grain: 0); wood(box(2, -16, 32, 5, 1), oak.deep, grain: 0)
-                shingles(poly([(-5, -45), (34, -60), (34, -50), (-5, -35)]), red.main, 7)
+        /// A log lying away from us, its end at (x, y).
+        func trunk(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {
+            let back = CGPoint(x: r * 2.2, y: -r * 0.75), side = path { p in
+                p.move(to: CGPoint(x: x - r * 0.3, y: y - r * 0.95)); p.addLine(to: CGPoint(x: x - r * 0.3 + back.x, y: y - r * 0.95 + back.y))
+                p.addQuadCurve(to: CGPoint(x: x + r * 0.3 + back.x, y: y + r * 0.95 + back.y), control: CGPoint(x: x + r * 1.9 + back.x, y: y - r * 0.2 + back.y))
+                p.addLine(to: CGPoint(x: x + r * 0.3, y: y + r * 0.95)); p.closeSubpath()
             }
+            shape(side, oak.main, shade: 0.1) { for (a, b, long) in [(1.2, -0.3, 0.9), (1.6, 0.35, 0.7), (2.3, -0.5, 0.5)] as [(CGFloat, CGFloat, CGFloat)] { line([(x + r * a, y + r * b), (x + r * (a + long), y + r * (b - long * 0.34))], 0.9, oak.deep) } }
+            log(x, y, r)
+        }
+        /// A tall shed with its doors wide open and a radio in it.
+        func tallShed() {
+            line([(73, 20), (73, 8)], 3.4, Hue.slate); if !rests { line([(73, 5), (77, 0), (72, -4), (75, -8)], 1.2, Hue.white) }
+            planks(box(21, 34, 58, 59, 1), oak.pale, 7)
+            shape(box(29, 47, 42, 46, 1), 0x4F3826, shade: 0)
+            if rests {
+                for x in [29, 50] as [CGFloat] { planks(box(x, 47, 21, 46, 1), red.main, 3); line([(x + 2, 90), (x + 19, 50)], 1.6, red.deep) }; for x in [46.5, 53.5] as [CGFloat] { knob(x, 70) }
+            } else {
+                glow(50, 64, 34, Hue.sunshine, 0.95)
+                line([(50, 47), (50, 51)], 1); shape(blob([(46, 51), (54, 51), (58, 57), (42, 57)], tension: 0.2), Hue.brass, shade: 0.1, line: 0.9)
+                wood(box(31, 82, 38, 6, 1), oak.main, grain: 0); for x in [34, 61] as [CGFloat] { wood(box(x, 87, 5, 6, 1), oak.deep, grain: 0) }
+                line([(60, 66), (68, 52)], 1.2, Hue.silver); shape(box(34, 65, 32, 17, 3), red.main, shade: 0.1); shape(oval(43.5, 73.5, 6, 6), Hue.cream, shade: 0, line: 0.8); for r in [3.4, 1.2] as [CGFloat] { outline(oval(43.5, 73.5, r, r), 0.7) }
+                shape(box(53, 69, 10, 4.5, 1), Hue.sunshine, shade: 0, line: 0.7); for x in [55, 61] as [CGFloat] { dot(x, 77.6, 1.5, Hue.brass) }
+                for s in [-1, 1] as [CGFloat] {
+                    func at(_ dx: CGFloat, _ y: CGFloat) -> (CGFloat, CGFloat) { (50 + s * dx, y) }
+                    shape(poly([at(21, 47), at(42, 52), at(42, 94), at(21, 93)]), red.main, shade: 0.08); line([at(23, 90), at(40, 55)], 1.7, red.deep)
+                    for d in [(21.0, 53.0, 42.0, 57.5), (21, 86, 42, 88)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] { line([at(d.0 + 1, d.1), at(d.2 - 1, d.3)], 1.7, red.deep) }
+                }
+                note(84, 46, 1.3); note(93, 34, 1)
+            }
+            shingles(poly([(12, 40), (50, 2), (88, 40)]), red.main, 9); tube([(12, 41), (50, 3), (88, 41)], 5, Hue.cream)
+            window(oval(50, 27, 6.4, 6.4), dark: rests); line([(50, 20.6), (50, 33.4)], 0.8); line([(43.6, 27), (56.4, 27)], 0.8)
         }
 
         switch tier {
@@ -106,37 +141,35 @@ extension Pen {
             wood(box(3, 42, 94, 11, 3), oak.pale, grain: 1)
             if rests { cloth(blob([(12, 42), (24, 27), (44, 24), (62, 31), (80, 30), (90, 43), (86, 58), (66, 54), (50, 60), (32, 54), (14, 59)], tension: 0.5), canvas) }
         case 5:
-            vice(56, 49, 1.2)
-            if rests { cloth(blob([(8, 50), (20, 16), (40, 6), (70, 8), (90, 22), (96, 50), (78, 57), (52, 52), (28, 58)], tension: 0.5), canvas) }
-            table(48, drawers: 2)
-        case 6, 7:
-            if rests {
-                for x in [7, 50] as [CGFloat] { planks(box(x, 3, 43, 50, 2), oak.pale, 3); shape(heart(x + 21.5, 26, 6), oak.deep, shade: 0, line: 0.9) }; knob(46, 34); knob(54, 34)
-            } else {
+            if !rests { plane(74, 48, 1.1) }
+            for x in [12, 77] as [CGFloat] { wood(box(x, 56, 12, 36, 1), oak.deep, grain: 0) }
+            wood(box(20, 79, 60, 6, 1), oak.deep, grain: 0)
+            shape(box(55, 59, 24, 14, 2), Hue.straw, shade: 0.1, line: 0.8); knob(67, 66)
+            wood(box(3, 48, 94, 12, 3), oak.main, grain: 1)
+            vice(31, 49)
+            if rests { cloth(blob([(10, 50), (20, 30), (42, 22), (66, 24), (86, 34), (92, 50), (78, 58), (54, 53), (28, 59)], tension: 0.5), canvas) }
+        case 6:
+            if rests { for x in [7, 50] as [CGFloat] { planks(box(x, 3, 43, 50, 2), oak.pale, 3); shape(heart(x + 21.5, 26, 6), oak.deep, shade: 0, line: 0.9) }; knob(46, 34); knob(54, 34) } else {
                 shape(box(6, 2, 88, 52, 3), Hue.cream); outline(box(10, 6, 80, 48, 2), 1.6, oak.pale)
-                if tier == 6 {
-                    saw(34, 18, 0.72, 4); hammer(23, 31, 0.68); brush(62, 34, 0.62); brush(79, 34, 0.62)
-                    for p in [box(35, 30, 17, 6.5, 2), box(42, 36.5, 3.4, 15, 1)] { outline(p, 0.9, oak.pale) }
-                } else {
-                    paint(box(8, 4, 84, 48, 2), 0xFBE3A6); glow(79, 22, 44, Hue.white, 0.9)
-                    line([(79, -4), (79, 6)], 1.2); shape(blob([(73, 5), (85, 5), (93, 17), (65, 17)], tension: 0.25), PaintBox.wool.main, line: 0.9); shape(oval(79, 18, 5, 3.6), Hue.white, shade: 0, line: 0.7)
-                    shape(box(10, 38, 16, 17, 2), Hue.silver); shape(oval(18, 38, 8, 2.8), red.main, shade: 0, line: 0.8); line([(20, 38), (26, 24)], 2.2, oak.pale)
-                }
+                saw(34, 18, 0.72, 4); hammer(23, 31, 0.68); brush(62, 34, 0.62); brush(79, 34, 0.62)
+                for p in [box(35, 30, 17, 6.5, 2), box(42, 36.5, 3.4, 15, 1)] { outline(p, 0.9, oak.pale) }
             }
-            if tier == 7 { if rests { cloth(blob([(22, 57), (28, 20), (40, 6), (64, 8), (84, 30), (93, 57), (72, 62), (46, 57)], tension: 0.4), canvas) } else { horse(57, 57, 0.72) } }
             table(54, drawers: 2)
+        case 7:
+            if rests { cloth(blob([(14, 59), (20, 22), (34, 2), (60, -2), (84, 22), (92, 59), (72, 64), (50, 59), (30, 64)], tension: 0.4), canvas) } else {
+                horse(41, 59, 0.86)
+                tube([(88, 44), (96, 22)], 4, oak.pale, line: 0.9)
+                shape(box(75, 39, 19, 19, 2), Hue.silver); shape(blob([(74, 40), (95, 40), (94, 46), (90, 53), (86, 45), (81, 50), (76, 46)], tension: 0.5), red.main, shade: 0, line: 0.9)
+            }
+            table(57, drawers: 2)
         case 8: shed()
-        case 9:
-            rack(3, 92)
-            shape(box(78, 16, 10, 22, 1), Hue.slate); if !rests { line([(84, 12), (88, 5), (83, 0), (87, -6)], 1.1, Hue.white) }
-            moved(24, 15, scale: 0.77) { shed() }
-            line([(24, 78), (33, 62)], 1.1, Hue.slate); shape(box(1, 77, 28, 16, 3), red.main); shape(oval(9.5, 85, 5.4, 5.4), Hue.cream, shade: 0, line: 0.8); for r in [3.2, 1.2] as [CGFloat] { outline(oval(9.5, 85, r, r), 0.6) }
-            shape(box(17, 80, 9.5, 4.5, 1), Hue.sunshine, shade: 0, line: 0.7); for x in [19, 24] as [CGFloat] { dot(x, 89, 1.5, Hue.brass) }
-            if !rests { note(38, 60, 0.9) }
+        case 9: tallShed()
         case 10:
-            rack(4, 86)
-            moved(26, 11, scale: 0.75) { shed() }
-            for (x, y) in [(12, 82), (34, 82), (56, 82), (23, 63), (45, 63), (34, 44)] as [(CGFloat, CGFloat)] { log(x, y, 11.4) }
+            for (x, y) in [(35, 37), (24, 59), (46, 59), (13, 81), (35, 81), (57, 81)] as [(CGFloat, CGFloat)] { trunk(x, y, 12) }
+            if rests { cloth(blob([(-2, 78), (10, 50), (24, 24), (48, 10), (74, 14), (88, 36), (101, 62), (92, 76), (74, 70), (56, 78), (38, 70), (18, 80)], tension: 0.45), canvas) } else {
+                saw(52, 23, 0.72, 8)
+                line([(27, 30), (22, 20)], 1.6, oak.deep); leafAt(23, 22, -100, 14, PaintBox.green.main); leafAt(24, 24, 190, 12, PaintBox.green.main)
+            }
         default:
             for x in [10, 80] as [CGFloat] { wood(box(x, 54, 11, 38, 1), oak.deep, grain: 0) }
             for i in 0..<8 { rotated(CGFloat(i) * 45 + 10, 50, 70) { wood(box(46.5, 45, 7, 14, 1), red.deep, grain: 0) } }

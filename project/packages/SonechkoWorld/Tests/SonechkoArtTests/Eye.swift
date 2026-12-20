@@ -72,6 +72,8 @@ struct Look {
     private(set) var outline: [Double] = []
     /// The longer side, as a part of the canvas.
     private(set) var length = 0.0
+    /// The part of the canvas under paint.
+    private(set) var cover = 0.0
 
     init(_ id: String) {
         // 160 pixels is 50 points on the phone, a little more than a cell shows.
@@ -92,6 +94,7 @@ struct Look {
         fill = count.map { Paint(lab: Lab($0.key), share: $0.value / all) }.sorted { ($0.share, $0.lab.l, $0.lab.a) > ($1.share, $1.lab.l, $1.lab.a) }
         paints = Look.main(fill)
         (outline, length) = Look.silhouette(solid, n)
+        cover = Double(solid.count { $0 }) / Double(n * n)
     }
 
     /// How much of the fill looks like this paint. Lightness counts half, so shadows and highlights of it pass.
@@ -194,17 +197,18 @@ struct Look {
 
 // MARK: Pictures
 
-/// A producer on its mat and the board the way a quick look sees it: 24 pixels to a cell, mixed as light mixes.
-func glance(_ id: String, rests: Bool = false) -> [Lab] {
+/// One cell of the board the way a quick look sees it: 24 pixels wide, mixed as light mixes. Every layer has its width and the height of its middle.
+func glance(_ layers: [(Sprite, CGFloat, CGFloat)]) -> [Lab] {
     let n = 24, fine = 4, side = n * fine
     let seen = pixels(side, side) { c in
         c.scaleBy(x: CGFloat(side) / 100, y: CGFloat(side) / 100)
         c.setFillColor(Hue.sagePale.cg)
         c.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
-        for (sprite, size, up) in [(.mat(id, ready: true), 0.98, 0), (rests ? .resting(id) : .item(id), 0.94, 3)] as [(Sprite, CGFloat, CGFloat)] {
+        for (sprite, width, y) in layers {
+            let k = width / sprite.canvas.width
             c.saveGState()
-            c.translateBy(x: 50 - 50 * size, y: 50 - 50 * size - up)
-            c.scaleBy(x: size, y: size)
+            c.translateBy(x: 50 - width / 2, y: y - sprite.canvas.height * k / 2)
+            c.scaleBy(x: k, y: k)
             sprite.draw(in: c)
             c.restoreGState()
         }
@@ -219,7 +223,18 @@ func glance(_ id: String, rests: Bool = false) -> [Lab] {
     }
 }
 
-/// How far solid paint reaches over the edge of the canvas.
+func producer(_ id: String, rests: Bool = false) -> [(Sprite, CGFloat, CGFloat)] { [mat(id), (rests ? .resting(id) : .item(id), 86, 50)] }
+func mat(_ id: String) -> (Sprite, CGFloat, CGFloat) { (.mat(id, ready: true), 100, 79) }
+func wrapped(_ id: String) -> [(Sprite, CGFloat, CGFloat)] { [(.item(id), 70, 50), (.tissue, 98, 50)] }
+
+/// How much one look differs from another where there's more than bare board: on average, and the part that has clearly another colour.
+func change(_ a: [Lab], _ b: [Lab]) -> (mean: Double, repainted: Double) {
+    let board = Lab(Hue.sagePale)
+    let gaps = zip(a, b).filter { $0.distance(to: board) > 3 || $1.distance(to: board) > 3 }.map { $0.distance(to: $1) }
+    return (gaps.reduce(0, +) / Double(gaps.count), Double(gaps.count { $0 > 10 }) / Double(gaps.count))
+}
+
+/// How far paint reaches over the edge of the canvas. Even a faint glow shows where it's cut off.
 func spill(_ sprite: Sprite) -> Int {
     let room = 20, w = Int(sprite.canvas.width), h = Int(sprite.canvas.height), wide = w + room * 2
     let seen = pixels(wide, h + room * 2) { c in
@@ -228,7 +243,7 @@ func spill(_ sprite: Sprite) -> Int {
     }
     return (0..<seen.count / 4).reduce(0) { most, i in
         let x = i % wide - room, y = i / wide - room
-        return seen[i * 4 + 3] > 100 ? max(most, -x, x - w + 1, -y, y - h + 1) : most
+        return seen[i * 4 + 3] > 13 ? max(most, -x, x - w + 1, -y, y - h + 1) : most
     }
 }
 

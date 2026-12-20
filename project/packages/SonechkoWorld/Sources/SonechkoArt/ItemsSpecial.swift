@@ -140,13 +140,23 @@ extension Pen {
         }
     }
 
-    /// Tissue paper over an item that's waiting for its match. The item shows through.
+    /// Paper around an item that's waiting for its match, twisted at the top. It's thin in the middle, so the item shows through.
     func tissue() {
-        let p = blob([(7, 80), (8, 30), (20, 10), (50, 6), (80, 10), (92, 30), (93, 80), (78, 93), (50, 95), (22, 93)], tension: 0.5)
-        paint(p, Tone(0xFFFDF6, 0.4))
-        for l in [[(8, 46), (24, 30), (30, 9)], [(92, 52), (78, 34), (72, 9)], [(9, 70), (22, 76), (30, 93)], [(92, 72), (80, 78), (70, 94)]] as [[(CGFloat, CGFloat)]] { line(l, 0.7, Hue.white) }
-        outline(p, 0.9, Tone(0xB99D80))
-        for (x, y, a) in [(8, 22, -42), (92, 22, 42)] as [(CGFloat, CGFloat, CGFloat)] { rotated(a, x, y) { shape(box(x - 11, y - 5, 22, 9, 1), Tone(0xF2C9BC, 0.95), shade: 0, line: 0.5) } }
+        let paper: Tone = 0xFFF9EA, fold: Tone = 0xC9AE88
+        shape(blob([(47, 15), (33, 9), (31, 2), (41, 4), (47, 0.5), (53, 3), (61, 1), (68, 5), (65, 11), (53, 15)], tension: 0.5), paper, shade: 0.1, line: 0.85)
+        line([(49, 13), (44, 6)], 0.6, fold); line([(51, 13), (57, 6)], 0.6, fold)
+        let bundle = blob([(45, 15), (55, 15), (70, 20), (87, 30), (93, 52), (91, 80), (78, 93), (50, 96), (22, 93), (9, 80), (7, 52), (13, 30), (30, 20)], tension: 0.55)
+        clipped(bundle) {
+            let sheer = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [paper.alpha(0.1).cg, paper.alpha(0.2).cg, paper.alpha(0.85).cg] as CFArray, locations: [0, 0.6, 1])!
+            c.drawRadialGradient(sheer, startCenter: CGPoint(x: 50, y: 58), startRadius: 0, endCenter: CGPoint(x: 50, y: 58), endRadius: 47, options: .drawsAfterEndLocation)
+        }
+        for (a, b) in [([(45, 18), (27, 31), (15, 52)], [(47, 18), (31, 33), (20, 54)]), ([(55, 18), (74, 32), (85, 55)], [(53, 18), (70, 34), (80, 57)]), ([(12, 78), (22, 84), (31, 93)], [(14, 75), (25, 81), (35, 92)]), ([(89, 76), (79, 83), (70, 93)], [(87, 73), (76, 80), (66, 92)])] as [([(CGFloat, CGFloat)], [(CGFloat, CGFloat)])] {
+            line(a, 0.75, fold)
+            line(b, 1, Hue.white)
+        }
+        outline(bundle, 0.85)
+        for s in [-1, 1] as [CGFloat] { outline(blob([(50, 15.5), (50 + s * 8, 11), (50 + s * 10, 17)], tension: 0.8), 0.8, PaintBox.toy.main); line([(50, 16), (50 + s * 6, 23)], 0.9, PaintBox.toy.main) }
+        line([(44.5, 15.5), (50, 17), (55.5, 15.5)], 1.6, PaintBox.toy.main)
     }
 
     func bubble() {

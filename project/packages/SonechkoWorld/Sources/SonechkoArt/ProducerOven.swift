@@ -7,7 +7,7 @@ extension Pen {
 
     func oven(_ tier: Int, _ rests: Bool) {
         let crust = PaintBox.bake, oak = PaintBox.wood, red = PaintBox.toy
-        func smoke(_ x: CGFloat, _ y: CGFloat) { if !rests { line([(x, y), (x + 5, y - 7), (x - 1, y - 12), (x + 3, y - 19)], 1.3, Hue.white) } }
+        func smoke(_ x: CGFloat, _ y: CGFloat) { if !rests { line([(x, y), (x + 4, y - 5), (x - 1, y - 9), (x + 3, y - 14)], 1.3, Hue.white) } }
         /// The arch, its foot at (x, y). A fire burns in it, or its door is shut.
         func mouth(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat, stones: Tone? = nil) {
             let arch = blob([(x - 21 * k, y), (x - 21 * k, y - 22 * k), (x - 10 * k, y - 34 * k), (x + 10 * k, y - 34 * k), (x + 21 * k, y - 22 * k), (x + 21 * k, y)], tension: 0.4)
@@ -17,7 +17,7 @@ extension Pen {
                 shape(towel, Hue.white, shade: 0.06) { paint(box(x - 12 * k, y - 8 * k, 24 * k, 2 * k, 0), red.main); for d in [-7, 0, 7] as [CGFloat] { let u = x + d * k, v = y - 13 * k; paint(poly([(u, v - 3.6 * k), (u + 3 * k, v), (u, v + 3.6 * k), (u - 3 * k, v)]), red.main) } }
             } else {
                 shape(arch, Hue.walnut.deep, shade: 0) { glow(x, y - 4 * k, 34 * k, Hue.apricot, 0.8) }
-                flame(x - 9 * k, y - 8 * k, 0.95 * k); flame(x + 9 * k, y - 8 * k, 0.85 * k); flame(x, y - 12 * k, 1.2 * k)
+                clipped(box(x - 40 * k, y - 60 * k, 80 * k, 60 * k, 0)) { flame(x - 9 * k, y - 8 * k, 0.95 * k); flame(x + 9 * k, y - 8 * k, 0.85 * k); flame(x, y - 12 * k, 1.2 * k) }
             }
             if let stones { for i in 0..<9 { let a = CGFloat(i) / 8 * .pi; shape(oval(x - cos(a) * 25 * k, y - 11 * k - sin(a) * 27 * k, 6.2 * k, 5.6 * k), stones, shade: 0.1, line: 0.8) } }
         }
@@ -40,6 +40,19 @@ extension Pen {
             bread(21, 40, 0.34, 4); bread(80, 40, 0.32, 5); bread(51, 40, 0.3, 3)
             wood(box(2, 38, 96, 8, 2), oak.main, grain: 1)
         }
+        /// A roof of straw around `x`, `w` wide, its edge at `y`.
+        func thatch(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ high: CGFloat) {
+            func at(_ u: CGFloat, _ v: CGFloat) -> (CGFloat, CGFloat) { (x + u * w, y - v * high) }
+            shape(blob([at(-0.5, 0.09), at(-0.33, 0.85), at(-0.15, 1), at(0.15, 1), at(0.33, 0.85), at(0.5, 0.09), at(0.33, 0), at(0.15, 0.09), at(0, 0), at(-0.15, 0.09), at(-0.33, 0)], tension: 0.4), Hue.straw) {
+                let n = Int(w / 4.8)
+                for i in 0...n { let u = CGFloat(i) / CGFloat(n) - 0.5; line([at(u * 0.66, 1.03), at(u, -0.03)], 0.7, Hue.straw.deep) }
+                line([at(-0.42, 0.38), at(0, 0.47), at(0.42, 0.38)], 1.4, Hue.straw.deep)
+            }
+        }
+        /// Loaves behind glass.
+        func shopWindow(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ loaves: [Int]) {
+            window(box(x, y, w, h, 2), dark: rests) { for (i, n) in loaves.enumerated() { bread(x + w * (CGFloat(i) + 0.5) / CGFloat(loaves.count), y + h - 0.5, w / CGFloat(loaves.count) / 84, n) } }
+        }
         /// Whitewashed and painted, under a thatched roof.
         func village() {
             for x in [5, 89] as [CGFloat] { wood(box(x, 34, 6, 59, 1), oak.main, grain: 0) }
@@ -53,15 +66,19 @@ extension Pen {
             }
             mouth(50, 92, 0.86, stones: crust.main)
             shape(box(60, 2, 13, 22, 2), Hue.white); shape(box(58, 0, 17, 5, 2), red.main, shade: 0); smoke(70, 5)
-            shape(blob([(-2, 40), (16, 14), (34, 9), (66, 9), (84, 14), (102, 40), (84, 43), (66, 40), (50, 43), (34, 40), (16, 43)], tension: 0.4), Hue.straw) {
-                for i in 0..<22 { let x = CGFloat(i) * 4.8; line([(50 + (x - 50) * 0.66, 8), (x, 44)], 0.7, Hue.straw.deep) }
-                line([(8, 30), (50, 27), (92, 30)], 1.4, Hue.straw.deep)
-            }
+            thatch(50, 43, 104, 34)
             for (x, t) in [(24, PaintBox.clay.main), (12, red.main)] as [(CGFloat, Tone)] { shape(blob([(x - 8, 84), (x + 8, 84), (x + 5, 93), (x - 5, 93)], tension: 0.45), t, line: 0.9); shape(oval(x, 84, 8, 2.4), Hue.white, shade: 0, line: 0.8) }
         }
 
         switch tier {
-        case 1: rotated(36, 50, 50) { tube([(50, 34), (50, 94)], 7, Hue.straw) }; flame(70, 19, 1.25); rotated(36, 64.7, 29.8) { shape(oval(64.7, 29.8, 9, 11), PaintBox.berry.main) }
+        case 1:
+            tube([(16, 92), (54, 45)], 11, Hue.straw)
+            rotated(39, 60, 36) {
+                glow(60, 24, 26, Hue.sunshine, 0.8)
+                shape(blob([(60, -3), (71, 11), (77, 26), (71, 40), (60, 45), (49, 40), (43, 26), (51, 13)], tension: 0.75), crust.main, shade: 0)
+                shape(blob([(60, 7), (69, 21), (70, 33), (60, 41), (50, 33), (52, 20)], tension: 0.75), Hue.sunshine, shade: 0, line: 0.8)
+                shape(oval(60, 39, 9.5, 12), PaintBox.berry.main)
+            }
         case 2:
             for (x, y) in [(30, 78), (58, 80), (43, 56)] as [(CGFloat, CGFloat)] {
                 shape(box(x - 18, y - 13, 56, 26, 12), 0xE6E2DD) { for (a, b) in [(4, -7), (17, 2), (27, -6), (9, 8), (29, 8)] as [(CGFloat, CGFloat)] { paint(blob([(x + a, y + b), (x + a + 5, y + b - 2.6), (x + a + 11, y + b), (x + a + 5, y + b + 2.6)], tension: 0.7), Hue.iron) } }
@@ -92,19 +109,25 @@ extension Pen {
             for x in [-1, 34] as [CGFloat] { wood(box(x, 6, 5, 87, 1), oak.deep, grain: 0) }
         case 8: village()
         case 9:
-            moved(21, 12, scale: 0.78) { village() }
-            planks(box(0, 66, 46, 27, 2), oak.main, 5); bread(12, 64, 0.3, 4); bread(32, 64, 0.3, 5); wood(box(-2, 62, 50, 6, 2), oak.pale, grain: 0)
-            for x in [1, 41] as [CGFloat] { line([(x + 1, 40), (x + 1, 64)], 2.4, oak.deep) }
-            blind(-2, 34, 50, 16)
-            line([(50, 41), (50, 46)], 1); shape(blob([(47, 47), (50, 45), (53, 47), (56, 56), (44, 56)], tension: 0.4), Hue.brass, line: 0.9); shape(oval(50, 57.5, 2, 2), Hue.brass.deep, shade: 0, line: 0.7)
+            shape(box(66, 6, 13, 18, 2), crust.deep); shape(box(63, 3, 19, 6, 2), crust.main, shade: 0); smoke(74, 3)
+            bricks(box(9, 34, 82, 59, 2), crust.main)
+            shape(arch(15, 50, 21, 43, rise: 9), red.main); window(box(20, 57, 11, 13, 2), dark: rests); knob(32, 75)
+            shape(box(41, 79, 48, 6, 2), Hue.white, shade: 0.06); shopWindow(43, 53, 44, 27, [4, 5])
+            blind(39, 47, 52, 17)
+            thatch(50, 45, 104, 32)
+            line([(12, 45), (12, 50)], 1.4); shape(blob([(8.5, 51), (12, 48.6), (15.5, 51), (19, 61), (5, 61)], tension: 0.4), Hue.brass, shade: 0.12); shape(oval(12, 63, 2.8, 2.8), Hue.brass.deep, shade: 0, line: 0.8)
+            if !rests { line([(0, 52), (-2, 57), (0, 62)], 1); line([(22, 51), (24, 55), (22, 60)], 1) }
         case 10:
-            shape(box(7, 22, 28, 60, 2), Hue.white, shade: 0.12); shingles(poly([(2, 25), (21, 6), (40, 25)]), red.main, 7)
-            line([(21, 7), (21, 0)], 1.4); shape(blob([(14, 1), (9, -7), (15, -5), (20, -4), (24, -8), (29, -8), (32, -5), (28, -4), (26, 1), (20, 4)], tension: 0.5), Hue.brass, shade: 0, line: 0.8)
-            clockFace(21, 36, 9, 8)
-            moved(26, 22, scale: 0.74) { village() }
-            planks(box(0, 69, 43, 24, 2), oak.main, 4); bread(11, 67, 0.28, 4); bread(30, 67, 0.28, 5); wood(box(-2, 65, 47, 5, 2), oak.pale, grain: 0)
-            for x in [0, 39] as [CGFloat] { line([(x + 1, 48), (x + 1, 67)], 2.2, oak.deep) }
-            blind(-2, 43, 47, 14)
+            if !rests { for (x, y, r) in [(86, 46, 5), (91, 33, 7), (84, 16, 10)] as [(CGFloat, CGFloat, CGFloat)] { shape(wavy(x, y, r, r * 0.86, 7, dip: 0.9), Hue.white, shade: 0.08, line: 0.9) } }
+            shape(box(79, 49, 10, 14, 2), crust.deep); shape(box(77, 47, 14, 5, 2), crust.main, shade: 0)
+            bricks(box(4, 66, 92, 27, 2), crust.main)
+            for x in [9, 71] as [CGFloat] { shopWindow(x, 74, 20, 15, [x < 50 ? 4 : 5]); blind(x - 2, 70, 24, 9) }
+            thatch(17, 71, 40, 15); thatch(83, 71, 40, 15)
+            shape(poly([(31, 24), (69, 24), (72, 93), (28, 93)]), Hue.white, shade: 0.12) { for (y, w) in [(56, 9), (51, 7), (30, 6)] as [(CGFloat, CGFloat)] { line([(33, y), (33 + w, y)], 0.8, crust.main); line([(67 - w, y + 3), (67, y + 3)], 0.8, crust.main) } }
+            clockFace(50, 40, 11, 8)
+            mouth(50, 92, 0.72, stones: crust.main)
+            shingles(poly([(24, 27), (50, 0), (76, 27)]), red.main, 8)
+            line([(50, 2), (50, -3)], 1.5); shape(blob([(43, -1), (38, -8), (44, -6.6), (49, -5.6), (53, -8.6), (58, -8.6), (61, -5.6), (57, -4.6), (55, 0), (49, 1.6)], tension: 0.5), Hue.brass, shade: 0, line: 0.9)
         default:
             shape(box(73, 4, 14, 26, 2), red.main); shape(box(70, 1, 20, 6, 2), Hue.white, shade: 0)
             if !rests { shape(heart(88, -1, 6), Hue.white, shade: 0, line: 0.7) }

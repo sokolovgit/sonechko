@@ -69,9 +69,19 @@ private func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
 @Test func producersGrowInPlainSight() {
     for item in workers {
         guard let next = item.next else { continue }
-        let change = zip(glance(item.id.rawValue), glance(next.rawValue)).map { $0.distance(to: $1) }, count = Double(change.count)
-        let mean = change.reduce(0, +) / count, repainted = Double(change.filter { $0 > 10 }.count) / count
-        #expect(mean >= 8 && repainted >= 0.35, "\(item.name) and \(book[next].name): \(mean), \(percent(repainted)) repainted")
+        let growth = change(glance(producer(item.id.rawValue)), glance(producer(next.rawValue)))
+        #expect(growth.mean >= 11 && growth.repainted >= 0.45, "\(item.name) and \(book[next].name): \(growth.mean), \(percent(growth.repainted)) repainted")
+    }
+}
+
+/// The mat has the colours of what comes out, and so has the producer. They still have to come apart.
+@Test func producersStandOffTheirMat() {
+    let board = Lab(Hue.sagePale)
+    for item in workers {
+        let floor = glance([mat(item.id.rawValue)]), whole = glance(producer(item.id.rawValue))
+        let standing = floor.indices.filter { floor[$0].distance(to: board) > 3 }.map { floor[$0].distance(to: whole[$0]) }.filter { $0 > 0.5 }
+        let mean = standing.reduce(0, +) / Double(standing.count)
+        #expect(mean >= 10, "\(item.name): \(mean)")
     }
 }
 
@@ -82,20 +92,18 @@ private func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
 /// Lids, shutters and snails have to show by themselves, on the same mat and without any fading.
 @Test func restingShows() {
     for item in workers {
-        let id = item.id.rawValue, change = zip(glance(id), glance(id, rests: true)).map { $0.distance(to: $1) }
-        let mean = change.reduce(0, +) / Double(change.count)
-        #expect(mean >= 1.5, "\(item.name): \(mean)")
+        let id = item.id.rawValue, mean = change(glance(producer(id)), glance(producer(id, rests: true))).mean
+        #expect(mean >= 2, "\(item.name): \(mean)")
     }
 }
 
-/// At the size of a cell, every piece dropped in has to sew a bit more of the ring.
-@Test(arguments: [2, 3, 4, 6, 8, 10, 12]) func everyPieceAddsAStitch(all: Int) {
-    let thread = (0...all).map { filled in
-        let seen = pixels(53, 53) { c in c.scaleBy(x: 0.53, y: 0.53); Sprite.ornament(.stitches(filled: filled, of: all)).draw(in: c) }
-        return (0..<seen.count / 4).count { Int(seen[$0 * 4]) - Int(seen[$0 * 4 + 1]) > 80 }
+/// At the size of a cell, each piece that's in has to light up its own button.
+@Test func everyPieceLightsAButton() {
+    func gold(_ bits: Int) -> Int {
+        let seen = pixels(50, 20) { c in c.scaleBy(x: 0.5, y: 0.5); Sprite.ornament(.buttons(bits)).draw(in: c) }
+        return (0..<seen.count / 4).count { Int(seen[$0 * 4]) - Int(seen[$0 * 4 + 2]) > 80 }
     }
-    #expect(thread[0] == 0)
-    for (before, after) in zip(thread, thread.dropFirst()) { #expect(after - before >= 5, "of \(all): \(thread)") }
+    for bits in 0..<8 { for piece in 0..<3 where bits & (1 << piece) == 0 { #expect(gold(bits | 1 << piece) - gold(bits) >= 8, "piece \(piece) after \(bits)") } }
 }
 
 @Test func signaturesStayApart() {
@@ -122,7 +130,7 @@ private func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
 
 /// The app cuts every picture off at the edge of its canvas.
 @Test func nothingIsCutOff() {
-    for sprite in items.map({ Sprite.item($0.id.rawValue) }) + workers.flatMap({ [.mat($0.id.rawValue, ready: true), .resting($0.id.rawValue)] }) + [.doily, .ornament(.stitches(filled: 5, of: 12))] {
+    for sprite in items.map({ Sprite.item($0.id.rawValue) }) + workers.flatMap({ [.mat($0.id.rawValue, ready: true), .resting($0.id.rawValue)] }) + [.doily, .tissue, .bubble, .ornament(.buttons(5)), .ornament(.sunBadge)] {
         #expect(spill(sprite) <= 1, "\(sprite)")
     }
 }

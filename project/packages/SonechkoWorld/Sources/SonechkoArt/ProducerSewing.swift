@@ -7,10 +7,10 @@ extension Pen {
 
     func sewing(_ tier: Int, _ rests: Bool) {
         let rose = PaintBox.cloth, sea = PaintBox.wool, oak = PaintBox.wood, corn: Tone = 0xF1C453, flowery = Fabric(rose.main, .flowers), checked = Fabric(Hue.white, .gingham, accent: rose.deep)
-        func basket(fresh: Bool = false, _ fill: () -> Void) {
-            tube([(17, 50), (26, 20), (50, 8), (74, 20), (83, 50)], 6, fresh ? 0xC6BE86 : oak.pale)
+        func basket(_ willow: Tone = Hue.straw, _ fill: () -> Void) {
+            tube([(17, 50), (26, 20), (50, 8), (74, 20), (83, 50)], 6, oak.pale)
             fill()
-            wicker(blob([(10, 50), (50, 54), (90, 50), (84, 74), (76, 91), (50, 94), (24, 91), (16, 74)], tension: 0.6), rim: [(10, 50), (50, 54), (90, 50)], fresh: fresh)
+            wicker(blob([(10, 50), (50, 54), (90, 50), (84, 74), (76, 91), (50, 94), (24, 91), (16, 74)], tension: 0.6), willow, rim: [(10, 50), (50, 54), (90, 50)])
         }
         /// A tape measure hanging along the points.
         func tape(_ pts: [(CGFloat, CGFloat)], _ w: CGFloat = 8) {
@@ -45,10 +45,10 @@ extension Pen {
         func dummy(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat) {
             moved(x, y, scale: k) {
                 line([(0, -30), (0, -4)], 2.6, oak.deep); line([(-13, 0), (0, -8), (13, 0)], 2.4, oak.deep)
-                cloth(blob([(-10, -50), (10, -50), (21, -20), (0, -15), (-21, -20)], tension: 0.35), flowery, scale: 0.9)
-                cloth(blob([(-13, -84), (-5, -80), (5, -80), (13, -84), (16, -72), (9, -50), (-9, -50), (-16, -72)], tension: 0.45), flowery, scale: 0.9)
-                shape(box(-10, -54, 20, 6, 2), sea.main, shade: 0, line: 0.8)
-                shape(box(-4, -92, 8, 12, 3), Hue.cream, shade: 0.1, line: 0.9); shape(oval(0, -94, 4.6, 3.4), oak.main, shade: 0, line: 0.9)
+                cloth(blob([(-9, -52), (9, -52), (24, -24), (26, -14), (13, -10), (0, -13), (-13, -10), (-26, -14), (-24, -24)], tension: 0.35), flowery, scale: 0.9)
+                cloth(blob([(-15, -82), (-6, -79), (6, -79), (15, -82), (17, -71), (9, -51), (-9, -51), (-17, -71)], tension: 0.45), flowery, scale: 0.9)
+                shape(box(-10, -55, 20, 6, 2), sea.main, shade: 0, line: 0.8)
+                shape(box(-4, -91, 8, 12, 3), Hue.cream, shade: 0.1, line: 0.9); shape(oval(0, -93, 4.8, 3.6), oak.main, shade: 0, line: 0.9)
             }
         }
 
@@ -67,7 +67,13 @@ extension Pen {
             for (r, t) in [(30, corn), (22, Hue.cream), (15.5, rose.main), (8, Hue.cream)] as [(CGFloat, Tone)] { shape(oval(35, 42, r, r), t, shade: r == 30 ? 0.12 : 0, line: r == 30 ? 1 : 0.8) }
             for i in 0..<20 { let a = CGFloat(i) / 20 * 2 * .pi, l: CGFloat = i.isMultiple(of: 5) ? 6.4 : 4; line([(35 + cos(a) * 29, 42 + sin(a) * 29), (35 + cos(a) * (29 - l), 42 + sin(a) * (29 - l))], 0.9) }
             dot(35, 42, 2.6)
-        case 3: basket(fresh: true) { shape(oval(50, 50, 39, 8), 0x8C8355, shade: 0) }
+        case 3:
+            basket(oak.pale) { shape(oval(50, 50, 39, 8), Hue.straw.deep, shade: 0) }
+            for s in [-1, 1] as [CGFloat] {
+                shape(blob([(74, 22), (74 + s * 5, 36), (74 + s * 12, 45), (74 + s * 14, 34)], tension: 0.5), rose.deep, shade: 0.1, line: 0.9)
+                shape(blob([(74, 21), (74 + s * 15, 11), (74 + s * 17, 25)], tension: 0.85), rose.main, shade: 0.1)
+            }
+            shape(oval(74, 21, 4.6, 4.2), rose.deep, shade: 0)
         case 4:
             basket {
                 cloth(oval(32, 42, 18, 15), flowery, scale: 0.9)
@@ -100,21 +106,20 @@ extension Pen {
             for x in [28, 72] as [CGFloat] { flower(x, 74.5, 7, Hue.white, petals: 5, heart: Hue.brass) }
             shape(box(41, 60, 18, 17, 3), Hue.brass); dot(50, 69.5, 2.2)
         case 7:
-            tube([(37, 46), (38, 18), (50, 5), (62, 18), (63, 46)], 5.5, oak.main)
+            if rests { cloth(blob([(16, 22), (24, 6), (44, 1), (64, 3), (80, 10), (85, 22), (68, 27), (50, 23), (32, 27)], tension: 0.5), checked) } else {
+                yarnBall(34, 8, 15.5, sea.main); reel(60, 21, rose.deep, 1.25); reel(76, 21, Hue.brass, 1.25)
+            }
+            for x in [19, 73] as [CGFloat] { shape(box(x, 86, 8, 8, 3), oak.deep, shade: 0) }
+            shape(box(14, 24, 72, 64, 4), rose.main); wood(box(9, 19, 82, 8, 3), oak.pale, grain: 0)
+            for r in 0..<4 {
+                let y = 30 + CGFloat(r) * 14.2, open = r == 2 && !rests
+                shape(box(open ? 15 : 18, y, open ? 70 : 64, 12.4, 3), Hue.cream, shade: 0.1)
+                shape(oval(50, y + 6.2, 3.8, 3.8), [rose.deep, sea.main, Hue.brass, rose.deep][r], shade: 0.1, line: 0.8); for d in [-1.2, 1.2] as [CGFloat] { dot(50 + d, y + 6.2, 0.7) }
+                if !open { for x in [24, 66] as [CGFloat] { line([(x, y + 6.2), (x + 10, y + 6.2)], 1, rose.deep) } }
+            }
             if !rests {
-                for s in [-1, 1] as [CGFloat] { line([(50 + s * 16, 50), (50 + s * 34, 30)], 1.8, Hue.brass.deep) }
-                for (x, a, b) in [(2, rose.deep, sea.main), (62, Hue.brass, rose.main)] as [(CGFloat, Tone, Tone)] {
-                    reel(x + 10, 27, a, 1.1); reel(x + 26, 27, b, 1.1)
-                    wood(box(x, 25, 36, 13, 3), oak.pale, grain: 0); paint(box(x + 2.5, 29, 31, 5, 0), rose.main)
-                }
-                yarnBall(50, 36, 13, sea.main)
-            } else { for x in [17, 51] as [CGFloat] { wood(box(x, 31, 32, 13, 3), oak.pale, grain: 1) } }
-            for x in [20, 72] as [CGFloat] { shape(box(x, 86, 8, 7, 2), oak.deep, shade: 0) }
-            shape(box(14, 43, 72, 45, 4), rose.main)
-            for r in 0..<3 { let y = 47 + CGFloat(r) * 13.2, open: CGFloat = r == 1 && !rests ? 3 : 0; shape(box(19 - open, y, 62 + open * 2, 11.5 + open * 0.6, 3), Hue.cream, shade: 0.1); knob(50, y + 6) }
-            if !rests {
-                cloth(blob([(60, 60), (79, 60), (85, 84), (74, 79), (64, 88)]), Fabric(sea.main, .dots), scale: 0.8)
-                tape([(27, 60), (25, 74), (29, 86)], 8)
+                cloth(blob([(57, 57), (80, 57), (81, 66), (84, 84), (74, 80), (65, 87), (58, 74)], tension: 0.4), Fabric(sea.main, .dots), scale: 0.85)
+                tape([(26, 58), (24, 72), (29, 86)], 8)
             }
         case 8:
             machine(50, 92, 1.08)
@@ -126,13 +131,14 @@ extension Pen {
             for x in [30, 56] as [CGFloat] { shape(box(x, 58, 20, 9, 2), Hue.straw, shade: 0.1, line: 0.8); knob(x + 10, 62.5) }
             if rests { cloth(blob([(18, 50), (20, 8), (34, 2), (76, 2), (88, 10), (92, 50), (70, 54), (54, 49), (36, 54)], tension: 0.35), flowery) } else { cloth(blob([(12, 46), (44, 46), (46, 51), (27, 53), (26, 88), (16, 85), (6, 91), (4, 54)], tension: 0.35), flowery) }
         case 10:
-            ironwork(69, 92, 0.7)
-            machine(69, 61, 0.64)
-            wood(box(38, 56, 61, 8, 3), oak.main, grain: 1)
-            for x in [52, 72] as [CGFloat] { shape(box(x, 63, 17, 8, 2), Hue.straw, shade: 0.1, line: 0.8); knob(x + 8.5, 67) }
-            if rests { cloth(blob([(41, 56), (43, 22), (54, 17), (82, 17), (94, 24), (97, 56), (78, 60), (62, 55)], tension: 0.35), checked) } else { cloth(blob([(40, 53), (64, 53), (64, 57), (54, 59), (53, 84), (46, 81), (39, 86), (37, 60)], tension: 0.35), checked, scale: 0.8) }
-            dummy(22, 93, 0.98)
-            if !rests { tape([(15, 12), (22, 18), (30, 12)], 5); tape([(15, 12), (13, 30), (15, 44)], 5); line([(34, 24), (41, 20)], 0.9, Hue.slate); dot(41, 20, 1.8, sea.main) }
+            for x in [67, 91] as [CGFloat] { tube([(x, 66), (x + (x < 80 ? -2 : 2), 92)], 5, oak.deep, line: 0.9) }
+            machine(79, 63, 0.46); wood(box(58, 60, 41, 8, 3), oak.main, grain: 1)
+            if rests { cloth(blob([(59, 62), (61, 34), (69, 28), (90, 28), (97, 36), (99, 62), (84, 66), (72, 62)], tension: 0.35), checked) }
+            dummy(36, 95, 1.06)
+            if !rests {
+                tape([(26, 10), (36, 18), (46, 10)], 6); tape([(26, 10), (22, 30), (25, 46)], 6); tape([(46, 10), (49, 24), (47, 36)], 6)
+                for (x, y) in [(51, 76), (21, 72)] as [(CGFloat, CGFloat)] { line([(x, y), (x + 8, y - 7)], 1.2, Hue.slate); shape(oval(x + 8, y - 7, 2.6, 2.6), sea.main, shade: 0, line: 0.7) }
+            }
         default:
             line([(60, 40), (84, 8)], 2.6, Hue.straw.deep); shape(poly([(84, 7), (99, 13), (85, 18)]), Hue.sunshine, shade: 0, line: 0.8)
             tube([(13, 54), (19, 22), (36, 6), (64, 6), (81, 22), (87, 54)], 6.5, oak.pale)
