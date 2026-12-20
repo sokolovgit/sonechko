@@ -97,7 +97,7 @@ struct WallPostcard: View {
         let k = inner / 402, look = picture.family[who].look, isBaby = look.build == .baby && who != .cat
         let sprite: Sprite = who == .cat ? .cat(picture.family.cat.look, .sit, 2) : .person(look, isBaby ? .sit : i == 0 ? .wave : .cheer, i == 0 ? 2 : 3)
         // Feet are 10 units above the lower edge of both drawings.
-        let w: CGFloat = (who == .cat ? 128 : 168) * k, h = w * sprite.canvas.height / sprite.canvas.width, x = inner * (i == 0 ? 0.3 : 0.69), foot = inner * 268 / 402 * Place.postcardGround
+        let w: CGFloat = (who == .cat ? 128 : 168) * k, h = w * sprite.canvas.height / sprite.canvas.width, x = inner * (i == 0 ? 0.17 : 0.74), foot = inner * 268 / 402 * Place.postcardGround
         return ZStack(alignment: .topLeading) {
             Art(.ornament(.shadow), w * 0.6).offset(x: x - w * 0.3, y: foot - w * 0.11)
             Art(sprite, w).offset(x: x - w / 2, y: foot - h + 10 * w / sprite.canvas.width)

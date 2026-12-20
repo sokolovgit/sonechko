@@ -14,7 +14,7 @@ struct WallScreen: View {
     @State private var hole = CGRect.zero
 
     private var isPosing: Bool { day.step == .goodbye }
-    /// On a small phone everybody is a little smaller, so there's still room for what they say.
+    /// The phones with a button below the screen. Everybody is a little smaller there, so there's still room for what they say.
     static func isSmall(_ height: CGFloat) -> Bool { height < 740 }
 
     var body: some View {
@@ -40,9 +40,10 @@ struct WallScreen: View {
     }
 
     private var afternoon: some View {
-        ZStack {
+        let isSmall = Self.isSmall(store.screenSize.height)
+        return ZStack {
             VStack(spacing: 5) {
-                Color.clear.frame(minHeight: Self.isSmall(store.screenSize.height) ? 226 : 190, maxHeight: .infinity)
+                Color.clear.frame(minHeight: isSmall ? 236 : 190, maxHeight: .infinity)
                 Color.clear
                     .aspectRatio(DigScene.ratio(day.outing.book.rules, .wall), contentMode: .fit)
                     .padding(.horizontal, -6)
@@ -54,7 +55,7 @@ struct WallScreen: View {
                 FindsRow(day: day)
                 WallInfo(day: day)
             }
-            .padding(.bottom, -8)
+            .padding(.bottom, isSmall ? 6 : -8)
             .opacity(isPosing ? 0 : 1)
             Stage(day.pit, hotArea: day.step == .dig ? CGRect(x: 0, y: hole.minY - 108, width: 2000, height: hole.height + 108) : .zero).ignoresSafeArea().accessibilityHidden(true)
             if day.step == .dig, hole.width > 0 { Bubbles(day: day, ground: hole.minY).ignoresSafeArea().transition(.opacity) }

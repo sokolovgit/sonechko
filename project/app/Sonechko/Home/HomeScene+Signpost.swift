@@ -12,9 +12,10 @@ extension HomeScene {
         signpost?.removeFromParent()
         signpost = nil
         guard store.knowsTheWall else { return }
-        let inGarden = builtStage == 4, y: CGFloat = inGarden ? 398 : 556, node = sprite(signpostPicture, 58, z: depth(inGarden ? 4 : 0, y))
+        // In the garden it stands right outside, in front of the gate.
+        let inGarden = builtStage == 4, y: CGFloat = inGarden ? 440 : 556, node = sprite(signpostPicture, 58, z: depth(inGarden ? 4 : 0, y))
         node.anchorPoint = CGPoint(x: 0.5, y: 0.06)
-        node.position = inGarden ? point(4, 160, y) : point(0, 292, y)
+        node.position = inGarden ? point(4, 156, y) : point(0, 292, y)
         if light != .day {
             node.color = light == .night ? UIColor(red: 0.27, green: 0.32, blue: 0.54, alpha: 1) : UIColor(red: 0.9, green: 0.6, blue: 0.42, alpha: 1)
             node.colorBlendFactor = light == .night ? 0.36 : 0.14
