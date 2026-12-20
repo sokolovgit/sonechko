@@ -1,5 +1,6 @@
 import Foundation
 import HearthSound
+import SonechkoScore
 
 /// Finds what makes music tiresome or wrong as far as it can be seen on paper: copies, siblings, clashes and pieces without air.
 public struct ScoreCheck {

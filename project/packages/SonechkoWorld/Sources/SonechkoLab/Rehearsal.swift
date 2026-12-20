@@ -1,5 +1,6 @@
 import Foundation
 import HearthSound
+import SonechkoScore
 
 /// Somebody who plays for hours, so that we can count what she'd hear.
 package struct Rehearsal {

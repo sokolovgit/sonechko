@@ -1,4 +1,5 @@
 import HearthSound
+@testable import SonechkoLab
 @testable import SonechkoScore
 import Testing
 

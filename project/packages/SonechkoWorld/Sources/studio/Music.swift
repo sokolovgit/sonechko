@@ -3,6 +3,7 @@ import CoreText
 import Foundation
 import HearthInk
 import HearthSound
+import SonechkoLab
 import SonechkoScore
 
 /// Renders recordings side by side and writes each as .m4a with its lead sheet next to it.

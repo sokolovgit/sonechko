@@ -18,7 +18,7 @@ public struct Programme: Sendable {
     }
 
     public struct Scene: Sendable {
-        let time: Date, hour: Int, chapter: Int, isAtBoard: Bool
+        package let time: Date, hour: Int, chapter: Int, isAtBoard: Bool
         public init(time: Date, hour: Int, chapter: Int, isAtBoard: Bool) {
             self.time = time
             self.hour = hour
