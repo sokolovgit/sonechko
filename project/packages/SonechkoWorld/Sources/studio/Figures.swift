@@ -118,6 +118,29 @@ func studioLook(_ name: String) -> PersonLook {
             node.show(cat.live(1 / 60))
             return node
         }
+    case "portraits":
+        // studio figure portraits OUT.png   stills of everybody in different moods, and of the cat
+        var all: [CGImage?] = []
+        for name in ["robin", "sam", "gran", "kim"] {
+            for (act, mood) in [(PersonAct.idle, Mood.calm), (.wave, .happy), (.read, .thinking), (.idle, .surprised)] {
+                let one = PersonLife(studioLook(name))
+                one.mood = mood
+                one.settle(at: .zero, heading: act == .read ? 0 : 14, act)
+                for _ in 0..<40 { _ = one.live(1 / 60) }
+                all.append(Portrait.image(one, box: CGRect(x: -48, y: 34, width: 96, height: 96), width: 110))
+            }
+        }
+        for act in [CatAct.sit, .loaf, .wash, .sleep] {
+            let cat = CatLife(CatLook(coat: .calico, marks: 2))
+            cat.settle(at: .zero, heading: -25, act)
+            for _ in 0..<60 { _ = cat.live(1 / 60) }
+            all.append(Portrait.image(cat, box: CGRect(x: -55, y: -8, width: 110, height: 110), width: 110))
+        }
+        let c = CGContext(data: nil, width: 330 * 5, height: 330 * 4, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        c.setFillColor((0xF6E8CE as Tone).cg)
+        c.fill(CGRect(x: 0, y: 0, width: c.width, height: c.height))
+        for (i, image) in all.enumerated() { if let image { c.draw(image, in: CGRect(x: i / 4 * 330, y: (3 - i % 4) * 330, width: 330, height: 330)) } }
+        writePNG(c.makeImage(), to: words[1])
     case "check": checkFigures(loud: words.contains("loud"))
     case "six": six(words.dropFirst().first.flatMap { Int($0) } ?? 900)
     case "film": shoot(words.count > 2 ? words[2] : "first", to: words[1])

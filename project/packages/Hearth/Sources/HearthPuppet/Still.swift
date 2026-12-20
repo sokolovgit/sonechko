@@ -2,7 +2,7 @@ import CoreGraphics
 import Metal
 import SpriteKit
 
-/// Takes pictures of SpriteKit nodes without a view: for portraits, albums and films.
+/// Takes pictures of SpriteKit nodes without a view.
 public final class Camera {
     private let device: MTLDevice, queue: MTLCommandQueue, renderer: SKRenderer
     private var film: MTLTexture?
@@ -51,5 +51,21 @@ public final class Camera {
         buffer.waitUntilCompleted()
         cost.gpu = (buffer.gpuEndTime - buffer.gpuStartTime) * 1000
         return film
+    }
+}
+
+/// Still pictures for portraits, the album and the creator. They're made of the same solids and drawings as the living figures, so both always match.
+@MainActor public enum Portrait {
+    private static let camera = Camera()
+
+    /// The puppet as it is at this moment, on a clear background. Settle it in a pose first, and let it live a little to find a good moment.
+    /// - Parameters:
+    ///   - box: the part to show, in units of a grown-up. It stands at (0, 0), and y goes up.
+    ///   - width: points, with `scale` pixels each.
+    public static func image(_ puppet: Puppet, box: CGRect, width: CGFloat, scale: CGFloat = 3) -> CGImage? {
+        let w = width * scale, scene = SKScene(size: box.size), node = FigureNode(puppet, sharpness: min(8, max(2, w / box.width)))
+        node.position = CGPoint(x: -box.minX, y: -box.minY)
+        scene.addChild(node)
+        return camera?.photograph(scene, at: 0, width: Int(w), height: Int(w * box.height / box.width))
     }
 }

@@ -177,7 +177,7 @@ public struct Walk: Sendable {
         turn(to: atan2(off.x, off.y).degrees, dt)
         let ahead = simd_dot(off / max(0.001, left), V2(sin(heading.radians), cos(heading.radians)))
         // Slower in turns, and early enough before the end.
-        let wish = min(pace * max(0.12, ahead * ahead * (ahead > 0 ? 1 : 0)), (2 * pace * 2.6 * rest).squareRoot() + 6)
+        let wish = min(pace * max(0.12, ahead * ahead * (ahead > 0 ? 1 : 0)), (2 * pace * 2.6 * max(0, rest - speed * 0.07)).squareRoot() + 5)
         speed = glide(speed, to: wish, halfLife: wish > speed ? 0.07 : 0.045, dt)
         let step = min(speed * dt, left)
         // Close to the goal the last bit is corrected sideways, which nobody sees.

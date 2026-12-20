@@ -24,6 +24,7 @@ let package = Package(
             .product(name: "HearthDiary", package: "Hearth"), .product(name: "HearthLab", package: "Hearth"), .product(name: "HearthSound", package: "Hearth"),
             .product(name: "HearthFigure", package: "Hearth"), .product(name: "HearthPuppet", package: "Hearth"),
         ]),
+        .testTarget(name: "SonechkoArtTests", dependencies: ["SonechkoArt", .product(name: "HearthFigure", package: "Hearth"), .product(name: "HearthPuppet", package: "Hearth")]),
         .testTarget(name: "SonechkoContentTests", dependencies: [
             "SonechkoArt", "SonechkoContent",
             .product(name: "HearthCore", package: "Hearth"), .product(name: "HearthDiary", package: "Hearth"), .product(name: "HearthLab", package: "Hearth"),

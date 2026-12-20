@@ -269,7 +269,7 @@ public struct PersonFigure: Sendable {
             let busy = ramp(chest.local(hands[i]).z, 8, 18) * (1 - tuck * 0.5), elbow = mix(V3(s * 0.6, -0.2, -0.75), V3(s, -0.5, 0), busy) + V3(-s * 0.3, -0.6, 0) * tuck
             let arm = reach(from: shoulder, to: hands[i], 12.5, 10.5, hint: chest.axes * simd_normalize(elbow), stretch: 1.75)
             // In front of the head as soon as any part of it is, or hair would be caught in it.
-            let along = [mix(shoulder, arm.middle, 0.6), arm.middle, mix(arm.middle, arm.end, 0.35), mix(arm.middle, arm.end, 0.7), arm.end].map { place($0, 8) }.max()!
+            let along = [mix(shoulder, arm.middle, 0.6), arm.middle, mix(arm.middle, arm.end, 0.35), mix(arm.middle, arm.end, 0.7), arm.end].map { max(place($0, 8), place($0 + V3(0, 5, 0), 8)) }.max()!
             let order = along > top ? along : place((arm.middle + arm.end) / 2, 4), points = (view * simd_normalize(arm.end - arm.middle)).z
             for (layer, d) in sleeves.enumerated() {
                 let sleeve = d.garment.sleeve!, wrist = arm.end + (arm.middle - arm.end) * (1.2 - 0.82 * sleeve.reach)
