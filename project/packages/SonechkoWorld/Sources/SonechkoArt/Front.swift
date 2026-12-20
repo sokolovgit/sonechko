@@ -174,7 +174,7 @@ public struct FrontPlan: Sendable {
         let evening = light == .evening
         return switch stage {
         case 0: (evening ? CGPoint(x: 96, y: -158) : CGPoint(x: 8, y: -164), 0.84)
-        case 1: (CGPoint(x: 214, y: evening ? -342 : -440), 1.5)
+        case 1: (CGPoint(x: 214, y: evening ? -342 : -415), 1.5)
         case 2: (CGPoint(x: 652, y: evening ? -302 : -410), 1.5)
         default: (CGPoint(x: 86, y: evening ? -606 : -630), 1.2)
         }

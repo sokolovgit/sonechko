@@ -30,7 +30,7 @@ struct TitleView: View {
             }
             .foregroundStyle(letters)
             .scaleEffect(shown || calm ? 1 : 0.8).opacity(shown && !leaving ? 1 : 0)
-            .padding(.top, isShort ? 14 : 52)
+            .padding(.top, isShort ? 6 : 52)
             .allowsHitTesting(false)
             Button(action: open) { Color.clear.contentShape(Rectangle()) }
                 .accessibilityLabel(isFirst ? "Move in" : "Go in")
