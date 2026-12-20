@@ -48,6 +48,18 @@ final class ArtStore: BoardArt {
         }
     }
 
+    /// Draws whatever isn't there yet off the main thread, so that nobody has to wait for it later.
+    func prepare(_ sprites: [Sprite], _ points: CGFloat) {
+        let missing = Array(Set(sprites)).filter { textures[Key(sprite: $0, pixels: Int((points * scale).rounded()), boil: 0)] == nil }
+        if !missing.isEmpty { Task { _ = await frames(missing, points) } }
+    }
+
+    /// One big picture, drawn off the main thread and not kept.
+    func picture(_ sprite: Sprite, _ points: CGFloat) async -> CGImage? {
+        let density = scale
+        return await Task.detached(priority: .userInitiated) { Drawn(image: sprite.image(width: points, scale: density)) }.value.image
+    }
+
     /// CGImage never changes once made, so it's safe to hand between threads.
     private struct Drawn: @unchecked Sendable { let image: CGImage? }
 
@@ -86,6 +98,7 @@ final class ArtStore: BoardArt {
         case .lamplight: texture(Sprite.extra(.lamplight), points)
         case let .pieces(bits): texture(Sprite.extra(.pieces(bits)), points)
         case .boxFront: texture(Sprite.extra(.boxFront), points)
+        case let .dig(picture): texture(Sprite(picture), points)
         case let .cat(act, frame): texture(Sprite.cat(cat, act == .walk ? .walk : .sleep, frame), points)
         }
     }
@@ -113,6 +126,8 @@ final class ArtStore: BoardArt {
         case "bake", "oven", "berry": [Hue.apricot, Hue.cream, Hue.terracotta]
         case "bloom", "wool": [Hue.rose, Hue.white, Hue.lilac]
         case "curio", "trunk": [Hue.brass, Hue.cream, Hue.teal]
+        case "tool", "roll": [Hue.sky, Hue.white, Hue.sunshine]
+        case "sherd", "sieve": [Hue.terracotta, Hue.cream, Hue.honey]
         default: [Hue.terracotta, Hue.teal, Hue.sunshine]
         }
         return tones.map { UIColor(cgColor: $0.cg) }

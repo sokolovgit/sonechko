@@ -8,7 +8,7 @@ import SonechkoSave
 import SonechkoScore
 import SwiftUI
 
-enum Screen: String { case home, board }
+enum Screen: String { case home, board, wall }
 
 /// Something she opened herself.
 enum Sheets: Equatable {
@@ -100,6 +100,8 @@ final class GameStore: BoardHost {
         return scene
     }()
     @ObservationIgnored private(set) lazy var home = HomeScene(store: self)
+    /// The afternoon behind the school, while there is one. Ask for `wall` instead.
+    @ObservationIgnored var afternoon: Afternoon?
     @ObservationIgnored let fx = FxScene()
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var heart: Task<Void, Never>?
@@ -542,7 +544,7 @@ final class GameStore: BoardHost {
 
     // MARK: Post
 
-    var hasPost: Bool { !state.post.isEmpty }
+    var hasPost: Bool { postCount > 0 }
 
     func openPost() {
         if hasPost { sheet = .post } else { toast(nil, "Nothing new in the postbox.") }

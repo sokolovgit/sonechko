@@ -42,7 +42,7 @@ enum Remote {
         func word(_ i: Int) -> String { words.count > i ? words[i] : "" }
         switch word(0) {
         case "wait": try? await Task.sleep(for: .seconds(Double(word(1)) ?? 1))
-        case "go": store.go(word(1) == "board" ? .board : .home)
+        case "go": store.go(Screen(rawValue: word(1)) ?? .home)
         case "next": store.finishMoment()
         case "skip": // ends every queued moment
             for _ in 0..<12 where store.moment != nil { store.finishMoment(); try? await Task.sleep(for: .seconds(0.05)) }
@@ -143,6 +143,7 @@ enum Remote {
             default: store.enqueue(.title)
             }
         case "pad": store.isDrawing = true
+        case "wall": await wall(Array(words.dropFirst()), store)
         case "tab": store.remoteControl?(words)
         case "remark": // remark TEXT...: writes a note the way a finger would
             store.openRemark()
@@ -241,6 +242,7 @@ enum Remote {
             "board": stride(from: 0, to: 63, by: 7).map { board[$0..<$0 + 7].joined(separator: " ") },
             "wishes": e.state.wishes.map { "\($0.person): \($0.needs.map(\.rawValue).joined(separator: " "))" },
             "projects": e.openProjects.map { "\($0.id): \(e.needs(of: $0).map(\.rawValue).joined(separator: " "))" },
+            "wall": wallReport(store),
         ]
         if let data = try? JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted, .sortedKeys]) { try? data.write(to: folder.appending(path: "out.json")) }
     }

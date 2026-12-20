@@ -26,6 +26,8 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     var people: [PersonID: Resident] = [:]
     private var outside: [SKNode] = []
     private var postbox: SKSpriteNode?
+    /// Points behind the school, as soon as she knows that there's something there.
+    var signpost: SKSpriteNode?
     private var weather: SKNode?
     private(set) var builtStage = -1
     private(set) var light = Daylight.day
@@ -184,6 +186,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         }
         postbox = post
         for n in [back, house, beams, lawn, sky, post] { world.addChild(n); outside.append(n) }
+        putUpSignpost()
         fallingThings()
     }
 
@@ -793,6 +796,10 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
             postbox.run(.squash)
             store.fire(.page)
             return store.openPost()
+        }
+        if let signpost, signpost.frame.insetBy(dx: -8, dy: -6).contains(p) {
+            signpost.run(.squash)
+            return store.goToWall()
         }
         let near = people.values.filter { $0.node.frame.insetBy(dx: $0.who == .cat ? 2 : 24, dy: 4).contains(p) }.max { $0.node.zPosition < $1.node.zPosition }
         if let near { return pet(near, at: g.location(in: nil)) }

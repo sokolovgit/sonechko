@@ -30,10 +30,10 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            if store.screen == .home {
-                HomeScreen().transition(.asymmetric(insertion: .opacity, removal: .opacity))
-            } else {
-                BoardScreen().transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .move(edge: .bottom).combined(with: .opacity)))
+            switch store.screen {
+            case .home: HomeScreen().transition(.asymmetric(insertion: .opacity, removal: .opacity))
+            case .board: BoardScreen().transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .move(edge: .bottom).combined(with: .opacity)))
+            case .wall: WallScreen(day: store.wall).id(ObjectIdentifier(store.wall)).transition(.opacity)
             }
             SheetLayer()
             MomentLayer()

@@ -12,29 +12,34 @@ struct AlbumSheet: View {
     @State private var page = Page.things
 
     enum Page: String, CaseIterable {
-        case things, patterns, suppers, evenings, notes
+        case things, patterns, suppers, evenings, finds, notes
         var icon: Sprite {
             switch self {
             case .things: .item("wood.5")
             case .patterns: .swatch(Cloth(.flowers, 12))
             case .suppers: .item("clay.6")
             case .evenings: .item("light.12")
+            case .finds: .wall(.keepsake("find.1", .clean))
             case .notes: .icon(.letter)
             }
         }
+        var title: String { self == .finds ? "Behind the school" : rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
     }
 
+    /// Nobody needs a page for a place they haven't heard of.
+    private var pages: [Page] { Page.allCases.filter { $0 != .finds || store.knowsTheWall } }
+
     var body: some View {
-        Sheet(title: page.rawValue.prefix(1).uppercased() + page.rawValue.dropFirst(), icon: .album, onClose: onClose) {
+        Sheet(title: page.title, icon: .album, onClose: onClose) {
             VStack(spacing: 10) {
                 HStack(spacing: 8) {
-                    ForEach(Page.allCases, id: \.self) { p in
+                    ForEach(pages, id: \.self) { p in
                         Button { store.fire(.page); withAnimation(.snappy(duration: 0.2)) { page = p } } label: {
                             Art(p.icon, 36).frame(maxWidth: .infinity).frame(height: 52)
                                 .paper(p == page ? Color(0xFFE5A6 as Tone) : .linen, radius: 15, weight: p == page ? 2 : 1.3, lift: p == page ? 0 : 2)
                         }
                         .buttonStyle(Squish())
-                        .accessibilityLabel(p.rawValue)
+                        .accessibilityLabel(p.title)
                         .accessibilityAddTraits(p == page ? .isSelected : [])
                     }
                 }
@@ -46,6 +51,7 @@ struct AlbumSheet: View {
                         case .patterns: patterns
                         case .suppers: suppers
                         case .evenings: evenings
+                        case .finds: WallPage()
                         case .notes: notes
                         }
                     }
@@ -54,7 +60,7 @@ struct AlbumSheet: View {
                 .scrollIndicators(.hidden)
                 .id(page)
             }
-            .onAppear { store.remoteControl = { words in if let i = Int(words.last ?? ""), Page.allCases.indices.contains(i) { page = Page.allCases[i] } } }
+            .onAppear { store.remoteControl = { words in if let i = Int(words.last ?? ""), pages.indices.contains(i) { page = pages[i] } } }
         }
     }
 

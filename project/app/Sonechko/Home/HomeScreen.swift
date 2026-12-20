@@ -24,7 +24,7 @@ struct HomeScreen: View {
                         ChapterTag()
                         Spacer()
                         VStack(spacing: 12) {
-                            if store.hasPost { IconButton(icon: .letter, label: "The postbox", size: 52, badge: store.state.post.count, fill: Color(0xFFE3A8 as Tone)) { store.sheet = .post } }
+                            if store.hasPost { IconButton(icon: .letter, label: "The postbox", size: 52, badge: store.postCount, fill: Color(0xFFE3A8 as Tone)) { store.sheet = .post } }
                             IconButton(icon: zoomedOut ? .house : .people, label: zoomedOut ? "Closer" : "See the whole house", size: 46) {
                                 zoomedOut.toggle()
                                 if zoomedOut { store.home.overview() } else { store.home.focus(on: store.home.focus) }

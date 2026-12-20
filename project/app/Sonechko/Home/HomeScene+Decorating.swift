@@ -24,7 +24,7 @@ extension HomeScene {
         for thing in store.house.things {
             guard let perch = thing.place.flatMap({ Perch.byID[$0] }), perch.room <= builtStage, store.isThere(perch), perch.project != pending || pending == nil, !unseen.contains(thing.item) else { continue }
             shown.insert(thing.item)
-            let w = min(perch.width * 1.1, AtHome.width(thing.item)), node = things[thing.item] ?? sprite(.item(thing.item.rawValue), w, z: 0)
+            let w = min(perch.width * 1.1, AtHome.width(thing.item)), node = things[thing.item] ?? sprite(thing.sprite, w, z: 0)
             if things[thing.item] == nil {
                 node.name = "thing"
                 world.addChild(node)
