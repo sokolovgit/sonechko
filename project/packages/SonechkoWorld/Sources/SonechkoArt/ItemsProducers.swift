@@ -129,7 +129,15 @@ extension Pen {
         func horse(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat) { moved(x - 50 * k, y - 91 * k, scale: k) { toyItem(7) } }
         switch tier {
         case 1:
-            for (x, a) in [(36, -22), (62, 16)] as [(CGFloat, CGFloat)] { rotated(a, x, 54) { wood(blob([(x - 7, 20), (x + 7, 20), (x + 5, 80), (x, 88), (x - 5, 80)], tension: 0.3), oak.main, grain: 1, vertical: true); shape(oval(x, 20, 10, 5.5), Hue.straw, shade: 0) } }
+            for (x, y, a) in [(34, 54, -12), (62, 62, 52)] as [(CGFloat, CGFloat, CGFloat)] {
+                rotated(a, x, y) {
+                    shape(poly([(x - 8, y - 38), (x + 8, y - 38), (x + 13, y - 30), (x + 13, y + 26), (x + 8, y + 34), (x - 8, y + 34), (x - 13, y + 26), (x - 13, y - 30)]), oak.pale) {
+                        for d in [-8, -2.5, 3, 8.5] as [CGFloat] { line([(x + d, y - 28), (x + d, y + 24)], 1.5, oak.deep) }
+                        paint(box(x - 14, y - 40, 28, 10, 0), Hue.straw); paint(box(x - 14, y + 26, 28, 10, 0), Hue.straw)
+                        for e in [-30, 26] as [CGFloat] { line([(x - 14, y + e), (x + 14, y + e)], 0.7) }
+                    }
+                }
+            }
         case 2:
             rotated(-34, 50, 50) {
                 tube([(50, 44), (50, 96)], 8, oak.pale)
@@ -192,10 +200,11 @@ extension Pen {
         }
         switch tier {
         case 1:
-            shape(oval(50, 84, 24, 8), Hue.silver); shape(oval(50, 81, 12, 4), Hue.silver.light, shade: 0, line: 0.7)
-            tube([(50, 80), (44, 60), (55, 40), (50, 16)], 8, Hue.cream)
-            for (a, b) in [((46, 72), (51, 66)), ((43, 60), (50, 55)), ((49, 48), (56, 42)), ((50, 35), (56, 30))] as [((CGFloat, CGFloat), (CGFloat, CGFloat))] { line([a, b], 0.9, Hue.straw.deep) }
-            tube([(51, 22), (50, 10)], 7, Hue.walnut.deep, line: 0.8)
+            line([(52, 12), (57, 7), (51, 2)], 1.1, Hue.white)
+            shape(oval(50, 83, 30, 10), Hue.silver); shape(oval(50, 79, 15, 5), Hue.silver.light, shade: 0, line: 0.7)
+            tube([(50, 78), (47, 58), (53, 38), (51, 24)], 10, Hue.cream)
+            for y in [70, 60, 50, 40] as [CGFloat] { line([(44, y + 2), (49, y - 3), (55, y - 2)], 0.8, Hue.straw.deep) }
+            tube([(51, 26), (51, 17)], 8, Hue.walnut.deep, line: 0.8); dot(51, 16, 2.4, Hue.apricot)
         case 2:
             let cells = [(50, 47)] + (0..<6).map { k -> (CGFloat, CGFloat) in let a = CGFloat(k) * .pi / 3 + .pi / 6; return (50 + cos(a) * 27, 47 + sin(a) * 27) }
             for (i, (x, y)) in (cells as [(CGFloat, CGFloat)]).enumerated() {
@@ -394,9 +403,12 @@ extension Pen {
                 line([(50, 28), (42, 12), (58, 2)], 1.6, PaintBox.toy.main)
             }
         case 2:
-            tube([(10, 82), (24, 50), (52, 42), (72, 24), (92, 20)], 12, PaintBox.wood.deep)
-            for (x, y) in [(18, 64), (74, 24), (84, 21)] as [(CGFloat, CGFloat)] { dot(x, y, 2, Hue.straw) }
-            rotated(-28, 46, 44) { shape(box(33, 31, 27, 27, 5), Hue.brass); shape(box(40, 38, 13, 13, 2), PaintBox.wood.deep, shade: 0, line: 0.8); line([(46, 44), (62, 44)], 2, Hue.brass.deep) }
+            let hide: Tone = 0x7D4C33
+            tube([(58, 74), (78, 76), (92, 87)], 12, hide)
+            handle(48, 46, 36, 27, 14, hide)
+            paint(blob([(20, 34), (34, 23), (50, 19), (64, 22), (52, 24), (36, 28)]), hide.light)
+            for x in [72, 82] as [CGFloat] { dot(x, 76 + (x - 72) * 0.35, 2, Hue.straw) }
+            shape(box(33, 58, 28, 29, 5), Hue.brass); shape(box(40, 65, 14, 15, 2), hide.shade, shade: 0, line: 0.8); tube([(37, 72), (58, 72)], 3.4, Hue.brass.light, line: 0.7)
         case 3:
             shape(blob([(14, 48), (86, 48), (82, 90), (18, 90)], tension: 0.12), Hue.white) { for x in stride(from: CGFloat(14), to: 88, by: 14) { paint(box(x, 40, 7, 60, 0), 0xAFAE76) } }
             shape(oval(50, 47, 42, 12), 0x8F8F5E, shade: 0.08); shape(oval(50, 40, 42, 12), 0xAFAE76, shade: 0.06)

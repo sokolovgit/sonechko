@@ -21,7 +21,7 @@ extension Pen {
                 paint(oval(x - r * 0.3, y - r * 0.42, r * 0.26, r * 0.16), Hue.white.alpha(0.85))
             }
             bead(19, 55, 11, Hue.cream, 40)
-            bead(81, 55, 12, p.main, -42)
+            bead(81, 55, 12, Hue.brass, -42)
             bead(50, 66, 22, p.main, 0)
             for (x, y) in [(42, 62), (54, 56), (60, 70), (46, 76)] as [(CGFloat, CGFloat)] { paint(oval(x, y, 3, 3), Hue.cream) }
         case 2:

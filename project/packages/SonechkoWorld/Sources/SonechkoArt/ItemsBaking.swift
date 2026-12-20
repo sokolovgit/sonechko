@@ -34,13 +34,13 @@ extension Pen {
             }
             tube([(6, 60), (28, 66), (50, 68), (72, 66), (94, 60)], 6, p.pale)
         case 3:
-            paint(oval(50, 86, 36, 7), Hue.white.alpha(0.9)); outline(oval(50, 86, 36, 7), 0.5)
+            shape(oval(50, 83, 44, 10), Hue.white, shade: 0.1); outline(oval(50, 82, 34, 6.5), 0.5, PaintBox.clay.deep)
             shape(blob([(17, 68), (24, 46), (42, 34), (62, 35), (70, 40), (74, 48), (82, 50), (85, 58), (84, 72), (70, 86), (30, 86)], tension: 0.7), p.main) {
                 paint(blob([(26, 56), (36, 42), (52, 40), (44, 50), (32, 62)]), p.pale)
                 for (x, y) in [(46, 48), (58, 44), (54, 56), (40, 60), (66, 60)] as [(CGFloat, CGFloat)] { paint(oval(x, y, 3, 1.9), Hue.cream) }
             }
             shape(blob([(70, 38), (75, 49), (82, 51), (87, 60), (78, 62), (69, 54), (64, 44)], tension: 0.7), Hue.cream, shade: 0, line: 0.8)
-            for (x, y) in [(92, 84), (86, 78), (95, 76)] as [(CGFloat, CGFloat)] { dot(x, y, 1.7, p.deep) }
+            for (x, y) in [(86, 82), (82, 77), (78, 87)] as [(CGFloat, CGFloat)] { dot(x, y, 1.7, p.deep) }
             steam(32, 30); steam(50, 28)
         case 4:
             shape(blob([(22, 50), (30, 34), (50, 30), (80, 26), (92, 34), (94, 52), (90, 74), (40, 90), (24, 86)], tension: 0.5), p.main) {

@@ -40,7 +40,7 @@ extension Pen {
         case 3:
             line([(50, 74), (45, 82), (54, 88), (49, 98)], 1.2)
             shape(blob([(50, 5), (74, 14), (82, 38), (68, 62), (50, 71), (32, 62), (18, 38), (26, 14)]), p.main) {
-                for (x, y, r) in [(62, 25, 11), (38, 46, 10), (65, 51, 8)] as [(CGFloat, CGFloat, CGFloat)] { star(x, y, r, Hue.white, line: 0) }
+                for (x, y, r) in [(60, 25, 15), (36, 44, 13), (64, 53, 10)] as [(CGFloat, CGFloat, CGFloat)] { star(x, y, r, Hue.white, line: 0) }
                 paint(blob([(28, 34), (32, 20), (40, 13), (38, 24), (33, 36)], tension: 0.8), p.pale)
             }
             shape(poly([(43, 70), (57, 70), (50, 63)]), p.deep, shade: 0)

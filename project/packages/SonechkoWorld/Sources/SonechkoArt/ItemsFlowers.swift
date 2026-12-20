@@ -65,8 +65,8 @@ extension Pen {
             shape(poly([(34, 94), (66, 94), (59, 82), (41, 82)]), Hue.straw, shade: 0, line: 0.7)
             let arch = (0...14).map { i -> (CGFloat, CGFloat) in let a = CGFloat(i) / 14 * .pi; return (50 - cos(a) * 36, 42 - sin(a) * 30) }
             for (i, (x, y)) in arch.enumerated() { leafAt(x, y, CGFloat(i * 53), 13, i.isMultiple(of: 2) ? green.main : green.deep) }
-            for (i, (x, y)) in arch.enumerated() { rosette(x, y, i.isMultiple(of: 2) ? 9 : 7, [p.main, p.pale, p.main, Hue.white][i % 4]) }
-            for (x, long) in [(14, 5), (24, 3), (76, 3), (86, 5), (50, 2)] as [(CGFloat, Int)] { for k in 0..<long { for s in [-1, 1] as [CGFloat] { shape(oval(x + s * (4 - CGFloat(k) * 0.6), (x == 50 ? 22 : 48) + CGFloat(k) * 7, 4.4, 4.2), k.isMultiple(of: 2) ? p.main : p.pale, shade: 0, line: 0.6) } } }
+            for (i, (x, y)) in arch.enumerated() { rosette(x, y, i.isMultiple(of: 2) ? 9 : 7, [p.main, Hue.white, p.pale, Hue.white][i % 4]) }
+            for (x, long) in [(14, 5), (24, 3), (76, 3), (86, 5), (50, 2)] as [(CGFloat, Int)] { for k in 0..<long { for s in [-1, 1] as [CGFloat] { shape(oval(x + s * (4 - CGFloat(k) * 0.6), (x == 50 ? 22 : 48) + CGFloat(k) * 7, 4.4, 4.2), [p.main, Hue.white, p.pale][k % 3], shade: 0, line: 0.6) } } }
         default:
             for x in [16, 84] as [CGFloat] { line([(x, 60), (x, 20)], 2.4, Hue.straw.deep) }
             for x in [27, 73] as [CGFloat] { shape(oval(x, 82, 12, 12), Hue.brass); shape(oval(x, 82, 8, 8), Hue.cream, shade: 0, line: 0.7); for k in 0..<4 { let a = CGFloat(k) * .pi / 4; line([(x - cos(a) * 8, 82 - sin(a) * 8), (x + cos(a) * 8, 82 + sin(a) * 8)], 0.8) } }

@@ -17,8 +17,8 @@ extension Pen {
             tube([(64, 50), (80, 46), (86, 32), (76, 20), (62, 23), (59, 35), (68, 40), (74, 33)], 7, Hue.straw)
             for (x, y, a, w, t) in [(50, 60, 8, 30, p.deep), (22, 78, -14, 30, p.main), (76, 78, 16, 32, p.pale), (34, 62, 24, 28, p.pale), (62, 66, -20, 32, p.main), (48, 82, 4, 36, p.main)] as [(CGFloat, CGFloat, CGFloat, CGFloat, Tone)] {
                 rotated(a, x, y) {
-                    shape(poly([(x - w / 2, y - 5), (x - w / 2 + 6, y - 9), (x + w / 2 - 3, y - 8), (x + w / 2, y + 3), (x + w / 2 - 7, y + 8), (x - w / 2 + 2, y + 7)]), t, shade: 0.12)
-                    line([(x - w / 2 + 5, y - 1), (x + w / 2 - 6, y - 2)], 0.6, t.deep)
+                    shape(poly([(x - w / 2, y - 5), (x - w / 2 + 6, y - 9), (x + w / 2 - 3, y - 8), (x + w / 2, y + 3), (x + w / 2 - 7, y + 8), (x - w / 2 + 2, y + 7)]), t, shade: 0.12) { paint(poly([(x - w / 2 - 1, y - 4), (x - w / 2 + 6, y - 10), (x + w / 2 - 3, y - 9), (x + w / 2 - 8, y - 3)]), Hue.cream) }
+                    line([(x - w / 2 + 1, y - 4), (x + w / 2 - 8, y - 3)], 0.7)
                 }
             }
         case 2:

@@ -55,17 +55,18 @@ extension Pen {
                 }
             }
         case 5:
-            func end(_ path: CGPath, _ from: (CGFloat, CGFloat), _ to: (CGFloat, CGFloat)) {
-                for k in 0..<5 { let t = CGFloat(k) / 4, x = from.0 + (to.0 - from.0) * t, y = from.1 + (to.1 - from.1) * t; line([(x, y - 3), (x + (x - 56) * 0.1, y + 8)], 1.3, Hue.straw.shade) }
-                knitted(path, p.main)
-                clipped(path) { for k in [0.16, 0.42] as [CGFloat] { paint(poly([(from.0 - 8 + k * 12, from.1 - k * 46), (to.0 + 8, to.1 - k * 46), (to.0 + 8, to.1 - k * 46 - 6), (from.0 - 8 + k * 12, from.1 - k * 46 - 6)]), Hue.cream) } }
-                outline(path)
+            /// A striped end with its fringe, which points the way it lies.
+            func end(_ pts: [(CGFloat, CGFloat)], _ tip: (CGFloat, CGFloat)) {
+                let spine = blob(pts, closed: false), last = pts[pts.count - 1]
+                func wide(_ p: CGPath, _ w: CGFloat) -> CGPath { p.copy(strokingWithWidth: w, lineCap: .butt, lineJoin: .round, miterLimit: 2) }
+                for k in -2...2 { let d = CGFloat(k) * 3.4; line([(last.0 - tip.1 * d, last.1 + tip.0 * d), (last.0 - tip.1 * d * 1.2 + tip.0 * 9, last.1 + tip.0 * d * 1.2 + tip.1 * 9)], 1.3, Hue.straw.shade) }
+                knitted(wide(spine, 18).normalized(using: .winding), p.main, shade: 0.08) { paint(wide(spine.copy(dashingWithPhase: 3, lengths: [5.5, 10]), 20), Hue.cream) }
             }
-            shape(oval(48, 27, 37, 18), p.deep, shade: 0)
-            end(blob([(42, 44), (60, 46), (50, 78), (26, 73)], tension: 0.3), (28, 74), (48, 79))
-            end(blob([(54, 46), (74, 44), (88, 84), (62, 90)], tension: 0.3), (64, 89), (86, 84))
-            knitted(blob([(10, 22), (12, 40), (30, 54), (64, 54), (84, 41), (86, 22), (72, 35), (48, 39), (24, 35)], tension: 0.7), p.main) { for (a, b) in [((22, 30), (14, 48)), ((38, 34), (34, 58)), ((82, 26), (90, 42))] as [((CGFloat, CGFloat), (CGFloat, CGFloat))] { line([a, b], 3.6, Hue.cream) } }
-            shape(blob([(49, 40), (68, 39), (72, 52), (66, 61), (51, 60), (46, 51)], tension: 0.6), p.pale, shade: 0.14)
+            shape(oval(41, 26, 35, 17), p.deep, shade: 0)
+            end([(42, 48), (35, 62), (27, 76)], (-0.5, 0.86))
+            end([(52, 48), (52, 66), (60, 81), (76, 83), (86, 72), (84, 56)], (-0.2, -0.98))
+            knitted(blob([(5, 21), (7, 38), (23, 51), (57, 51), (76, 39), (77, 21), (64, 33), (41, 37), (18, 33)], tension: 0.7), p.main) { for (a, b) in [((16, 28), (9, 46)), ((31, 32), (27, 56)), ((73, 24), (81, 40))] as [((CGFloat, CGFloat), (CGFloat, CGFloat))] { line([a, b], 4.4, Hue.cream) } }
+            shape(blob([(41, 37), (59, 36), (63, 49), (57, 57), (42, 56), (37, 47)], tension: 0.6), p.pale, shade: 0.14)
         case 6:
             for s in [-1, 1] as [CGFloat] {
                 knitted(blob([(50 + s * 14, 26), (50 + s * 24, 27), (50 + s * 44, 54), (50 + s * 34, 63), (50 + s * 20, 48)], tension: 0.35), p.main)
@@ -85,7 +86,7 @@ extension Pen {
             knitted(blob([(30, 12), (78, 12), (88, 22), (89, 84), (59, 81), (29, 84)], tension: 0.3), p.deep)
             pompoms(18, 69, 65)
             knitted(blob([(12, 22), (20, 11), (48, 8), (80, 12), (75, 24), (76, 66), (45, 63), (11, 67)], tension: 0.35), p.main) {
-                for x in [21, 51] as [CGFloat] {
+                for x in [15, 37, 59] as [CGFloat] {
                     paint(box(x, 0, 13, 90, 0), Hue.cream)
                     for y in stride(from: CGFloat(4), to: 80, by: 14) { for s in [-1, 1] as [CGFloat] { line([(x + 6.5 + s * 4, y), (x + 6.5 - s * 4, y + 7), (x + 6.5 + s * 4, y + 14)], 1.3, p.main) } }
                 }
