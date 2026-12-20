@@ -15,6 +15,8 @@ struct BabyMoment {
     /// How far the blanket is pulled up, and how full the lungs are, 0 to 1.
     var cover: Float, air: Float
     var face: Face
+    /// Whether the head covers the body or the body the head.
+    var headFirst: Bool
 }
 
 /// What a baby is made of: a big head with one curl, a onesie, bare hands and bare feet. How it moves is in `BabyLife`.
@@ -30,7 +32,7 @@ public struct BabyFigure: Sendable {
     /// Next to a grown-up. All lengths are in units of its own size.
     static let size: Float = 0.78
 
-    enum Paper: Int, CaseIterable { case skin, shade, ink, curl, onesie, body, limb, cuff, sole, cheek, blanket, eyes }
+    enum Paper: Int, CaseIterable { case skin, shade, ink, curl, seam, onesie, body, button, limb, cuff, sole, cheek, blanket, eyes }
     enum Part: Int { case body, head, curl, blanket, thigh = 10, shin = 12, foot = 14, arm = 20, wrist = 22, hand = 24, ear = 30, finger = 40 }
 
     /// A big round forehead, and full cheeks low down.
@@ -39,6 +41,8 @@ public struct BabyFigure: Sendable {
     private static let fist = Profile([V2(0, 5.1), V2(4, 3.2), V2(5, 0), V2(4, -3.4), V2(0, -4.8)], rows: 7, depth: 0.94)
     private static let foot = Profile([V2(0, 7), V2(4.4, 5), V2(5.3, 1), V2(4.6, -3.4), V2(0, -5.6)], rows: 8, depth: 0.82)
     private static let finger = Profile([V2(0, 3.4), V2(1.9, 1.9), V2(2.1, -0.6), V2(0, -3.4)], rows: 5)
+    /// A flap behind with two buttons, for obvious reasons. Degrees from the middle of the back, and how far down it is.
+    private static let flap = [(-40, 1), (-42, 0.84), (-38, 0.68), (-30, 0.63), (-15, 0.61), (0, 0.6), (15, 0.61), (30, 0.63), (38, 0.68), (42, 0.84), (40, 1)].map { V2(.pi + Float($0.0).radians, Float($0.1)) }
     /// The one curl, with enough depth to be one from the side as well.
     private static let curl: [V3] = {
         let p = [V3(-1.5, 22, 0), V3(-5, 32.5, -3), V3(1.5, 37, -2), V3(5, 31.5, 1.5), V3(0, 28.5, 3)], last = p.count - 1
@@ -62,14 +66,12 @@ public struct BabyFigure: Sendable {
             case .shade: [.shade]
             case .ink: [.line(Hue.ink)]
             case .curl: [.line(look.hairTone)]
+            case .seam: [.line(tone.deep)]
+            case .button: [drawing(6, 6) { $0.shape($0.oval(0, 0, 1.9, 1.9), Hue.cream, shade: 0, line: 0.4) }]
             case .onesie: [.plain(tone)]
             case .body: [.wrapped(around: 132, 40, on: tone) { p in
                 weave(p, 132, 40)
                 p.paint(p.oval(0, 23, 8.8, 9.2), tone.light.alpha(0.7))
-                // A flap behind, with two buttons.
-                p.weight /= CGFloat(Self.size)
-                p.line([(51, 38), (50, 30), (51.5, 23.5), (66, 22), (80.5, 23.5), (82, 30), (81, 38)], 0.5, tone.deep)
-                for x in [55, 77] as [CGFloat] { p.dot(x, 26, 1.6, Hue.cream); p.outline(p.oval(x, 26, 1.6, 1.6), 0.3) }
             }]
             case .limb: [.wrapped(around: 40, 18, on: tone) { weave($0, 40, 18) }]
             case .cuff: [.wrapped(around: 36, 18, on: tone) { p in
@@ -145,10 +147,12 @@ public struct BabyFigure: Sendable {
         var body = Solid(Part.body.rawValue, .tube, spine, order: 0, fill: Paper.onesie.rawValue)
         body.ends = V2(0.4, p.round)
         body.wrap = Paper.body.rawValue
+        body.strokes = [Stroke(Paper.seam.rawValue, width: 0.85 / Self.size, Self.flap)]
+        body.patches = [-1, 1].map { Patch(Paper.button.rawValue, phi: .pi + $0 * Float(32).radians, row: 0.72, wide: 0.15, tall: 0.115) }
         out.append(shaded(body, 5))
         let trunk = Volume(seen(spine), ends: body.ends), middle = (view * spine[4].at).z
 
-        let skull = Self.skull.rings(head), face = Volume(seen(skull)), top: Float = (view * (head.at - spine[4].at)).z > -12 ? 50 : -50
+        let skull = Self.skull.rings(head), face = Volume(seen(skull)), top: Float = m.headFirst ? 50 : -50
         /// Where something of this size at this point comes in the painter's order.
         func place(_ at: V3, _ size: Float) -> Float {
             let c = view * at, order = min(40, max(-40, c.z + size - (trunk.front(c.xy) ?? middle)))
@@ -241,7 +245,7 @@ public struct BabyFigure: Sendable {
         let right: Float = 35, left = right - 6 - 42 * cover, swell = ramp(cover, 0, 0.3)
         let shape: [(high: Float, deep: Float)] = [(27, 15), (32, 18), (33, 19), (30, 18), (25, 16), (18, 12)]
         let rings = shape.enumerated().map { i, s in
-            let t = Float(i) / Float(shape.count - 1), chest = 1 - abs(t - 0.25) * 1.6, high = (s.high + 2.4 * air * max(0, chest)) * swell / 2
+            let t = Float(i) / Float(shape.count - 1), chest = 1 - abs(t - 0.25) * 1.6, high = (s.high + 3.2 * air * max(0, chest)) * swell / 2
             return (at: root(left + (right - left) * t, high - 1, 5), size: V2(s.deep * (0.6 + 0.4 * swell), high))
         }
         var s = Solid(Part.blanket.rawValue, .tube, [Ring].along(rings.map(\.at), rings.map(\.size), cuts: 2, side: root.axes.columns.2), order: 44, fill: Paper.blanket.rawValue)

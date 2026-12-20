@@ -44,14 +44,14 @@ public final class BabyLife: Somebody {
     private var blink: Blink, glances: Glances, whim: Now, shift: Now, breath = Breath(2.8), aim = Spring(V3.zero)
     private var rock = Spring(V2.zero), lean: Float = 0, rest = Spring<Float>(0), restGoal: Float = 0, squash = Spring<Float>(0), kick = Spring<Float>(0)
     private var grips = [Handover<Bool>](repeating: Handover(), count: 6), hands = [Spring(V3.zero), Spring(V3.zero)], loose: Float = 1
-    private var curl = Spring(V3.zero), settled = false, cover: Float = 0
+    private var curl = Spring(V3.zero), settled = false, cover: Float = 0, headFirst = true, yawn: Float = 0
     private var face = Face(), faceGoal = Face(), swap: (eyes: Float, mouth: Float) = (1, 1), feeling: (mood: Mood, left: Float)?
 
     /// - Parameter cloth: what its onesie is sewn from. Nothing means plain cloth in the colour of the look.
     public init(_ look: PersonLook, seed: Int = 1, cloth: Cloth? = nil) {
         figure = BabyFigure(look, cloth: cloth)
         blink = Blink(seed, gaps: 2.4...6.5)
-        glances = Glances(seed + 1, gaps: 1...3.4, range: V3(36, 10, 9))
+        glances = Glances(seed + 1, gaps: 1...3.4, range: V3(36, 10, 12))
         whim = Now(seed + 2, gaps: 3...6.5)
         shift = Now(seed + 3, gaps: 2.2...5)
         face = Self.face(.calm)
@@ -72,7 +72,7 @@ public final class BabyLife: Somebody {
         carry = Carry()
         steps = Steps()
         grips = grips.map { _ in Handover() }
-        settled = false
+        (settled, headFirst) = (false, true)
         cover = posture == .lie ? 1 : 0
         face = Self.face(mood ?? Self.mood(self.act))
         faceGoal = face
@@ -92,16 +92,13 @@ public final class BabyLife: Somebody {
             walk.facing = heading ?? walk.facing
             return begin(act)
         }
-        if self.act != .walk { change(to: .walk) }
-        next = (Self.able(act), nil)
-        wish = (via + [p], heading)
+        leave(via + [p], heading, for: (Self.able(act), nil))
     }
 
     /// What lies on the floor it just crawls onto. Anything higher has to be climbed, with its back to us and a lot of kicking.
     public func sit(at seat: V2, height: Float, via: [V2], from front: V2, _ act: PersonAct) {
         guard height > 2 else { return go(to: seat, via: via, heading: 0, carrying: false, then: act) }
-        go(to: front, via: via, heading: 180, carrying: false, then: act)
-        next = (Self.able(act), (seat, height))
+        leave(via + [front], 180, for: (Self.able(act), (seat, height)))
     }
 
     public func turn(to heading: Float) { walk.facing = heading }
@@ -112,6 +109,13 @@ public final class BabyLife: Somebody {
         if what == .stand { return height == 0 ? take(.stand) : () }
         if habit != nil { cut = 0.11 }
         habit = (what, 0, whim.roll(0...1) < 0.5 ? 0 : 1)
+    }
+
+    /// On all fours first, and down from wherever it is.
+    private func leave(_ path: [V2], _ heading: Float?, for goal: (act: PersonAct, seat: (at: V2, height: Float)?)) {
+        if act != .walk || isUp && !comesDown { change(to: .walk) }
+        next = goal
+        wish = (path, heading)
     }
 
     // MARK: Postures
@@ -136,8 +140,8 @@ public final class BabyLife: Somebody {
         case (.sit, .stand): [Move(.lean, 0.34, 0.1), Move(.bear, 0.55, 0.12), Move(.squat, 0.42, 0.12)]
         case (.stand, .sit): [Move(.drop, 0.17, 0.05, bump: 3)]
         case (.stand, .crawl): [Move(.squat, 0.22, 0.09), Move(.bear, 0.3, 0.1)]
-        case (.sit, .lie): [Move(.topple, 0.42, 0.13)]
-        case (.lie, .sit): [Move(.topple, 0.5, 0.14)]
+        case (.sit, .lie): [Move(.tired, 1.1, 0.13), Move(.topple, 0.42, 0.13)]
+        case (.lie, .sit): [Move(.topple, 0.5, 0.14), Move(.stretch, 0.9, 0.12)]
         case (.crawl, .lie), (.lie, .crawl), (.stand, .lie): way(from, .sit) + [Move(.sit, 0.22, 0.09)] + way(.sit, to)
         default: []
         }
@@ -151,9 +155,8 @@ public final class BabyLife: Somebody {
     private func take(_ goal: Posture) {
         habit = nil
         actTime = 0
-        let climbs = plan.contains { $0.to != nil }
         if goal == .crawl, let floor {
-            plan = (climbs ? [] : Self.way(posture, goal)) + (height > 0 ? climb(to: floor, 0) : [])
+            if !comesDown { plan = (climbs ? [] : Self.way(posture, goal)) + (height > 0 ? climb(to: floor, 0) : []) }
         } else {
             // Nobody lets go half way up.
             plan = climbs ? plan.filter { $0.to != nil } + [Move(.crawl, 0.5, 0.1, facing: 0)] + Self.way(.crawl, goal) : Self.way(posture, goal)
@@ -161,6 +164,9 @@ public final class BabyLife: Somebody {
         posture = goal
         start()
     }
+
+    private var climbs: Bool { plan.contains { $0.to != nil } }
+    private var comesDown: Bool { plan.contains { $0.to?.height == 0 } }
 
     /// With its back to us, hands first or feet first. It doesn't look like much, but it works.
     private func climb(to at: V2, _ high: Float) -> [Move] {
@@ -205,12 +211,14 @@ public final class BabyLife: Somebody {
     /// Has come where it wanted to go, and looks the right way.
     private func arrive() {
         guard let goal = next, wish == nil, !walk.isWalking, abs(wrapped((walk.facing ?? heading) - heading)) < 20 else { return }
-        next = nil
-        guard let seat = goal.seat else { return change(to: goal.act) }
+        guard let seat = goal.seat else {
+            next = nil
+            return change(to: goal.act)
+        }
+        // Until it's up there, it's still on its way.
+        next = (goal.act, nil)
         floor = walk.at
-        act = goal.act
-        posture = Self.posture(act)
-        plan = climb(to: seat.at, seat.height) + Self.way(.crawl, posture)
+        plan = climb(to: seat.at, seat.height)
         start()
     }
 
@@ -253,11 +261,14 @@ public final class BabyLife: Somebody {
         curl.swing(top, rate: 3.1, damping: 0.32, dt)
         let behind = curl.value - top, far = simd_length(behind), covers = act == .sleep && plan.isEmpty && p.lie > 0.6
         cover = min(1, max(0, cover + (covers ? dt / 0.8 : -dt / 0.35)))
+        // Which of them covers the other changes only when there's no doubt, or it would flicker.
+        let view = Frame.rotation(0, nod: 12)
+        headFirst = (view * (bones.head.at - bones.seat(p.belly.x, p.belly.y, p.belly.z))).z > (headFirst ? -16 : -11)
         let toes = (0..<2).map { i -> V3 in mix(root.axes * p.toes[i].v, bones.seat.axes * p.toes[i].v, ramp(p.feet[i].y, 7, 15)) }
         settled = true
         joints = [bones.seat(p.rump.x, p.rump.y, p.rump.z), bones.seat(p.chest.x, p.chest.y, p.chest.z), bones.head.at] + hands + [tips[2], tips[3]] + feet
-        let moment = BabyMoment(hands: hands, knees: [tips[2], tips[3]], feet: feet, toes: toes, curl: far > 7 ? behind * (7 / far) : behind, cover: eased(cover), air: breathing, face: face)
-        return figure.solids(p, bones, moment, view: Frame.rotation(0, nod: 12)).squashed(p.squash)
+        let moment = BabyMoment(hands: hands, knees: [tips[2], tips[3]], feet: feet, toes: toes, curl: far > 7 ? behind * (7 / far) : behind, cover: eased(cover), air: breathing, face: face, headFirst: headFirst)
+        return figure.solids(p, bones, moment, view: view).squashed(p.squash)
     }
 
     /// Where hands and knees are, and the feet that trail behind them.
@@ -300,6 +311,11 @@ public final class BabyLife: Somebody {
 
     /// Now and then it finds something to do, but not while somebody talks to it.
     private func idle(_ dt: Float) {
+        if let f = feeling {
+            feeling = f.left > dt ? (f.mood, f.left - dt) : nil
+            // Nobody has ever sat down so well.
+            if feeling == nil { play(.clap) }
+        }
         if let h = habit { habit = h.t + dt > Self.length(h.what) ? nil : (h.what, h.t + dt, h.side) }
         guard whim.comes(dt), habit == nil, mood == nil, case .nothing = interest else { return }
         let roll = whim.roll(0...1)
@@ -325,7 +341,8 @@ public final class BabyLife: Somebody {
             p.nod += 17 * w; p.tilt += 6 * sin(t * 1.3) * w; p.turn += 9 * sin(t * 1.9) * w; p.look.y -= 0.8 * w
         case .clap:
             let c = abs(sin(t * .pi / 0.4))
-            p.hands = mix(p.hands, Both(4.6 + 13 * c, 36 + 2 * c, 23), w)
+            // Hands come late and never get as close as this.
+            p.hands = mix(p.hands, Both(1.8 + 15.5 * c, 36 + 2 * c, 23), w)
             p.open = mix(p.open, Each(0.8), w)
             p.nod += 5 * w; p.roll += 2 * sin(t * .pi / 0.4) * w
         case .toes:
@@ -413,9 +430,9 @@ public final class BabyLife: Somebody {
     /// On its way: the bottom goes from side to side, the shoulders the other way, and the head counts along.
     private func crawl(_ p: inout BabyPose, _ k: Float) {
         let c = steps.phase * 2 * .pi, side = sin(c) * k, two = sin(2 * c + 0.6) * k
-        p.rump.x += 3.2 * side; p.belly.x += 1.2 * side; p.chest.x -= 1.3 * side; p.neck.x -= 1.5 * side
+        p.rump.x += 4.4 * side; p.belly.x += 1.6 * side; p.chest.x -= 1.3 * side; p.neck.x -= 1.5 * side
         p.rump.y += 1.5 * two; p.chest.y -= 0.7 * two; p.neck.y -= 0.8 * two
-        p.waggle += 12 * side; p.twist -= 6 * side
+        p.waggle += 16 * side; p.twist -= 6 * side
         p.head.x -= 1.2 * side; p.head.y -= 1 * two; p.nod += 2.4 * two; p.tilt += 3.5 * side
         // Into the turn, the head first.
         let bend = min(1, max(-1, walk.turning / 260)) * k
@@ -428,12 +445,13 @@ public final class BabyLife: Somebody {
         breath.seconds = asleep ? 3.4 : 2.7 - 0.9 * busy
         let air = breath.move(dt) - 0.4
         breathing = air + 0.4
-        lying = p.lie
+        (lying, yawn) = (p.lie, p.yawn)
+        if yawn > 0, act == .sleep { p.hands.right.y += 1.1 * yawn * sin(time * 11) }
         p.belly.deep += air * 1.3; p.belly.wide += air * 0.7; p.chest.deep += air * 0.9; p.chest.y += air * 0.4; p.head.y += air * 0.5
 
         // It sways, and whatever it does sets it rocking.
         if shift.comes(dt) {
-            lean = shift.roll(-4...4)
+            lean = shift.roll(-5.5...5.5)
             if shift.roll(0...1) < 0.45 { restGoal = 1 - restGoal }
         }
         rest.follow(restGoal, halfLife: 0.24, dt)
@@ -441,7 +459,7 @@ public final class BabyLife: Somebody {
         // Whatever it looks at, it wants to have.
         var near = V2.zero
         if case .point = interest { near = V2(sin(aim.value.x.radians) * 5, cos(aim.value.x.radians) * 3) }
-        rock.swing((V2(lean + 1.6 * sin(t / 3.5), 1.4 * sin(t / 4.7 + 1)) + near) * still, rate: 1.1, damping: 0.3, dt)
+        rock.swing((V2(lean + 2.2 * sin(t / 3.5), 1.8 * sin(t / 4.7 + 1)) + near) * still, rate: 1.1, damping: 0.3, dt)
         p.roll += rock.value.x; p.tip += rock.value.y
         p.tilt -= rock.value.x * 0.6; p.nod -= rock.value.y * 0.5
 
@@ -452,15 +470,15 @@ public final class BabyLife: Somebody {
 
         // Head
         let busyHands = habit.map { $0.what == .hands || $0.what == .toes } ?? false
-        let free: Float = asleep || posture == .lie ? 0 : busyHands ? 0.25 : act == .cheer || act == .dance ? 0.35 : posture == .stand ? 0.5 : 1
+        let free: Float = asleep || posture == .lie ? 0 : busyHands || climbs ? 0.25 : act == .cheer || act == .dance ? 0.35 : posture == .stand ? 0.5 : 1
         let glance = glances.move(dt), heading = walk.heading
         var to = V3(min(52, max(-52, -wrapped(heading) * 0.55)), 0, 0) + glance * (1 - 0.5 * busy)
         switch interest {
         case .nothing: break
-        case .us: to = V3(min(72, max(-72, -wrapped(heading))), -1, 0)
+        case .us: to = V3(min(72, max(-72, -wrapped(heading))), -1, glance.z)
         case let .point(q):
             let g = gaze(from: V3(0, p.head.y + 14, 0), to: q)
-            to = V3(min(72, max(-72, wrapped(g.turn - heading))), min(20, max(-26, g.nod)), 0)
+            to = V3(min(72, max(-72, wrapped(g.turn - heading))), min(20, max(-26, g.nod)), glance.z)
         }
         to.x += min(40, max(-40, walk.lead * 0.7))
         to *= free
@@ -476,10 +494,10 @@ public final class BabyLife: Somebody {
 
     /// Faces are drawn, so eyes change behind a blink, and a mouth closes before it opens as another one.
     private func express(_ dt: Float) {
-        if let f = feeling { feeling = f.left > dt ? (f.mood, f.left - dt) : nil }
         let asleep = act == .sleep && lying > 0.2
         var goal = Self.face(mood ?? feeling?.mood ?? ((act == .sleep ? asleep : plan.isEmpty) ? Self.mood(act) : .calm))
         if asleep, mood == nil { goal.mouth = .round }
+        if yawn > 0.3 { (goal.eyes, goal.mouth) = (.shut, .round) }
         if let h = habit, mood == nil { if h.what == .clap { goal = Self.face(.love) } else if h.what != .toes { goal.mouth = .round } }
         if goal.eyes != faceGoal.eyes { faceGoal.eyes = goal.eyes; swap.eyes = 0 }
         if goal.mouth != faceGoal.mouth { faceGoal.mouth = goal.mouth; swap.mouth = 0 }
@@ -491,7 +509,7 @@ public final class BabyLife: Somebody {
         let dreams = habit.map { $0.what == .thumb ? 0.3 * window($0.t, 0.6, 5, rise: 0.6, fall: 0.4) : 0 } ?? 0
         face.lids = min(blink.move(dt), open(swap.eyes), 1 - dreams)
         let laughs = act == .cheer && plan.isEmpty ? 0.2 * sin(actTime * 2 * .pi / 0.23) : 0
-        face.lips = (0.25 + 0.75 * open(swap.mouth)) * (1 + laughs)
+        face.lips = (0.25 + 0.75 * open(swap.mouth)) * (1 + laughs + 0.7 * yawn)
     }
 }
 

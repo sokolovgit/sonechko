@@ -74,18 +74,39 @@ private let acts: [PersonAct] = [.idle, .walk, .sleep, .cheer, .wave, .dance]
         #expect(baby.place == .zero)
     }
 
+    @Test func applaudsItselfForSittingDown() {
+        let baby = BabyLife(look)
+        baby.settle(at: .zero)
+        baby.play(.stand)
+        var apart: [Float] = []
+        for _ in 0..<420 {
+            _ = baby.live(1 / 60)
+            apart.append(simd_distance(baby.joints[3], baby.joints[4]))
+        }
+        #expect(apart[..<240].min()! > 20 && apart[270...].min()! < 12)
+    }
+
     @Test func climbsIntoItsCotAndOutAgain() {
         let baby = BabyLife(look)
         baby.settle(at: V2(60, 30))
         baby.sit(at: V2(0, -60), height: 60, from: V2(0, 40), .sleep)
-        var worst = follow(baby, slides: { baby.slides }, seconds: 9) {}
-        #expect(worst.jump < 8)
+        var early = false
+        var worst = follow(baby, slides: { early = early || baby.act == .sleep && baby.height < 60; return baby.slides }, seconds: 9) {}
+        #expect(worst.jump < 8 && !early)
         #expect(baby.act == .sleep && baby.height == 60 && baby.isUp && baby.lying > 0.97)
         #expect(simd_distance(baby.place, V2(0, -60)) < 0.01)
         worst = follow(baby, slides: { baby.slides }, seconds: 9) { baby.go(to: V2(80, 40)) }
         #expect(worst.jump < 8)
         #expect(baby.act == .idle && baby.height == 0 && !baby.isUp && baby.lying < 0.01)
         #expect(simd_distance(baby.place, V2(80, 40)) < 1)
+    }
+
+    @Test func climbsFromWhereItAlreadySits() {
+        let baby = BabyLife(look)
+        baby.settle(at: V2(0, 40))
+        baby.sit(at: V2(0, -60), height: 60, from: V2(0, 40), .sleep)
+        live(baby, 8)
+        #expect(baby.act == .sleep && baby.height == 60)
     }
 
     @Test(arguments: [1.6, 2.4, 3, 3.6, 4.2] as [Float]) func neverStaysHalfWayUp(moment: Float) {

@@ -44,7 +44,7 @@ struct BabyPose: Numbers {
     var hop: Float = 0
     /// 1 lies with the head to our left.
     var lie: Float = 0
-    var squash: Float = 0
+    var yawn: Float = 0, squash: Float = 0
 
     var beads: [WritableKeyPath<BabyPose, Bead>] { [\.neck, \.chest, \.belly, \.rump] }
 }
@@ -126,6 +126,19 @@ extension BabyPose {
     }
 
     // MARK: Lying down
+
+    /// Pulling its ear, as they do when it has been a long day.
+    static let tired = sit.with {
+        $0.head = Point3(0, 47, -1); $0.nod = -17; $0.tilt = 9; $0.tip = -2
+        $0.hands.left = Point3(-19, 20.5, 18); $0.hands.right = Point3(32, 53, 5)
+        $0.yawn = 1
+    }
+    static let stretch = sit.with {
+        $0.chest.y += 1; $0.neck.y += 1.5
+        $0.head = Point3(0, 49, -2); $0.nod = -20; $0.tilt = -5; $0.tip = -4
+        $0.hands = Both(27, 58, 5); $0.open = Each(0.8)
+        $0.yawn = 0.8
+    }
 
     /// Over to our left, onto one hand, because the head is the heaviest part of it.
     static let topple = sit.with {
