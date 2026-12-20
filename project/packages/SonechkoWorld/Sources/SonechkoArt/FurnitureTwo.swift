@@ -3,7 +3,7 @@ import HearthInk
 
 extension Furnishing {
     /// How many shapes each piece comes in. Pieces that aren't listed have one.
-    static let drawingsTwo: [String: Int] = ["herbs": 4, "pendant": 4, "sink": 4, "cooker": 3, "dresser": 4, "larder": 3, "catbed": 4, "teacorner": 3, "ktable": 4]
+    static let drawingsTwo: [String: Int] = ["herbs": 4, "pendant": 5, "sink": 4, "cooker": 3, "dresser": 4, "larder": 3, "catbed": 4, "teacorner": 4, "ktable": 4]
 }
 
 extension Pen {
@@ -14,50 +14,29 @@ extension Pen {
         func prop(_ i: Int, _ draw: () -> Void) { if bare & (1 << i) == 0 { draw() } }
         /// Draws the left side and then the right one; `m` mirrors the numbers the second time.
         func sides(_ draw: ((CGFloat) -> CGFloat) -> Void) { draw { $0 }; draw { w - $0 } }
-        func wicker(_ p: CGPath) {
+        func wicker(_ p: CGPath, _ t: Tone = Hue.sand) {
             let b = p.boundingBoxOfPath
-            shape(p, Hue.sand) { for r in 0..<4 { for c in 0..<10 where (r + c).isMultiple(of: 2) { paint(box(b.minX + CGFloat(c) * 5.8, b.minY + 1 + CGFloat(r) * 6.2, 5.4, 5.6, 1), Hue.bark.alpha(0.35)) } } }
-        }
-        /// The three herbs of the house, with their feet at (x, y). Nobody knows the name of the last one.
-        func basil(_ x: CGFloat, _ y: CGFloat) {
-            shape(blob([(x - 12, y + 2), (x - 18, y - 6), (x - 14, y - 16), (x - 5, y - 18), (x, y - 24), (x + 6, y - 18), (x + 14, y - 16), (x + 18, y - 6), (x + 12, y + 2)], tension: 0.8), Hue.moss, shade: 0.12)
-            for (a, b, size) in [(0, -16, 10), (-9, -7, 11), (9, -8, 11), (0, -2, 11)] as [(CGFloat, CGFloat, CGFloat)] { leafAt(x + a, y + b, -28, size); leafAt(x + a, y + b, 208, size) }
-        }
-        func thyme(_ x: CGFloat, _ y: CGFloat) {
-            for k in -4...4 {
-                let q = CGFloat(k), tip = (x + q * 4.2, y - 25 + abs(q) * 2.4)
-                line([(x + q * 1.8, y), (x + q * 2.8, y - 12), tip], 0.8, Hue.forest)
-                for t in [0.35, 0.6, 0.85] as [CGFloat] { for s in [-1.6, 1.6] as [CGFloat] { dot(x + q * (1.8 + t * 2.4) + s, y + (tip.1 - y) * t, 1.8, s < 0 ? Hue.leaf : Hue.sage) } }
-                shape(oval(tip.0, tip.1, 2.6, 2.4), Hue.lilac, shade: 0, line: 0.5)
-            }
-        }
-        func thatOne(_ x: CGFloat, _ y: CGFloat, _ high: CGFloat) {
-            tube([(x, y), (x - 2, y - high * 0.5), (x - 1, y - high)] + (1...9).map { i in let t = CGFloat(i) * 0.72, r = 8.6 - CGFloat(i) * 0.7; return (x + 7.6 - cos(t) * r, y - high - sin(t) * r) }, 3.8, Hue.leaf, line: 0.8)
-            leafAt(x - 1, y - high * 0.42, 205, 15, Hue.sage); leafAt(x - 1, y - high * 0.3, -22, 14)
-        }
-        func label(_ x: CGFloat, _ y: CGFloat, _ known: Bool) {
-            shape(box(x - 6, y - 5.5, 12, 11, 2), Hue.white, shade: 0.06, line: 0.8)
-            if known { line([(x - 3.6, y - 1.6), (x + 3.6, y - 1.6)], 0.5); line([(x - 3.6, y + 1.8), (x + 1, y + 1.8)], 0.5) } else { for k in [-3, 0, 3] as [CGFloat] { dot(x + k, y + 0.4, 0.9) } }
+            shape(p, t) { for r in 0..<7 { for c in 0..<13 where (r + c).isMultiple(of: 2) { paint(box(b.minX + CGFloat(c) * 5.8, b.minY + 1 + CGFloat(r) * 6.2, 5.4, 5.6, 1), t.carved.alpha(0.3)) } } }
         }
         switch (id, finish.shape) {
         case ("herbs", 1): // three pails on a rail, where nobody can knock them over
             tube([(-2, 5), (w + 2, 5)], 5, wd); for x in [-3.5, w + 3.5] as [CGFloat] { shape(oval(x, 5, 4.6, 4.6), wd.light) }
             for (i, x) in ([21, 60, 99] as [CGFloat]).enumerated() {
                 outline(blob([(x - 3, 5), (x, 0.5), (x + 3, 5), (x, 12)], closed: false), 1.1, Hue.iron); for s in [-1, 1] as [CGFloat] { line([(x, 12), (x + s * 12, 36)], 0.8, Hue.iron) }
-                moved(x, 38, scale: 0.86) { switch i { case 0: basil(0, 0); case 1: thyme(0, 0); default: thatOne(-5, 0, 19) } }
+                moved(x, 38, scale: 0.86) { i == 0 ? basil(0, 0) : i == 1 ? thyme(0, 0) : thatOne(-5, 0, 19) }
                 let pail = blob([(x - 13, 37), (x + 13, 37), (x + 9.5, 59), (x - 9.5, 59)], tension: 0.15)
                 shape(pail, wd) { for k in [-4.5, 4.5] as [CGFloat] { line([(x + k, 38), (x + k * 0.8, 60)], 0.5, cut) }; paint(box(x - 14, 48, 28, 3.4, 0), Hue.brass); for y in [48, 51.4] as [CGFloat] { line([(x - 14, y), (x + 14, y)], 0.4) } }
                 wood(box(x - 14.5, 34, 29, 6, 2.5), wd.light, grain: 0)
             }
         case ("herbs", 2): // a window box: basil, thyme, and that one
             basil(22, 36); thyme(58, 37); thatOne(92, 37, 22)
-            for (x, known) in [(39, true), (77, true), (110, false)] as [(CGFloat, Bool)] { line([(x, 28), (x, 38)], 0.9, Hue.bark); label(x, 23.5, known) }
+            for (x, known) in [(39, true), (77, true), (110, false)] as [(CGFloat, Bool)] { line([(x, 28), (x, 38)], 0.9, Hue.bark); plate(x, 23.5, known) }
             wood(box(3, 38, w - 6, 22, 3), wd, grain: 1); wood(box(0, 34, w, 7, 3), wd.light, grain: 0)
             for x in [26, 60, 94] as [CGFloat] { carvedHeart(x, 49, 1, cut) }
             for (x, e, n) in [(10, -4, 3), (78, 3, 2)] as [(CGFloat, CGFloat, Int)] { line([(x, 36), (x + e * 0.5, 46), (x + e, 58)], 0.8, Hue.moss); for k in 0..<n { let y = 42 + CGFloat(k) * 7; leafAt(x + e * CGFloat(k + 1) / 4, y, k.isMultiple(of: 2) ? 25 : 155, 9) } }
         case ("herbs", 3): // a palm house for three herbs. That one got the best room
             let hall = path { p in p.move(to: CGPoint(x: 38, y: 49)); p.addLine(to: CGPoint(x: 38, y: 19)); p.addCurve(to: CGPoint(x: 82, y: 19), control1: CGPoint(x: 38, y: -11), control2: CGPoint(x: 82, y: -11)); p.addLine(to: CGPoint(x: 82, y: 49)); p.closeSubpath() }
-            let glass = path { p in p.addPath(hall); for x in [38, 82] as [CGFloat] { p.addPath(poly([(x, 49), (x, 17), (x == 38 ? 11 : w - 11, 17), (x == 38 ? 4 : w - 4, 29), (x == 38 ? 4 : w - 4, 49)])) } }
+            let glass = path { p in p.addPath(hall); sides { m in p.addPath(poly([(m(38), 49), (m(38), 17), (m(11), 17), (m(4), 29), (m(4), 49)])) } }
             paint(glass, Hue.white.mixed(Hue.sky, 0.4).alpha(0.55))
             moved(21, 48, scale: 0.8) { basil(0, 0) }; moved(99, 49, scale: 0.8) { thyme(0, 0) }; thatOne(57, 49, 34)
             clipped(glass) { for x in [6, 46, 90] as [CGFloat] { paint(poly([(x, 52), (x + 20, -6), (x + 26, -6), (x + 6, 52)]), Hue.white.alpha(0.35)) } }
@@ -66,11 +45,16 @@ extension Pen {
                 tube([(m(5), 48), (m(5), 29), (m(12), 17)], 3.2, wd, line: 0.7); wood(box(min(m(1), m(38)), 27, 37, 3.6, 1.5), wd, grain: 0); wood(box(min(m(9), m(38)), 13.5, 29, 4.5, 2), wd.light, grain: 0)
             }
             line([(39, 19), (81, 19)], 1.1, wd.shade); shape(hall.copy(strokingWithWidth: 4.4, lineCap: .butt, lineJoin: .round, miterLimit: 2), wd, shade: 0, line: 0.8)
-            shape(oval(w / 2, -5.5, 3.6, 3.6), Hue.brass, shade: 0.1, line: 0.8); wood(box(0, 46, w, 14, 3), wd, grain: 0); for x in [21, w / 2, 99] as [CGFloat] { moved(x, 53, scale: 0.8) { label(0, 0, x != w / 2) } }
+            shape(oval(w / 2, -5.5, 3.6, 3.6), Hue.brass, shade: 0.1, line: 0.8); wood(box(0, 46, w, 14, 3), wd, grain: 0); for x in [21, w / 2, 99] as [CGFloat] { moved(x, 53, scale: 0.8) { plate(0, 0, x != w / 2) } }
         case ("herbs", _):
             wood(box(2, h - 12, w - 4, 10, 2), wd, grain: 1)
             for (i, t) in [4, 3, 4].enumerated() { moved(4 + CGFloat(i) * 37, h - 54, scale: 0.46) { greenItem(t) } }
-        case ("pendant", 1): // a straw hat, with a ribbon and nobody under it
+        case ("pendant", 1): // plain straw
+            line([(w / 2, 0), (w / 2, 74)], 1.2); glow(w / 2, 116, 46, Hue.sunshine, 0.6)
+            for k in 0..<6 { let x = 10 + CGFloat(k) * 14.4; line([(w / 2, 70), (x, 104)], 1, Hue.sand.shade) }
+            shape(blob([(w / 2 - 12, 72), (w / 2 + 12, 72), (w - 6, 108), (w / 2, 114), (6, 108)], tension: 0.35), Hue.sand) { for y in stride(from: CGFloat(78), to: 114, by: 6) { line([(0, y), (w, y)], 0.5, Hue.bark) } }
+            shape(oval(w / 2, 114, 9, 8), Hue.sunshine, shade: 0, line: 0.7)
+        case ("pendant", 2): // a straw hat, with a ribbon and nobody under it
             line([(w / 2, 0), (w / 2, 66)], 1.2); glow(w / 2, 114, 48, Hue.sunshine, 0.62); shape(oval(w / 2, 111, 11, 9), Hue.sunshine, shade: 0, line: 0.7)
             shape(blob([(0, 106), (14, 97), (w / 2, 93), (w - 14, 97), (w, 106), (w - 16, 112), (w / 2, 115), (16, 112)], tension: 0.6), Hue.sand) {
                 for k in [0.88, 0.74, 0.6] as [CGFloat] { outline(oval(w / 2, 103, 46 * k, 11 * k), 0.5, Hue.bark) }
@@ -80,7 +64,7 @@ extension Pen {
             shape(blob([(23.5, 90), (w / 2, 94), (w - 23.5, 90), (w - 23, 101), (w / 2, 106), (23, 101)], tension: 0.35), d.paint, shade: 0.12)
             for (a, b) in [(9, 116), (17, 113)] as [(CGFloat, CGFloat)] { tube([(w - 27, 98), (w - 27 + a * 0.4, 106), (w - 27 + a, b)], 4.2, d.paint.shade, line: 0.7) }
             for s in [-1, 1] as [CGFloat] { shape(blob([(w - 27, 97), (w - 27 + s * 11, 89), (w - 27 + s * 12, 102)], tension: 0.7), d.paint, shade: 0.12, line: 0.8) }; shape(oval(w - 27, 97, 3.4, 3.4), d.paint.light, shade: 0, line: 0.7)
-        case ("pendant", 2): // silk and fringe, the kind that makes any table look like Sunday
+        case ("pendant", 3): // silk and fringe, the kind that makes any table look like Sunday
             line([(w / 2, 0), (w / 2, 60)], 1.2); glow(w / 2, 114, 48, Hue.sunshine, 0.65)
             shape(oval(w / 2, 99, 40, 7), 0xFFE39A, shade: 0, line: 0.8); line([(w / 2, 104), (w / 2, 122)], 0.7); shape(oval(w / 2, 124, 3.4, 3.4), d.paint, shade: 0.1, line: 0.7)
             let silk = path { p in
@@ -93,7 +77,7 @@ extension Pen {
             shape(silk, d.paint, shade: 0.1) { for k in [0, 2, 4] as [CGFloat] { paint(blob([(34 + k * 4, 62), (38 + k * 4, 62), (w / 2 + (k - 2) * 12, 80), (17.3 + k * 14.33, 112), (3 + k * 14.33, 112), (w / 2 + (k - 3) * 12.5, 80)], tension: 0.3), d.paint.light) } }
             for k in 1..<6 { let x = CGFloat(k); line([(34 + x * 4, 64), (w / 2 + (x - 3) * 12.3, 80), (3 + x * 14.33, 97)], 0.7, d.paint.deep) }
             shape(box(w / 2 - 14, 57, 28, 8, 3), d.trim, shade: 0.1); shape(oval(w / 2, 55, 4, 4), Hue.brass, shade: 0.1, line: 0.8)
-        case ("pendant", 3): // a spray of bellflowers that learned to glow
+        case ("pendant", 4): // a spray of bellflowers that learned to glow
             for y in stride(from: CGFloat(3), to: 42, by: 7.5) { outline(oval(w / 2, y, 2.4, 4.6), 1.2, Hue.brass.shade) }
             glow(w / 2, 100, 64, Hue.sunshine, 0.6)
             func bell(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat) {
@@ -317,7 +301,18 @@ extension Pen {
             for x in [17, w - 25] as [CGFloat] { shape(oval(x, h - 11, 10, 10), wd, shade: 0.1); shape(oval(x, h - 11, 6.6, 6.6), d.trim, shade: 0, line: 0.6); for k in 0..<3 { let a = CGFloat(k) * .pi / 3 + 0.3; line([(x - cos(a) * 6.4, h - 11 - sin(a) * 6.4), (x + cos(a) * 6.4, h - 11 + sin(a) * 6.4)], 0.7, wd.deep) }; shape(oval(x, h - 11, 2.2, 2.2), Hue.brass, shade: 0, line: 0.6) }
             wood(poly([(8, 37), (w - 15, 37), (w - 8, 49), (1, 49)]), wd.light, grain: 1, shade: 0); cloth(scallops(16, w - 24, 45, 55, 5, 5), fab, scale: 0.8, shade: 0.06); wood(box(0, 46, w - 7, 6, 2.5), wd, grain: 0)
             moved(7, -14, scale: 0.64) { clayItem(7) }; prop(0) { moved(52, 14, scale: 0.28) { bakeItem(7) } }
-        case ("teacorner", 2): // three storeys of cake
+        case ("teacorner", 2): // a picnic that never has to look at the sky
+            wicker(blob([(8, 50), (w - 8, 50), (w - 13, h - 7), (13, h - 7)], tension: 0.15), wd)
+            for x in [22, w - 28] as [CGFloat] { shape(box(x, 50, 6, 25, 1), Hue.bark, shade: 0.1, line: 0.7); shape(box(x - 1.5, 65, 9, 6, 1.5), Hue.brass, shade: 0.1, line: 0.7) }
+            tube([(w / 2 - 9, 65), (w / 2 - 7, 71), (w / 2 + 7, 71), (w / 2 + 9, 65)], 3, Hue.bark, line: 0.7)
+            wood(poly([(9, 37), (w - 9, 37), (w - 2, 48), (2, 48)]), wd.light, grain: 1, shade: 0); wood(box(1, 46, w - 2, 7, 3), wd, grain: 0)
+            cloth(blob([(20, 38), (w - 20, 38), (w - 12, 49), (w - 26, 53), (w / 2, 64), (26, 53), (12, 49)], tension: 0.2), fab, scale: 0.9, shade: 0.06)
+            for x in [15, w - 15] as [CGFloat] {
+                cloth(blob([(x - 18, h - 9), (x - 11, h - 17), (x, h - 18), (x + 11, h - 17), (x + 18, h - 9), (x + 11, h - 1), (x, h), (x - 11, h - 1)], tension: 0.75), fab, scale: 0.8)
+                for s in [-1, 1] as [CGFloat] { line([(x + s * 3, h - 11), (x + s * 9, h - 13.5)], 0.5, fab.base.deep); line([(x + s * 3, h - 10), (x + s * 8, h - 6)], 0.5, fab.base.deep) }; shape(oval(x, h - 10.5, 2.6, 2), d.trim, shade: 0, line: 0.6)
+            }
+            moved(10, -14, scale: 0.64) { clayItem(7) }; prop(0) { moved(52, 14, scale: 0.28) { bakeItem(7) } }
+        case ("teacorner", 3): // three storeys of cake
             for s in [-1, 1] as [CGFloat] { tube([(w / 2, 76), (w / 2 + s * 14, 80), (w / 2 + s * 24, h - 4)], 6, wd.shade) }
             wood(blob([(w / 2 - 5, 50), (w / 2 + 5, 50), (w / 2 + 8, 66), (w / 2 + 4, 71), (w / 2 + 8, 80), (w / 2, 87), (w / 2 - 8, 80), (w / 2 - 4, 71), (w / 2 - 8, 66)], tension: 0.5), wd, grain: 0)
             cloth(blob([(6, 46), (w - 6, 46), (w - 8, 60), (w - 18, 57), (w / 2 + 14, 69), (w / 2, 63), (w / 2 - 14, 69), (18, 57), (8, 60)], tension: 0.5), fab, scale: 0.9); shape(oval(w / 2, 46, w / 2 - 5, 8.5), d.trim, shade: 0.04)
@@ -388,5 +383,33 @@ extension Pen {
             for x in [40, w - 58] as [CGFloat] { wood(box(x, h - 26, 22, 6, 2), wd, grain: 0); for d in [2, 15] as [CGFloat] { wood(box(x + d, h - 20, 4, 18, 1), wd.shade, grain: 0) } }
         default: break
         }
+    }
+
+    // MARK: The three herbs, with their feet at (x, y)
+
+    func basil(_ x: CGFloat, _ y: CGFloat) {
+        shape(blob([(x - 12, y + 2), (x - 18, y - 6), (x - 14, y - 16), (x - 5, y - 18), (x, y - 24), (x + 6, y - 18), (x + 14, y - 16), (x + 18, y - 6), (x + 12, y + 2)], tension: 0.8), Hue.moss, shade: 0.12)
+        for (a, b, size) in [(0, -16, 10), (-9, -7, 11), (9, -8, 11), (0, -2, 11)] as [(CGFloat, CGFloat, CGFloat)] { leafAt(x + a, y + b, -28, size); leafAt(x + a, y + b, 208, size) }
+    }
+
+    func thyme(_ x: CGFloat, _ y: CGFloat) {
+        for k in -4...4 {
+            let q = CGFloat(k), tip = (x + q * 4.2, y - 25 + abs(q) * 2.4)
+            line([(x + q * 1.8, y), (x + q * 2.8, y - 12), tip], 0.8, Hue.forest)
+            for t in [0.35, 0.6, 0.85] as [CGFloat] { for s in [-1.6, 1.6] as [CGFloat] { dot(x + q * (1.8 + t * 2.4) + s, y + (tip.1 - y) * t, 1.8, s < 0 ? Hue.leaf : Hue.sage) } }
+            shape(oval(tip.0, tip.1, 2.6, 2.4), Hue.lilac, shade: 0, line: 0.5)
+        }
+    }
+
+    /// Nobody knows its name yet.
+    func thatOne(_ x: CGFloat, _ y: CGFloat, _ high: CGFloat) {
+        tube([(x, y), (x - 2, y - high * 0.5), (x - 1, y - high)] + (1...9).map { i in let t = CGFloat(i) * 0.72, r = 8.6 - CGFloat(i) * 0.7; return (x + 7.6 - cos(t) * r, y - high - sin(t) * r) }, 3.8, Hue.leaf, line: 0.8)
+        leafAt(x - 1, y - high * 0.42, 205, 15, Hue.sage); leafAt(x - 1, y - high * 0.3, -22, 14)
+    }
+
+    /// A name plate. Dots instead of a question mark, because she can turn furniture around.
+    func plate(_ x: CGFloat, _ y: CGFloat, _ known: Bool) {
+        shape(box(x - 6, y - 5.5, 12, 11, 2), Hue.white, shade: 0.06, line: 0.8)
+        if known { line([(x - 3.6, y - 1.6), (x + 3.6, y - 1.6)], 0.5); line([(x - 3.6, y + 1.8), (x + 1, y + 1.8)], 0.5) } else { for k in [-3, 0, 3] as [CGFloat] { dot(x + k, y + 0.4, 0.9) } }
     }
 }

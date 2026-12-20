@@ -7,8 +7,9 @@ extension Furnishing {
 }
 
 extension Tone {
+    var isDark: Bool { r + g + b < 1.25 }
     /// For lines carved into this colour: deeper, or lighter where it's nearly black.
-    var carved: Tone { r + g + b < 1.25 ? light : deep }
+    var carved: Tone { isDark ? light : deep }
     /// This colour as a thread on another one. It changes a little where the two would be the same.
     func thread(on cloth: Tone) -> Tone { abs(r - cloth.r) + abs(g - cloth.g) + abs(b - cloth.b) < 0.4 ? carved : self }
 }
@@ -47,7 +48,7 @@ extension Pen {
             for k in 0..<9 { let a = (CGFloat(k) + 0.5) * .pi / 9, tip: CGFloat = k.isMultiple(of: 2) ? 0.82 : 0.7; shape(blob([at(a - 0.14, 0.4), at(a - 0.1, (0.46 + tip) / 2), at(a, tip), at(a + 0.1, (0.46 + tip) / 2), at(a + 0.14, 0.4)], tension: 0.6), k.isMultiple(of: 2) ? d.trim : d.paint, shade: 0, line: 0.8) }
             shape(half(0.48), d.trim, shade: 0.05); shape(box(0, 62, w, 11, 5), d.paint, shade: 0.12)
             line((0...26).map { (9 + CGFloat($0) * 8.15, $0.isMultiple(of: 2) ? 69 : 65.5) }, 1.1, d.trim.thread(on: d.paint))
-            let face = d.trim.r + d.trim.g + d.trim.b < 1.25 ? d.trim.light : Hue.ink
+            let face = d.trim.isDark ? d.trim.light : Hue.ink
             for s in [-1, 1] as [CGFloat] { line([(w / 2 + s * 11, 47), (w / 2 + s * 17, 50), (w / 2 + s * 23, 47)], 1, face); paint(oval(w / 2 + s * 28, 54, 5, 2.4), Hue.terracotta.alpha(0.45)) }; line([(w / 2 - 5, 53), (w / 2, 55.6), (w / 2 + 5, 53)], 1, face)
         case ("rug", 3): // a flower as big as the floor
             func ring(_ n: Int, _ r: CGFloat, _ notch: CGFloat, _ turn: CGFloat) -> CGPath {
@@ -115,16 +116,16 @@ extension Pen {
             cloth(swag, fab, scale: 1.2, shade: 0.1)
             for (a, b) in [(14, 30), (12, 20)] as [(CGFloat, CGFloat)] { line([(22, a - 4), (w * 0.3, b), (w / 2, b + 6), (w * 0.7, b), (w - 22, a - 4)], 0.55, fab.base.deep) }
             sides { m in
-                let mid = m(18), red = d.paint.thread(on: d.trim)
+                let mid = m(18), thread = d.paint.thread(on: d.trim)
                 for k in 0..<8 { line([(m(3 + CGFloat(k) * 4.4), 130), (m(2 + CGFloat(k) * 4.6), 141)], 1.1, d.trim.shade) }
                 let t = blob([(m(4), 3), (m(34), 3), (m(34), 60), (m(37), 131), (m(0), 131), (m(3), 60)], tension: 0.1)
                 cloth(t, fab, scale: 1.2, shade: 0.06)
                 clipped(t) {
                     paint(box(mid - 24, 78, 48, 60, 0), d.trim)
-                    for y in [80, 84, 122, 126] as [CGFloat] { line([(mid - 22, y), (mid + 22, y)], 1.4, red) }
-                    for k in -2...2 { let x = mid + CGFloat(k) * 8; paint(poly([(x, 87), (x + 4, 91), (x - 4, 91)]), red); paint(poly([(x, 119), (x + 4, 115), (x - 4, 115)]), red) }
-                    paint(poly((0..<16).map { k in let a = CGFloat(k) * .pi / 8, r: CGFloat = k.isMultiple(of: 2) ? 10 : 4.6; return (mid + cos(a) * r, 103 + sin(a) * r) }), red); paint(poly([(mid, 99.6), (mid + 3.4, 103), (mid, 106.4), (mid - 3.4, 103)]), d.trim)
-                    for e in [-15, 15] as [CGFloat] { paint(poly([(mid + e, 99), (mid + e + 3, 103), (mid + e, 107), (mid + e - 3, 103)]), red) }
+                    for y in [80, 84, 122, 126] as [CGFloat] { line([(mid - 22, y), (mid + 22, y)], 1.4, thread) }
+                    for k in -2...2 { let x = mid + CGFloat(k) * 8; paint(poly([(x, 87), (x + 4, 91), (x - 4, 91)]), thread); paint(poly([(x, 119), (x + 4, 115), (x - 4, 115)]), thread) }
+                    paint(poly((0..<16).map { k in let a = CGFloat(k) * .pi / 8, r: CGFloat = k.isMultiple(of: 2) ? 10 : 4.6; return (mid + cos(a) * r, 103 + sin(a) * r) }), thread); paint(poly([(mid, 99.6), (mid + 3.4, 103), (mid, 106.4), (mid - 3.4, 103)]), d.trim)
+                    for e in [-15, 15] as [CGFloat] { paint(poly([(mid + e, 99), (mid + e + 3, 103), (mid + e, 107), (mid + e - 3, 103)]), thread) }
                 }
                 line([(mid - 15, 78), (mid + 15, 78)], 0.6); outline(t)
                 line([(m(12), 14), (m(12), 68)], 0.5, fab.base.deep); line([(m(26), 14), (m(26), 58)], 0.5, fab.base.deep)
