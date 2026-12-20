@@ -53,22 +53,6 @@ extension HomeScene {
         refreshThings()
     }
 
-    /// What moved in while she was at the board shows itself when she comes home.
-    func welcomeThings() {
-        let new = store.house.things.map(\.item).filter(unseen.contains)
-        unseen = []
-        guard !new.isEmpty, builtStage >= 0 else { return }
-        refreshThings()
-        for (i, item) in new.enumerated() {
-            guard let node = things[item] else { continue }
-            node.setScale(0)
-            node.run(.sequence([.wait(forDuration: 0.7 + Double(i) * 0.3), .run { [weak self] in
-                self?.store.fire(.land)
-                self?.twinkle(at: node.position, width: node.size.width)
-            }, .scale(to: 1.2, duration: 0.12).eased(.easeOut), .scale(to: 1, duration: 0.14).eased()]))
-        }
-    }
-
     func twinkle(at p: CGPoint, width: CGFloat) {
         for k in 0..<9 {
             let n = sprite(.ornament(.spark), .random(in: 7...14), z: 95), a = CGFloat(k) / 9 * 2 * .pi, d = width * 0.5 + .random(in: 8...20)

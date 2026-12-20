@@ -32,6 +32,8 @@ public struct StoryProgress: Codable, Equatable, Sendable {
     public var newsRead = 0
     /// The ladybug's notes she has read, by chapter.
     public var notes: Set<Int> = []
+    /// How often each little scene at home has been played. New ones come first.
+    public var scenes: [String: Int] = [:]
     /// The last things she did at home, oldest first.
     public var memories: [Memory] = []
     public init() {}

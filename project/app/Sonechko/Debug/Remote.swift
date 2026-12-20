@@ -143,6 +143,23 @@ enum Remote {
             default: store.enqueue(.title)
             }
         case "pad": store.isDrawing = true
+        case "who": // who a armchair, who b floor 0 200 390 dance, who cat lap a, who a look b, who gather 1
+            let home = store.home
+            if word(1) == "gather" { home.gather(in: Int(word(2)) ?? 0); break }
+            if word(1) == "play", let scene = HomeScene.LittleScene(rawValue: word(2)) { home.play = Task { await home.play(scene) }; break }
+            guard let who = home.people[PersonID(word(1))] as? FigureResident else { break }
+            switch word(2) {
+            case "lap": if let host = home.people[PersonID(word(3))] as? FigureResident { who.curlUp(on: host) }
+            case "look": if let other = home.people[PersonID(word(3))] as? FigureResident { who.watch(8) { other.head } } else { who.lookAtUs(8) }
+            case "floor":
+                let x = Double(word(4)) ?? 200, y = Double(word(5)) ?? 390, room = Int(word(3)) ?? 0
+                who.isBusy = true
+                who.go(to: .init(room: room, x: x, y: y, act: PersonAct(rawValue: word(6)) ?? .idle, catAct: CatAct(rawValue: word(6)) ?? .sit, depth: home.depth(room, y), key: "debug\(word(1))"), carrying: words.contains("carrying"), running: words.contains("running")) {}
+            default:
+                guard let f = Furnishing.byProject[word(2)], let seat = f.seats.filter({ who.isCat ? $0.catAct != nil : $0.act != nil }).dropFirst(Int(word(3)) ?? 0).first else { break }
+                who.isBusy = true
+                who.go(to: home.place(seat, f, "debug\(word(1))")) {}
+            }
         case "tab": store.remoteControl?(words)
         case "remark": // remark TEXT...: writes a note the way a finger would
             store.openRemark()

@@ -25,6 +25,10 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - Every piece in the nursery, the attic and the garden comes in at least three shapes, among them a bear that rocks, a moon in a nightcap, an owl to sit in, a stove of painted tiles and a tree house. The moon lamp, the rocking horse, the vegetable patch and the party table take her colours too.
 - Furniture can be moved. Hold it and slide it, turn it around, or drag it while the brush is out. Everything at home can be undone.
 - **Things move in.** The first of everything she gives to somebody stays in the house for good: on shelves, sills, tables, on the floor or hanging. The little props step aside, and she can put things anywhere or keep them in a basket.
+- **People and the cat move smoothly.** They turn, walk, sit down, get into bed and look at you when you touch them.
+- They do things together: dance, read to each other, play hide and seek, chase the cat, drink tea. The cat likes laps.
+- Stroke the cat with a finger.
+- Whoever got something new carries it in when you come home.
 - Furniture takes its parts one at a time. Bring a thing as soon as it's ready, and watch the outline at home get clearer.
 - Whoever gets something gives something back: a smaller thing that a project still needs.
 - A copy of the whole house can be kept in a file and opened again, for a new phone or just to be safe (Settings).
