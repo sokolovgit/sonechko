@@ -87,7 +87,7 @@ public final class Pen {
         c.fillPath()
     }
 
-    /// A crescent of shadow inside the shape, away from the light.
+    /// A crescent of shadow inside the shape, away from the light. It multiplies, so a pattern gets darker together with its cloth.
     public func shadow(_ p: CGPath, _ color: Tone, _ amount: CGFloat = 0.16) {
         let b = p.boundingBoxOfPath
         let d = min(b.width, b.height) * amount
@@ -97,7 +97,8 @@ public final class Pen {
         var t = CGAffineTransform(translationX: -d, y: -d * 1.15)
         c.addRect(b.insetBy(dx: -20, dy: -20))
         if let moved = Rough.loosen(p, wander: wander, seed: nextSeed()).copy(using: &t) { c.addPath(moved) }
-        c.setFillColor(color.shade.alpha(0.62 * color.a).cg)
+        c.setBlendMode(.multiply)
+        c.setFillColor(Tone(0xEBE2E4, color.a).cg)
         c.fillPath(using: .evenOdd)
         c.restoreGState()
     }
