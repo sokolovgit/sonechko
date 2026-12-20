@@ -24,6 +24,43 @@ public enum Synth {
 
     public static func sine(_ f: Double, _ t: Double) -> Double { sin(2 * .pi * f * t) }
 
+    // MARK: Struck and plucked
+
+    /// A sine that dies away. Struck and plucked things are a handful of these.
+    public struct Partial: Sendable {
+        let f: Double, size: Double, decay: Double
+        public init(_ f: Double, _ size: Double, _ decay: Double) {
+            self.f = f
+            self.size = size
+            self.decay = decay
+        }
+    }
+
+    /// Adds up partials by turning an arrow a little for every sample, which is about 50 times faster than asking for sin and exp.
+    public static func ring(_ partials: [Partial], _ seconds: Double, attack: Double = 0.002) -> [Float] {
+        let n = Int(seconds * rate), heard = partials.filter { $0.f < 16000 }
+        var out = [Float](repeating: 0, count: n)
+        for first in stride(from: 0, to: heard.count, by: 8) {
+            var x = SIMD8<Float>(), y = x, across = x, along = x
+            for (k, p) in heard[first..<min(first + 8, heard.count)].enumerated() {
+                let turn = 2 * .pi * p.f / rate, shrink = exp(-p.decay / rate)
+                x[k] = Float(p.size)
+                across[k] = Float(shrink * sin(turn))
+                along[k] = Float(shrink * cos(turn))
+            }
+            out.withUnsafeMutableBufferPointer { out in
+                for i in 0..<n {
+                    out[i] += y.sum()
+                    (x, y) = (x * along - y * across, x * across + y * along)
+                }
+            }
+        }
+        let start = min(n, Int(attack * rate)), end = min(n, Int(0.012 * rate))
+        for i in 0..<start { out[i] *= Float(i) / Float(start) }
+        for i in 0..<end { out[n - 1 - i] *= Float(i) / Float(end) }
+        return out
+    }
+
     /// A thumb piano: a warm body with two quick metallic overtones.
     public static func kalimba(_ t: Double, _ f: Double, decay: Double = 5.5) -> Double {
         guard t >= 0 else { return 0 }
@@ -49,10 +86,39 @@ public enum Synth {
             return sum
         }
     }
+
+    // MARK: Blown and bowed
+
+    /// One cycle of a steady tone, read by several copies that are slightly out of tune with each other.
+    /// `sway` is the vibrato in semitones; it arrives late, the way a player does it.
+    static func hum(_ f: Double, _ seconds: Double, harmonics: [Double], cents: [Double], sway: Double = 0, swayRate: Double = 5) -> [Float] {
+        let size = 2048, n = Int(seconds * rate), kept = harmonics.prefix(max(1, Int(9000 / f)))
+        var cycle = [Float](repeating: 0, count: size + 1)
+        for (k, a) in kept.enumerated() {
+            for i in 0...size { cycle[i] += Float(a * sin(2 * .pi * Double((k + 1) * i) / Double(size))) }
+        }
+        var out = [Float](repeating: 0, count: n)
+        for (copy, c) in cents.enumerated() {
+            var at = Double(copy) * 0.37 * Double(size)
+            let step = f * pow(2, c / 1200) / rate * Double(size)
+            var i = 0
+            while i < n {
+                let t = Double(i) / rate, bend = pow(2, sway * min(1, t / 0.6) * sine(swayRate, t) / 12)
+                for _ in 0..<min(64, n - i) {
+                    let k = Int(at), part = Float(at - Double(k))
+                    out[i] += cycle[k] * (1 - part) + cycle[k + 1] * part
+                    at += step * bend
+                    if at >= Double(size) { at -= Double(size) }
+                    i += 1
+                }
+            }
+        }
+        return out
+    }
 }
 
 /// Repeatable noise, with a smoothed version for softer textures.
-public struct Noise {
+public struct Noise: Sendable {
     private var state: UInt64
     private var held = 0.0
     public init(_ seed: UInt64) { state = seed &* 0x9E37_79B9_7F4A_7C15 | 1 }
