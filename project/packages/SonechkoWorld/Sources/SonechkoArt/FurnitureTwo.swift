@@ -239,31 +239,29 @@ extension Pen {
             prop(2) { moved(12, 70, scale: 0.24) { clayItem(6) } }; prop(3) { moved(44, 69, scale: 0.24) { clayItem(5) } }
             wood(box(1, 98, w - 2, h - 100, 3), d.paint, grain: 0); wood(box(0, 95, w, 8, 2), wd, grain: 0); for x in [8, 44] as [CGFloat] { shape(box(x, 110, 32, h - 118, 3), d.paint.light, shade: 0.08, line: 0.8); dot(x == 8 ? 34 : 50, 140, 2.2, Hue.brass) }
         case ("larder", 1): // a ladder that found steadier work
-            let left: (CGFloat) -> CGFloat = { 12 - ($0 - 4) * 0.052 }
-            sides { m in wood(poly([(m(12), 4), (m(17.5), 4), (m(7.5), h - 2), (m(1.5), h - 2)]), wd.shade, grain: 0) }
+            let left: (CGFloat) -> CGFloat = { 13 - ($0 - 4) * 0.044 }
+            sides { m in wood(poly([(m(13), 4), (m(18.5), 4), (m(10), h - 2), (m(4), h - 2)]), wd.shade, grain: 0) }
             line([(11, 11), (6, 18), (4, 40), (5, 64)], 1.2, Hue.sand.deep); dot(11, 11, 1.8, Hue.brass); for k in 0..<7 { let x: CGFloat = k.isMultiple(of: 2) ? 2 : 8, y = 22 + CGFloat(k) * 7.4; shape(blob([(x, y - 7), (x + 1.6, y - 3.4), (x + 4.8, y + 0.6), (x, y + 4.4), (x - 4.8, y + 0.6), (x - 1.6, y - 3.4)], tension: 0.6), k.isMultiple(of: 3) ? Hue.cream : 0xD9985A, shade: 0.14, line: 0.7) }
             let rows: [[(CGFloat, CGFloat, () -> Void)]] = [
                 [(10, 0.25, { self.berryItem(4) }), (26.5, 0.25, { self.berryItem(4) })], [(8.5, 0.27, { self.bakeItem(4) }), (28.5, 0.24, { self.bakeItem(3) })],
-                [(5.5, 0.24, { self.berryItem(4) }), (20, 0.24, { self.berryItem(4) }), (34, 0.24, { self.berryItem(4) })], [(4, 0.28, { self.clayItem(4) }), (30, 0.29, { self.bakeItem(1) })],
+                [(6.5, 0.23, { self.berryItem(4) }), (19.5, 0.23, { self.berryItem(4) }), (32.5, 0.23, { self.berryItem(4) })], [(6, 0.26, { self.clayItem(4) }), (30, 0.27, { self.bakeItem(1) })],
             ]
             for (r, y) in ([44, 84, 124, 164] as [CGFloat]).enumerated() { for (x, k, draw) in rows[r] { moved(x, y - 90 * k, scale: k, draw) }; wood(box(left(y) - 1, y, w - left(y) * 2 + 2, 5.5, 2), wd, grain: 0) }
-            for (x, y) in [(15, 183), (25, 179), (36, 180), (46, 183), (31, 175)] as [(CGFloat, CGFloat)] { shape(oval(x, y, 8, 6.4), 0xD9B27C, shade: 0.14, line: 0.8); dot(x - 2, y - 1, 0.9, Hue.bark); dot(x + 3, y + 1, 0.8, Hue.bark) }
-            wicker(blob([(6, 184), (w - 6, 184), (w - 10, 203), (10, 203)], tension: 0.25)); tube([(5, 184), (w / 2, 186), (w - 5, 184)], 4.5, Hue.sand.shade, line: 0.8)
+            for (x, y) in [(17, 183), (26, 179), (36, 180), (45, 183), (31, 175)] as [(CGFloat, CGFloat)] { shape(oval(x, y, 8, 6.4), 0xD9B27C, shade: 0.14, line: 0.8); dot(x - 2, y - 1, 0.9, Hue.bark); dot(x + 3, y + 1, 0.8, Hue.bark) }
+            wicker(blob([(8, 184), (w - 8, 184), (w - 12, 203), (12, 203)], tension: 0.25)); tube([(8, 184), (w / 2, 186), (w - 8, 184)], 4.5, Hue.sand.shade, line: 0.8)
             wood(box(8, 1, w - 16, 7, 2.5), wd, grain: 0)
         case ("larder", 2): // a door to open, and jam behind it
-            moved(2, 0) {
-                for x in [18, w - 8] as [CGFloat] { shape(oval(x, h - 4, 6, 5), wd.shade) }
-                wood(box(12, 4, w - 13, h - 8, 3), wd, grain: 0); shape(box(17, 11, w - 23, h - 22, 2), wd.deep, shade: 0, line: 0.8)
-                let rows: [[(CGFloat, CGFloat, () -> Void)]] = [
-                    [(14.5, 0.24, { self.berryItem(4) }), (29.5, 0.24, { self.berryItem(4) })], [(14.5, 0.24, { self.berryItem(4) }), (29.5, 0.24, { self.berryItem(4) })], [(15, 0.22, { self.bakeItem(4) }), (33, 0.22, { self.bakeItem(3) })],
-                    [(14.5, 0.24, { self.berryItem(4) }), (32, 0.23, { self.lightItem(3) })], [(13, 0.26, { self.bakeItem(1) }), (32, 0.22, { self.clayItem(4) })],
-                ]
-                for (r, y) in ([43, 79, 115, 151, 190] as [CGFloat]).enumerated() { for (x, k, draw) in rows[r] { moved(x, y - 90 * k, scale: k, draw) }; wood(box(16, y, w - 21, 4.5, 1), wd.light, grain: 0) }
-                wood(poly([(14, 8), (1.5, 3), (1.5, h), (14, h - 8)]), wd, grain: 0); for (a, b) in [(17, 60), (72, 127), (139, 193)] as [(CGFloat, CGFloat)] { outline(blob([(11.5, a + 1.5), (4, a), (4, b + 2), (11.5, b)], tension: 0.06), 0.7, cut) }
-                for y in [52, 118] as [CGFloat] { for (x, t) in [(5, Hue.terracotta), (10, Hue.moss)] as [(CGFloat, Tone)] { shape(box(x - 2.2, y - 10, 4.4, 10, 1.4), t, shade: 0.1, line: 0.6); paint(box(x - 2.2, y - 10, 4.4, 2.6, 1), Hue.cream) }; wood(poly([(2, y - 1), (13, y - 1.6), (13, y + 4), (2, y + 5)]), wd.light, grain: 0) }
-                shape(blob([(7.8, 170), (4.4, 162), (5.8, 158.4), (7.8, 161), (9.8, 158.4), (11.2, 162)], tension: 0.7), cut, shade: 0, line: 0.6); dot(4, 102, 2, Hue.brass)
-                wood(box(8, 1, w - 7, 8, 3), wd.light, grain: 0)
-            }
+            for x in [18, w - 10] as [CGFloat] { shape(oval(x, h - 4, 6, 5), wd.shade) }
+            wood(box(12, 4, w - 15, h - 8, 3), wd, grain: 0); shape(box(17, 11, w - 24, h - 22, 2), wd.deep, shade: 0, line: 0.8)
+            let rows: [[(CGFloat, CGFloat, () -> Void)]] = [
+                [(14.5, 0.24, { self.berryItem(4) }), (29.5, 0.24, { self.berryItem(4) })], [(14.5, 0.24, { self.berryItem(4) }), (29.5, 0.24, { self.berryItem(4) })], [(15, 0.22, { self.bakeItem(4) }), (33, 0.22, { self.bakeItem(3) })],
+                [(14.5, 0.24, { self.berryItem(4) }), (32, 0.23, { self.lightItem(3) })], [(13, 0.26, { self.bakeItem(1) }), (32, 0.22, { self.clayItem(4) })],
+            ]
+            for (r, y) in ([43, 79, 115, 151, 190] as [CGFloat]).enumerated() { for (x, k, draw) in rows[r] { moved(x, y - 90 * k, scale: k, draw) }; wood(box(16, y, w - 22, 4.5, 1), wd.light, grain: 0) }
+            wood(poly([(14, 8), (1.5, 3), (1.5, h), (14, h - 8)]), wd, grain: 0); for (a, b) in [(17, 60), (72, 127), (139, 193)] as [(CGFloat, CGFloat)] { outline(blob([(11.5, a + 1.5), (4, a), (4, b + 2), (11.5, b)], tension: 0.06), 0.7, cut) }
+            for y in [52, 118] as [CGFloat] { for (x, t) in [(5, Hue.terracotta), (10, Hue.moss)] as [(CGFloat, Tone)] { shape(box(x - 2.2, y - 10, 4.4, 10, 1.4), t, shade: 0.1, line: 0.6); paint(box(x - 2.2, y - 10, 4.4, 2.6, 1), Hue.cream) }; wood(poly([(2, y - 1), (13, y - 1.6), (13, y + 4), (2, y + 5)]), wd.light, grain: 0) }
+            shape(blob([(7.8, 170), (4.4, 162), (5.8, 158.4), (7.8, 161), (9.8, 158.4), (11.2, 162)], tension: 0.7), cut, shade: 0, line: 0.6); dot(4, 102, 2, Hue.brass)
+            wood(box(8, 1, w - 10, 8, 3), wd.light, grain: 0)
         case ("larder", _):
             wood(box(1, 2, w - 2, h - 4, 3), wd, grain: 0)
             for (r, y) in ([8, 48, 88, 128, 168] as [CGFloat]).enumerated() {
@@ -272,9 +270,9 @@ extension Pen {
                 for t in things { moved(t.0, y + 6, scale: 0.275, t.1) }
             }
         case ("catbed", 1): // a drawer nobody will ever get back
-            wood(poly([(11, 9), (w - 11, 9), (w - 2, 34), (2, 34)]), d.trim.shade, grain: 0, shade: 0)
-            cloth(blob([(12, 18), (24, 11), (w / 2, 13), (w - 24, 11), (w - 12, 18), (w - 6, 31), (w / 2, 38), (6, 31)], tension: 0.6), fab, scale: 0.9); line([(16, 25), (w / 2, 29), (w - 16, 25)], 0.6, fab.base.deep)
-            wood(box(0, 32, w, 13, 2.5), d.trim, grain: 1); for x in [17, w - 17] as [CGFloat] { shape(oval(x, 38.5, 3.4, 3.4), Hue.brass, shade: 0.12, line: 0.8) }
+            wood(poly([(13, 9), (w - 11, 9), (w - 2, 34), (5, 34)]), d.trim.shade, grain: 0, shade: 0)
+            cloth(blob([(14, 18), (25, 11), (w / 2, 13), (w - 24, 11), (w - 12, 18), (w - 6, 31), (w / 2, 38), (9, 31)], tension: 0.6), fab, scale: 0.9); line([(18, 25), (w / 2, 29), (w - 16, 25)], 0.6, fab.base.deep)
+            wood(box(3, 32, w - 3, 13, 2.5), d.trim, grain: 1); for x in [20, w - 17] as [CGFloat] { shape(oval(x, 38.5, 3.4, 3.4), Hue.brass, shade: 0.12, line: 0.8) }
         case ("catbed", 2): // a cave with ears
             for s in [-1, 1] as [CGFloat] { cloth(blob([(w / 2 + s * 32, 12), (w / 2 + s * 29, -7), (w / 2 + s * 12, -2)], tension: 0.3), fab, scale: 0.9); shape(blob([(w / 2 + s * 28, 6), (w / 2 + s * 26.5, -2), (w / 2 + s * 18, 0)], tension: 0.3), d.trim, shade: 0, line: 0.6) }
             let cave = blob([(1, 38), (4, 17), (18, 2), (w / 2, -4), (w - 18, 2), (w - 4, 17), (w - 1, 38), (w - 8, 45), (w / 2, 46), (8, 45)], tension: 0.5)
@@ -283,31 +281,36 @@ extension Pen {
             shape(mouth, fab.base.deep, shade: 0) { cloth(oval(w / 2, 40, 29, 8), Fabric(name: "", base: d.trim, accent: fab.base, pattern: .plain), scale: 0.8, shade: 0.06) }
             outline(mouth, 2.2, d.trim); outline(mouth, 0.7)
         case ("catbed", 3): // a sofa of one's own, rather better than everybody else's
-            for x in [12, w - 12] as [CGFloat] { shape(oval(x, h - 2, 4.5, 4), Hue.brass, shade: 0.12) }
-            let back = blob([(7, 30), (3, 11), (10, 0), (24, 2), (w / 2, -5), (w - 24, 2), (w - 10, 0), (w - 3, 11), (w - 7, 30)], tension: 0.55)
-            shape(back, d.trim, shade: 0.04); let inner = blob([(12, 30), (9, 13), (14, 6), (26, 7), (w / 2, 1), (w - 26, 7), (w - 14, 6), (w - 9, 13), (w - 12, 30)], tension: 0.55)
-            cloth(inner, fab, scale: 0.9, shade: 0.06, line: 0.7); for (x, y) in [(24, 15), (54, 15), (39, 11)] as [(CGFloat, CGFloat)] { dot(x, y, 1.6, fab.base.deep) }
-            cloth(box(8, 33, w - 16, 11, 4), fab, scale: 0.9); cloth(blob([(10, 28), (20, 23), (w - 20, 23), (w - 10, 28), (w - 11, 36), (w / 2, 38), (11, 36)], tension: 0.6), fab, scale: 0.9)
-            sides { m in cloth(blob([(m(-2), 24), (m(1), 16), (m(8), 14), (m(14), 19), (m(13), 28), (m(13), 44), (m(2), 44), (m(2), 31)], tension: 0.5), fab, scale: 0.9); shape(oval(m(6), 22, 4.6, 4.6), d.trim, shade: 0, line: 0.7); dot(m(6), 22, 1.4, d.trim.deep) }
-            shape(oval(w / 2, -3, 5.5, 5), Hue.brass, shade: 0.12, line: 0.8); paint(oval(w / 2, -1.6, 2, 1.6), Hue.ink); for x in [-2.6, 0, 2.6] as [CGFloat] { dot(w / 2 + x, x == 0 ? -5.6 : -4.6, 0.9) }
+            moved(3, 0) {
+                for x in [12, w - 12] as [CGFloat] { shape(oval(x, h - 2, 4.5, 4), Hue.brass, shade: 0.12) }
+                let back = blob([(7, 30), (3, 11), (10, 0), (24, 2), (w / 2, -5), (w - 24, 2), (w - 10, 0), (w - 3, 11), (w - 7, 30)], tension: 0.55)
+                shape(back, d.trim, shade: 0.04); let inner = blob([(12, 30), (9, 13), (14, 6), (26, 7), (w / 2, 1), (w - 26, 7), (w - 14, 6), (w - 9, 13), (w - 12, 30)], tension: 0.55)
+                cloth(inner, fab, scale: 0.9, shade: 0.06, line: 0.7); for (x, y) in [(24, 15), (54, 15), (39, 11)] as [(CGFloat, CGFloat)] { dot(x, y, 1.6, fab.base.deep) }
+                cloth(box(8, 33, w - 16, 11, 4), fab, scale: 0.9); cloth(blob([(10, 28), (20, 23), (w - 20, 23), (w - 10, 28), (w - 11, 36), (w / 2, 38), (11, 36)], tension: 0.6), fab, scale: 0.9)
+                sides { m in cloth(blob([(m(-2), 24), (m(1), 16), (m(8), 14), (m(14), 19), (m(13), 28), (m(13), 44), (m(2), 44), (m(2), 31)], tension: 0.5), fab, scale: 0.9); shape(oval(m(6), 22, 4.6, 4.6), d.trim, shade: 0, line: 0.7); dot(m(6), 22, 1.4, d.trim.deep) }
+                shape(oval(w / 2, -3, 5.5, 5), Hue.brass, shade: 0.12, line: 0.8); paint(oval(w / 2, -1.6, 2, 1.6), Hue.ink); for x in [-2.6, 0, 2.6] as [CGFloat] { dot(w / 2 + x, x == 0 ? -5.6 : -4.6, 0.9) }
+            }
         case ("catbed", _):
             shape(oval(w / 2, h - 17, w / 2 - 3, 16), Hue.sand) { for k in 0..<12 { line([(CGFloat(k) * 8, h - 4), (CGFloat(k) * 8 + 5, h - 34)], 0.6, Hue.bark) } }
             cloth(oval(w / 2, h - 23, w / 2 - 10, 11), fab, scale: 0.9); cloth(blob([(6, h - 20), (w / 2, h - 10), (w - 6, h - 20), (w - 10, h - 8), (w / 2, h - 2), (10, h - 8)]), fab, scale: 0.9, shade: 0.06)
         case ("teacorner", 1): // a trolley: the tea corner is wherever the tea is
-            for x in [15, w - 23] as [CGFloat] { tube([(x, 50), (x, h - 14)], 4.6, wd.shade) }
-            tube([(w - 16, 49), (w - 9, 45), (w - 8, 33)], 4.6, wd); shape(oval(w - 8, 31, 3.8, 4.6), Hue.brass, shade: 0.1, line: 0.8)
-            for i in 0..<3 { shape(oval(27, 69 - CGFloat(i) * 3.6, 11, 3.4), [Hue.cream, fab.base, Hue.cream][i], shade: 0, line: 0.7) }; cloth(box(42, 64, 20, 8, 2), fab, scale: 0.6, shade: 0.08, line: 0.8); line([(43, 68), (61, 68)], 0.5)
-            wood(box(6, 71, w - 20, 7, 3), wd, grain: 0)
-            for x in [17, w - 25] as [CGFloat] { shape(oval(x, h - 11, 10, 10), wd, shade: 0.1); shape(oval(x, h - 11, 6.6, 6.6), d.trim, shade: 0, line: 0.6); for k in 0..<3 { let a = CGFloat(k) * .pi / 3 + 0.3; line([(x - cos(a) * 6.4, h - 11 - sin(a) * 6.4), (x + cos(a) * 6.4, h - 11 + sin(a) * 6.4)], 0.7, wd.deep) }; shape(oval(x, h - 11, 2.2, 2.2), Hue.brass, shade: 0, line: 0.6) }
-            wood(poly([(8, 37), (w - 15, 37), (w - 8, 49), (1, 49)]), wd.light, grain: 1, shade: 0); cloth(scallops(16, w - 24, 45, 55, 5, 5), fab, scale: 0.8, shade: 0.06); wood(box(0, 46, w - 7, 6, 2.5), wd, grain: 0)
-            moved(7, -14, scale: 0.64) { clayItem(7) }; prop(0) { moved(52, 14, scale: 0.28) { bakeItem(7) } }
+            moved(-3, 0) {
+                for x in [15, w - 23] as [CGFloat] { tube([(x, 50), (x, h - 14)], 4.6, wd.shade) }
+                tube([(w - 16, 49), (w - 9, 45), (w - 8, 33)], 4.6, wd); shape(oval(w - 8, 31, 3.8, 4.6), Hue.brass, shade: 0.1, line: 0.8)
+                for i in 0..<3 { shape(oval(27, 69 - CGFloat(i) * 3.6, 11, 3.4), [Hue.cream, fab.base, Hue.cream][i], shade: 0, line: 0.7) }; cloth(box(42, 64, 20, 8, 2), fab, scale: 0.6, shade: 0.08, line: 0.8); line([(43, 68), (61, 68)], 0.5)
+                wood(box(6, 71, w - 20, 7, 3), wd, grain: 0)
+                for x in [17, w - 25] as [CGFloat] { shape(oval(x, h - 11, 10, 10), wd, shade: 0.1); shape(oval(x, h - 11, 6.6, 6.6), d.trim, shade: 0, line: 0.6); for k in 0..<3 { let a = CGFloat(k) * .pi / 3 + 0.3; line([(x - cos(a) * 6.4, h - 11 - sin(a) * 6.4), (x + cos(a) * 6.4, h - 11 + sin(a) * 6.4)], 0.7, wd.deep) }; shape(oval(x, h - 11, 2.2, 2.2), Hue.brass, shade: 0, line: 0.6) }
+                wood(poly([(8, 37), (w - 15, 37), (w - 8, 49), (1, 49)]), wd.light, grain: 1, shade: 0); cloth(scallops(16, w - 24, 45, 55, 5, 5), fab, scale: 0.8, shade: 0.06); wood(box(0, 46, w - 7, 6, 2.5), wd, grain: 0)
+                moved(7, -14, scale: 0.64) { clayItem(7) }
+            }
+            prop(0) { moved(52, 14, scale: 0.28) { bakeItem(7) } }
         case ("teacorner", 2): // a picnic that never has to look at the sky
             wicker(blob([(8, 50), (w - 8, 50), (w - 13, h - 7), (13, h - 7)], tension: 0.15), wd)
             for x in [22, w - 28] as [CGFloat] { shape(box(x, 50, 6, 25, 1), Hue.bark, shade: 0.1, line: 0.7); shape(box(x - 1.5, 65, 9, 6, 1.5), Hue.brass, shade: 0.1, line: 0.7) }
             tube([(w / 2 - 9, 65), (w / 2 - 7, 71), (w / 2 + 7, 71), (w / 2 + 9, 65)], 3, Hue.bark, line: 0.7)
-            wood(poly([(9, 37), (w - 9, 37), (w - 2, 48), (2, 48)]), wd.light, grain: 1, shade: 0); wood(box(1, 46, w - 2, 7, 3), wd, grain: 0)
+            wood(poly([(9, 37), (w - 11, 37), (w - 5, 48), (3, 48)]), wd.light, grain: 1, shade: 0); wood(box(2, 46, w - 6, 7, 3), wd, grain: 0)
             cloth(blob([(20, 38), (w - 20, 38), (w - 12, 49), (w - 26, 53), (w / 2, 64), (26, 53), (12, 49)], tension: 0.2), fab, scale: 0.9, shade: 0.06)
-            for x in [15, w - 15] as [CGFloat] {
+            for x in [16, w - 22] as [CGFloat] {
                 cloth(blob([(x - 18, h - 9), (x - 11, h - 17), (x, h - 18), (x + 11, h - 17), (x + 18, h - 9), (x + 11, h - 1), (x, h), (x - 11, h - 1)], tension: 0.75), fab, scale: 0.8)
                 for s in [-1, 1] as [CGFloat] { line([(x + s * 3, h - 11), (x + s * 9, h - 13.5)], 0.5, fab.base.deep); line([(x + s * 3, h - 10), (x + s * 8, h - 6)], 0.5, fab.base.deep) }; shape(oval(x, h - 10.5, 2.6, 2), d.trim, shade: 0, line: 0.6)
             }
@@ -315,7 +318,7 @@ extension Pen {
         case ("teacorner", 3): // three storeys of cake
             for s in [-1, 1] as [CGFloat] { tube([(w / 2, 76), (w / 2 + s * 14, 80), (w / 2 + s * 24, h - 4)], 6, wd.shade) }
             wood(blob([(w / 2 - 5, 50), (w / 2 + 5, 50), (w / 2 + 8, 66), (w / 2 + 4, 71), (w / 2 + 8, 80), (w / 2, 87), (w / 2 - 8, 80), (w / 2 - 4, 71), (w / 2 - 8, 66)], tension: 0.5), wd, grain: 0)
-            cloth(blob([(6, 46), (w - 6, 46), (w - 8, 60), (w - 18, 57), (w / 2 + 14, 69), (w / 2, 63), (w / 2 - 14, 69), (18, 57), (8, 60)], tension: 0.5), fab, scale: 0.9); shape(oval(w / 2, 46, w / 2 - 5, 8.5), d.trim, shade: 0.04)
+            cloth(blob([(7, 46), (w - 9, 46), (w - 11, 60), (w - 20, 57), (w / 2 + 13, 69), (w / 2 - 1, 63), (w / 2 - 15, 69), (18, 57), (9, 60)], tension: 0.5), fab, scale: 0.9); shape(oval(w / 2 - 1, 46, w / 2 - 6, 8.5), d.trim, shade: 0.04)
             line([(21, 44), (21, -4)], 1.8, Hue.brass.shade); outline(oval(21, -6, 2.4, 2.4), 1, Hue.brass.shade)
             for (y, r, n) in [(10, 9, 1), (26, 13, 2), (43, 17, 3)] as [(CGFloat, CGFloat, Int)] {
                 shape(oval(21, y, r, r * 0.27), Hue.white, shade: 0, line: 0.8)
