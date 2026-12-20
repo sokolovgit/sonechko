@@ -1,2 +1,5 @@
+// The game's version. Change it only when releasing (see "Releases" in CLAUDE.md).
+MARKETING_VERSION = 0.0.1
+
 // Signing team lives in Local.xcconfig, which is gitignored: DEVELOPMENT_TEAM = XXXXXXXXXX
 #include? "Local.xcconfig"

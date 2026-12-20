@@ -47,6 +47,23 @@ Rules of the architecture: content never touches the engine; animation, sound an
 - **Personal content:** `private/` (gitignored).
 - **Agent skills:** `.claude/skills/`. Third-party skills are pinned in `.claude/skills/SOURCES.md`.
 
+## Releases
+
+Versions follow [Semantic Versioning](https://semver.org). Here a breaking change is one that makes existing saves unreadable (`SaveFile.version` or `GameState.version` changes without a migration).
+
+| Part | When |
+|---|---|
+| Patch, `0.0.x` | Fixes, balance and polish |
+| Minor, `0.x.0` | New content or features. Before 1.0.0, also anything that breaks saves |
+| Major, `x.0.0` | `1.0.0` is the version she gets. After that, only for a release that breaks saves, which should never happen: write a migration instead |
+
+Note every change the player would notice under "Unreleased" in `CHANGELOG.md` as you make it. Release only when asked:
+
+1. `just test`, then `just build`.
+2. Set `MARKETING_VERSION` in `project/app/Config.xcconfig`, the only place the version lives.
+3. Rename "Unreleased" in `CHANGELOG.md` to the version and date, and add a new empty "Unreleased" above it.
+4. Commit as `chore(release): x.y.z` and tag it: `git tag -a vx.y.z -m "Sonechko x.y.z"`.
+
 ## Skills and plugins
 
 | Task | Use |
