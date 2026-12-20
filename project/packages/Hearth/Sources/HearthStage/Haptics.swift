@@ -60,6 +60,7 @@ public final class Haptics {
         case .drop, .store: return [tap(0, 0.45, 0.25)]
         case .swap: return [tap(0, 0.35, 0.4), tap(0.06, 0.35, 0.4)]
         case .refuse: return [tap(0, 0.5, 0.1), tap(0.08, 0.5, 0.1)]
+        case .full: return [tap(0, 0.25, 0.3)]
         case .spawn: return [tap(0, 0.5, 0.75)]
         case let .merge(run, tier):
             let r = Double(min(run, 8) - 1)

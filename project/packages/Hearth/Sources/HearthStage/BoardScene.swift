@@ -40,6 +40,8 @@ public final class BoardScene: SKScene {
     var liveSparks = 0
     /// Warmth that's still on its way to these cells.
     var warming: Set<Spot> = []
+    /// When a full board or a closed parcel last answered, so quick taps don't repeat it.
+    var answered: [Refusal: TimeInterval] = [:]
 
     private var aimedAt: Spot?
 

@@ -351,19 +351,57 @@ extension BoardScene {
     }
 
     private func refuse(_ why: Refusal, _ at: Spot?) {
+        if why == .noRoom { return full(at) }
+        if why == .stillClosed, let at, shown[at]?.item.isParcel == true { return closed(at) }
         host?.fire(.refuse)
         guard let at, let node = shown[at] else { return }
         node.position = point(at)
         node.run(.wiggle)
         let text: String? = switch why {
-        case .noRoom: "No room"
         case .noEnergy: "Out of sunshine"
-        case .stillClosed: node.item.isParcel ? "Merge beside it" : "Not in season"
+        case .stillClosed: "Not in season"
         case .cantAfford: "Not enough yet"
         case .storageFull: "The cupboard is full"
         default: nil
         }
         if let text { puff(text, at: at, .warning, cue: nil) }
+    }
+
+    /// Only now and then, because late taps come a few a second.
+    private func mayAnswer(_ why: Refusal) -> Bool {
+        guard clock - answered[why, default: -.infinity] >= 1.5 else { return false }
+        answered[why] = clock
+        return true
+    }
+
+    /// A full board answers softly: whatever was tapped bumps, and two twins show where room can be made.
+    private func full(_ at: Spot?) {
+        let fresh = mayAnswer(.noRoom)
+        if fresh {
+            host?.fire(.full)
+            if let at { shown[at]?.squash() }
+        }
+        // The twins hop once the quick taps have stopped, because a touch stops a hop.
+        guard fresh || action(forKey: "room") != nil else { return }
+        run(.sequence([.wait(forDuration: 0.35), .run { [weak self] in self?.showRoom(near: at) }]), withKey: "room")
+    }
+
+    /// Twins from the family of what was tapped come first, the smallest first, and never what somebody waits for.
+    private func showRoom(near at: Spot?) {
+        guard let engine = host?.engine else { return }
+        let wanted = engine.wanted, families = at.flatMap { engine.piece(at: $0) }.map { engine.families(of: $0) } ?? []
+        let spare = engine.pairs.filter { engine.item(at: $0.from).map { $0.isGood && !wanted.contains($0.id) && !engine.isForSupper($0) } ?? false }
+        func smaller(_ a: (from: Spot, to: Spot), _ b: (from: Spot, to: Spot)) -> Bool { (engine.item(at: a.from)!.tier, a.from) < (engine.item(at: b.from)!.tier, b.from) }
+        guard let pair = spare.filter({ families.contains(engine.item(at: $0.from)!.chain) }).min(by: smaller) ?? spare.min(by: smaller) ?? engine.pairs.first else { return }
+        hop(pair, glowing: true)
+    }
+
+    /// A parcel that isn't warm yet shows where merges would warm it.
+    private func closed(_ at: Spot) {
+        guard mayAnswer(.stillClosed), let engine = host?.engine else { return }
+        ring(at: point(at), scale: 1.35, tone: amber)
+        for (i, n) in engine.neighbours(at).filter({ engine.state.cells[$0].shows }).enumerated() { ring(at: point(n), scale: 1.15, tone: amber, after: 0.08 + 0.05 * Double(i)) }
+        puff("Merge beside it", at: at, .plain, cue: nil)
     }
 
     func puff(_ text: String, at spot: Spot, _ tone: BoardTone, cue: Cue?) {
@@ -384,9 +422,11 @@ extension BoardScene {
 
     func calmHints() {
         idleSince = clock
-        for node in shown.values where node.action(forKey: "hint") != nil {
+        for (spot, node) in shown where node.action(forKey: "hint") != nil {
             node.removeAction(forKey: "hint")
             node.zRotation = 0
+            // A hop that's cut short would leave it beside its cell.
+            node.position = point(spot)
         }
     }
 
@@ -394,12 +434,21 @@ extension BoardScene {
     public func hintAtPair(glowing: Bool = false) {
         guard let pairs = host?.engine.pairs, !pairs.isEmpty else { return wave() }
         hinted = (hinted + 1) % pairs.count
-        guard let first = shown[pairs[hinted].from], let second = shown[pairs[hinted].to] else { return }
+        hop(pairs[hinted], glowing: glowing)
+    }
+
+    private func hop(_ pair: (from: Spot, to: Spot), glowing: Bool) {
+        guard let first = shown[pair.from], let second = shown[pair.to] else { return }
+        // A hop starts from the cell, even if the last one is still going on.
+        for (spot, node) in [(pair.from, first), (pair.to, second)] where node.action(forKey: "hint") != nil {
+            node.removeAction(forKey: "hint")
+            node.position = point(spot)
+        }
         for (node, other) in [(first, second), (second, first)] {
             let dx = other.position.x - node.position.x, dy = other.position.y - node.position.y, d = max(1, hypot(dx, dy))
             let lean = CGVector(dx: dx / d * cell * 0.13, dy: dy / d * cell * 0.13 + cell * 0.1)
-            let hop = SKAction.sequence([.move(by: lean, duration: 0.1).eased(.easeOut), .move(by: CGVector(dx: -lean.dx, dy: -lean.dy), duration: 0.14).eased(.easeIn)])
-            node.run(.sequence([hop, hop]), withKey: "hint")
+            let jump = SKAction.sequence([.move(by: lean, duration: 0.1).eased(.easeOut), .move(by: CGVector(dx: -lean.dx, dy: -lean.dy), duration: 0.14).eased(.easeIn)])
+            node.run(.sequence([jump, jump]), withKey: "hint")
             guard glowing else { continue }
             node.stand(out: true)
             run(.sequence([.wait(forDuration: 1.5), .run { [weak self, weak node] in if self?.drag == nil { node?.stand(out: nil) } }]))
