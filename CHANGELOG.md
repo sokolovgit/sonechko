@@ -66,6 +66,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - Bubbles can be kept for coins or popped for a few. One that nobody touches pays the same and leaves nothing on the board.
 - The postbox stands in front of the house instead of behind it. Its flag goes up when something has come, and tapping it opens the post.
 - The outlines of people and the cat no longer flicker.
+- With Reduce Motion on, the camera fades from room to room instead of gliding, and only a little confetti falls.
 - **Every family of things has a colour of its own,** on a calm sage green board: pink cloth, brown wood, yellow light, teal wool, red toys. All 133 things are drawn anew, with more to discover in them.
 - Producers have a mat that shows what they make, and three buttons on it for the pieces that are already in. Their eight looks go from a sewing basket to a little atelier.
 - Things that wait for their match lie in thin white paper tied with red thread. Parcels look like airmail, coins are copper and stars are white.

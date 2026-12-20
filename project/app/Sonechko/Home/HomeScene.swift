@@ -799,6 +799,14 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     func moveEye(to p: CGPoint, scale: CGFloat, duration: TimeInterval) {
         glide = .zero
         eye.removeAction(forKey: "move")
+        // Without motion, the camera fades from one place to the next.
+        if duration > 0, UIAccessibility.isReduceMotionEnabled {
+            world.run(.sequence([.fadeAlpha(to: 0.4, duration: 0.12), .run { [weak self] in
+                self?.eye.position = p
+                self?.eye.setScale(scale)
+            }, .fadeAlpha(to: 1, duration: 0.18)]), withKey: "cut")
+            return
+        }
         guard duration > 0 else {
             eye.position = p
             eye.setScale(scale)
