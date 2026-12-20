@@ -288,7 +288,7 @@ struct ChapterPicture: View {
     let chapter: Int, width: CGFloat
     var body: some View {
         VStack(spacing: 8) {
-            RoomPicture(room: chapter, width: width - 24)
+            RoomPicture(room: chapter, width: width - 24, evening: store.progress.evenings[chapter])
                 .clipShape(RoundedRectangle(cornerRadius: 4))
             Text(Story.chapters[chapter].caption).font(.note(width * 0.085)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.6)
         }
@@ -300,10 +300,15 @@ struct ChapterPicture: View {
     }
 }
 
-/// A still of a room with its furniture in the chosen styles and the family in it.
+/// A still of a room with the family in it, as it is or as it was on an evening she remembers.
 struct RoomPicture: View {
     @Environment(GameStore.self) private var store
     let room: Int, width: CGFloat
+    var evening: Evening?
+
+    private var house: House { evening?.house ?? store.house }
+    private var family: Family { evening?.family ?? store.family }
+
     var body: some View {
         let size = Place.size(room), k = width / size.width
         let season: Season = [.spring, .summer, .autumn, .winter, .spring][room]
@@ -314,16 +319,21 @@ struct RoomPicture: View {
                 Color(0xA9D3E0 as Tone)
                 Art(.garden(season, .day, stage: 9), width)
             } else {
-                Art(.room(room, store.wall(room), store.floor(room), season, .day), width)
+                Art(.room(room, house.wall(room), house.floor(room), season, .day), width)
             }
             ForEach(order, id: \.project) { f in
-                Art(.furniture(f.project, store.house.finish(f), 0), f.canvas.width * k)
-                    .offset(x: (store.house.spot(f).x - f.canvas.width / 2) * k, y: (store.house.spot(f).y - f.canvas.height + f.bleed) * k)
+                Art(.furniture(f.project, house.finish(f), 0, bare: house.bare(f)), f.canvas.width * k)
+                    .scaleEffect(x: house.shifts[ProjectID(f.project)]?.flipped == true ? -1 : 1)
+                    .offset(x: (house.spot(f).x - f.canvas.width / 2) * k, y: (house.spot(f).y - f.canvas.height + f.bleed) * k)
+            }
+            ForEach(house.things.filter { $0.perch?.room == room }) { thing in
+                let perch = thing.perch!, at = house.spot(perch), w = min(perch.width * 1.1, AtHome.width(thing.item))
+                Art(thing.item, w * k).offset(x: (at.x - w / 2) * k, y: (at.y - (perch.kind == .hang ? 0 : w * 0.94)) * k)
             }
             ForEach(Array(cast.enumerated()), id: \.offset) { i, who in
                 let w: CGFloat = who == .cat ? 66 : 112, x = size.width * (0.5 + (CGFloat(i) - CGFloat(cast.count - 1) / 2) * (room == 4 ? 0.1 : 0.19)), y = size.height - (room == 4 ? 150 : 12)
                 Group {
-                    if who == .cat { Art(.cat(store.family.cat.look, .sit, 2), w * k) } else { Art(.person(store.family[who].look, i.isMultiple(of: 2) ? .wave : .idle, 2), w * k) }
+                    if who == .cat { Art(.cat(family.cat.look, .sit, 2), w * k) } else { Art(.person(family[who].look, i.isMultiple(of: 2) ? .wave : .idle, 2), w * k) }
                 }
                 .offset(x: (x - w / 2) * k, y: (y - (who == .cat ? w * 0.84 : w * 1.2)) * k)
             }

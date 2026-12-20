@@ -18,12 +18,11 @@ struct WetWall: Equatable {
 }
 
 extension GameStore {
-    private func chapter(_ room: Int) -> ChapterID { book.chapters[room].id }
 
     /// How a piece of furniture looks, or nil if it isn't there yet.
     func finish(of id: ProjectID) -> Finish? { engine.isPlaced(id) ? Furnishing.byProject[id.rawValue].map(house.finish) : nil }
-    func wall(_ room: Int) -> Wall { house.wall(chapter(room), room: room) }
-    func floor(_ room: Int) -> Floor { house.floor(chapter(room)) }
+    func wall(_ room: Int) -> Wall { house.wall(room) }
+    func floor(_ room: Int) -> Floor { house.floor(room) }
 
     // MARK: Changing things
 
@@ -40,27 +39,31 @@ extension GameStore {
     func restyle(_ id: ProjectID, _ finish: Finish, quietly: Bool = false) {
         change("restyle", id.rawValue) {
             $0.finishes[id] = finish
-            if id == "wallpaper" { $0.walls["three"] = Wall(finish) }
+            if id == "wallpaper" { $0.walls[2] = Wall(finish) }
         }
         guard !quietly else { return }
+        remember(.restyled, Story.pieceNames[id] ?? "")
         fire(.restyle)
         home.restyled(id)
     }
 
     func paint(_ room: Int, _ wall: Wall) {
-        change("wall", chapter(room).rawValue) { $0.walls[chapter(room)] = wall }
+        change("wall", "\(room)") { $0.walls[room] = wall }
         wetWall = nil
+        remember(.painted)
         home.roomChanged(room)
     }
 
     func lay(_ room: Int, _ floor: Floor) {
-        change("floor", chapter(room).rawValue) { $0.floors[chapter(room)] = floor }
+        change("floor", "\(room)") { $0.floors[room] = floor }
         fire(.restyle)
+        remember(.floor)
         home.roomChanged(room)
     }
 
     func slide(_ id: ProjectID, _ shift: Shift) {
         change("slide", id.rawValue) { $0.shifts[id] = shift == Shift() ? nil : shift }
+        remember(.moved, Story.pieceNames[id] ?? "")
         home.restyled(id)
     }
 
@@ -144,5 +147,19 @@ extension GameStore {
         return freePerches(for: item).filter { $0.room == room }.min { a, b in
             (a.prop == nil ? 0 : 1, abs(a.width - w)) < (b.prop == nil ? 0 : 1, abs(b.width - w))
         }
+    }
+
+    // MARK: Her drawings
+
+    /// Puts a new drawing on the wall of the room she's looking at. She can move it from there.
+    func hangUp(_ drawing: Drawing?) {
+        withAnimation(.easeInOut(duration: 0.3)) { isDrawing = false }
+        guard let drawing, house.pictures.count < Picture.most else { return }
+        let room = min(home.focus, state.chapter), spot = house.freeWall(in: room, built: state.placed)
+        let picture = Picture(id: (house.pictures.map(\.id).max() ?? 0) + 1, drawing: drawing, room: room, x: spot.x, y: spot.y)
+        change("draw", "\(room)") { $0.pictures.append(picture) }
+        remember(.drawn)
+        fire(.hammer)
+        home.picturesChanged()
     }
 }

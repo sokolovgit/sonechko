@@ -271,6 +271,49 @@ import Testing
         #expect(g.chapterDone && !g.storyDone)
     }
 
+    @Test func aProjectTakesItsPartsOneAtATime() {
+        var g = game([.item("rose.2"), .item("rose.3")])
+        (g.state.placed, g.state.chapter, g.state.chaptersFinished) = (["rug", "vase"], 1, 1)
+        let bed = g.openProjects[0]
+        #expect(g.progress(of: bed) == [.missing, .here] && g.ready(for: bed) == [0] && !g.canFinish(bed))
+        #expect(g.perform(.giveProject("bed"), at: t0).contains(.handedIn(bed, ["rose.2"], from: [0])))
+        #expect(g.progress(of: bed) == [.missing, .given] && g.needs(of: bed) == ["rose.4"])
+        #expect(g.count("rose.2") == 0 && !g.isPlaced("bed"))
+        #expect(g.perform(.giveProject("bed"), at: t0) == [.refused(.notPossible, at: nil)], "nothing new for it")
+        g.state.cells[1].piece = g.make("rose.4")
+        #expect(g.canFinish(bed))
+        #expect(g.perform(.giveProject("bed"), at: t0).contains(.projectDone(bed, from: [1])))
+        #expect(g.isPlaced("bed") && g.state.handed.isEmpty)
+    }
+
+    @Test func somebodyWhoGetsAThingGivesBackWhatAProjectIsShortOf() {
+        // The rug wants a scarf, the wish is about roses.
+        var g = game([.item("rose.3"), .item("bag.4")]) { $0.thanksBelow = 1 }
+        g.state.wishes = [Wish(id: 90, person: "x", line: 0, size: 0, needs: ["rose.3"], reward: Reward(coins: 1))]
+        #expect(g.thanks(for: g.state.wishes[0]) == "yarn.2", "one level smaller, and never the finished thing")
+        let log = g.perform(.giveWish(90), at: t0)
+        #expect(g.piece(at: 0)?.item == "yarn.2" && log.contains { if case .thanked(_, by: "x", at: 0) = $0 { true } else { false } })
+        // Nothing is missing any more, so nobody gives anything.
+        g.state.cells[2].piece = g.make("yarn.3")
+        g.state.cells[0].piece = g.make("rose.3")
+        g.state.wishes = [Wish(id: 91, person: "x", line: 0, size: 0, needs: ["rose.3"], reward: Reward())]
+        #expect(g.thanks(for: g.state.wishes[0]) == nil)
+    }
+
+    @Test func nobodyAsksForWhatAProjectIsShortOf() {
+        for seed in 0..<30 as Range<UInt64> {
+            var g = Engine(book: book([.item("bag.4"), .item("can.4"), .item("yarn.2"), .item("yarn.2"), .item("rose.3")]) { ($0.wishGap, $0.wishTaps) = (2, [1, 2]) }, seed: seed, now: t0)
+            g.state.favourites = ["rose"]
+            g.state.wishes = []
+            g.fillWishes()
+            #expect(g.state.wishes.flatMap(\.needs).allSatisfy { g.book[$0].chain == "rose" }, "the rug is short of yarn")
+            g.state.cells[6].piece = g.make("yarn.3")
+            g.state.wishes = []
+            g.fillWishes()
+            #expect(!g.state.wishes.isEmpty)
+        }
+    }
+
     @Test func familiesThatAreNotNeededRestAndComeBackWithTheirThings() {
         var g = game([.item("yarn.3"), .item("bag.4"), .item("yarn.1"), .item("bag.1"), .item("rose.2")])
         g.perform(.giveProject("rug"), at: t0)
@@ -290,6 +333,26 @@ import Testing
             #expect(g.state.wishes.count == 2 && Set(needs).count == needs.count)
             #expect(needs.allSatisfy { g.book[$0].chain == "yarn" && g.book[$0].tier > 1 })
         }
+    }
+
+    @Test func wishesAskForWhatNobodyHasBeenGivenYet() {
+        var g = game([.item("bag.5"), .item("yarn.3")]) { $0.wishTaps = [4] }
+        g.state.placed = ["rug"]
+        g.state.given = ["yarn.2", "yarn.4"]
+        g.state.cells[1].piece = nil
+        g.state.wishes = []
+        g.fillWishes()
+        #expect(g.state.wishes.map(\.needs) == [["yarn.3"]])
+        g.state.cells[1].piece = g.make("yarn.3")
+        g.perform(.giveWish(g.state.wishes[0].id), at: t0)
+        #expect(g.state.given.contains("yarn.3"))
+    }
+
+    @Test func thereAreFewWishesAtFirst() {
+        var g = game([.item("bag.4"), .item("yarn.3")]) { $0.wishesAtFirst = [1] }
+        #expect(g.state.wishes.map(\.size) == [0])
+        g.perform(.giveProject("rug"), at: t0)
+        #expect(g.state.wishes.map(\.size) == [0, 1])
     }
 
     @Test func theBigWishWearsARibbonAndTheSmallOnesDoNot() {

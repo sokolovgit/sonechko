@@ -8,26 +8,62 @@ public struct House: Codable, Equatable, Sendable {
     public var finishes: [ProjectID: Finish] = [:]
     /// Shapes she has bought, by piece. The first two are always hers.
     public var shapes: [ProjectID: Set<Int>] = [:]
-    /// Walls and floors of each room, by the chapter that built it.
-    public var walls: [ChapterID: Wall] = [:]
-    public var floors: [ChapterID: Floor] = [:]
+    /// Walls and floors by room. Rooms are numbered in the order they were built, and a later chapter can come back to one.
+    public var walls: [Int: Wall] = [:]
+    public var floors: [Int: Floor] = [:]
     /// How far she slid each piece from its first place.
     public var shifts: [ProjectID: Shift] = [:]
     /// Everything that has moved in, in the order it came.
     public var things: [Thing] = []
+    /// Her own drawings. They hang wherever she puts them.
+    public var pictures: [Picture] = []
     public init() {}
 
     public func finish(_ piece: Furnishing) -> Finish { finishes[ProjectID(piece.project)] ?? piece.offers[0] }
-    public func wall(_ chapter: ChapterID, room: Int) -> Wall { walls[chapter] ?? .first(in: room) }
-    public func floor(_ chapter: ChapterID) -> Floor { floors[chapter] ?? .first }
+    public func wall(_ room: Int) -> Wall { walls[room] ?? .first(in: room) }
+    public func floor(_ room: Int) -> Floor { floors[room] ?? .first }
     /// Where a piece stands now, in the coordinates of its room.
     public func spot(_ piece: Furnishing) -> CGPoint {
         let s = shifts[ProjectID(piece.project)] ?? Shift()
         return CGPoint(x: piece.x + s.x, y: piece.y + s.y)
     }
 
+    /// Where a place is now that its piece may have been moved or turned around.
+    public func spot(_ perch: Perch) -> CGPoint {
+        guard let f = perch.project.flatMap({ Furnishing.byProject[$0] }) else { return CGPoint(x: perch.x, y: perch.y) }
+        let at = spot(f), flipped = shifts[ProjectID(f.project)]?.flipped == true
+        return CGPoint(x: at.x + (flipped ? f.x - perch.x : perch.x - f.x), y: at.y + perch.y - f.y)
+    }
+
+    /// Props of this piece that have stepped aside for her own things.
+    public func bare(_ f: Furnishing) -> Int { things.compactMap(\.perch).filter { $0.project == f.project }.compactMap(\.prop).reduce(0) { $0 | 1 << $1 } }
+
     public static let freeShapes = 2
     public func owns(_ shape: Int, of piece: Furnishing) -> Bool { shape < Self.freeShapes || shapes[ProjectID(piece.project)]?.contains(shape) == true }
+
+    /// The emptiest bit of wall in a room, at about the height of somebody's eyes.
+    public func freeWall(in room: Int, built: [ProjectID]) -> CGPoint {
+        let w = CGFloat(Picture.width), size = Place.size(room)
+        var taken: [CGRect] = pictures.filter { $0.room == room }.map { CGRect(x: $0.x - Picture.width / 2, y: $0.y - Picture.width / 2, width: Picture.width, height: Picture.width) }
+        for f in Furnishing.all where f.room == room && f.project != "wallpaper" && built.contains(ProjectID(f.project)) {
+            let at: CGPoint = spot(f)
+            taken.append(CGRect(x: at.x - f.size.width / 2, y: at.y - f.size.height, width: f.size.width, height: f.size.height))
+        }
+        func cost(_ x: CGFloat, _ y: CGFloat) -> CGFloat {
+            let mine = CGRect(x: x - w / 2 - 4, y: y - w / 2 - 4, width: w + 8, height: w + 8)
+            var covered: CGFloat = 0
+            for r in taken {
+                let o = r.intersection(mine)
+                if !o.isNull { covered += o.width * o.height }
+            }
+            return covered + abs(y - 112) * 2 + abs(x - size.width / 2) * 0.3
+        }
+        var best = CGPoint(x: size.width / 2, y: 110), least = cost(best.x, best.y)
+        for y in stride(from: CGFloat(62), through: 190, by: 16) {
+            for x in stride(from: CGFloat(44), through: size.width - 44, by: 14) where cost(x, y) < least { (best, least) = (CGPoint(x: x, y: y), cost(x, y)) }
+        }
+        return best
+    }
 
     // MARK: Patterns
 
@@ -62,6 +98,26 @@ public struct Shift: Codable, Equatable, Sendable {
     }
 }
 
+/// One of her drawings in its frame.
+public struct Picture: Codable, Equatable, Identifiable, Sendable {
+    public let id: Int
+    public var drawing: Drawing
+    public var room: Int
+    /// The middle of the frame, in the coordinates of its room.
+    public var x: Double, y: Double
+    public init(id: Int, drawing: Drawing, room: Int, x: Double, y: Double) {
+        self.id = id
+        self.drawing = drawing
+        self.room = room
+        self.x = x
+        self.y = y
+    }
+
+    public static let width = 58.0
+    /// More than this and nobody sees the walls any more.
+    public static let most = 24
+}
+
 /// Something she made that lives in the house now. The first of its kind moves in for good; nobody moves it but her.
 public struct Thing: Codable, Equatable, Identifiable, Sendable {
     public let item: ItemID
@@ -73,6 +129,7 @@ public struct Thing: Codable, Equatable, Identifiable, Sendable {
     /// Her own colour for it. Without one it keeps the colours it was made in.
     public var paint: Int?
     public var id: ItemID { item }
+    public var perch: Perch? { place.flatMap { Perch.byID[$0] } }
 
     public init(_ item: ItemID, place: String?, person: PersonID?, since: Date, paint: Int? = nil) {
         self.item = item

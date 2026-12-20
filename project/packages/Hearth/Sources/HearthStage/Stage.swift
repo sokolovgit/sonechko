@@ -49,6 +49,8 @@ public protocol BoardHost: AnyObject {
     var engine: Engine { get }
     var now: Date { get }
     var selected: Spot? { get set }
+    /// A booster from the belt that's looking for its target. Call `BoardScene.showTargets` when it changes.
+    var aiming: Booster? { get set }
     /// Performs the action and plays what happened back through `BoardScene.play`.
     func send(_ action: HearthCore.Action)
     func fire(_ cue: Cue)

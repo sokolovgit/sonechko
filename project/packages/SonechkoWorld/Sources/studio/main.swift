@@ -13,7 +13,7 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 
 switch arguments.first {
 case "check": exit(check())
-case "sim": simulate(games: arguments.dropFirst().first.flatMap { Int($0) } ?? 12, habits: arguments.contains("evenings") ? .longEvenings : .init())
+case "sim": simulate(games: arguments.dropFirst().first.flatMap { Int($0) } ?? 12, words: Array(arguments.dropFirst(2)))
 case "wall": digAll(games: arguments.dropFirst().first.flatMap { Int($0) } ?? 400)
 case "chains": listChains()
 case "art":
@@ -33,7 +33,7 @@ case "art":
         if what == "icons" { list += Icon.allCases.map { sheetEntry(.icon($0)) } + ([.shadow, .spark, .petal, .ring, .selection, .tick, .sleep, .dial(7), .dial(20), .sunBadge, .growBadge, .halo, .postbox(mail: true), .postbox(mail: false)] as [Ornament]).map { sheetEntry(.ornament($0)) } }
         if what == "extras" {
             let warm: [Extra] = [0, 1, 8, 16, 24].map { .warmth($0) }, boxes: [Extra] = (1...5).flatMap { [.box(4, chapter: $0), .box(5, chapter: $0)] }
-            list += (warm + [.lamplight, .pieces(0), .pieces(1), .pieces(5), .pieces(7), .boxFront, .doubleBadge, .freeBadge, .paws] + boxes).map { sheetEntry(.extra($0)) }
+            list += (warm + [.lamplight, .pieces(0), .pieces(1), .pieces(5), .pieces(7), .boxFront, .doubleBadge, .freeBadge, .paws, .movingBox(0), .movingBox(1), .movingBox(2)] + boxes).map { sheetEntry(.extra($0)) }
         }
         if what == "patterns" { list += Cloth.Pattern.allCases.enumerated().flatMap { i, p in [Cloth(p, 8 + i % 8, 0), Cloth(p, (i * 3) % 8, 16 + i % 8)].map { sheetEntry(.swatch($0)) } } }
         if what == "tray" { list.append(sheetEntry(.ornament(.tray(columns: 7, rows: 9)))) }
@@ -102,12 +102,13 @@ case "play":
     progress.created = Set(Story.chapters.prefix(chapter + 1).flatMap(\.arrives))
     progress.coachDone = true
     family.child.look.build = chapter >= 4 ? .child : .baby
-    for (i, id) in player.engine.state.placed.enumerated() { if let f = Furnishing.byProject[id.rawValue] { house.finishes[id] = f.offers[i % 3]; if f.project == "wallpaper" { house.walls["three"] = Wall(f.offers[i % 3]) } } }
+    for (i, id) in player.engine.state.placed.enumerated() { if let f = Furnishing.byProject[id.rawValue] { house.finishes[id] = f.offers[i % 3]; if f.project == "wallpaper" { house.walls[2] = Wall(f.offers[i % 3]) } } }
     try SaveFile(state: player.engine.state, family: family, house: house, progress: progress).data().write(to: URL(filePath: arguments[3]))
 case "trace":
-    // studio trace [SEED] [DAYS]   one bot game: every day, then the last moves and the board
+    // studio trace [SEED] [DAYS] [generous]   one bot game: every day, then the last moves and the board
     var habits = Player.Habits()
     habits.maxDays = arguments.dropFirst(2).first.flatMap { Int($0) } ?? habits.maxDays
+    for manner in Player.Manner.allCases where arguments.contains(manner.rawValue) { habits.manner = manner }
     var player = Player(book: World.book, seed: arguments.dropFirst().first.flatMap { UInt64($0) } ?? 17, habits: habits)
     player.trace = true
     player.keepsDiary = true
@@ -118,7 +119,7 @@ default:
     print("""
     studio: tools for making Sonechko
       check           find mistakes in the content
-      sim [games] [evenings]   a bot plays the whole game, in short sittings or in long evenings; prints pacing
+      sim [GAMES] [short] [evenings] [nohugs] [manner=generous] [thanks=1 gap=4 rows=5,6,7,8,9 …]   three kinds of players go through the whole game; prints pacing
       wall [games]    a bot spends afternoons at the old wall, careful and careless; prints who finishes and how long it takes
       chains          every chain with costs
       art OUT WHAT    contact sheet: chain ids, cat, people, baby, looks, icons, board, room0 to room4
@@ -128,7 +129,7 @@ default:
       sounds          length and loudness of every sound effect
       speed           how long drawing takes
       play CHAPTER PART OUT    a save file from a game the bot played up to there
-      trace [SEED] [DAYS]      one bot game, day by day, with its last moves
+      trace [SEED] [DAYS] [generous]      one bot game, day by day, with its last moves
       diary FILES     what happened in recorded sessions; takes files or folders
       replay FILE MINUTES:SECONDS OUT   the board as it was at that moment
     """)

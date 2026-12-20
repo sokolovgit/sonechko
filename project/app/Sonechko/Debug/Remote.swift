@@ -106,6 +106,13 @@ enum Remote {
             }
         case "auto": await autoplay(store, steps: Int(word(1)) ?? 20)
         case "scene": scene(store, word(1), Int(word(2)) ?? 9)
+        case "finish": // finish 0: the evening a chapter ends
+            let c = Int(word(1)) ?? 0
+            scene(store, word(1), 9)
+            var state = store.state
+            state.chaptersFinished = c + 1
+            store.load(SaveFile(state: state, family: store.family, house: store.house, settings: store.settings, progress: store.progress))
+            store.catchUp()
         case "load": // load PATH: a save file from `studio play`
             if let data = try? Data(contentsOf: URL(filePath: word(1))), let save = try? SaveFile(data: data) { store.load(save) }
         case "style", "build", "open": store.remoteControl?(words)
@@ -126,11 +133,13 @@ enum Remote {
             case "level": store.enqueue(.levelUp(7, Reward(coins: 48, energy: 60, items: ["parcel.2"], boosters: [.paws])))
             case "finale": store.enqueue(.finale(i))
             case "note": store.enqueue(.note(i))
+            case "news": store.enqueue(.news)
             case "create": store.enqueue(.create(PersonID(word(2))))
             case "recast": store.enqueue(.recast(["light"], ["oven", "can"]))
             case "lesson": store.enqueue(.lesson(World.book.chapters.flatMap(\.projects).compactMap(\.teaches)[i]))
             default: store.enqueue(.title)
             }
+        case "pad": store.isDrawing = true
         case "tab": store.remoteControl?(words)
         case "remark": // remark TEXT...: writes a note the way a finger would
             store.openRemark()
@@ -197,7 +206,7 @@ enum Remote {
             "placed": e.state.placed.map(\.rawValue), "merges": e.state.stats.merges, "part": e.state.part + 1, "free": e.freeSpots.count, "belt": e.state.belt.map { "\($0.key) \($0.value)" }, "cast": e.cast.map(\.rawValue).sorted(), "shelf": e.state.shelf.map(\.item.rawValue), "tricks": e.tricks.count, "doorstep": e.state.doorstep.map(\.item.rawValue),
             "board": stride(from: 0, to: 63, by: 7).map { board[$0..<$0 + 7].joined(separator: " ") },
             "wishes": e.state.wishes.map { "\($0.person): \($0.needs.map(\.rawValue).joined(separator: " "))" },
-            "projects": e.openProjects.map { "\($0.id): \($0.needs.map(\.rawValue).joined(separator: " "))" },
+            "projects": e.openProjects.map { "\($0.id): \(e.needs(of: $0).map(\.rawValue).joined(separator: " "))" },
         ]
         if let data = try? JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted, .sortedKeys]) { try? data.write(to: folder.appending(path: "out.json")) }
     }

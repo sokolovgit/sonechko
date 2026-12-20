@@ -150,7 +150,7 @@ struct EnergySheet: View {
         Sheet(title: "Sunshine", icon: .energy, tall: false, onClose: onClose) {
             VStack(spacing: 14) {
                 Text("\(store.state.energy) of \(store.book.balance.energyCap)").font(.ui(28, 800)).foregroundStyle(Color.ink).contentTransition(.numericText())
-                Text("It comes back by itself, faster while you're at home. Wishes, levels and suppers bring some too. Merging is always free.").font(.ui(14, 500)).foregroundStyle(Color.soft).multilineTextAlignment(.center)
+                Text("It comes back by itself. Wishes, levels and suppers bring some too. Merging is always free, and so is everything at home.").font(.ui(14, 500)).foregroundStyle(Color.soft).multilineTextAlignment(.center)
                 HStack(spacing: 12) {
                     if left > 0 { InkButton(title: "+\(hugs.reward.energy) for a hug", icon: .hug, kind: .warm, size: 17) { store.send(.buyOffer("hug")) } }
                     if store.screen == .board {
@@ -190,6 +190,7 @@ struct SettingsSheet: View {
                     .buttonStyle(Squish())
                 }
                 .padding(14).paper(.linen, radius: 18, weight: 1.4, lift: 0)
+                HouseCopies()
                 InkButton(title: "Change the family", icon: .people, kind: .warm, size: 17) { store.sheet = .family }
                 if asking {
                     VStack(spacing: 10) {

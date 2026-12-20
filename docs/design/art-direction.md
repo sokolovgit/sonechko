@@ -10,7 +10,7 @@ The player asked for the softness of *Cats & Soup*. We share the qualities (hand
 - **Colour:** flat and dusty. One soft shadow on the lower right, mixed towards mauve instead of darker. Almost no shine.
 - **Paper grain** over everything.
 - **Faces:** dot eyes, a small mouth, pink cheeks. Closed, curved eyes for happiness.
-- **Movement:** poses are redrawn at 9 to 11 frames a second with a fresh line each time, so the ink seems to breathe. Objects move with squash and stretch at full frame rate.
+- **Movement:** people and the cat move smoothly, with bodies that can turn. Scenery like fire and steam keeps its hand-drawn loops. Objects move with squash and stretch at full frame rate.
 - **Light:** rooms start dim and dusty and warm up with every finished project. The house follows the real time of day, and each chapter has its season. Story endings choose their own light.
 
 ## Everything is code

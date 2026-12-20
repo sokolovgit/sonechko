@@ -15,10 +15,13 @@ public enum Extra: Hashable, Sendable {
     /// On a producer: a tap costs two, or nothing.
     case doubleBadge, freeBadge
     case paws
+    /// The moving box of the first minute: closed, ajar, open.
+    case movingBox(Int)
 
     var canvas: CGSize {
         switch self {
         case .pieces: CGSize(width: 100, height: 30)
+        case .movingBox: CGSize(width: 160, height: 170)
         default: CGSize(width: 100, height: 100)
         }
     }
@@ -40,6 +43,7 @@ extension Pen {
                 if bits & (1 << i) != 0 { shape(oval(x, 15, 12, 12), Hue.sunshine, line: 2.4); paint(oval(x - 3.5, 11, 3.6, 2.8), Hue.white) } else { shape(oval(x, 15, 10.5, 10.5), Tone(0xFFF8E8, 0.92), shade: 0, line: 2) }
             }
         case .boxFront: emptyBox(front: true)
+        case let .movingBox(state): movingBox(state)
         case let .box(variant, chapter): laterBox(variant, chapter)
         case .doubleBadge:
             sun(36, 42, 24, face: false)
@@ -143,6 +147,38 @@ extension Pen {
             cloth(blob([(32, 26), (44, 22), (50, 27), (56, 22), (68, 26), (90, 46), (81, 57), (70, 48), (72, 86), (28, 86), (30, 48), (19, 57), (10, 46)], tension: 0.25), f)
             for y in [40, 54, 68] as [CGFloat] { dot(50, y, 2.6, Hue.white) }
             star(82, 20, 10, Hue.sunshine, line: 0.8)
+        }
+    }
+
+    // MARK: The first box
+
+    private func movingBox(_ state: Int) {
+        let card: Tone = 0xD3AC7C, lid: Tone = 0xDFBF95
+        paint(oval(80, 160, 74, 8), Hue.walnut.alpha(0.2))
+        // The front
+        shape(poly([(12, 84), (148, 84), (142, 158), (18, 158)]), card, shade: 0.12, line: 1.1)
+        shape(box(66, 124, 28, 11, 5.5), Hue.walnut.deep, shade: 0, line: 0.8)
+        rotated(-4, 38, 140) {
+            shape(box(24, 126, 28, 24, 2), Hue.white, shade: 0.04, line: 0.8)
+            shape(poly([(29, 138), (38, 130), (47, 138)]), Hue.terracotta, shade: 0, line: 0.6)
+            shape(box(31, 138, 14, 9, 0.5), Hue.cream, shade: 0, line: 0.6)
+            paint(box(36.5, 141, 3.5, 6, 0.4), Hue.teal)
+        }
+        for (x, y) in [(116, 150), (120, 150), (124, 150)] as [(CGFloat, CGFloat)] { line([(x, y), (x, y - 9)], 0.8, card.deep) }
+        line([(112, 152), (128, 152)], 0.8, card.deep)
+        // The lid from above, a little flattened
+        if state < 2 {
+            let gap = CGFloat(state) * 5
+            shape(poly([(12, 84), (30, 22), (79 - gap, 22), (79 - gap * 2, 84)]), lid, shade: 0.08, line: 1.1)
+            shape(poly([(81 + gap * 2, 84), (81 + gap, 22), (130, 22), (148, 84)]), lid, shade: 0.08, line: 1.1)
+            if state == 0 { paint(poly([(73, 22), (87, 22), (90, 84), (70, 84)]), Hue.cream.alpha(0.75)); line([(80, 22), (80, 84)], 0.8, lid.deep) } else { glow(80, 56, 30, Hue.sunshine, 0.8) }
+        } else {
+            paint(poly([(12, 84), (30, 34), (130, 34), (148, 84)]), Hue.walnut.deep)
+            glow(80, 58, 52, Hue.sunshine, 0.95)
+            shape(poly([(12, 84), (30, 34), (10, 8), (2, 52)] as [(CGFloat, CGFloat)]), lid, shade: 0.1, line: 1.1)
+            shape(poly([(148, 84), (130, 34), (150, 8), (158, 52)]), lid, shade: 0.1, line: 1.1)
+            for (i, t) in [Hue.rose, Hue.teal, Hue.honey].enumerated() { cloth(blob([(40 + CGFloat(i) * 26, 84), (34 + CGFloat(i) * 26, 66), (50 + CGFloat(i) * 26, 56), (66 + CGFloat(i) * 26, 68), (62 + CGFloat(i) * 26, 84)], tension: 0.7), Fabric(name: "", base: t, accent: Hue.white, pattern: [.flowers, .stripes, .dots][i])) }
+            shape(poly([(12, 84), (148, 84), (147, 92), (13, 92)]), card, shade: 0.05, line: 1)
         }
     }
 

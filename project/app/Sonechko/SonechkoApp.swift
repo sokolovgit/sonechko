@@ -37,6 +37,7 @@ struct RootView: View {
             }
             SheetLayer()
             MomentLayer()
+            if store.isDrawing { DrawingPad { store.hangUp($0) }.transition(.move(edge: .bottom)) }
             if let remark = store.remark { RemarkSheet(remark: remark) }
             ToastLayer()
             Stage(store.fx, hotArea: .zero).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
@@ -75,6 +76,8 @@ private struct MomentLayer: View {
             case .title: TitleView()
             case let .create(who): CreateView(who: who) { store.finishMoment() }.id(who)
             case let .talk(lines): TalkView(lines: lines) { store.finishMoment() }
+            case .box: BoxView()
+            case .news: NewsView()
             case let .place(id): PlaceView(id: id).id(id)
             case let .recast(resting, back): RecastView(resting: resting, back: back)
             case let .lesson(trick): LessonView(trick: trick).id("\(trick)")
@@ -94,7 +97,7 @@ private struct ToastLayer: View {
         VStack(spacing: 8) {
             ForEach(store.toasts) { toast in
                 HStack(spacing: 8) {
-                    if let item = toast.item { Art(item, 34) }
+                    if let item = toast.item { Art(item, 34) } else if let picture = toast.picture { Art(picture, 34) }
                     Text(toast.text).font(.ui(16, 700)).foregroundStyle(Color.ink)
                 }
                 .padding(.horizontal, 14).padding(.vertical, 7)

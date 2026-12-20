@@ -4,7 +4,7 @@ import HearthInk
 
 /// Interface pictures. Canvas 100 × 100.
 public enum Icon: String, Sendable, CaseIterable {
-    case coins, gems, energy, star, heart
+    case coins, energy, star, heart
     case house, board, cupboard, album, shop, market, gear, gift, paint, letter, calendar, people
     case lock, check, cross, plus, info, undo, next, back, swap, speaker, buzz, note, question, pencil, hug, twins
 }
@@ -107,7 +107,6 @@ extension Pen {
         weight = 2.9
         switch i {
         case .coins: coin(50, 50, 38)
-        case .gems: dew(50, 56, 34)
         case .energy: sun(50, 50, 28, face: false)
         case .star: star(50, 54, 44, Hue.sunshine, line: 1)
         case .heart: shape(blob([(50, 86), (16, 54), (18, 26), (36, 18), (50, 32), (64, 18), (82, 26), (84, 54)], tension: 0.7), Hue.terracotta) { paint(oval(32, 36, 7, 10), Hue.terracotta.light) }

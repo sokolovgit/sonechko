@@ -9,11 +9,8 @@ import SwiftUI
 // MARK: Things that have moved in
 
 extension HomeScene {
-    private func spot(of perch: Perch) -> CGPoint {
-        guard let f = perch.project.flatMap({ Furnishing.byProject[$0] }) else { return CGPoint(x: perch.x, y: perch.y) }
-        let at = store.house.spot(f), flipped = store.house.shifts[ProjectID(f.project)]?.flipped == true
-        return CGPoint(x: at.x + (flipped ? f.x - perch.x : perch.x - f.x), y: at.y + perch.y - f.y)
-    }
+    /// Her own drawings on the walls.
+    func picturesChanged() {}
 
     private func depth(of perch: Perch) -> CGFloat {
         if perch.kind == .hang { return 61 }
@@ -34,7 +31,7 @@ extension HomeScene {
                 things[thing.item] = node
             }
             guard grip?.node !== node else { continue }
-            let at = spot(of: perch)
+            let at = store.house.spot(perch)
             node.size = CGSize(width: w, height: w)
             node.anchorPoint = CGPoint(x: 0.5, y: perch.kind == .hang ? 1 : 0.06)
             node.position = point(perch.room, at.x, at.y)
@@ -162,7 +159,7 @@ extension HomeScene {
 
     private func showHints(for item: ItemID) {
         hints = store.freePerches(for: item).filter { $0.room <= builtStage }.map { perch in
-            let w = max(26, perch.width), node = sprite(.ornament(.ring), w, z: 63), at = spot(of: perch)
+            let w = max(26, perch.width), node = sprite(.ornament(.ring), w, z: 63), at = store.house.spot(perch)
             node.name = perch.id
             node.position = point(perch.room, at.x, at.y + (perch.kind == .hang ? w * 0.4 : -w * 0.4))
             node.color = UIColor(red: 0.96, green: 0.66, blue: 0.26, alpha: 1)

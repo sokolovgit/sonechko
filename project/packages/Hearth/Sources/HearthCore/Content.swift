@@ -327,12 +327,21 @@ public struct Balance: Sendable {
 
     /// Taps with today's producers that each of the four wishes should take.
     public var wishTaps = [9.0, 20, 26, 55]
+    /// How many wishes there are in each of the first parts of the story. After that, all of them.
+    public var wishesAtFirst: [Int] = []
     /// Wishes never ask for anything above this level.
     public var wishTop = 9
+    /// While a project waits for something, wishes for the same family stay this many levels below it.
+    public var wishGap = 0
+    /// Whoever gets something gives something back that a project still needs, this many levels smaller. With 0 nobody does.
+    public var thanksBelow = 0
+    /// Coins for each tap a wish takes.
+    public var wishCoins = 0.7
     /// The first thing of this level in a family brings a piece for a producer.
     public var pieceAtTier = 10
-    /// Sunshine that comes with each of the four wishes.
+    /// The most sunshine each of the four wishes brings, and how much of its taps it may pay back.
     public var wishSunshine = [0, 0, 0, 0]
+    public var wishSunshineShare = 1.0
     /// What hangs on the big wish, one after another.
     public var ribbons: [Loot] = []
 

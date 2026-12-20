@@ -54,7 +54,7 @@ func book(_ start: [StartCell], teaches: [Trick] = [], tune: (inout Balance) -> 
                 Part(["yarn"], [Project("rug", "Rug", by: "x", needs: ["yarn.3"], reward: Reward(xp: 10))] + lessons),
                 Part(["yarn", "rose"], arrives: ["can.4"], [Project("vase", "Vase", by: "x", needs: ["rose.2"], reward: Reward())]),
             ]),
-            Chapter("b", "B", reward: Reward(), parts: [Part(["rose"], [Project("bed", "Bed", by: "x", needs: ["rose.4"], reward: Reward())])]),
+            Chapter("b", "B", reward: Reward(), parts: [Part(["rose"], [Project("bed", "Bed", by: "x", needs: ["rose.4", "rose.2"], reward: Reward())])]),
         ],
         tastes: [Taste("x", from: 0, likes: ["yarn", "rose"], lines: ["Hi"])],
         offers: [Offer("hug", "Hug", "", for: "hug", gives: Reward(energy: 5), perDay: 1)],
