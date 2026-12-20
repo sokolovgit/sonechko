@@ -22,7 +22,6 @@ extension Pen {
         // Not where somebody waters the flowers or sits on the bench.
         let clear: [[CGFloat]] = [[0.2, 0.4, 0.6, 0.8], [0.31, 0.46, 0.72, 0.88], [0.2, 0.4, 0.6, 0.8]]
         switch (id, look) {
-
         case ("lanterns", 1): // paper stars
             strings(clear) { i, x, y in let long = [16, 28, 20, 32, 22, 30, 4, 14, 18, 32, 14, 26][i] as CGFloat, r = [19, 15, 21, 16, 20, 15, 12, 19, 16, 21, 15, 18][i] as CGFloat; line([(x, y), (x, y + long)], 0.6); paperStar(x, y + long + r * 0.9, r, mix[i % 3]) }
         case ("lanterns", 2): // jam jars in the ivy
@@ -69,12 +68,12 @@ extension Pen {
             for x in [49, w - 49] as [CGFloat] { wood(blob([(x - 6, 127), (x - 5, 30), (x, 26), (x + 5, 30), (x + 6, 127)], tension: 0.3), wd, grain: 2, vertical: true) }
             clayJug(49, 34, 1, d.paint); clayJug(w - 49, 34, 1, d.trim); clayJug(24, 50, 0.72, d.trim); clayJug(w - 25, 50, 0.72, d.paint)
         case ("gate", 2): // carved, with a roof of its own
-            for s in [false, true] { moved(s ? w : 0, 0, flip: s) {
+            mirrored(w) {
                 for i in 0..<3 { let x = 1 + CGFloat(i) * 14; wood(blob([(x, 126), (x, 64), (x + 2, 56), (x + 6.5, 50), (x + 11, 56), (x + 13, 64), (x + 13, 126)], tension: 0.45), d.paint.light, grain: 0); heartCut(x + 6.5, 68, 3.4, d.paint); paint(poly([(x + 6.5, 84), (x + 9.5, 90), (x + 6.5, 96), (x + 3.5, 90)]), d.paint) }
                 for y in [76, 108] as [CGFloat] { wood(box(-3, y, 48, 5, 2), d.paint, grain: 0) }; wood(box(43, 16, 13, 112, 2), d.paint, grain: 0); for y in [40, 46, 100, 106] as [CGFloat] { line([(43, y), (56, y)], 0.8) }; wood(poly([(56, 34), (72, 20), (56, 20)]), d.paint, grain: 0)
                 wood(blob([(58, 124), (58, 62), (70, 52), (91, 46), (91, 124)], tension: 0.2), d.paint.light, grain: 0); for a in [-168, -146, -124, -102] as [CGFloat] { let r = a * .pi / 180; line([(91 + cos(r) * 12, 78 + sin(r) * 12), (91 + cos(r) * 28, 78 + sin(r) * 28)], 1.8, d.paint) }
                 heartCut(74, 100, 7, d.trim); for y in [64, 114] as [CGFloat] { tube([(56, y), (68, y)], 2.6, Hue.iron, line: 0.5) }
-            } }
+            }
             shape(oval(w / 2, 78, 9, 9), Hue.sunshine, shade: 0.08, line: 0.9); line([(w / 2, 46), (w / 2, 124)], 1); outline(oval(w / 2 + 6, 96, 3.4, 4.4), 1, Hue.brass.shade)
             line([(w / 2, 20), (w / 2, 30)], 0.7); glow(w / 2, 37, 22, Hue.sunshine, 0.8); shape(box(w / 2 - 5.5, 32, 11, 11, 2), Hue.sunshine, shade: 0, line: 0.8); shape(poly([(w / 2 - 8, 33), (w / 2, 27), (w / 2 + 8, 33)]), Hue.iron, shade: 0, line: 0.7)
             let roof = blob([(24, 20), (50, -7), (w / 2, -8), (w - 50, -7), (w - 24, 20)], tension: 0.12)
@@ -125,7 +124,7 @@ extension Pen {
             tube([(10, 60), (6, 30), (22, 4), (50, 4), (68, 26), (86, 4), (w - 22, 4), (w - 6, 30), (w - 10, 60)], 6, d.paint)
             for x in [22, 36, 50, 86, 100, 114] as [CGFloat] { tube([(x, x == 36 || x == 100 ? 7 : 11), (x, 58)], 3.4, d.paint, line: 0.7) }; tube([(68, 28), (68, 58)], 3.4, d.paint, line: 0.7); shape(blob([(68, 52), (54, 38), (57, 29), (64, 28), (68, 33), (72, 28), (79, 29), (82, 38)], tension: 0.7), d.paint.light, shade: 0.08)
             cloth(blob([(10, 54), (40, 52), (68, 55), (96, 52), (w - 10, 54), (w - 9, 63), (9, 63)], tension: 0.4), fab, scale: 1); wood(box(6, 61, w - 12, 9, 4), d.paint, grain: 0)
-            for s in [false, true] { moved(s ? w : 0, 0, flip: s) { tube([(10, 62), (1, 54), (2, 42), (14, 40)], 5, d.paint) } }
+            mirrored(w) { tube([(10, 62), (1, 54), (2, 42), (14, 40)], 5, d.paint) }
             cloth(blob([(17, 36), (36, 33), (40, 54), (19, 56)], tension: 0.6), fab.insideOut, scale: 0.8); cloth(blob([(100, 33), (119, 36), (117, 56), (96, 54)], tension: 0.6), fab.insideOut, scale: 0.8)
         case ("gbench", 2): // all the way round a little tree
             tube([(68, 60), (67, 36), (68, 10)], 12, Hue.bark); shape(scalloped(68, 10, 46, 18, 9), Hue.leaf, shade: 0.12)
