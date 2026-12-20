@@ -3,6 +3,8 @@ import HearthCore
 
 /// An afternoon on another board, with a rule the one at home doesn't have. Deterministic: the same state and action always give the same result.
 /// There's no sunshine, no clock and nothing to lose. She can leave at any moment, and the board waits as it was.
+///
+/// A visit starts with `setOut`. Every pit is played until `pitDone`, then comes `goOn`, and after the last one `goHome`.
 public struct Outing: Sendable {
     public let book: OutingBook
     public internal(set) var state: State

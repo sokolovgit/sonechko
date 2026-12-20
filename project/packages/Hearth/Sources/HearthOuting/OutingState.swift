@@ -132,7 +132,7 @@ extension Outing {
         case rubbedClean(ItemID)
         case mended(ItemID, Seam)
         case pitDone(Int)
-        /// The finds are hers now. The present is for the board at home.
+        /// The finds are hers now. The present is for the board at home, which takes it with `receive`.
         case wentHome(Postcard, present: Reward)
         case undone
     }

@@ -151,7 +151,7 @@ public enum OldWall {
         return who.flatMap { ask.guests?.of($0, chapter) } ?? ask.host
     }
 
-    /// What's said on a visit: stage 0 is arriving, then comes one for each finished pit. The last of them is the goodbye.
+    /// What's said on a visit: stage 0 on arriving, then one stage for each finished pit. The last of them is the goodbye, while everybody is still there.
     public static func talk(visit: Int, stage: Int, with guests: [PersonID], chapter: Int) -> [Line] {
         guard talks.indices.contains(visit), talks[visit].indices.contains(stage) else { return [] }
         return talks[visit][stage].compactMap { say in
