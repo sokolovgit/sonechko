@@ -31,6 +31,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - **A wardrobe for everybody.** Four outfits each: every day, for best, in bed, out and about. Any garment in any of your cloths. They change by themselves.
 - Freckles, beards, moustaches, lashes, earrings and four builds. Tap somebody and then the hanger.
 - Whoever got something new carries it in when you come home.
+- **Draw something and hang it up.** A pad with three pens and all the colours, a frame in any wood or paint, and any wall you like. Pictures can be moved, drawn on again and taken down (Decorate, tap a wall).
 - Furniture takes its parts one at a time. Bring a thing as soon as it's ready, and watch the outline at home get clearer.
 - Whoever gets something gives something back: a smaller thing that a project still needs.
 - A copy of the whole house can be kept in a file and opened again, for a new phone or just to be safe (Settings).

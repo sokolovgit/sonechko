@@ -125,6 +125,7 @@ enum Remote {
             case "wall": store.openBrush(.wall(Int(word(2)) ?? 0))
             case "floor": store.openBrush(.floor(Int(word(2)) ?? 0))
             case "basket": store.openBrush(.basket)
+            case "picture": store.openBrush(.picture(Int(word(2)) ?? 1))
             default: store.openBrush(.piece(ProjectID(word(1))))
             }
         case "movein": for id in words.dropFirst() { store.moveIn(ItemID(id), for: .a) }
@@ -143,7 +144,7 @@ enum Remote {
             case "lesson": store.enqueue(.lesson(World.book.chapters.flatMap(\.projects).compactMap(\.teaches)[i]))
             default: store.enqueue(.title)
             }
-        case "pad": store.isDrawing = true
+        case "pad": store.draw(on: Int(word(1)))
         case "who": // who a armchair, who b floor 0 200 390 dance, who cat lap a, who a look b, who gather 1
             let home = store.home
             if word(2) == "tap", let one = home.people[PersonID(word(1))] { home.pet(one, at: CGPoint(x: 200, y: 400)); break }

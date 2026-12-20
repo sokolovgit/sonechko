@@ -66,6 +66,8 @@ final class GameStore: BoardHost {
     var selected: Spot?
     /// The drawing pad lies over everything else.
     var isDrawing = false
+    /// The picture that's on the pad, or nil for a new one.
+    @ObservationIgnored var redrawn: Int?
     /// A booster from the belt that's looking for its target.
     var aiming: Booster? { didSet { if aiming != oldValue { board.showTargets() } } }
     var sheet: Sheets? {

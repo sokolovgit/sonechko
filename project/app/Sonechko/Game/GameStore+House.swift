@@ -8,6 +8,8 @@ import SwiftUI
 /// What the brush is working on.
 enum BrushTarget: Equatable {
     case piece(ProjectID), wall(Int), floor(Int)
+    /// One of her own drawings.
+    case picture(Int)
     /// Things that have no place in the house yet.
     case basket
 }
@@ -151,15 +153,39 @@ extension GameStore {
 
     // MARK: Her drawings
 
+    /// The pad comes out: a clean sheet, or a drawing that hangs already.
+    func draw(on picture: Int? = nil) {
+        redrawn = picture
+        withAnimation(.easeInOut(duration: 0.3)) { isDrawing = true }
+        diary.event("open", "pad")
+    }
+
     /// Puts a new drawing on the wall of the room she's looking at. She can move it from there.
     func hangUp(_ drawing: Drawing?) {
         withAnimation(.easeInOut(duration: 0.3)) { isDrawing = false }
-        guard let drawing, house.pictures.count < Picture.most else { return }
+        guard let drawing else { return }
+        if let old = redrawn { return changePicture(old) { $0.drawing = drawing } }
+        guard house.pictures.count < Picture.most else { return toast(nil, "There's no wall left. Take one down first.") }
         let room = min(home.focus, state.chapter), spot = house.freeWall(in: room, built: state.placed)
         let picture = Picture(id: (house.pictures.map(\.id).max() ?? 0) + 1, drawing: drawing, room: room, x: spot.x, y: spot.y)
         change("draw", "\(room)") { $0.pictures.append(picture) }
         remember(.drawn)
         fire(.hammer)
+        home.picturesChanged(hung: true)
+    }
+
+    func changePicture(_ id: Int, _ edit: (inout Picture) -> Void) {
+        change("picture", "\(id)") { house in
+            guard let i = house.pictures.firstIndex(where: { $0.id == id }) else { return }
+            edit(&house.pictures[i])
+        }
         home.picturesChanged()
+    }
+
+    func takeDown(_ id: Int) {
+        change("picture", "down") { $0.pictures.removeAll { $0.id == id } }
+        fire(.store)
+        home.picturesChanged()
+        openBrush(.wall(min(home.focus, 3)))
     }
 }

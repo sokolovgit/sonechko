@@ -33,6 +33,8 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     var play: Task<Void, Never>?
     var lastPlay = Date.distantPast
     weak var stroked: FigureResident?
+    /// Her drawings, by their number.
+    var pictures: [Int: SKSpriteNode] = [:]
     /// The piece being chosen or built right now. It isn't shown as finished yet.
     private(set) var pending: String?
     private var preview: SKSpriteNode?
@@ -136,6 +138,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         people = [:]
         furniture = [:]
         things = [:]
+        pictures = [:]
         grip = nil
         hints = []
         wet = nil
@@ -340,6 +343,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
             if !open.contains(f.project) { ghosts.removeValue(forKey: f.project)?.removeFromParent() }
         }
         refreshThings()
+        picturesChanged()
         refreshMarkers()
     }
 
@@ -855,6 +859,11 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         }
         let near = somebody(at: p)
         if let near { return pet(near, at: g.location(in: nil)) }
+        if let id = picture(at: p) {
+            pictures[id]?.run(.squash)
+            store.fire(.open)
+            return store.openBrush(.picture(id))
+        }
         // A finished piece: change its look.
         if let f = piece(at: p) {
             furniture[f.project]?.run(.squash)

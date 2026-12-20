@@ -1,4 +1,5 @@
 import HearthStage
+import SonechkoArt
 import SwiftUI
 
 @main
@@ -37,7 +38,9 @@ struct RootView: View {
             }
             SheetLayer()
             MomentLayer()
-            if store.isDrawing { DrawingPad { store.hangUp($0) }.transition(.move(edge: .bottom)) }
+            if store.isDrawing {
+                DrawingPad(drawing: store.house.pictures.first { $0.id == store.redrawn }?.drawing ?? Drawing()) { store.hangUp($0) }.transition(.move(edge: .bottom))
+            }
             if let remark = store.remark { RemarkSheet(remark: remark) }
             ToastLayer()
             Stage(store.fx, hotArea: .zero).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
