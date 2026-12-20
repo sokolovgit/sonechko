@@ -12,6 +12,15 @@ enum Yard: Equatable {
     case naming
     /// On her way back in. Nothing else shows until she's there.
     case leaving
+
+    /// How much of the screen belongs to buttons and panels, from the bottom up. The rest is the house.
+    var covered: CGFloat {
+        switch self {
+        case .looking: 112
+        case .painting: FrontPanel.height
+        case .naming, .leaving: .infinity
+        }
+    }
 }
 
 extension GameStore {
