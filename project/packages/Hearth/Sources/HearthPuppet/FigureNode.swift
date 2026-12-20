@@ -7,11 +7,11 @@ public final class FigureNode: SKNode {
     public static let stage = CGRect(x: -150, y: -60, width: 300, height: 260)
 
     public let sprite = SKSpriteNode()
-    public let puppet: Puppet?
+    public let puppet: Puppet
     /// Points for one unit of this figure. Its floor is measured in the same units.
     public let unit: CGFloat
     /// What the drawings take up in memory.
-    public private(set) var sheetBytes = 0.0
+    public let sheetBytes: Double
     private var tracer: Tracer
     private var veil: SKEffectNode?
 
@@ -19,41 +19,23 @@ public final class FigureNode: SKNode {
     ///   - unit: points for one unit of a grown-up.
     ///   - sharpness: pixels in the drawings for one figure unit.
     public init(_ puppet: Puppet, unit: CGFloat = 1, sharpness: CGFloat = 3) {
+        let sheet = Sheet(puppet.cutouts, density: sharpness), s = Self.stage
         self.puppet = puppet
         self.unit = unit * CGFloat(puppet.size)
-        let sheet = Sheet(puppet.cutouts, density: sharpness)
-        tracer = Self.tracer(sheet)
-        super.init()
-        setUp(sheet)
-        setScale(self.unit)
-        live(0)
-    }
-
-    /// For showing solids that come from somewhere else.
-    public init(_ sheet: Sheet) {
-        puppet = nil
-        unit = 1
-        tracer = Self.tracer(sheet)
-        super.init()
-        setUp(sheet)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    private static func tracer(_ sheet: Sheet) -> Tracer {
-        Tracer(corner: V2(Float(stage.minX), Float(stage.minY)), size: V2(Float(stage.width), Float(stage.height)), tiles: sheet.tiles)
-    }
-
-    private func setUp(_ sheet: Sheet) {
-        let s = Self.stage
         sheetBytes = Double(sheet.image.width * sheet.image.height * 4)
+        tracer = Tracer(corner: V2(Float(s.minX), Float(s.minY)), size: V2(Float(s.width), Float(s.height)), tiles: sheet.tiles)
+        super.init()
         sprite.texture = SKTexture(cgImage: sheet.image)
         sprite.size = s.size
         sprite.anchorPoint = CGPoint(x: -s.minX / s.width, y: -s.minY / s.height)
         sprite.subdivisionLevels = 0
         addChild(sprite)
+        setScale(self.unit)
+        live(0)
     }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
 
     // MARK: Living
 
@@ -65,7 +47,6 @@ public final class FigureNode: SKNode {
 
     /// Lives on by `dt` seconds. The node goes where the puppet goes.
     public func live(_ dt: TimeInterval) {
-        guard let puppet else { return }
         show(puppet.live(Float(dt)))
         let up = puppet.height - puppet.place.y * Floor.slope
         position = CGPoint(x: CGFloat(puppet.place.x) * unit, y: CGFloat(up) * unit)
@@ -96,7 +77,7 @@ public final class FigureNode: SKNode {
     /// SpriteKit draws about 20000 of these a frame, for the whole scene.
     public var quads: Int { tracer.strips.rows }
 
-    public func show(_ solids: [Solid]) {
+    private func show(_ solids: [Solid]) {
         tracer.trace(solids)
         let s = tracer.strips
         sprite.isHidden = s.rows == 0

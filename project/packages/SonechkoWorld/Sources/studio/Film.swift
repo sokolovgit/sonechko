@@ -59,7 +59,7 @@ import SpriteKit
         cues.removeAll { $0.at <= time }
         for (node, depth) in figures {
             node.live(TimeInterval(dt))
-            node.zPosition = depth() ?? self.depth(CGFloat((node.puppet?.place.y ?? 0) * Floor.slope) * node.unit)
+            node.zPosition = depth() ?? self.depth(CGFloat(node.puppet.place.y * Floor.slope) * node.unit)
         }
         each(dt)
     }

@@ -95,7 +95,7 @@ public struct Now: Sendable {
 public struct Breath: Sendable {
     private var t: Float = 0
     public var seconds: Float
-    public init(_ seconds: Float, start: Float = 0) { self.seconds = seconds; t = start }
+    public init(_ seconds: Float) { self.seconds = seconds }
     public mutating func move(_ dt: Float) -> Float {
         t = (t + dt / seconds).truncatingRemainder(dividingBy: 1)
         return t < 0.42 ? eased(t / 0.42) : 1 - eased((t - 0.42) / 0.58)

@@ -41,7 +41,7 @@ public struct Steps: Sendable {
 
     public init() {}
 
-    public mutating func stand(_ rest: [V2]) { feet = rest.map { Foot(at: $0) } }
+    private mutating func stand(_ rest: [V2]) { feet = rest.map { Foot(at: $0) } }
 
     /// - Parameters:
     ///   - rest: where each foot would stand under a body at rest.

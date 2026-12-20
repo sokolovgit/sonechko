@@ -148,7 +148,7 @@ private func paper(_ width: Int, _ height: Int) -> CGContext {
 @MainActor private func grid(_ count: Int, columns: Int, cell: CGSize, scale: CGFloat, roam: Bool = false, to path: String, _ draw: (Int) -> FigureNode) {
     let camera = Camera()!, w = Int(cell.width * scale), h = Int(cell.height * scale), c = paper(w * columns, h * ((count + columns - 1) / columns))
     for k in 0..<count {
-        let scene = SKScene(size: cell), stand = SKNode(), node = draw(k), life = node.puppet!
+        let scene = SKScene(size: cell), stand = SKNode(), node = draw(k), life = node.puppet
         node.removeFromParent()
         stand.position = CGPoint(x: cell.width / 2, y: 18)
         if !roam { node.position = CGPoint(x: 0, y: CGFloat(life.height) * node.unit) }

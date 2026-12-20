@@ -72,7 +72,6 @@ public struct Carry<Pose: Numbers>: Sendable {
 public struct Keys<Pose: Springy>: Sendable {
     public let list: [(at: Float, pose: Pose)]
     public init(_ list: [(Float, Pose)]) { self.list = list.map { (at: $0.0, pose: $0.1) } }
-    public var length: Float { list.last?.at ?? 0 }
 
     public func pose(at t: Float) -> Pose {
         guard let first = list.first, let last = list.last else { return .zero }
