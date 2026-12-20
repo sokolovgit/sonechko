@@ -474,7 +474,7 @@ extension FigureNode {
     /// Keeps a cat on the lap of somebody who sits. Call it every frame, after both have lived. False when there's no lap any more.
     @discardableResult
     public func ride(on person: FigureNode) -> Bool {
-        guard let cat = puppet as? CatLife, let life = person.puppet as? PersonLife, let lap = life.lap else { return false }
+        guard let cat = puppet as? CatLife, let life = person.puppet as? any Somebody, let lap = life.lap else { return false }
         let k = Float(person.unit / unit)
         cat.ride(at: (life.place + V2(lap.x, 0)) * k, height: (life.height + lap.y) * k)
         zPosition = person.zPosition + 0.05
