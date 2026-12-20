@@ -3,6 +3,7 @@ import Foundation
 import HearthCore
 import HearthStage
 import SonechkoContent
+import SpriteKit
 import SwiftUI
 
 /// Lets a script on the Mac drive the app in the simulator through two files:
@@ -11,6 +12,7 @@ enum Remote {
     private static let folder = URL.documentsDirectory.appending(path: "remote")
 
     static func start(_ store: GameStore) {
+        if ProcessInfo.processInfo.arguments.contains("-fresh") { store.startOver() }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let input = folder.appending(path: "in.txt")
         try? FileManager.default.removeItem(at: input)
@@ -26,6 +28,8 @@ enum Remote {
         }
     }
 
+    private static var hits: [String] = []
+
     private static func spot(_ s: String) -> Spot { Int(s) ?? 0 }
 
     private static func run(_ words: [String], _ store: GameStore) async {
@@ -40,6 +44,24 @@ enum Remote {
         case "tap": store.selected = spot(word(1)); store.send(.tap(spot(word(1))))
         case "merge": store.send(.merge(from: spot(word(1)), to: spot(word(2))))
         case "move": store.send(.move(from: spot(word(1)), to: spot(word(2))))
+        case "drag": // drag FROM TO, or drag FROM storage: a real finger path through the touch code
+            let a = store.board.point(spot(word(1))), b = word(2) == "storage" ? store.anchor(.storage) : store.board.point(spot(word(2)))
+            store.board.press(at: a)
+            for i in 1...14 {
+                let t = CGFloat(i) / 14
+                store.board.drag(to: CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - 26 - a.y) * t))
+                try? await Task.sleep(for: .seconds(0.016))
+            }
+            store.board.release()
+        case "press":
+            store.board.press(at: store.board.point(spot(word(1))))
+            try? await Task.sleep(for: .seconds(0.05))
+            store.board.release()
+        case "hit": // which view would get a touch here?
+            let p = CGPoint(x: Double(word(1)) ?? 0, y: Double(word(2)) ?? 0)
+            let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+            let view = window?.hitTest(p, with: nil)
+            hits.append("\(Int(p.x)),\(Int(p.y)): \((view as? SKView)?.scene.map { "\(type(of: $0))" } ?? view.map { "\(type(of: $0))" } ?? "nothing")")
         case "use": store.send(.use(from: spot(word(1)), on: spot(word(2))))
         case "sell": store.send(.sell(spot(word(1))))
         case "stow": store.send(.stow(spot(word(1)), slot: nil))
@@ -67,6 +89,16 @@ enum Remote {
         case "auto": await autoplay(store, steps: Int(word(1)) ?? 20)
         case "scene": scene(store, word(1), Int(word(2)) ?? 9)
         case "style", "build": store.remoteControl?(words)
+        case "moment":
+            let i = Int(word(2)) ?? 0
+            switch word(1) {
+            case "level": store.enqueue(.levelUp(7, Reward(coins: 48, gems: 2, energy: 30, items: ["parcel.2", "scissors.1"])))
+            case "finale": store.enqueue(.finale(i))
+            case "note": store.enqueue(.note(i))
+            case "create": store.enqueue(.create(PersonID(word(2))))
+            default: store.enqueue(.title)
+            }
+        case "tab": store.remoteControl?(words)
         case "save": store.save()
         default: break
         }
@@ -120,7 +152,7 @@ enum Remote {
             return c.cover == .covered ? "[]" : c.cover == .wrapped ? "(\(id))" : id
         }
         let out: [String: Any] = [
-            "screen": store.screen.rawValue, "moment": store.moment.map { "\($0)".prefix(60).description } ?? "", "sheet": store.sheet.map { "\($0)" } ?? "",
+            "hits": hits, "storage": e.state.storage.map { $0?.item.rawValue ?? "-" }, "selected": store.selected ?? -1, "screen": store.screen.rawValue, "moment": store.moment.map { "\($0)".prefix(60).description } ?? "", "sheet": store.sheet.map { "\($0)" } ?? "",
             "energy": e.state.energy, "coins": e.state.coins, "gems": e.state.gems, "xp": e.state.xp, "level": e.state.level, "chapter": e.state.chapter,
             "placed": e.state.placed.keys.map(\.rawValue).sorted(), "merges": e.state.stats.merges, "doorstep": e.state.doorstep.map(\.item.rawValue),
             "board": stride(from: 0, to: 63, by: 7).map { board[$0..<$0 + 7].joined(separator: " ") },

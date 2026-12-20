@@ -319,7 +319,8 @@ extension Pen {
             moved(60, 66, scale: 1.32) { babyHead(look, 0, 0, mood, blink: blink) }
             return
         }
-        moved(60, 62, scale: 1.38) {
+        // A bun needs headroom.
+        moved(60, look.hair == 3 ? 70 : 63, scale: look.hair == 3 ? 1.2 : 1.36) {
             let h = CGPoint(x: 0, y: -3)
             hairBack(look, h, 1, Pose())
             moved(0, 96, scale: 1.5) { body(look, Pose(), -2) }

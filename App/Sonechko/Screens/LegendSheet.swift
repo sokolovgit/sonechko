@@ -89,9 +89,9 @@ struct LegendSheet: View {
                         Button { store.fire(.tap); id = m } label: {
                             VStack(spacing: 2) {
                                 Silhouette(id: m, seen: store.state.seen.contains(m), size: 56)
-                                Text(store.state.seen.contains(m) ? store.book[m].name : "?").font(.ui(11, 600)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.7)
+                                Text(store.state.seen.contains(m) ? store.book[m].name : "?").font(.ui(11, 600)).foregroundStyle(Color.ink).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
                             }
-                            .frame(width: 80, height: 82).paper(owned(m) ? Color(0xDCE8C2 as Tone) : .linen, radius: 15, weight: 1.3, lift: 1)
+                            .padding(.horizontal, 4).frame(width: 82, height: 94).paper(owned(m) ? Color(0xDCE8C2 as Tone) : .linen, radius: 15, weight: 1.3, lift: 1)
                         }
                         .buttonStyle(Squish())
                     }
@@ -186,6 +186,7 @@ struct AlbumSheet: View {
                 }
                 .scrollIndicators(.hidden)
             }
+            .onAppear { store.remoteControl = { tab = Int($0.last ?? "") ?? 0 } }
         }
     }
 

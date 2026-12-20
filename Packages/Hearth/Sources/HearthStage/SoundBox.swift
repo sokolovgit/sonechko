@@ -98,7 +98,11 @@ public final class SoundBox {
         engine.connect(music, to: engine.mainMixerNode, format: file.processingFormat)
         music.volume = Float(musicVolume)
         music.scheduleFile(file, at: nil, completionCallbackType: .dataPlayedBack) { @Sendable [weak self] _ in
-            Task { @MainActor in if let self, self.ticket == mine { self.playNext() } }
+            Task { @MainActor in
+                // A little quiet between pieces, so the music never wears thin.
+                try? await Task.sleep(for: .seconds(18))
+                if let self, self.ticket == mine { self.playNext() }
+            }
         }
         music.play()
     }

@@ -132,7 +132,11 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         let beams = SKSpriteNode(texture: SKTexture(cgImage: store.art.cgImage(.beams(stage: stage), 980, keep: false)!), size: frame.size)
         beams.position = house.position
         beams.zPosition = 80
-        for n in [back, house, beams] { world.addChild(n); outside.append(n) }
+        let lawn = SKSpriteNode(color: UIColor(cgColor: Place.lawn(season, light).cg), size: CGSize(width: 3000, height: 1600))
+        lawn.anchorPoint = CGPoint(x: 0.5, y: 1)
+        lawn.position = CGPoint(x: 400, y: -1190)
+        lawn.zPosition = -99
+        for n in [back, house, beams, lawn] { world.addChild(n); outside.append(n) }
         fallingThings()
     }
 
@@ -141,8 +145,8 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         let emitter = SKEmitterNode()
         let (name, color, size, speed): (Ornament, UIColor, CGFloat, CGFloat) = switch season {
         case .winter: (.snow, .white, 0.5, 46)
-        case .autumn: (.leafFall, UIColor(red: 0.87, green: 0.58, blue: 0.3, alpha: 1), 0.9, 54)
-        case .spring: (.leafFall, UIColor(red: 0.98, green: 0.82, blue: 0.79, alpha: 1), 0.6, 40)
+        case .autumn: (.leafFall, UIColor(red: 0.87, green: 0.58, blue: 0.3, alpha: 1), 0.5, 54)
+        case .spring: (.leafFall, UIColor(red: 0.98, green: 0.82, blue: 0.79, alpha: 1), 0.45, 40)
         case .summer: (.spark, UIColor(red: 1, green: 0.95, blue: 0.7, alpha: 1), 0.4, 14)
         }
         emitter.particleTexture = store.art.texture(.ornament(name), 16)
@@ -223,6 +227,10 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         node.position = point(f.room, f.x, hangs ? f.y - f.size.height : f.y)
         node.zPosition = depth(of: f)
         node.name = "furniture"
+        if f.room == 4, light != .day {
+            node.color = light == .night ? UIColor(red: 0.27, green: 0.32, blue: 0.54, alpha: 1) : UIColor(red: 0.9, green: 0.6, blue: 0.42, alpha: 1)
+            node.colorBlendFactor = f.project == "lanterns" ? 0 : light == .night ? 0.36 : 0.14
+        }
         if Self.moving.contains(f.project) {
             node.run(.repeatForever(.animate(with: (0..<3).map { texture(f.project, style, frame: $0) }, timePerFrame: f.project == "swing" || f.project == "mobile" ? 0.6 : 0.16)))
         }

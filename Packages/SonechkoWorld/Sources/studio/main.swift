@@ -1,9 +1,11 @@
+import AVFoundation
 import CoreGraphics
 import Foundation
 import HearthCore
 import HearthLab
 import SonechkoArt
 import SonechkoContent
+import SonechkoScore
 
 setvbuf(stdout, nil, _IOLBF, 0)
 let arguments = Array(CommandLine.arguments.dropFirst())
@@ -49,6 +51,29 @@ case "speed":
     time("furniture", Furnishing.all.map { (.furniture($0.project, style: 0, 0), $0.size.width) })
     time("rooms", (0..<4).map { (.room($0, wall: 0, floor: 0, .winter, .day), 400) })
     time("outside", [(.outdoors(.winter, .day), 700), (.house(stage: 4, .winter), 490)])
+case "icon":
+    // studio icon OUT.png
+    let sprite = Sprite.ornament(.appIcon)
+    if let image = sprite.image(width: 1024, scale: 1), let c = CGContext(data: nil, width: 1024, height: 1024, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) {
+        c.draw(image, in: CGRect(x: 0, y: 0, width: 1024, height: 1024))
+        let out = CGImageDestinationCreateWithURL(URL(fileURLWithPath: arguments[1]) as CFURL, "public.png" as CFString, 1, nil)!
+        CGImageDestinationAddImage(out, c.makeImage()!, nil)
+        CGImageDestinationFinalize(out)
+    }
+case "music":
+    // studio music FOLDER   writes every piece as .m4a
+    for name in Music.names {
+        let mix = Music.render(name), url = URL(fileURLWithPath: arguments[1]).appending(path: "\(name).m4a")
+        try? FileManager.default.removeItem(at: url)
+        let settings: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44100, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 112_000]
+        let file = try AVAudioFile(forWriting: url, settings: settings)
+        let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(mix.left.count))!
+        buffer.frameLength = buffer.frameCapacity
+        for i in mix.left.indices { buffer.floatChannelData![0][i] = mix.left[i]; buffer.floatChannelData![1][i] = mix.right[i] }
+        try file.write(from: buffer)
+        let rms = sqrt(mix.left.reduce(0) { $0 + $1 * $1 } / Float(mix.left.count))
+        print("\(name): \(mix.left.count / 44100) s, average level \(String(format: "%.3f", rms))")
+    }
 case "trace":
     var player = Player(book: World.book, seed: 17)
     player.trace = true

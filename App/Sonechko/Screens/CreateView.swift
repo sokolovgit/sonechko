@@ -65,10 +65,11 @@ struct CreateView: View {
                 Art(.cat(store.family.cat.look, act, f % act.frames), 200)
             } else {
                 let act: PersonAct = [.idle, .wave, .idle, .dance][f / 30 % 4]
-                Art(.person(store.family[who].look, act, f % act.frames), 190)
+                Art(.person(store.family[who].look, act, f % act.frames), store.family[who].look.build == .baby ? 270 : 190)
             }
         }
         .frame(height: 226, alignment: .bottom)
+        .clipped()
         .background(alignment: .bottom) { Ellipse().fill(Color.ink.opacity(0.1)).frame(width: 130, height: 22).offset(y: -2) }
     }
 

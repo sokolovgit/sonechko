@@ -69,7 +69,7 @@ private struct Pill: View {
             HStack(spacing: 4) {
                 Art(icon, 25).scaleEffect(bump ? 1.25 : 1)
                 VStack(alignment: .leading, spacing: -2) {
-                    Text("\(value)").font(.ui(16, 800)).foregroundStyle(Color.ink).contentTransition(.numericText(value: Double(value))).monospacedDigit()
+                    Text(verbatim: "\(value)").font(.ui(16, 800)).foregroundStyle(Color.ink).contentTransition(.numericText(value: Double(value))).monospacedDigit()
                     if let detail { Text(detail).font(.ui(9.5, 600)).foregroundStyle(Color.soft).monospacedDigit() }
                 }
                 if plus { Art(.plus, 14) }

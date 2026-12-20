@@ -167,8 +167,12 @@ public final class BoardScene: SKScene {
 
     // MARK: Touch
 
-    override public func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard drag == nil, let host, let p = touches.first?.location(in: board) else { return }
+    override public func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { if let p = touches.first?.location(in: board) { press(at: p) } }
+    override public func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { if let p = touches.first?.location(in: board) { drag(to: p) } }
+
+    /// A finger comes down. Also used by the debug remote to play finger paths.
+    public func press(at p: CGPoint) {
+        guard drag == nil, let host else { return }
         calmHints()
         if let bug, hypot(bug.position.x - p.x, bug.position.y - p.y) < cell * 0.85 { return host.send(.catchLadybug) }
         guard let spot = spot(at: p) else { return }
@@ -198,9 +202,9 @@ public final class BoardScene: SKScene {
         host.fire(.pickUp)
     }
 
-    override public func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard var d = drag, let touch = touches.first, let host else { return }
-        d.finger = touch.location(in: board)
+    public func drag(to p: CGPoint) {
+        guard var d = drag, let host else { return }
+        d.finger = p
         if !d.moved, hypot(d.finger.x - d.start.x, d.finger.y - d.start.y) > 8 {
             d.moved = true
             host.selected = nil
@@ -243,7 +247,7 @@ public final class BoardScene: SKScene {
     override public func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { release() }
     override public func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { release() }
 
-    private func release() {
+    public func release() {
         guard let d = drag, let host else { return }
         drag = nil
         d.node.zRotation = 0

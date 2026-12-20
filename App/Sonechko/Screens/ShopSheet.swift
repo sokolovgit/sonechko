@@ -29,6 +29,7 @@ struct ShopSheet: View {
                 }
                 .scrollIndicators(.hidden)
             }
+            .onAppear { store.remoteControl = { tab = Int($0.last ?? "") ?? 0 } }
         }
     }
 }
@@ -79,17 +80,25 @@ private struct HugTab: View {
                     guard left > 0, case let .promise(what) = offer.price else { return }
                     withAnimation { thanks = ["One \(what), noted. No refunds.", "Sold! That's one \(what).", "A pleasure. One \(what) on the tab.", "Wrapped with care. One \(what) owed."].randomElement() }
                 } label: {
-                    HStack(spacing: 12) {
-                        Art(icon(offer), 52)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(offer.title).font(.ui(17, 800)).foregroundStyle(Color.ink)
-                            Text(offer.blurb).font(.ui(13, 500)).foregroundStyle(Color.soft)
-                            RewardStrip(reward: offer.reward, size: 18)
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 12) {
+                            Art(icon(offer), 54)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(offer.title).font(.ui(17, 800)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.75)
+                                Text(offer.blurb).font(.ui(13, 500)).foregroundStyle(Color.soft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer(minLength: 0)
+                            if left > 0, case let .promise(what) = offer.price {
+                                VStack(spacing: 0) {
+                                    Art(.hug, 24)
+                                    Text("1 \(what)").font(.ui(12.5, 700)).foregroundStyle(Color.ink).multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                                }
+                                .padding(.horizontal, 6).padding(.vertical, 5).frame(width: 92).paper(Color(0xF6CFC6 as Tone), radius: 13, weight: 1.4, lift: 2)
+                            } else {
+                                Text("Tomorrow").font(.ui(13, 700)).foregroundStyle(Color.soft)
+                            }
                         }
-                        Spacer(minLength: 0)
-                        VStack(spacing: 2) {
-                            if left > 0 { PriceTag(price: offer.price, size: 13).frame(width: 84).padding(.vertical, 7).paper(Color(0xF6CFC6 as Tone), radius: 12, weight: 1.4, lift: 2) } else { Text("Tomorrow").font(.ui(13, 700)).foregroundStyle(Color.soft) }
-                        }
+                        RewardStrip(reward: offer.reward, size: 19).padding(.leading, 66)
                     }
                     .padding(12).frame(maxWidth: .infinity).paper(left > 0 ? .paper : .linen, radius: 20, weight: 1.5, lift: left > 0 ? 3 : 0)
                     .overlay(alignment: .topLeading) { if offer.id == "massage" { Text("Best value!").font(.ui(12, 800)).foregroundStyle(Color.paper).padding(.horizontal, 8).padding(.vertical, 2).background(Capsule().fill(Color(Hue.terracotta))).rotationEffect(.degrees(-7)).offset(x: -5, y: -8) } }
@@ -173,15 +182,10 @@ private struct DecorTab: View {
 
     private func sample(_ isWall: Bool, _ i: Int, extra: Bool) -> some View {
         let wall = isWall ? (i == 0 && extra ? 100 + (store.state.placed["wallpaper"] ?? 0) : i) : 0
-        return Art(.room(room, wall: wall, floor: isWall ? 0 : i, .summer, .day), 240)
+        return Art(.room(room, wall: wall, floor: isWall ? 0 : i, .summer, .day), 260)
+            .offset(x: isWall ? -8 : -80, y: isWall ? -127 : -199)
             .frame(width: 96, height: 62, alignment: .topLeading)
-            .offset(x: 0, y: 0)
-            .modifier(Crop(x: isWall ? -4 : -70, y: isWall ? -92 : -184))
-    }
-
-    private struct Crop: ViewModifier {
-        let x: CGFloat, y: CGFloat
-        func body(content: Content) -> some View { content.offset(x: x, y: y).frame(width: 96, height: 62, alignment: .topLeading).clipped() }
+            .clipped()
     }
 }
 

@@ -91,9 +91,9 @@ private struct HomeBar: View {
         HStack(alignment: .bottom, spacing: 12) {
             side(.album, "Album", badge: unclaimed) { store.sheet = .album }
             Button { store.go(.board) } label: {
-                HStack(spacing: 10) {
-                    Art(.board, 46)
-                    Text("Make things").font(.ui(22, 800)).foregroundStyle(Color.ink)
+                HStack(spacing: 8) {
+                    Art(.board, 42)
+                    Text("Make things").font(.ui(21, 800)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .frame(maxWidth: .infinity).frame(height: 72)
                 .paper(Color(0xA9C77F as Tone), radius: 24, weight: 2, lift: 4)

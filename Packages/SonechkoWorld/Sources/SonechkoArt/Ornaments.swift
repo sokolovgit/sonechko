@@ -19,6 +19,7 @@ public enum Ornament: Hashable, Sendable {
     case dust, leafFall, snow
     /// A pointing hand; the fingertip is at 34, 10.
     case hand
+    case appIcon
 
     var canvas: CGSize {
         switch self {
@@ -73,6 +74,18 @@ extension Pen {
             shape(blob([(50, 4), (82, 16), (94, 44), (82, 70), (60, 82), (50, 97), (40, 82), (18, 70), (6, 44), (18, 16)], tension: 0.62), ready ? 0xFFE08A : Hue.white, shade: 0.06)
         case .dust: paint(blob([(14, 60), (20, 34), (44, 20), (70, 26), (88, 48), (80, 74), (52, 84), (26, 80)], tension: 0.95), 0xFFFFFF)
         case .leafFall: rotated(30, 50, 50) { paint(blob([(10, 50), (46, 24), (90, 50), (46, 76)], tension: 0.9), 0xFFFFFF) }
+        case .appIcon:
+            weight = 1.15
+            wash(box(-2, -2, 104, 104, 0), 0xFFD98A, 0xFBE9BE)
+            glow(50, 34, 62, Hue.white, 0.75)
+            shape(blob([(-8, 112), (-8, 80), (22, 70), (52, 76), (82, 68), (108, 78), (108, 112)], tension: 0.6), 0xA9C77F, shade: 0, line: 0.9)
+            shape(box(64, 18, 9, 20, 1), Hue.brick, shade: 0.15)
+            wood(box(24, 48, 52, 39, 2), 0xFFF3DC, grain: 0, shade: 0.1)
+            shape(poly([(14, 52), (33, 25), (67, 25), (86, 52)]), Hue.teal, shade: 0.08) { for r in 0..<3 { line([(10, 33 + CGFloat(r) * 7), (90, 33 + CGFloat(r) * 7)], 0.5, Hue.sea); for c in 0..<9 { let x = 12 + CGFloat(c) * 10 + CGFloat(r % 2) * 5; line([(x, 33 + CGFloat(r) * 7 - 7), (x, 33 + CGFloat(r) * 7)], 0.5, Hue.sea) } } }
+            wood(box(11, 50, 78, 5, 2), Hue.white, grain: 0)
+            shape(blob([(42, 87), (42, 70), (50, 63), (58, 70), (58, 87)], tension: 0.5), Hue.terracotta); dot(54, 77, 1.3, Hue.sunshine)
+            for x in [29, 62] as [CGFloat] { glow(x + 5, 67, 12, Hue.sunshine, 0.8); shape(box(x, 62, 10, 11, 1.5), 0xFFE08A, shade: 0, line: 0.8); line([(x + 5, 62), (x + 5, 73)], 0.6); line([(x, 67.5), (x + 10, 67.5)], 0.6) }
+            rotated(16, 46, 34) { moved(46, 33, scale: 0.4) { ladybug(0, open: 0) } }
         case .hand:
             weight = 2.6
             shape(blob([(27, 14), (34, 7), (41, 14), (43, 42), (52, 37), (59, 43), (66, 40), (73, 47), (81, 46), (87, 55), (86, 74), (76, 92), (46, 93), (32, 78), (14, 60), (17, 52), (28, 57)], tension: 0.45), 0xF7D2B2, shade: 0.1)

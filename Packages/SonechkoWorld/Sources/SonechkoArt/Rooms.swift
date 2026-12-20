@@ -18,6 +18,12 @@ public enum Place {
     }
     public static func size(_ room: Int) -> CGSize { room == 4 ? gardenSize : roomSize }
 
+    /// The lawn around the house, also used to fill the screen below it.
+    public static func lawn(_ season: Season, _ light: Daylight) -> Tone {
+        let t: Tone = switch season { case .spring: 0xB9CF91; case .summer: 0xA7C27F; case .autumn: 0xD3A866; case .winter: 0xEEF1EE }
+        return light == .night ? t.mixed(0x46528A, 0.5) : light == .evening ? t.mixed(0xE99C70, 0.2) : t
+    }
+
     /// The canvas of the house from outside, in home coordinates.
     public static let houseFrame = CGRect(x: -90, y: -690, width: 980, height: 1160)
 }
@@ -235,13 +241,14 @@ extension Pen {
 
     func garden(season: Season, light: Daylight, stage: Int) {
         let w = Place.gardenSize.width, h = Place.gardenSize.height
-        let grass: Tone = switch season { case .spring: 0xB9CF91; case .summer: 0xA7C27F; case .autumn: 0xCDBA80; case .winter: 0xDCE3D0 }
+        let dim: (Tone) -> Tone = { light == .night ? $0.mixed(0x46528A, 0.42) : light == .evening ? $0.mixed(0xE99C70, 0.18) : $0 }
+        let grass: Tone = dim(season == .spring ? 0xC3D79C : season == .summer ? 0xB1CB89 : season == .autumn ? 0xCDBA80 : 0xDCE3D0)
         let edge = blob([(-30, 12), (200, 2), (430, 10), (650, 0), (830, 14), (826, h - 30), (600, h + 2), (380, h - 8), (160, h + 4), (-26, h - 24)], tension: 0.5)
         paint(edge, grass)
-        if season == .winter { for (x, y, rx, ry) in [(90, 70, 90, 22), (500, 110, 120, 26), (700, 220, 90, 24), (330, 300, 100, 22), (610, 380, 150, 24), (60, 300, 70, 18)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] { paint(blob([(x - rx, y), (x - rx * 0.4, y - ry), (x + rx * 0.5, y - ry * 0.8), (x + rx, y + 2), (x + rx * 0.3, y + ry), (x - rx * 0.5, y + ry * 0.7)], tension: 0.8), Hue.white) } }
+        if season == .winter { for (x, y, rx, ry) in [(90, 70, 90, 22), (500, 110, 120, 26), (700, 220, 90, 24), (330, 300, 100, 22), (610, 380, 150, 24), (60, 300, 70, 18)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] { paint(blob([(x - rx, y), (x - rx * 0.4, y - ry), (x + rx * 0.5, y - ry * 0.8), (x + rx, y + 2), (x + rx * 0.3, y + ry), (x - rx * 0.5, y + ry * 0.7)], tension: 0.8), dim(Hue.white)) } }
         for (x, y, rx, ry) in [(120, 130, 130, 20), (520, 240, 190, 30), (260, 340, 170, 26), (690, 372, 130, 22)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] { paint(oval(x, y, rx, ry), grass.shade.alpha(0.16)) }
         // The path from the door to the gate.
-        let path: Tone = season == .winter ? 0xDDD9CF : 0xE5CFA8
+        let path: Tone = dim(season == .winter ? 0xDDD9CF : 0xE5CFA8)
         shape(blob([(352, 24), (428, 24), (420, 110), (370, 190), (270, 250), (190, 330), (176, 408), (52, 408), (70, 320), (170, 230), (300, 170), (346, 100)], tension: 0.5), path, shade: 0.04, line: 0.7)
         for (x, y) in [(386, 58), (374, 108), (336, 156), (276, 196), (216, 240), (160, 292), (126, 350), (108, 402)] as [(CGFloat, CGFloat)] { shape(oval(x, y, 21, 9), path.shade.light, shade: 0.1, line: 0.7) }
         for i in 0..<64 {
@@ -323,6 +330,19 @@ extension Pen {
         shape(blob([(-40, 1760), (-40, 1070), (180, 990), (430, 1090), (700, 1010), (960, 1080), (1230, 980), (1440, 1060), (1440, 1760)], tension: 0.6), dim(hill.mixed(sky.1, 0.45)), shade: 0, line: 0.8)
         for (x, y, k) in [(90, 1120, 1.1), (1290, 1110, 1.2), (240, 1080, 0.8), (1150, 1080, 0.85)] as [(CGFloat, CGFloat, CGFloat)] { tree(x, y, k * 1.7, season, dim) }
         shape(blob([(-40, 1760), (-40, 1180), (240, 1140), (700, 1170), (1160, 1140), (1440, 1180), (1440, 1760)], tension: 0.6), dim(hill), shade: 0, line: 0.8)
+        // The lawn in front: a path from the step, tufts, small flowers or leaves, and a postbox.
+        let lawn = dim(hill)
+        shape(blob([(508, 1150), (592, 1150), (604, 1230), (650, 1340), (760, 1470), (820, 1760), (610, 1760), (580, 1500), (516, 1350), (500, 1240)], tension: 0.6), dim(season == .winter ? 0xE2DED5 : 0xE5CFA8), shade: 0.03, line: 0.7)
+        for (x, y, r) in [(552, 1190, 26), (566, 1262, 30), (604, 1340, 34), (654, 1430, 38), (694, 1530, 42), (712, 1640, 46)] as [(CGFloat, CGFloat, CGFloat)] { shape(oval(x, y, r, r * 0.42), dim(0xD8C29C), shade: 0.1, line: 0.7) }
+        for i in 0..<90 {
+            let x = CGFloat((i * 223 + 61) % 1390), y = 1180 + CGFloat((i * 137 + 29) % 500)
+            if x > 480, x < 840, abs(x - 540 - (y - 1180) * 0.35) < 120 { continue }
+            for d in [-5, 0, 6] as [CGFloat] { line([(x + d, y), (x + d * 1.5, y - 13)], 0.55, lawn.deep.alpha(0.55)) }
+            if season == .spring || season == .summer, i.isMultiple(of: 4) { for k in 0..<5 { let a = CGFloat(k) * 1.257; dot(x + 20 + cos(a) * 5, y - 6 + sin(a) * 5, 3.6, dim([Hue.white, Hue.blush, Hue.sunshine][i / 4 % 3])) }; dot(x + 20, y - 6, 2.6, dim(Hue.honey)) }
+            if season == .autumn, i.isMultiple(of: 3) { leafAt(x + 16, y, CGFloat(i * 40), 15, dim(i.isMultiple(of: 2) ? 0xC9743F : 0xE3B45C)) }
+        }
+        wood(box(424, 1196, 9, 74, 2), dim(Hue.bark), grain: 0)
+        shape(blob([(398, 1200), (398, 1172), (414, 1158), (444, 1158), (458, 1172), (458, 1200)], tension: 0.3), dim(Hue.terracotta)); line([(404, 1180), (430, 1180)], 1.2, dim(Hue.cream)); line([(458, 1184), (468, 1184), (468, 1168)], 1.2, dim(Hue.brick))
         for (x, y, k) in [(40, 1330, 1.5), (1370, 1340, 1.5)] as [(CGFloat, CGFloat, CGFloat)] { tree(x, y, k * 1.7, season, dim) }
     }
 }
