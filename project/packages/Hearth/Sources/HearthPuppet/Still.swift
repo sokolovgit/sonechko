@@ -17,11 +17,11 @@ public final class Camera {
 
     /// What a view of this scene would show now, with a clear background.
     public func photograph(_ scene: SKScene, at time: TimeInterval, width: Int, height: Int) -> CGImage? {
-        guard let film = expose(scene, at: time, width: width, height: height) else { return nil }
-        var bytes = [UInt8](repeating: 0, count: width * height * 4)
-        film.getBytes(&bytes, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
         let info = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
-        return CGContext(data: &bytes, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: info)?.makeImage()
+        guard let film = expose(scene, at: time, width: width, height: height),
+              let paper = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: info), let bytes = paper.data else { return nil }
+        film.getBytes(bytes, bytesPerRow: paper.bytesPerRow, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+        return paper.makeImage()
     }
 
     /// Milliseconds this thread has worked so far, without the time other programs took from it.
