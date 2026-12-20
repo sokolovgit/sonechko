@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import HearthFigure
+import HearthInk
 import HearthPuppet
 import SonechkoArt
 import SpriteKit
@@ -119,6 +120,24 @@ private func light(_ px: [UInt8], _ k: Int) -> Int { (Int(px[k]) + 2 * Int(px[k 
         out.append(Float(gone) / Float(max(1, body)) * 100)
     }
     return out
+}
+
+/// A frame and the two before it, side by side, to see what it is that flickers.
+@MainActor func blinking(_ node: FigureNode, seconds: Int, at frame: Int, _ move: (Float) -> Void) -> CGImage? {
+    let w = 390, h = 390, space = CGColorSpace(name: CGColorSpace.sRGB)!, info = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+    guard let c = CGContext(data: nil, width: w * 3, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: info) else { return nil }
+    c.setFillColor((0xF6E8CE as Tone).cg)
+    c.fill(CGRect(x: 0, y: 0, width: w * 3, height: h))
+    var i = 0
+    film(node, seconds: seconds, move) { px in
+        defer { i += 1 }
+        let k = i - frame + 2
+        guard (0...2).contains(k) else { return }
+        var px = px
+        guard let shot = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space, bitmapInfo: info)?.makeImage() else { return }
+        c.draw(shot, in: CGRect(x: k * w, y: 0, width: w, height: h))
+    }
+    return c.makeImage()
 }
 
 /// Six figures at work on a phone-sized picture.

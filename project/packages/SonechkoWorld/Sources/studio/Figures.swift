@@ -22,7 +22,7 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
   outfit OUT.png WHO GARMENT… [WHO GARMENT…]   people dressed from head to toe
   hats OUT.png [GARMENT…]          everything for the head on every hairdo
   rail OUT.png [GARMENT…]          the cards in the wardrobe
-  steady ACT [GARMENT…]            finds what flickers: how much blinks for only one frame. ACT may also be turn
+  steady ACT [GARMENT…] [OUT.png]  finds what flickers: how much blinks for only one frame. ACT may also be turn. OUT shows the worst frames
   compare OUT.png WHO              today's drawing, the new figure, and where they differ
   film OUT.mp4 SCENE               a scene in the finished first room: first, lap
   strip OUT.png SCENE FROM TO COUNT COLUMNS [X Y W H] [SCALE]   moments of a scene side by side
@@ -116,15 +116,23 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
         }
         writePNG(c.makeImage(), to: out)
     case "steady":
-        for one in pieces(words) {
+        let picture = words.first { $0.hasSuffix(".png") }
+        for one in pieces(words.filter { !$0.hasSuffix(".png") }) {
+            func film(_ side: Float) -> (FigureNode, (Float) -> Void) {
+                let node = wearing(one, studioLook("robin"), out == "turn" ? "idle" : out, heading: side, frames: 30), person = node.puppet as! PersonLife
+                return (node, { if out == "turn" { person.turn(to: 30 * $0) } })
+            }
             // Once round, or from four sides
             let all = (out == "turn" ? [0] : [20, 75, 160, 290] as [Float]).map { side -> (blink: Float, at: Int, side: Float, quads: Int) in
-                let node = wearing(one, studioLook("robin"), out == "turn" ? "idle" : out, heading: side, frames: 30), person = node.puppet as! PersonLife, quads = node.quads
-                let pops = blinks(node, seconds: out == "turn" ? 12 : 3) { if out == "turn" { person.turn(to: 30 * $0) } }, worst = pops.indices.max { pops[$0] < pops[$1] }!
+                let (node, move) = film(side), quads = node.quads
+                let pops = blinks(node, seconds: out == "turn" ? 12 : 3, move), worst = pops.indices.max { pops[$0] < pops[$1] }!
                 return (pops[worst], worst, side, quads)
             }
             let worst = all.max { $0.blink < $1.blink }!
             print(one.garment.padding(toLength: 15, withPad: " ", startingAt: 0), String(format: "%5d quads   at most %.2f%%, frame %d, heading %.0f", worst.quads, worst.blink, worst.at, worst.side))
+            guard let picture else { continue }
+            let (node, move) = film(worst.side)
+            writePNG(blinking(node, seconds: out == "turn" ? 12 : 3, at: worst.at, move), to: picture.replacingOccurrences(of: ".png", with: "-\(one.garment).png"))
         }
     case "faces":
         // Every little thing that makes a face, then the bodies
