@@ -17,9 +17,10 @@ let package = Package(
             .product(name: "HearthInk", package: "Hearth"), .product(name: "HearthFigure", package: "Hearth"), .product(name: "HearthPuppet", package: "Hearth"),
         ]),
         .target(name: "SonechkoScore", dependencies: [.product(name: "HearthSound", package: "Hearth")]),
-        .target(name: "SonechkoSave", dependencies: ["SonechkoArt", "SonechkoContent", .product(name: "HearthCore", package: "Hearth")]),
+        .target(name: "SonechkoLab", dependencies: ["SonechkoScore", .product(name: "HearthSound", package: "Hearth")]),
+        .target(name: "SonechkoSave", dependencies: ["SonechkoArt", "SonechkoContent", "SonechkoScore", .product(name: "HearthCore", package: "Hearth")]),
         .executableTarget(name: "studio", dependencies: [
-            "SonechkoContent", "SonechkoArt", "SonechkoScore", "SonechkoSave",
+            "SonechkoContent", "SonechkoArt", "SonechkoScore", "SonechkoLab", "SonechkoSave",
             .product(name: "HearthCore", package: "Hearth"), .product(name: "HearthInk", package: "Hearth"),
             .product(name: "HearthDiary", package: "Hearth"), .product(name: "HearthLab", package: "Hearth"), .product(name: "HearthSound", package: "Hearth"),
             .product(name: "HearthFigure", package: "Hearth"), .product(name: "HearthPuppet", package: "Hearth"),
@@ -29,6 +30,7 @@ let package = Package(
             "SonechkoArt", "SonechkoContent",
             .product(name: "HearthCore", package: "Hearth"), .product(name: "HearthDiary", package: "Hearth"), .product(name: "HearthLab", package: "Hearth"),
         ]),
+        .testTarget(name: "SonechkoScoreTests", dependencies: ["SonechkoLab", "SonechkoScore", .product(name: "HearthSound", package: "Hearth")]),
         .testTarget(name: "SonechkoSaveTests", dependencies: ["SonechkoContent", "SonechkoSave", .product(name: "HearthCore", package: "Hearth")], resources: [.copy("Saves")]),
     ]
 )

@@ -42,6 +42,11 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - The van brings new boxes with every part of the story.
 - Cards from town. Somebody there has something to say about every new piece of furniture, and sends a little present along.
 - The lane home: a road of levels that shows what's coming.
+- **Eight pieces of music instead of three,** each in four arrangements. The house, the board, the evening and the night have their own, and four chapters bring one each.
+- Quiet between the pieces, with a clock, a bird, rain, a kettle, a floorboard or the cat now and then.
+- Merges play along with the music, and in the quiet they play the last tune, note by note. A fulfilled wish plays the beginning of it.
+- A choice in Settings of how often there's music: sometimes, often or always.
+- Sounds for warmth, the clock, the train, supper, the brush and everything the board learns.
 
 ### Changed
 
@@ -65,6 +70,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - The garden, the attic, the nursery and the kitchen need more kinds of things.
 - Things can be dropped right onto a card.
 - Far less wobbling. One pair hops after four quiet seconds, and nothing else moves while there's a pair to notice.
+- The music remembers what was heard, so no two sessions begin with the same recording. It steps back while somebody talks, waits while she listens to something of her own, and goes on where it was after a call.
 - Updates keep the game she already has. If a save ever can't be opened, it's put aside instead of being replaced.
 
 ### Removed

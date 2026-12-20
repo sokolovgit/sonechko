@@ -24,7 +24,7 @@ public enum Cue: Hashable, Sendable {
         case .spawn: "spawn"
         case .uncover: "uncover"
         case .unwrap, .page: "paper"
-        case let .merge(run, _): "merge\(min(max(run, 1), 13))"
+        case .merge: "merge 12" // SoundBox finds the note that fits the music.
         case .feed: "feed"
         case .grow: "grow"
         case .ready: "ready"
