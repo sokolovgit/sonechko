@@ -336,7 +336,7 @@ extension Pen {
         shape(blob([(-40, 1760), (-40, 1070), (180, 990), (430, 1090), (700, 1010), (960, 1080), (1230, 980), (1440, 1060), (1440, 1760)], tension: 0.6), dim(hill.mixed(sky.horizon, 0.45)), shade: 0, line: 0.8)
         for (x, y, k) in [(90, 1120, 1.1), (1290, 1110, 1.2), (240, 1080, 0.8), (1150, 1080, 0.85)] as [(CGFloat, CGFloat, CGFloat)] { tree(x, y, k * 1.7, season, dim) }
         shape(blob([(-40, 1760), (-40, 1180), (240, 1140), (700, 1170), (1160, 1140), (1440, 1180), (1440, 1760)], tension: 0.6), dim(hill), shade: 0, line: 0.8)
-        // The lawn in front: a path from the step, tufts, small flowers or leaves, and a postbox.
+        // The lawn in front: a path from the step, tufts, small flowers or leaves.
         let lawn = dim(hill)
         if !garden { shape(blob([(524, 1150), (578, 1150), (588, 1230), (626, 1340), (712, 1470), (760, 1760), (640, 1760), (600, 1500), (538, 1350), (520, 1240)], tension: 0.6), dim(season == .winter ? 0xE2DED5 : 0xE5CFA8), shade: 0, line: 0.4) }
         for (x, y, r) in [(551, 1186, 15), (548, 1222, 16), (562, 1262, 18), (580, 1306, 19), (602, 1352, 20), (628, 1402, 22), (652, 1456, 23), (672, 1516, 25), (686, 1580, 26), (698, 1650, 28)] as [(CGFloat, CGFloat, CGFloat)] where !garden { paint(oval(x, y, r, r * 0.42), dim(season == .winter ? 0xF3F0EA : 0xF1E2C2)) }
@@ -349,8 +349,22 @@ extension Pen {
             if season == .autumn, i.isMultiple(of: 3) { leafAt(x + 16, y, CGFloat(i * 40), 15, dim(i.isMultiple(of: 2) ? 0xC9743F : 0xE3B45C)) }
         }
         for (x, y, k) in [(40, 1330, 1.5), (1370, 1340, 1.5)] as [(CGFloat, CGFloat, CGFloat)] { tree(x, y, k * 1.7, season, dim) }
-        guard !garden else { return }
-        wood(box(424, 1196, 9, 74, 2), dim(Hue.bark), grain: 0)
-        shape(blob([(398, 1200), (398, 1172), (414, 1158), (444, 1158), (458, 1172), (458, 1200)], tension: 0.3), dim(Hue.terracotta)); line([(404, 1180), (430, 1180)], 1.2, dim(Hue.cream)); line([(458, 1184), (468, 1184), (468, 1168)], 1.2, dim(Hue.brick))
+    }
+
+    /// Stands in front of the house. The flag goes up when something has come. Canvas 100 × 150.
+    func postbox(mail: Bool) {
+        weight = 2
+        paint(oval(50, 142, 30, 6), Hue.walnut.alpha(0.2))
+        wood(box(44, 70, 12, 72, 2), Hue.bark, grain: 1, vertical: true)
+        for (x, t) in [(30, Hue.leaf), (39, Hue.sage), (62, Hue.leaf), (70, Hue.sage)] as [(CGFloat, Tone)] { leafAt(x, 141, x < 50 ? -112 : -68, 17, t) }
+        shape(blob([(12, 76), (12, 42), (30, 22), (70, 22), (88, 42), (88, 76)], tension: 0.34), Hue.terracotta) { paint(box(10, 64, 80, 14, 0), Hue.brick.alpha(0.35)) }
+        shape(blob([(20, 73), (20, 45), (35, 31), (50, 45), (50, 73)], tension: 0.4), Hue.terracotta.light, shade: 0.06, line: 1)
+        if mail {
+            rotated(-9, 35, 50) { shape(box(20, 36, 32, 22, 2), Hue.white, shade: 0.05, line: 1); line([(21, 38), (36, 49), (51, 38)], 0.8, smooth: false); shape(blob([(36, 53), (32, 49), (34, 46), (36, 48), (38, 46), (40, 49)], tension: 0.7), Hue.rose, shade: 0, line: 0.4) }
+        } else {
+            tube([(28, 53), (42, 53)], 3.4, Hue.walnut, line: 0.4)
+        }
+        rotated(mail ? 0 : 84, 70, 60) { tube([(70, 60), (70, 33)], 3.6, Hue.cream, line: 0.7); shape(poly([(71, 29), (88, 35), (71, 43)]), Hue.sunshine, shade: 0.06, line: 1) }
+        dot(70, 60, 3, Hue.walnut)
     }
 }

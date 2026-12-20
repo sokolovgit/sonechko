@@ -2,7 +2,7 @@
 
 sim := env("SONECHKO_SIM", "iPhone 17")
 # Outside ~/Documents, because macOS stops the simulator from reading apps in there.
-build := home_directory() / "Library/Developer/Xcode/DerivedData/Sonechko-just"
+build := env("SONECHKO_BUILD", home_directory() / "Library/Developer/Xcode/DerivedData/Sonechko-just")
 bundle := "dev.sonechko.game"
 app := "project/app"
 packages := "project/packages"

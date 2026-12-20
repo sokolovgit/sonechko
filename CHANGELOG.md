@@ -15,6 +15,8 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 
 - Touching something lights up its twins and lets the rest step back.
 - Bubbles can be kept for coins or popped for a few. One that nobody touches pays the same and leaves nothing on the board.
+- The postbox stands in front of the house instead of behind it. Its flag goes up when something has come, and tapping it opens the post.
+- The outlines of people and the cat no longer flicker.
 - Far less wobbling. One pair hops after four quiet seconds, and nothing else moves while there's a pair to notice.
 - Updates keep the game she already has. If a save ever can't be opened, it's put aside instead of being replaced.
 

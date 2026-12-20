@@ -19,6 +19,7 @@ public enum Ornament: Hashable, Sendable {
     /// A paper pin pointing down at a spot in the home.
     case pin(ready: Bool)
     case dust, leafFall, snow
+    case postbox(mail: Bool)
     /// A pointing hand; the fingertip is at 34, 10.
     case hand
     case appIcon
@@ -27,6 +28,7 @@ public enum Ornament: Hashable, Sendable {
         switch self {
         case let .tray(c, r): CGSize(width: CGFloat(c) * 50 + 16, height: CGFloat(r) * 50 + 16)
         case .shadow: CGSize(width: 100, height: 38)
+        case .postbox: CGSize(width: 100, height: 150)
         default: CGSize(width: 100, height: 100)
         }
     }
@@ -77,6 +79,7 @@ extension Pen {
         case let .pin(ready):
             weight = 3
             shape(blob([(50, 4), (82, 16), (94, 44), (82, 70), (60, 82), (50, 97), (40, 82), (18, 70), (6, 44), (18, 16)], tension: 0.62), ready ? 0xFFE08A : Hue.white, shade: 0.06)
+        case let .postbox(mail): postbox(mail: mail)
         case .dust: paint(blob([(14, 60), (20, 34), (44, 20), (70, 26), (88, 48), (80, 74), (52, 84), (26, 80)], tension: 0.95), 0xFFFFFF)
         case .leafFall: rotated(30, 50, 50) { paint(blob([(10, 50), (46, 24), (90, 50), (46, 76)], tension: 0.9), 0xFFFFFF) }
         case .appIcon:

@@ -224,7 +224,7 @@ final class GameStore: BoardHost {
                 }
             case let .leveledUp(level, reward): enqueue(.levelUp(level, reward))
             case let .chapterFinished(i): enqueue(.finale(i))
-            case let .bought(what): if what == "daily" { fire(.gift) } else if what.hasPrefix("deal") { fire(.coin) } else { fire(.gift) }
+            case let .bought(what): if what == "daily" { fire(.gift); home.postChanged() } else if what.hasPrefix("deal") { fire(.coin) } else { fire(.gift) }
             case .slotBought: fire(.gift)
             case let .refused(why, nil): refuse(why)
             case .refused(.noEnergy, _): after(0.6) { if self.sheet == nil, self.moment == nil { self.sheet = .energy } }
@@ -429,6 +429,14 @@ final class GameStore: BoardHost {
         for who in chapter.arrives { enqueue(.create(who)) }
         enqueue(.talk(chapter.welcome))
         home.refreshMarkers()
+    }
+
+    // MARK: Post
+
+    var hasPost: Bool { !state.dailyClaimedToday }
+
+    func openPost() {
+        if hasPost { sheet = .daily } else { toast(nil, "Nothing new in the postbox.") }
     }
 
     /// Things found for the first time whose present hasn't been opened.

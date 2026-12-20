@@ -18,6 +18,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     private var veils: [Int: SKSpriteNode] = [:]
     private var people: [PersonID: Resident] = [:]
     private var outside: [SKNode] = []
+    private var postbox: SKSpriteNode?
     private var weather: SKNode?
     private var builtStage = -1
     private(set) var light = Daylight.day
@@ -157,8 +158,25 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         sky.anchorPoint = CGPoint(x: 0.5, y: 0)
         sky.position = CGPoint(x: 400, y: 1300)
         sky.zPosition = -101
-        for n in [back, house, beams, lawn, sky] { world.addChild(n); outside.append(n) }
+        let post = sprite(.ornament(.postbox(mail: store.hasPost)), 62, z: 0)
+        post.anchorPoint = CGPoint(x: 0.5, y: 0.05)
+        // On the lawn by the step, where the first two rooms can both see it. Later it stands by the garden gate.
+        post.position = stage == 4 ? point(4, 226, 398) : point(0, stage == 0 ? 350 : 400, 548)
+        post.zPosition = stage == 4 ? depth(4, 398) : depth(0, 548)
+        if light != .day {
+            post.color = light == .night ? UIColor(red: 0.27, green: 0.32, blue: 0.54, alpha: 1) : UIColor(red: 0.9, green: 0.6, blue: 0.42, alpha: 1)
+            post.colorBlendFactor = light == .night ? 0.36 : 0.14
+        }
+        postbox = post
+        for n in [back, house, beams, lawn, sky, post] { world.addChild(n); outside.append(n) }
         fallingThings()
+    }
+
+    /// The flag goes up when something has come.
+    func postChanged() {
+        guard let postbox else { return }
+        postbox.texture = store.art.texture(.ornament(.postbox(mail: store.hasPost)), 62)
+        postbox.run(.squash)
     }
 
     private func fallingThings() {
@@ -727,6 +745,11 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
             store.fire(.tap)
             store.sheet = .project(ProjectID(id))
             return
+        }
+        if let postbox, postbox.frame.insetBy(dx: -10, dy: -6).contains(p) {
+            postbox.run(.squash)
+            store.fire(.page)
+            return store.openPost()
         }
         let near = people.values.filter { $0.node.frame.insetBy(dx: $0.who == .cat ? 2 : 24, dy: 4).contains(p) }.max { $0.node.zPosition < $1.node.zPosition }
         if let near { return pet(near, at: g.location(in: nil)) }

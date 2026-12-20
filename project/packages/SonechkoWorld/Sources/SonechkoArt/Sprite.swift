@@ -37,7 +37,8 @@ public enum Sprite: Hashable, Sendable {
     private var seed: UInt64 {
         switch self {
         case let .item(id): id.utf8.reduce(5381) { ($0 << 5) &+ $0 &+ UInt64($1) }
-        case let .cat(_, _, frame), let .person(_, _, frame): UInt64(frame % 3 + 1)
+        // One line for every frame. A fresh one each time makes the whole figure flicker.
+        case .cat, .person: 2
         case .portrait, .tissue, .mat, .bubble, .icon, .ornament: 7
         case .room, .shabby, .garden, .house, .beams, .outdoors: 5
         case let .cover(v): UInt64(v + 40)
