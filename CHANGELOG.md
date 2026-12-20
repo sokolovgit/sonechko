@@ -34,6 +34,8 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - **People and the cat move smoothly.** They turn, walk, sit down, get into bed and look at you when you touch them.
 - They do things together: dance, read to each other, play hide and seek, chase the cat, drink tea. The cat likes laps.
 - Stroke the cat with a finger.
+- **The baby is alive.** It sits and sways, sucks its thumb, studies its hands, holds its feet and crawls wherever it wants to be. Now and then it pulls itself up, stands for two wobbly seconds, sits down with a bump and applauds itself.
+- It climbs into its cot by itself, yawns, and sleeps under its own blanket with one bare foot out. Its onesie can be any of your cloths.
 - **A wardrobe for everybody.** Four outfits each: every day, for best, in bed, out and about. Any garment in any of your cloths. They change by themselves.
 - Freckles, beards, moustaches, lashes, earrings and four builds. Tap somebody and then the hanger.
 - **Paper patterns.** From the kitchen on, every part of the story brings one. It opens into eight cut pieces, and those merge into one new garment. You choose who gets it, which of three it is, and the cloth.
@@ -41,6 +43,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - Whatever is knitted for somebody is worn: booties, mittens, scarves, jumpers.
 - **Supper is eaten at home.** Come back after serving something, and the table is laid with it. Everybody comes, and somebody has an opinion.
 - Anything that lives in the house can be painted in any of your 32 colours. Tap it.
+- Two things show your own home once they're in it. Look closely.
 - The evenings in the album show who lives there, dressed for best, with her pictures and the quilt on the walls.
 - **Everybody has a habit.** On a quiet evening you're asked what somebody does when nobody's looking. They show you three, you pick one, and they do it for good. It can be changed on their page.
 - Whoever got something new carries it in when you come home.
@@ -64,6 +67,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 
 ### Changed
 
+- **The game begins again from the first moving box.** Almost everything is new, so it deserves a fresh start. The old house is kept in a file on the phone.
 - Touching something lights up its twins and lets the rest step back.
 - Bubbles can be kept for coins or popped for a few. One that nobody touches pays the same and leaves nothing on the board.
 - The postbox stands in front of the house instead of behind it. Its flag goes up when something has come, and tapping it opens the post.

@@ -495,13 +495,11 @@ import Testing
         #expect(g.state == before)
     }
 
-    @Test func boxesInOpenRowsStayOpenableAndOnlyTheFirstUpdateLocksAny() {
+    @Test func boxesInOpenRowsStayOpenable() {
         var g = game([.covered("yarn.2"), .item("bag.4")]) { $0.rowsByChapter = [2, 3] }
         g.state.cells[0].cover = .covered
         g.catchUp()
         #expect(g.state.cells[0].cover == .covered)
-        g.packLaterRows()
-        #expect(g.state.cells[0].cover == .shut)
     }
 
     @Test func missingProducersComeAndTheRightPartIsFound() {

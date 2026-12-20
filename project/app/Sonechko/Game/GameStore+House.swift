@@ -115,7 +115,8 @@ extension GameStore {
         guard AtHome.fate(item).movesIn, !house.things.contains(where: { $0.item == item }) else { return false }
         house.things.append(Thing(item, place: nil, person: person, since: now))
         let rooms = [home.focus, min(4, state.chapter)] + Array(0...min(4, state.chapter)).reversed()
-        if let perch = rooms.lazy.compactMap({ self.freePerch(for: item, in: $0) }).first { house.things[house.things.count - 1].place = perch.id }
+        let free = rooms.compactMap { freePerch(for: item, in: $0) }
+        house.things[house.things.count - 1].place = (free.first { !house.isCovered($0, by: item, built: state.placed) } ?? free.first)?.id
         home.thingsChanged()
         return true
     }
@@ -154,12 +155,11 @@ extension GameStore {
         return Perch.all.filter { fits(item, $0) && isThere($0) && !taken.contains($0.id) }
     }
 
-    /// The best free place in a room: first where no prop has to step aside, then the one that suits its size.
+    /// The best free place in a room: first where nothing has to step aside, then the one that suits its size.
     func freePerch(for item: ItemID, in room: Int) -> Perch? {
         let w = AtHome.width(item)
-        return freePerches(for: item).filter { $0.room == room }.min { a, b in
-            (a.prop == nil ? 0 : 1, abs(a.width - w)) < (b.prop == nil ? 0 : 1, abs(b.width - w))
-        }
+        func trouble(_ p: Perch) -> (Int, Double) { ((house.isCovered(p, by: item, built: state.placed) ? 2 : 0) + (p.prop == nil ? 0 : 1), abs(p.width - w)) }
+        return freePerches(for: item).filter { $0.room == room }.min { trouble($0) < trouble($1) }
     }
 
     // MARK: Sewing

@@ -409,7 +409,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
 
     private func movePeopleIn() {
         for who in store.residents where people[who] == nil {
-            let r = Resident.make(who, home: self)
+            let r = FigureResident(who, home: self)
             people[who] = r
             r.settle(in: Int.random(in: 0...min(stage, 4)))
         }
@@ -417,14 +417,10 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
 
     func familyChanged() {
         guard builtStage >= 0 else { return }
-        // A baby who has grown up needs another body.
-        for (who, r) in people where (r is PaintedResident) != Resident.needsPaint(who, self) {
-            r.leave()
-            people[who] = nil
-        }
         let old = Array(people.values)
         movePeopleIn()
         for r in old { r.lookChanged() }
+        refreshThings()
     }
 
     /// Everybody in a room stands on this, measured from the corner of the room.
@@ -491,7 +487,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         for _ in 0..<2 {
             let r = stays || Bool.random() ? room : Int.random(in: 0...min(builtStage, 4))
             let x = CGFloat.random(in: r == 4 ? 60...740 : 50...350), y = CGFloat.random(in: r == 4 ? 120...400 : 352...404)
-            let acts: [PersonAct] = baby ? [.idle, .idle, .cheer] : doneCount(min(r, 4)) < 9 ? [.idle, .sweep, .carry, .wave, .idle] : [.idle, .wave, .dance, .sweep]
+            let acts: [PersonAct] = baby ? [.idle, .idle, .cheer, .wave, .dance] : doneCount(min(r, 4)) < 9 ? [.idle, .sweep, .carry, .wave, .idle] : [.idle, .wave, .dance, .sweep]
             choices.append((Resident.Goal(room: r, x: x, y: y, act: acts.randomElement()!, catAct: [.sit, .wash, .stretch, .loaf, .knead, .bat].randomElement()!, depth: depth(r, y), key: "floor\(Int(x))"), choices.count > 4 ? 0.8 : 2))
         }
         // Everybody has a habit, and goes back to it whenever there's nothing else to do.

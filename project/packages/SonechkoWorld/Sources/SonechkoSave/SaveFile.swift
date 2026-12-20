@@ -35,8 +35,6 @@ public struct StoryProgress: Codable, Equatable, Sendable {
     public var pictures: [Int: Date] = [:]
     /// Each evening at the end of a chapter, as it was.
     public var evenings: [Int: Evening] = [:]
-    /// The last page of news she has read. Only a house from before a big change gets one.
-    public var newsRead = 0
     /// The ladybug's notes she has read, by chapter.
     public var notes: Set<Int> = []
     /// When she last picked a habit for somebody. One an evening is enough.
@@ -63,7 +61,7 @@ public struct Evening: Codable, Equatable, Sendable {
 /// Everything that's remembered between sessions.
 public struct SaveFile: Codable, Equatable, Sendable {
     /// Raise it when old saves need more than missing fields filled in, and add the step to `Upgrade.steps`.
-    public static let version = 3
+    public static let version = 4
 
     public var version = SaveFile.version
     public var state: GameState
@@ -97,7 +95,6 @@ public struct SaveFile: Codable, Equatable, Sendable {
         // Recipes and families can change between versions too.
         var engine = Engine(book: World.book, state: state)
         engine.catchUp()
-        if old["version"] as? Int ?? 1 < 3 { engine.packLaterRows() }
         state = engine.state
     }
 }

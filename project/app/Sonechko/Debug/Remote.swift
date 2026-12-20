@@ -156,7 +156,6 @@ enum Remote {
             case "finale": store.enqueue(.finale(i))
             case "note": store.enqueue(.note(i))
             case "plate": store.enqueue(.plate)
-            case "news": store.enqueue(.news)
             case "create": store.enqueue(.create(PersonID(word(2))))
             case "recast": store.enqueue(.recast(["light"], ["oven", "can"]))
             case "lesson": store.enqueue(.lesson(World.book.chapters.flatMap(\.projects).compactMap(\.teaches)[i]))
@@ -232,7 +231,6 @@ enum Remote {
         progress.opened = c + 1
         progress.finales = c
         progress.notes = Set(0..<c)
-        progress.newsRead = News.number
         progress.created = Set(Story.chapters.prefix(c + 1).flatMap(\.arrives))
         progress.coachDone = true
         var family = store.family

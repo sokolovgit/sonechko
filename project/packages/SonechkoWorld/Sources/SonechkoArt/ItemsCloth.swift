@@ -171,7 +171,7 @@ extension Pen {
         for s in [-1, 1] as [CGFloat] { shape(blob([(49, 89), (49 + s * 5, 86), (49 + s * 10, 86.5), (49 + s * 12, 93), (49 + s * 6, 92), (49, 93.5)], tension: 0.4), Hue.white, shade: 0, line: 0.8) }
     }
 
-    private func tapestry() {
+    func tapestry(of home: Likeness? = nil) {
         let p = own(.cloth), ground: CGFloat = 65
         line([(31, 12), (50, 3), (69, 12)], 1, Hue.straw.deep, smooth: false)
         for (x, y) in [(32, 85), (50, 87), (68, 85)] as [(CGFloat, CGFloat)] { tassel(x, y - 2, 0) }
@@ -189,17 +189,23 @@ extension Pen {
             shape(blob([(50 + s * 12, 33), (50 + s * 15, 30.6), (50 + s * 18, 33), (50 + s * 21.6, 29.8), (50 + s * 20.8, 35.8), (50 + s * 16.4, 38)], tension: 0.5), PaintBox.clay.deep, shade: 0, line: 0.7)
             dot(50 + s * 14.8, 33.3, 0.8)
         }
-        let people: [(CGFloat, CGFloat, Tone, Tone)] = [(33, 16, PaintBox.curio.main, Hue.silver), (41.6, 21, PaintBox.toy.main, PaintBox.wood.deep), (50, 11.5, PaintBox.wool.main, Hue.brass), (58.4, 20, PaintBox.paper.main, PaintBox.wood.main)]
+        var people: [(CGFloat, CGFloat, Tone, Tone, Tone)] = [(33, 16, PaintBox.curio.main, Hue.silver, Hue.cream), (41.6, 21, PaintBox.toy.main, PaintBox.wood.deep, Hue.cream), (50, 11.5, PaintBox.wool.main, Hue.brass, Hue.cream), (58.4, 20, PaintBox.paper.main, PaintBox.wood.main, Hue.cream)]
+        if let home {
+            let step = min(9, 27 / CGFloat(max(1, home.people.count - 1))), first = 45.6 - step * CGFloat(home.people.count - 1) / 2
+            people = home.people.enumerated().map { (first + CGFloat($0) * step, $1.height, $1.cloth, $1.hair, $1.skin) }
+        }
         for (a, b) in zip(people, people.dropFirst()) { line([(a.0 + 2, ground - a.1 * 0.46), (b.0 - 2, ground - b.1 * 0.46)], 1.4, Hue.ink) }
-        for (x, high, dress, hair) in people {
+        for (x, high, dress, hair, skin) in people {
             shape(poly([(x - 4, ground), (x + 4, ground), (x + 1.8, ground - high * 0.68), (x - 1.8, ground - high * 0.68)]), dress, shade: 0, line: 0.6)
             let y = ground - high * 0.68 - 2.2
-            shape(oval(x, y, 3, 3), Hue.cream, shade: 0, line: 0.6)
+            shape(oval(x, y, 3, 3), skin, shade: 0, line: 0.6)
             paint(blob([(x - 3, y), (x - 2, y - 3), (x + 2, y - 3), (x + 3, y), (x, y - 1.2)], tension: 0.6), hair)
             for s in [-1, 1] as [CGFloat] { dot(x + s * 1.1, y + 0.6, 0.45) }
         }
-        shape(blob([(63.6, ground), (63.2, ground - 6), (64.4, ground - 10), (65.7, ground - 8), (67.2, ground - 10), (68.2, ground - 6), (69, ground)], tension: 0.2), Hue.white, shade: 0, line: 0.6)
-        line([(68.6, ground - 1), (71, ground - 3), (70.2, ground - 6)], 1)
+        if home == nil || home?.cat != nil {
+            shape(blob([(63.6, ground), (63.2, ground - 6), (64.4, ground - 10), (65.7, ground - 8), (67.2, ground - 10), (68.2, ground - 6), (69, ground)], tension: 0.2), home?.cat ?? Hue.white, shade: 0, line: 0.6)
+            line([(68.6, ground - 1), (71, ground - 3), (70.2, ground - 6)], 1)
+        }
         wood(box(13, 8.5, 74, 4.6, 2), PaintBox.wood.main, grain: 0)
         for x in [27, 38.5, 50, 61.5, 73] as [CGFloat] { shape(box(x - 3, 7.5, 6, 8.5, 1), p.main, shade: 0, line: 0.8) }
         for x in [12, 88] as [CGFloat] { shape(oval(x, 10.8, 4, 4), Hue.brass) }

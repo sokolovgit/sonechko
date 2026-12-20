@@ -3,20 +3,19 @@ import Foundation
 /// Brings old saves up to date while they're still plain JSON, so nothing is lost when types change.
 public enum Upgrade {
     public typealias JSON = [String: Any]
-    public enum Failure: Error { case notASave, tooNew(Int) }
+    public enum Failure: Error { case notASave, tooNew(Int), fromBefore(Int) }
 
-    /// What has to change in a save of each version to make it the next one.
-    /// Version 3 has been on a phone since 20 December 2026, so anything that isn't just a new field needs a step from now on.
-    static let steps: [Int: @Sendable (inout JSON) -> Void] = [
-        // Version 2 only added fields.
-        1: { _ in },
-        2: { OldBoard.upgrade(&$0) },
-    ]
+    /// After the first playtest the game began again from the first box. Houses from before this version stay closed.
+    static let first = 4
+
+    /// What has to change in a save of each version to make it the next one. New fields need no step.
+    static let steps: [Int: @Sendable (inout JSON) -> Void] = [:]
 
     static func run(_ save: JSON, fresh: JSON) throws -> JSON {
         var save = save
         var version = save["version"] as? Int ?? 1
         guard version <= SaveFile.version else { throw Failure.tooNew(version) }
+        guard version >= first else { throw Failure.fromBefore(version) }
         while version < SaveFile.version {
             steps[version]?(&save)
             version += 1

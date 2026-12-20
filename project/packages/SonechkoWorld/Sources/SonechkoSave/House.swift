@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import HearthCore
 import SonechkoArt
+import SonechkoContent
 
 /// How her house looks. All of it is hers to change, and none of it matters to the rules.
 public struct House: Codable, Equatable, Sendable {
@@ -63,10 +64,7 @@ public struct House: Codable, Equatable, Sendable {
     public func freeWall(in rooms: [Int], built: [ProjectID], size: CGSize = CGSize(width: Picture.width, height: Picture.width)) -> Hook {
         var best = Hook(room: rooms.first ?? 0, x: 200, y: 110), least = CGFloat.infinity
         for room in rooms {
-            let taken = hung(in: room) + Place.gaps(room) + Furnishing.all.filter { $0.room == room && $0.project != "wallpaper" && built.contains(ProjectID($0.project)) }.map { f in
-                let at: CGPoint = spot(f)
-                return CGRect(x: at.x - f.size.width / 2, y: at.y - f.size.height, width: f.size.width, height: f.size.height)
-            }
+            let taken = hung(in: room) + furnished(room, built)
             let wide = Place.size(room).width, half = size.width / 2, tall = size.height / 2
             for y in stride(from: tall + 26, through: 222 - tall, by: 12) {
                 for x in stride(from: half + 12, through: wide - half - 12, by: 12) {
@@ -80,12 +78,25 @@ public struct House: Codable, Equatable, Sendable {
         return best
     }
 
-    /// Her pictures and the quilt.
+    /// Windows, and whatever furniture is there by now.
+    private func furnished(_ room: Int, _ built: [ProjectID]) -> [CGRect] {
+        Place.gaps(room) + Furnishing.all.filter { $0.room == room && $0.project != "wallpaper" && built.contains(ProjectID($0.project)) }.map { f in
+            let at: CGPoint = spot(f)
+            return CGRect(x: at.x - f.size.width / 2, y: at.y - f.size.height, width: f.size.width, height: f.size.height)
+        }
+    }
+
+    /// Her pictures, the quilt, and whatever hangs from the ceiling.
     private func hung(in room: Int) -> [CGRect] {
         func frame(_ x: Double, _ y: Double, _ size: CGSize) -> CGRect { CGRect(x: x - size.width / 2, y: y - size.height / 2, width: size.width, height: size.height) }
         let square = CGSize(width: Picture.width, height: Picture.width)
         var all = pictures.filter { $0.room == room }.map { frame($0.x, $0.y, square) }
         if let quilt, quilt.room == room { all.append(frame(quilt.x, quilt.y, Quilt.size(scraps.count))) }
+        for thing in things {
+            guard let perch = thing.perch, perch.room == room, perch.kind == .hang else { continue }
+            let w = perch.width(of: thing.item)
+            all.append(CGRect(x: perch.x - w / 2, y: perch.y, width: w, height: w))
+        }
         return all
     }
 
@@ -170,7 +181,6 @@ public struct Thing: Codable, Equatable, Identifiable, Sendable {
     public var paint: Int?
     public var id: ItemID { item }
     public var perch: Perch? { place.flatMap { Perch.byID[$0] } }
-    public var sprite: Sprite { paint.map { .painted(item.rawValue, $0) } ?? .item(item.rawValue) }
 
     public init(_ item: ItemID, place: String?, person: PersonID?, since: Date, paint: Int? = nil) {
         self.item = item
@@ -178,5 +188,28 @@ public struct Thing: Codable, Equatable, Identifiable, Sendable {
         self.person = person
         self.since = since
         self.paint = paint
+    }
+}
+
+extension Perch {
+    /// How wide a thing is here. There's more room under a ceiling than on a shelf.
+    public func width(of item: ItemID) -> Double { min(width * (kind == .hang ? 2.2 : 1.1), AtHome.width(item)) }
+}
+
+extension House {
+    /// Whether something would hang in front of a window, a picture or a lamp there.
+    public func isCovered(_ perch: Perch, by item: ItemID, built: [ProjectID]) -> Bool {
+        guard perch.kind == .hang else { return false }
+        // Nothing fills its square to the edges.
+        let w = perch.width(of: item), mine = CGRect(x: perch.x - w * 0.36, y: perch.y + w * 0.06, width: w * 0.72, height: w * 0.8)
+        return (hung(in: perch.room) + furnished(perch.room, built)).contains { !$0.intersection(mine).isEmpty }
+    }
+
+    /// A thing as it looks in this house. Some of them show who lives there.
+    public func sprite(_ thing: Thing, _ family: Family, _ residents: [PersonID]) -> Sprite {
+        let id = thing.item.rawValue
+        guard Likeness.things.contains(id) else { return thing.paint.map { .painted(id, $0) } ?? .item(id) }
+        let people = residents.filter { $0 != .cat }.map { Likeness.Figure(family[$0].look, family[$0].clothes(.home)) }
+        return .likeness(id, Likeness(people: people, cat: residents.contains(.cat) ? family.cat.look : nil, rooms: (0..<4).map(wall)), paint: thing.paint)
     }
 }

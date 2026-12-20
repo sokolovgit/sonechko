@@ -17,7 +17,7 @@ public struct Stature: Sendable {
         switch build {
         case .adult: Stature()
         case .elder: Stature(size: 0.95, stoop: 5, pace: 58, stride: 36, bounce: 0.8)
-        // Babies need poses of their own, for crawling. Until then they're small children.
+        // A baby has a body of its own, `BabyFigure`. Drawn as a person it would be a small child.
         case .child, .baby: Stature(size: 0.72, head: 1.16, pace: 112, stride: 46, bounce: 1.6)
         }
     }

@@ -498,7 +498,7 @@ private struct Basket: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
             ForEach(list) { thing in
                 Button { action(thing) } label: {
-                    Art(thing.sprite, 42).frame(maxWidth: .infinity).frame(height: 52).paper(.linen, radius: 14, weight: 1.3, lift: 2)
+                    Art(store.house.sprite(thing, store.family, store.residents), 42).frame(maxWidth: .infinity).frame(height: 52).paper(.linen, radius: 14, weight: 1.3, lift: 2)
                 }
                 .buttonStyle(Squish())
                 .accessibilityLabel(store.book[thing.item].name)

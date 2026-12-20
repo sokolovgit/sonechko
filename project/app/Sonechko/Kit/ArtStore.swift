@@ -69,7 +69,7 @@ final class ArtStore: BoardArt {
             image = Portrait.image(Mannequin([c]), box: Mannequin.box(c.slot ?? .top), width: points, scale: scale)
         case let .somebody(model, mood, heading, crop, act):
             let puppet = model.puppet()
-            if let person = puppet as? PersonLife {
+            if let person = puppet as? any Somebody {
                 person.mood = mood
                 person.interest = .us
                 person.settle(at: .zero, heading: Float(heading), act)

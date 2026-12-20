@@ -5,8 +5,7 @@ import simd
 
 /// How a person lives. Standing still means shifting weight, breathing and looking round; sitting down and getting up are real movements;
 /// and a new activity grows out of the one before.
-public final class PersonLife: Puppet {
-    public enum Interest: Sendable { case nothing, us, point(V3) }
+public final class PersonLife: Somebody {
     private enum Posture { case stand, sit, lie }
     private struct Hop { var t: Float = 0, long: Float, from: V2, to: V2, low: Float, high: Float, arc: Float }
 

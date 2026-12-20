@@ -15,7 +15,7 @@ final class Facade {
         let seat: Int, of: Int
         var act = PersonAct.idle, catAct = CatAct.sit
         /// Behind the glass they have a second body, because they're closer there than in the room.
-        var body: SKNode?
+        var body: FigureNode?
         var floor: SKNode? { body?.parent }
         /// Where the floor is when they've ducked.
         var low: CGFloat = 0
@@ -199,19 +199,12 @@ final class Facade {
         home.people[guest.who]?.isAway = true
     }
 
-    /// Babies are painted frame by frame. Everybody else is alive, like in the rooms.
-    private func body(of guest: Guest, _ unit: CGFloat) -> SKNode {
-        let shader = home.light == .day ? nil : Self.shadows[guest.seat % 3]
-        guard !isBaby(guest.who) else {
-            let sprite = SKSpriteNode(color: .clear, size: CGSize(width: 150 * unit, height: 190 * unit))
-            sprite.anchorPoint = CGPoint(x: 0.5, y: 10 / 190)
-            sprite.shader = shader
-            return sprite
-        }
+    /// Alive, like in the rooms.
+    private func body(of guest: Guest, _ unit: CGFloat) -> FigureNode {
         let figure = FigureNode(store.family.model(guest.who).puppet(seed: guest.window * 5 + guest.seat + 2), unit: guest.who == .cat ? unit * FrontPlan.cat : unit)
-        (figure.puppet as? PersonLife)?.settle(at: .zero, heading: .random(in: -16...16), guest.act)
+        (figure.puppet as? any Somebody)?.settle(at: .zero, heading: .random(in: -16...16), guest.act)
         (figure.puppet as? CatLife)?.settle(at: .zero, heading: -25, guest.catAct)
-        figure.sprite.shader = shader
+        if home.light != .day { figure.sprite.shader = Self.shadows[guest.seat % 3] }
         figure.live(0)
         figure.wakeUp()
         return figure
@@ -242,8 +235,8 @@ final class Facade {
     }
 
     private func perform(_ guest: Guest, isGreeting: Bool = false) {
-        let puppet = (guest.body as? FigureNode)?.puppet
-        if let person = puppet as? PersonLife {
+        let puppet = guest.body?.puppet
+        if let person = puppet as? any Somebody {
             person.begin(guest.act)
             person.interest = isGreeting || [.wave, .cheer].contains(guest.act) ? .us : .nothing
         }
@@ -251,12 +244,6 @@ final class Facade {
             cat.begin(guest.catAct)
             cat.interest = isGreeting ? .us : .nothing
             if isGreeting { cat.blinkSlowly() }
-        }
-        guard let baby = guest.body as? SKSpriteNode else { return }
-        let act = guest.act, look = store.family[guest.who].look
-        Task {
-            let frames = await store.art.frames((0..<act.frames).map { .person(look, act, $0) }, baby.size.width * density)
-            if guest.act == act, !frames.isEmpty { baby.run(.repeatForever(.animate(with: frames, timePerFrame: 1 / 9)), withKey: "act") }
         }
     }
 

@@ -24,8 +24,6 @@ enum Moment: Equatable {
     case title
     /// Two buttons on the lid of a box: the very first merge.
     case box
-    /// For a house that was there before the last big change.
-    case news
     case create(PersonID)
     case talk([Line])
     case place(ProjectID)
@@ -135,6 +133,9 @@ final class GameStore: BoardHost {
         case .putAside:
             save = .fresh(seed: .random(in: 1...UInt64.max))
             trouble = "The old game couldn't be opened. It's kept safe on this phone."
+        case .fromBefore:
+            save = .fresh(seed: .random(in: 1...UInt64.max))
+            trouble = "Everything begins again with the first box. The old house is kept on this phone."
         }
         engine = Engine(book: World.book, state: save.state)
         family = save.family
@@ -494,9 +495,6 @@ final class GameStore: BoardHost {
             if let trouble { toast(nil, trouble) }
             trouble = nil
             if moments.isEmpty { catchUp() }
-        case .news:
-            progress.newsRead = News.number
-            if moments.isEmpty { catchUp() }
         case let .create(who):
             progress.created.insert(who)
             home.familyChanged()
@@ -535,8 +533,6 @@ final class GameStore: BoardHost {
         if engine.chapterDone, progress.finales <= state.chapter { return finish(state.chapter) }
         // A note can still be waiting if the app was closed, or if the last one has only just been allowed.
         if let i = (0..<progress.finales).first(where: { !progress.notes.contains($0) && isOpen(note: $0) }) { return enqueue(.note(i)) }
-        if progress.opened > 0, progress.newsRead < News.number { return enqueue(.news) }
-        progress.newsRead = News.number
         guard progress.opened <= state.chapter else { return }
         if progress.opened == 0, state.stats.merges == 0 { enqueue(.box) }
         let chapter = Story.chapters[state.chapter]
