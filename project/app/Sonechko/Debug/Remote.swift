@@ -143,9 +143,11 @@ enum Remote {
             case "create": store.enqueue(.create(PersonID(word(2))))
             case "recast": store.enqueue(.recast(["light"], ["oven", "can"]))
             case "lesson": store.enqueue(.lesson(World.book.chapters.flatMap(\.projects).compactMap(\.teaches)[i]))
+            case "box": store.enqueue(.box)
+            case "habit": store.enqueue(.habit(PersonID(word(2))))
             default: store.enqueue(.title)
             }
-        case "pad": store.draw(on: Int(word(1)))
+        case "pad": if word(1) == "off" { withAnimation { store.isDrawing = false } } else { store.draw(on: Int(word(1))) }
         case "habit": store.enqueue(.habit(PersonID(word(1))))
         case "supper": store.home.play = Task { await store.home.haveSupper(Int(word(1)) ?? 7) }
         case "who": // who a armchair, who b floor 0 200 390 dance, who cat lap a, who a look b, who gather 1

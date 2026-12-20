@@ -63,7 +63,7 @@ private struct SheetLayer: View {
             case .settings: SettingsSheet(onClose: close)
             case .family: FamilySheet(onClose: close)
             case .sewing: SewingView(onClose: close)
-            case let .person(who): CreateView(who: who, family: store.family, isEditing: true, onDone: close)
+            case let .person(who): CreateView(who: who, family: store.family, isEditing: true, onDone: close).id(who)
             case .post: PostSheet(onClose: close)
             case .road: RoadSheet(onClose: close)
             case let .project(id): ProjectSheet(id: id, onClose: close).id(id)
