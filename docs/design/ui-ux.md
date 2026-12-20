@@ -5,7 +5,7 @@ Two places, **home** and **board**, and paper sheets that slide over them. Every
 | Screen | What's there |
 |---|---|
 | **Home** | The house. Drag to look around, pinch to zoom, tap people, tap furniture to change its look. Pins mark what can be made next and turn gold when it's ready |
-| **In front of the house** | The title: her own house, closed, at the real hour. A tap on the door swings the front open. From home a round button leads back out, where the brush changes roof, walls, door, shutters, flowers and lamps, and the plate over the door takes a name |
+| **In front of the house** | The title: her own house, closed, at the real hour. The family looks out of the windows, or throws shadows on the curtains, and waves back at a tap. A tap on the door swings the front open. From home a round button leads back out, where the brush changes roof, walls, door, shutters, flowers and lamps, and the plate over the door takes a name |
 | **Board** | Wish cards, the board, an info bar between Home and the cupboard |
 | **Project / wish** | Who wants it, what they say, what's needed, what they give |
 | **Legend** | Every level of a family of items |
