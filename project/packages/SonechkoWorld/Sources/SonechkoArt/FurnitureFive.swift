@@ -215,7 +215,7 @@ extension Pen {
         for i in 0..<9 { leafAt(46 + CGFloat(i) * 12, 58, i.isMultiple(of: 2) ? 60 : 120, 13) }
         cloth(blob([(10, 38), (24, 27), (44, 30), (47, 44), (32, 50), (11, 49)], tension: 0.6), d.fabric.insideOut, scale: 0.8)
         for r in 0..<3 { for c in 0..<8 { let x = 54 + CGFloat(c) * 12 + (r == 1 ? 6 : 0); if x < 146 { flower(x, 31 + CGFloat(r) * 10 + CGFloat((c * 5 + r * 3) % 3) * 1.4 + abs(x - 95) * 0.05, 7.8, mix[(c + r) % 3], petals: 6) } } }
-        wood(box(6, 60, 146, 8, 3), d.paint, grain: 0); tube([(138, 72), (137, 38), (146, 26), (154, 38), (154, 72)], 5, d.paint); dot(146, 26, 4, Hue.brass); outline(oval(146, 26, 4, 4), 0.7)
+        wood(box(6, 59, 146, 10, 3), d.wood, grain: 1); tube([(138, 72), (137, 38), (146, 26), (154, 38), (154, 72)], 5, d.paint); dot(146, 26, 4, Hue.brass); outline(oval(146, 26, 4, 4), 0.7)
     }
 
     private func cabbage(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {

@@ -29,6 +29,7 @@ extension Pen {
             shape(oval(25, 82, 13, 15), Tone(0xD8E6E2), shade: 0, line: 0.8); line([(25, 67), (28, 84)], 1, Hue.brass.shade); shape(oval(28.5, 87, 7, 7), Hue.brass, shade: 0.15, line: 0.8)
             wood(blob([(9, 10), (14, -2), (25, -8), (36, -2), (41, 10)], tension: 0.5), wd.shade, grain: 0); shape(oval(25, 20, 19, 19), wd.light); clockFace(25, 20, 14.5, 8); heartCut(25, -1, 3.6, wd.light)
             for s in [-1, 1] as [CGFloat] { line([(25 + s * 6, 42), (25 + s * 9, 52), (25 + s * 14, 60)], 0.6, wd.deep) }
+            cloth(blob([(13, 42), (25, 45), (37, 42), (37.5, 49), (25, 52), (12.5, 49)], tension: 0.4), fab, scale: 0.6, shade: 0.06); bow(25, 48, 8.5, d.trim)
         case ("clock", 2): // it still has that cough
             wood(box(5, 108, 40, 12, 3), wd.shade, grain: 0); wood(box(9, 50, 32, 60, 4), wd, grain: 0); shape(box(15, 66, 20, 36, 8), Tone(0xD8E6E2), shade: 0, line: 0.8); line([(25, 66), (23, 88)], 1, Hue.brass.shade); shape(oval(22.5, 91, 6, 6), Hue.brass, shade: 0.15, line: 0.8)
             wood(blob([(3, 52), (2, 22), (9, 6), (25, 0), (41, 6), (48, 22), (47, 52)], tension: 0.5), wd, grain: 0); shape(oval(25, 26, 18, 18), Hue.white, shade: 0.06, line: 0.9)

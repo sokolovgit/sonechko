@@ -121,7 +121,7 @@ extension Pen {
             for (s, top) in [(false, 26), (true, 44)] as [(Bool, CGFloat)] { moved(s ? w : 0, 0, flip: s) { tube([(26, 109), (15, 96), (12, 78), (17, 60), (17, top + 8), (12, top)], 13, d.paint); shape(oval(8, top, 10, 10), d.paint); line(spiral(8, top, 7, 1.6), 0.8) } }
         case ("cot", 2): // a nest under a canopy
             tube([(40, 80), (34, 20), (40, 2), (52, -2)], 5, wd.shade)
-            for (x, s) in [(30, -1), (w - 30, 1)] as [(CGFloat, CGFloat)] { tube([(x, 104), (x + s * 6, 118)], 6, wd.shade); shape(oval(x + s * 7, 118, 6.5, 6.5), d.paint); dot(x + s * 7, 118, 1.8) }
+            for (x, s) in [(30, -1), (w - 30, 1)] as [(CGFloat, CGFloat)] { shape(oval(x + s * 7, 118, 6.5, 6.5), d.paint); dot(x + s * 7, 118, 1.8) }; wood(blob([(22, 106), (124, 106), (122, 117), (98, 121), (73, 122.5), (48, 121), (24, 117)], tension: 0.5), wd, grain: 0)
             shape(blob([(52, -4), (30, 16), (14, 44), (8, 80), (104, 80), (94, 44), (76, 16)], tension: 0.45), d.trim, shade: 0); for x in [34, 50, 66] as [CGFloat] { line([(52, 6), (x + (x - 50) * 0.1, 34), (x + (x - 50) * 0.5, 58)], 0.5, d.trim.deep.alpha(0.5)) }
             shape(blob([(4, 80), (14, 62), (73, 55), (132, 62), (142, 80), (130, 96), (16, 96)]), d.trim, shade: 0.06); shape(oval(73, 82, 60, 14), Hue.cream, shade: 0)
             moved(98, 30, scale: 0.4) { toyItem(5) }; shape(blob([(24, 70), (40, 60), (56, 66), (58, 82), (40, 88), (24, 84)]), Hue.white, shade: 0.1); cloth(blob([(56, 68), (92, 62), (126, 68), (134, 86), (74, 98), (54, 92)], tension: 0.4), fab.insideOut, scale: 0.9)
