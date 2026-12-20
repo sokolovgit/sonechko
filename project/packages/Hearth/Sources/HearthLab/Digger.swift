@@ -61,6 +61,13 @@ public struct Digger {
         return report
     }
 
+    /// Only so many moves, to see a board in the middle of an afternoon.
+    public mutating func play(_ moves: Int, with guests: [PersonID]) {
+        report.pits = [Stretch()]
+        if !outing.isUnderway { outing.perform(.setOut(with: guests, seed: random.next())) }
+        for _ in 0..<moves where outing.isUnderway { _ = step() }
+    }
+
     /// The board as text, for looking into a game that went wrong. A number is earth, and a star the crumbs beside a find.
     public var snapshot: String {
         let state = outing.state, columns = outing.book.rules.columns

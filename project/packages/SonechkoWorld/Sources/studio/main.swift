@@ -15,11 +15,15 @@ switch arguments.first {
 case "check": exit(check())
 case "sim": simulate(games: arguments.dropFirst().first.flatMap { Int($0) } ?? 12, words: Array(arguments.dropFirst(2)))
 case "wall": digAll(games: arguments.dropFirst().first.flatMap { Int($0) } ?? 400)
+case "dig":
+    func number(_ i: Int) -> Int? { arguments.indices.contains(i) ? Int(arguments[i]) : nil }
+    save(digPicture(visit: (number(2) ?? 1) - 1, moves: number(3) ?? 0, seed: UInt64(number(4) ?? 1)), to: arguments[1])
 case "chains": listChains()
 case "art":
     // studio art OUT.png WHAT...   where WHAT is a chain id, or cat
     var list: [(String, CGSize, (CGContext) -> Void)] = []
     for what in arguments.dropFirst(2) {
+        list += wallSheet(what)
         if let chain = World.book.chains[ChainID(what)] { list += chain.items.map { sheetEntry(.item($0.rawValue)) } }
         if what == "people" {
             let robin = PersonLook(skin: 1, hair: 1, hairColor: 2, outfit: 1, color: 1), sam = PersonLook(skin: 3, hair: 0, hairColor: 0, outfit: 0, color: 2)

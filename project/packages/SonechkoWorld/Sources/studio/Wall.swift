@@ -1,7 +1,10 @@
+import CoreGraphics
 import Foundation
 import HearthCore
+import HearthInk
 import HearthLab
 import HearthOuting
+import SonechkoArt
 import SonechkoContent
 
 /// The bot spends many afternoons at the old wall: the first visit, the second and one for fun, with different habits.
@@ -37,6 +40,67 @@ func digAll(games: Int) {
                 print(String(format: "    %d    %7d  %4d  %6d  %5d  %10d  %9d  %12d          %3d, %3d, %3d                         %7.2f   %7.2f", p + 1, m(\.actions), m(\.taps), m(\.merges), m(\.moves), m(\.firstFind), m(\.lastFind), m(\.lastRequest),
                              middle(pits.flatMap(\.free)), m { $0.free.min() ?? 0 }, pits.map { $0.free.min() ?? 0 }.min() ?? 0, Double(pits.map(\.inTray).reduce(0, +)) / Double(max(1, pits.count)), Double(pits.map(\.putBack).reduce(0, +)) / Double(max(1, pits.count))))
             }
+        }
+    }
+}
+
+/// Contact sheets for `studio art OUT WHAT`.
+func wallSheet(_ what: String) -> [(String, CGSize, (CGContext) -> Void)] {
+    if let chain = OldWall.book.chains[ChainID(what)] { return chain.items.map { sheetEntry(.item($0.rawValue)) } }
+    if what == "earth" { return (0..<WallArt.earthVariants).map { sheetEntry(.wall(.earth($0 % 5 + 1, variant: $0, crumbs: $0 / 5 % 3, hole: $0 % 5 == 0 && $0 > 9))) } }
+    let ids = (1...12).map { "find.\($0)" }, tins = (1...7).map { "tin.\($0)" }
+    switch what {
+    case "finds": return ids.map { sheetEntry(.wall(.find($0, .clean))) }
+    case "dirty": return ids.map { sheetEntry(.wall(.find($0, .dirty))) }
+    case "buried": return (ids + tins).map { sheetEntry(.wall(.find($0, .buried))) }
+    case "broken": return ids.filter { Relic[$0]!.isBroken }.flatMap { id in [.clean, .shard(0), .shard(1), .shard(2), .mended(nil), .mended(0), .mended(20), .mended(30)].map { sheetEntry(.wall(.find(id, $0))) } }
+    case "tins": return tins.map { sheetEntry(.wall(.find($0, .clean))) }
+    case "keepsakes": return ids.map { sheetEntry(.wall(.keepsake($0, .mended(nil)))) }
+    default: return []
+    }
+}
+
+/// studio dig OUT VISIT MOVES [SEED]   the pit after so many moves of the careful bot, the way the app shows it
+func digPicture(visit: Int, moves: Int, seed: UInt64, scale: CGFloat = 2) -> CGImage? {
+    var state = Outing.State()
+    state.postcards = Array(repeating: Postcard(guests: [.a, .b], day: .now), count: visit)
+    state.kept = OldWall.book.visits.prefix(visit).flatMap(\.pits).flatMap(\.finds).filter { $0.gift == nil }.map { Keepsake($0.id) }
+    var digger = Digger(Outing(book: OldWall.book, state: state), habits: .careful, seed: seed)
+    digger.play(moves, with: [.a, .b])
+    print(digger.snapshot)
+    return pitPicture(digger.outing, scale: scale)
+}
+
+func pitPicture(_ outing: Outing, scale: CGFloat) -> CGImage? {
+    let columns = outing.book.rules.columns, rows = outing.book.rules.rows, pit = Sprite.wall(.pit(columns: columns, rows: rows, .summer)), rim = (pit.canvas.width - CGFloat(columns) * 50) / 2
+    return Raster.image(pit.canvas, scale: scale) { c in
+        func put(_ sprite: Sprite, _ x: CGFloat, _ y: CGFloat, _ width: CGFloat, turned: Bool = false) {
+            let k = width / sprite.canvas.width
+            c.saveGState()
+            c.translateBy(x: x, y: y)
+            if turned { c.rotate(by: -.pi / 2) }
+            c.scaleBy(x: k, y: k)
+            c.translateBy(x: -sprite.canvas.width / 2, y: -sprite.canvas.height / 2)
+            sprite.draw(in: c)
+            c.restoreGState()
+        }
+        c.setFillColor(Place.lawn(.summer, .day).cg)
+        c.fill(CGRect(origin: .zero, size: pit.canvas))
+        pit.draw(in: c)
+        func middle(_ spot: Spot) -> CGPoint { CGPoint(x: rim + CGFloat(spot % columns) * 50 + 25, y: rim + CGFloat(spot / columns) * 50 + 25) }
+        for find in outing.state.buried {
+            let a = middle(find.cells.first!), b = middle(find.cells.last!)
+            put(.wall(.find(find.id.rawValue, .buried)), (a.x + b.x) / 2, (a.y + b.y) / 2, CGFloat(Relic[find.id.rawValue]!.columns) * 50, turned: find.isOnItsSide)
+        }
+        for spot in outing.state.cells.indices where outing.state.cells[spot].earth > 0 {
+            let p = middle(spot), earth = outing.state.cells[spot].earth, isAbove = outing.state.buried.contains { $0.cells.contains(spot) }
+            put(.wall(.earth(earth, variant: (spot * 13 + 5) % WallArt.earthVariants, crumbs: outing.hasCrumbs(spot) ? (isAbove ? 2 : 1) : 0, hole: isAbove && earth == 1)), p.x, p.y - WallArt.earthRise * 50, 50 * WallArt.earthSize.width)
+        }
+        for spot in outing.state.cells.indices {
+            guard let item = outing.item(at: spot) else { continue }
+            let p = middle(spot)
+            if item.isProducer { put(.mat(ready: true), p.x, p.y, 49) } else { put(.ornament(.shadow), p.x, p.y + 18, 39) }
+            put(.item(item.id.rawValue), p.x, p.y, 50 * (item.isProducer ? 0.94 : 0.88))
         }
     }
 }
