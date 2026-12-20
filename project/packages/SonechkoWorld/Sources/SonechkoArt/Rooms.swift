@@ -269,42 +269,7 @@ extension Pen {
         }
     }
 
-    // MARK: The house from outside
-
-    /// Everything around the rooms. Chapters 0 to 4 each add to it. Draws in `Place.houseFrame`.
-    func house(stage: Int, season: Season) {
-        moved(-Place.houseFrame.minX, -Place.houseFrame.minY) {
-            let upLeft = stage >= 2, upRight = stage >= 3, kitchen = stage >= 1
-            func roof(_ x0: CGFloat, _ x1: CGFloat, _ y: CGFloat, _ rise: CGFloat) {
-                let mid = (x0 + x1) / 2, p = poly([(x0 - 44, y + 10), (x0 + 36, y - rise), (x1 - 36, y - rise), (x1 + 44, y + 10)])
-                let tile: Tone = 0xD0795E
-                shape(p, tile, shade: 0.06) {
-                    var row = 0
-                    for yy in stride(from: y - rise, to: y + 14, by: 19) {
-                        for xx in stride(from: x0 - 60 + (row.isMultiple(of: 2) ? 0 : 15), to: x1 + 60, by: 30) {
-                            shape(blob([(xx, yy - 3), (xx + 30, yy - 3), (xx + 29, yy + 14), (xx + 15, yy + 21), (xx + 1, yy + 14)], tension: 0.4), (Int(xx) / 30 + row * 3) % 5 == 0 ? tile.light.mixed(tile, 0.5) : tile, shade: 0, line: 0.5)
-                        }
-                        row += 1
-                    }
-                    if season == .winter { paint(blob([(x0 - 50, y - rise - 30), (x1 + 50, y - rise - 30), (x1 + 10, y - rise + 52), (mid + 120, y - rise + 34), (mid + 20, y - rise + 60), (mid - 100, y - rise + 36), (x0 - 10, y - rise + 56)]), Hue.white) }
-                }
-                wood(box(x0 - 48, y + 2, x1 - x0 + 96, 15, 3), Hue.white, grain: 0)
-                tube([(x0 + 30, y - rise), (x1 - 30, y - rise)], 13, season == .winter ? Hue.white : 0xB8654D)
-            }
-            func chimney(_ x: CGFloat, _ y: CGFloat) { shape(box(x, y - 96, 46, 110, 2), Hue.brick) { for r in 0..<9 { line([(x, y - 96 + CGFloat(r) * 13), (x + 46, y - 96 + CGFloat(r) * 13)], 0.5, Hue.ink.alpha(0.5)) } }; shape(box(x - 6, y - 104, 58, 14, 3), season == .winter ? Hue.white : Hue.brick.light) }
-            func walls(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat) { wood(box(x - 18, y - 4, w + 36, 446, 3), 0xF3E2C4, grain: 0) }
-
-            if upRight { chimney(700, -560); roof(0, 800, -420, 158) } else if upLeft { chimney(300, -560); roof(0, 400, -420, 158) }
-            if kitchen, !upRight { chimney(700, -122); roof(upLeft ? 400 : 0, 800, 0, 138) }
-            if !kitchen { chimney(290, -122); roof(0, 400, 0, 138) }
-            if upLeft { walls(0, -420, upRight ? 800 : 400) }
-            walls(0, 0, kitchen ? 800 : 400)
-            if upLeft { shape(oval(upRight ? 400 : 200, -490, 30, 30), Hue.white); shape(oval(upRight ? 400 : 200, -490, 21, 21), 0xFFE6AE, shade: 0, line: 0.8); line([(upRight ? 400 : 200, -511), (upRight ? 400 : 200, -469)], 1); line([(upRight ? 379 : 179, -490), (upRight ? 421 : 221, -490)], 1) }
-            // The stone step the house stands on.
-            let right: CGFloat = kitchen ? 826 : 426
-            shape(box(-26, 420, right + 26, 34, 4), 0xCDBFAE) { for x in stride(from: CGFloat(-20), to: right, by: 46) { line([(x, 420), (x + 3, 436)], 0.6); line([(x + 22, 436), (x + 20, 454)], 0.6) }; line([(-26, 437), (right, 436)], 0.6) }
-        }
-    }
+    // MARK: Around the house
 
     /// The inked beams between rooms, drawn over them.
     func beams(stage: Int) {
@@ -322,26 +287,23 @@ extension Pen {
     }
 
     /// Hills, trees and sky around the house. Canvas 1400 × 1700, horizon at 1180.
-    /// `garden` leaves the lawn empty, because the real garden lies on top of it.
-    func outdoors(season: Season, light: Daylight, garden: Bool) {
+    /// The lawn right in front is empty, because the yard or the garden lies on top of it.
+    func outdoors(season: Season, light: Daylight) {
         let sky = Place.sky(season, light)
         wash(box(-5, -5, 1410, 1710, 0), sky.top, sky.horizon)
         let dim: (Tone) -> Tone = { light == .night ? $0.mixed(0x46528A, 0.5) : light == .evening ? $0.mixed(0xE99C70, 0.2) : $0 }
         func cloud(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat) { paint(blob([(x - 90 * k, y + 16 * k), (x - 60 * k, y - 18 * k), (x - 20 * k, y - 34 * k), (x + 22 * k, y - 22 * k), (x + 62 * k, y - 12 * k), (x + 92 * k, y + 16 * k), (x, y + 24 * k)], tension: 0.9), (light == .night ? Tone(0x9AA0C6) : Hue.white).alpha(light == .night ? 0.35 : 0.8)) }
-        if light == .night { for i in 0..<90 { dot(CGFloat((i * 211 + 37) % 1400), CGFloat((i * 157 + 13) % 1000), i.isMultiple(of: 7) ? 3 : 1.7, Hue.cream.alpha(0.9)) }; moonShape(1120, 260, 62) } else { glow(1120, 270, 260, Hue.sunshine, 0.5); dot(1120, 270, 62, light == .evening ? 0xFFC36E : Hue.sunshine) }
+        if light == .night { for i in 0..<90 { dot(CGFloat((i * 211 + 37) % 1400), CGFloat((i * 157 + 13) % 1000), i.isMultiple(of: 7) ? 3 : 1.7, Hue.cream.alpha(0.9)) } }
         cloud(300, 240, 1.3); cloud(820, 160, 1); cloud(140, 560, 0.9); cloud(1240, 620, 1.2)
         let hill: Tone = switch season { case .spring: 0xB9CF91; case .summer: 0xA7C27F; case .autumn: 0xD3A866; case .winter: 0xEEF1EE }
         shape(blob([(-40, 1760), (-40, 1070), (180, 990), (430, 1090), (700, 1010), (960, 1080), (1230, 980), (1440, 1060), (1440, 1760)], tension: 0.6), dim(hill.mixed(sky.horizon, 0.45)), shade: 0, line: 0.8)
         for (x, y, k) in [(90, 1120, 1.1), (1290, 1110, 1.2), (240, 1080, 0.8), (1150, 1080, 0.85)] as [(CGFloat, CGFloat, CGFloat)] { tree(x, y, k * 1.7, season, dim) }
         shape(blob([(-40, 1760), (-40, 1180), (240, 1140), (700, 1170), (1160, 1140), (1440, 1180), (1440, 1760)], tension: 0.6), dim(hill), shade: 0, line: 0.8)
-        // The lawn in front: a path from the step, tufts, small flowers or leaves.
+        // Tufts, small flowers or leaves.
         let lawn = dim(hill)
-        if !garden { shape(blob([(524, 1150), (578, 1150), (588, 1230), (626, 1340), (712, 1470), (760, 1760), (640, 1760), (600, 1500), (538, 1350), (520, 1240)], tension: 0.6), dim(season == .winter ? 0xE2DED5 : 0xE5CFA8), shade: 0, line: 0.4) }
-        for (x, y, r) in [(551, 1186, 15), (548, 1222, 16), (562, 1262, 18), (580, 1306, 19), (602, 1352, 20), (628, 1402, 22), (652, 1456, 23), (672, 1516, 25), (686, 1580, 26), (698, 1650, 28)] as [(CGFloat, CGFloat, CGFloat)] where !garden { paint(oval(x, y, r, r * 0.42), dim(season == .winter ? 0xF3F0EA : 0xF1E2C2)) }
         for i in 0..<90 {
             let x = CGFloat((i * 223 + 61) % 1390), y = 1180 + CGFloat((i * 137 + 29) % 500)
-            if !garden, abs(x - 548 - (y - 1180) * 0.32) < 84 { continue }
-            if garden, x > 400, x < 1000, y < 1500 { continue }
+            if x > 400, x < 1000, y < 1500 { continue }
             for d in [-5, 0, 6] as [CGFloat] { line([(x + d, y), (x + d * 1.5, y - 13)], 0.55, lawn.deep.alpha(0.55)) }
             if season == .spring || season == .summer, i.isMultiple(of: 4) { for k in 0..<5 { let a = CGFloat(k) * 1.257; dot(x + 20 + cos(a) * 5, y - 6 + sin(a) * 5, 3.6, dim([Hue.white, Hue.blush, Hue.sunshine][i / 4 % 3])) }; dot(x + 20, y - 6, 2.6, dim(Hue.honey)) }
             if season == .autumn, i.isMultiple(of: 3) { leafAt(x + 16, y, CGFloat(i * 40), 15, dim(i.isMultiple(of: 2) ? 0xC9743F : 0xE3B45C)) }

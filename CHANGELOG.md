@@ -23,6 +23,9 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - Five patterns are there from the start. Thirteen more come from the board, with the first thing of level 5 in each family, and one comes with the cat.
 - Furniture can be moved. Hold it and slide it, turn it around, or drag it while the brush is out. Everything at home can be undone.
 - **Things move in.** The first of everything she gives to somebody stays in the house for good: on shelves, sills, tables, on the floor or hanging. The little props step aside, and she can put things anywhere or keep them in a basket.
+- **Her own front door.** The game opens on her house from outside: closed, in the light of the real hour, with the family at the windows or their shadows on the curtains. A tap on the door, or a moment of waiting, swings the whole front open like a dollhouse, and the camera walks to the room she was in last.
+- A round button with her house on it takes her outside at any time. The brush works there too: roof, walls, door, shutters, flower boxes and lamps come in three to five shapes each and all 32 colours. Two shapes of everything are free, the others cost coins.
+- A name plate over the door, for up to 14 letters of any alphabet. At the end of a chapter somebody asks what the house is called. It can wait, and it can be changed whenever she likes.
 - Supper: now and then a shopping bag arrives with crockery and food. Something to drink or eat from and something to put into it make one of 25 dishes, for sunshine.
 - The van brings new boxes with every part of the story.
 - Cards from town. Somebody there has something to say about every new piece of furniture, and sends a little present along.
@@ -33,6 +36,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - Touching something lights up its twins and lets the rest step back.
 - Bubbles can be kept for coins or popped for a few. One that nobody touches pays the same and leaves nothing on the board.
 - The postbox stands in front of the house instead of behind it. Its flag goes up when something has come, and tapping it opens the post.
+- The house stands between old trees now, with a path to the door and the sun or the moon beside the roof. Smoke comes out of the chimney once there's a stove.
 - The outlines of people and the cat no longer flicker.
 - **A calmer board.** Every chapter has its own few families. All others rest on the shelf with everything that belongs to them and come back later.
 - The board grows with the house. It starts with four rows, and each new room unpacks another.

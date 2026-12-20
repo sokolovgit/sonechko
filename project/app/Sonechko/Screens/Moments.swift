@@ -8,35 +8,62 @@ import SwiftUI
 
 // MARK: Title
 
+/// Her own house from outside, in the light of the real hour. A tap opens the door, and so does waiting.
 struct TitleView: View {
     @Environment(GameStore.self) private var store
     @State private var shown = false
-    @State private var isNight = false
+    @State private var leaving = false
+    @State private var light = Daylight.day
+    @State private var words = "a house that grows"
+
+    /// The very first time she opens the door herself.
+    private var isFirst: Bool { store.progress.opened == 0 }
+
     var body: some View {
-        let letters: Color = isNight ? .paper : .ink, halo: Color = isNight ? .ink : .paper
-        VStack {
-            VStack(spacing: -4) {
-                Text("Sonechko").font(.ui(62, 800)).foregroundStyle(letters)
-                    .shadow(color: halo, radius: 0, x: 0, y: 3).shadow(color: halo, radius: 5)
-                Text("a house that grows").font(.note(28)).foregroundStyle(letters).shadow(color: halo, radius: 4)
+        let letters: Color = light == .night ? .paper : .ink, halo: Color = light == .night ? .ink : .paper, door = doorOnScreen, isShort = store.screenSize.height < 760
+        ZStack(alignment: .top) {
+            Color.clear.contentShape(Rectangle()).onTapGesture(perform: open)
+            VStack(spacing: -13) {
+                Text("Sonechko").font(.ui(isShort ? 46 : 56, 800)).shadow(color: halo, radius: 0, x: 0, y: 3).shadow(color: halo, radius: 5)
+                Text(words).font(.note(isShort ? 23 : 27)).shadow(color: halo, radius: 4)
             }
-            .scaleEffect(shown ? 1 : 0.7).opacity(shown ? 1 : 0)
-            .padding(.top, 64)
-            Spacer()
-            InkButton(title: store.progress.opened > 0 ? "Go home" : "Move in", icon: .house, size: 24) {
-                store.fire(.finished)
-                store.home.focus(on: min(store.state.chapter, 4))
-                withAnimation(.easeInOut(duration: 0.4)) { store.finishMoment() }
+            .foregroundStyle(letters)
+            .scaleEffect(shown ? 1 : 0.8).opacity(shown && !leaving ? 1 : 0)
+            .padding(.top, isShort ? 14 : 52)
+            .allowsHitTesting(false)
+            Button(action: open) { Color.clear.contentShape(Rectangle()) }
+                .accessibilityLabel(isFirst ? "Move in" : "Go in")
+                .frame(width: door.width, height: door.height).position(x: door.midX, y: door.midY)
+            if isFirst, shown, !leaving {
+                Art(.ornament(.hand), 58).modifier(Bob(on: true)).position(x: door.midX + 24, y: door.midY + 44).allowsHitTesting(false).accessibilityHidden(true)
+                Text("It's yours. Tap the door.").font(.ui(17, 700)).foregroundStyle(Color.ink)
+                    .padding(.horizontal, 16).padding(.vertical, 9).paper(.paper, radius: 17)
+                    .position(x: store.screenSize.width / 2, y: door.maxY + 66).allowsHitTesting(false)
             }
-            .modifier(Bob(on: true))
-            .padding(.bottom, 70)
         }
-        .frame(maxWidth: .infinity)
+        .ignoresSafeArea()
         .onAppear {
-            store.home.overview(underTitle: true)
-            isNight = store.home.light == .night
-            withAnimation(.spring(duration: 0.9, bounce: 0.4).delay(0.3)) { shown = true }
+            store.home.stepOutside(animated: false)
+            light = store.home.light
+            if let who = store.home.facade?.greeter { words = store.family.fill(Story.homecoming(who, hour: light.rawValue)) }
+            store.remoteControl = { _ in open() }
+            withAnimation(.spring(duration: 0.8, bounce: 0.3).delay(0.2)) { shown = true }
         }
+        .task {
+            try? await Task.sleep(for: .seconds(2))
+            if !isFirst { open() }
+        }
+    }
+
+    private func open() {
+        guard !leaving else { return }
+        withAnimation(.easeOut(duration: 0.25)) { leaving = true }
+        store.home.openFront { withAnimation(.easeInOut(duration: 0.4)) { store.finishMoment() } }
+    }
+
+    private var doorOnScreen: CGRect {
+        let plan = FrontPlan(stage: min(store.state.chapter, 4)), screen = store.screenSize, view = plan.view(on: screen), d = plan.doorFrame
+        return CGRect(x: (d.minX - view.centre.x) / view.scale + screen.width / 2, y: (d.minY - view.centre.y) / view.scale + screen.height / 2, width: d.width / view.scale, height: d.height / view.scale)
     }
 }
 

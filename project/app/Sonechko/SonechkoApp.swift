@@ -81,6 +81,7 @@ private struct MomentLayer: View {
             case let .levelUp(level, reward): LevelUpView(level: level, reward: reward).id(level)
             case let .finale(i): FinaleView(chapter: i)
             case let .note(i): NoteView(chapter: i)
+            case .plate: PlateView()
             case nil: EmptyView()
             }
         }

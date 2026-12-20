@@ -17,6 +17,8 @@ for s in "legend cloth.4" album shop energy settings family daily "project swing
   say "sheet $s" "wait 0.8"; shot "sheet-$(echo "$s" | tr ' .' '--')"
 done
 say "sheet none" "wait 0.3"
-for m in title "create b" "create cat" "level" "finale 4" "note 4"; do
+for p in "" roof door boxes name; do say "outside $p" "wait 1.4"; shot "outside-$p"; done
+say "outside in" "wait 2"
+for m in title "create b" "create cat" "level" plate "finale 4" "note 4"; do
   say "moment $m" "wait 2"; shot "moment-$(echo "$m" | tr ' ' '-')"; say next "wait 0.4" skip
 done

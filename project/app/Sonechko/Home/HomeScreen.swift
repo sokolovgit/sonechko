@@ -15,7 +15,9 @@ struct HomeScreen: View {
     var body: some View {
         ZStack {
             Stage(store.home, fps: 60).ignoresSafeArea()
-            if isQuiet, store.brush != nil {
+            if isQuiet, store.yard != nil {
+                FrontView()
+            } else if isQuiet, store.brush != nil {
                 BrushPanel().transition(.move(edge: .bottom).combined(with: .opacity))
             } else if isQuiet {
                 VStack(spacing: 10) {
@@ -25,10 +27,11 @@ struct HomeScreen: View {
                         Spacer()
                         VStack(spacing: 12) {
                             if store.hasPost { IconButton(icon: .letter, label: "The postbox", size: 52, badge: store.state.post.count, fill: Color(0xFFE3A8 as Tone)) { store.sheet = .post } }
-                            IconButton(icon: zoomedOut ? .house : .people, label: zoomedOut ? "Closer" : "See the whole house", size: 46) {
+                            IconButton(icon: zoomedOut ? .plus : .people, label: zoomedOut ? "Closer" : "See the whole house", size: 46) {
                                 zoomedOut.toggle()
                                 if zoomedOut { store.home.overview() } else { store.home.focus(on: store.home.focus) }
                             }
+                            FrontButton { zoomedOut = false; store.goOutside() }
                         }
                     }
                     .padding(.horizontal, 12)

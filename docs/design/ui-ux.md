@@ -5,6 +5,7 @@ Two places, **home** and **board**, and paper sheets that slide over them. Every
 | Screen | What's there |
 |---|---|
 | **Home** | The house. Drag to look around, pinch to zoom, tap people, tap furniture to change its look. Pins mark what can be made next and turn gold when it's ready |
+| **In front of the house** | The title: her own house, closed, at the real hour. A tap on the door swings the front open. From home a round button leads back out, where the brush changes roof, walls, door, shutters, flowers and lamps, and the plate over the door takes a name |
 | **Board** | Wish cards, the board, an info bar between Home and the cupboard |
 | **Project / wish** | Who wants it, what they say, what's needed, what they give |
 | **Legend** | Every level of a family of items |
@@ -18,4 +19,4 @@ Two places, **home** and **board**, and paper sheets that slide over them. Every
 - **Say why not.** "No room", "Still resting", "Out of sunshine" appear on the piece that was tapped.
 - **The first minutes are coached** by the family, one sentence and one pointing hand at a time, and then never again.
 - Touch targets are 44 points or close to it. Layout is checked on iPhone SE, 17 and 17 Pro Max.
-- Reduce Motion turns off screen shakes. Vibration, sounds and music have their own sliders. Buttons have VoiceOver labels, but the board itself can't be played with VoiceOver.
+- Reduce Motion turns off screen shakes, and the front of the house dissolves instead of swinging open. Vibration, sounds and music have their own sliders. Buttons have VoiceOver labels, but the board itself can't be played with VoiceOver.

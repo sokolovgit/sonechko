@@ -22,6 +22,10 @@ public struct StoryProgress: Codable, Equatable, Sendable {
     /// Projects that are paid for but haven't had their moment at home yet.
     public var unrevealed: [ProjectID] = []
     public var coachDone = false
+    /// Somebody has asked what the house is called.
+    public var plate = false
+    /// The room she was in last. The front door leads back there.
+    public var room: Int?
     /// What was asked for at the hug counter and has been received in real life.
     public var kept: [String: Int] = [:]
     /// The day each album picture was taken.

@@ -35,6 +35,7 @@ case "art":
             list += (warm + [.lamplight, .pieces(0), .pieces(1), .pieces(5), .pieces(7), .boxFront, .doubleBadge, .freeBadge, .paws] + boxes).map { sheetEntry(.extra($0)) }
         }
         if what == "patterns" { list += Cloth.Pattern.allCases.enumerated().flatMap { i, p in [Cloth(p, 8 + i % 8, 0), Cloth(p, (i * 3) % 8, 16 + i % 8)].map { sheetEntry(.swatch($0)) } } }
+        if what == "front" { list += frontSamples() }
         if what == "tray" { list.append(sheetEntry(.ornament(.tray(columns: 7, rows: 9)))) }
         if what == "cat" { for act in CatAct.allCases { list += stride(from: 0, to: act.frames, by: max(1, act.frames / 4)).prefix(4).map { sheetEntry(.cat(CatLook(), act, $0)) } } }
     }
@@ -43,6 +44,9 @@ case "home":
     // studio home OUT.png ROOM [done] [style] [things]   a furnished room with people, or `all` for the whole house. `things` fills every place
     let what = arguments.dropFirst(2).first ?? "0", done = arguments.dropFirst(3).first.flatMap { Int($0) } ?? 9, style = arguments.dropFirst(4).first.flatMap { Int($0) } ?? 0
     writeHome(what, done: done, style: style, withThings: arguments.contains("things"), to: arguments[1])
+case "front":
+    // studio front OUT.png STAGE [night] [winter] [roof=2.10] [name=The_Lemon_House]   the closed house on a phone, see Front.swift
+    writeFront(stage: arguments.dropFirst(2).first.flatMap { Int($0) } ?? 0, Array(arguments.dropFirst(3)), to: arguments[1])
 case "speed":
     // How long drawing takes on one core, at iPhone sizes.
     func time(_ name: String, _ list: [(Sprite, CGFloat)]) {
@@ -56,7 +60,7 @@ case "speed":
     time("person frames", (0..<10).map { (.person(PersonLook(), .walk, $0), 111) })
     time("furniture", Furnishing.all.map { (.furniture($0.project, $0.offers[0], 0), $0.size.width) })
     time("rooms", (0..<4).map { (.room($0, .first(in: $0), .first, .winter, .day), 400) })
-    time("outside", [(.outdoors(.winter, .day, garden: true), 700), (.house(stage: 4, .winter), 490)])
+    time("outside", [(.outdoors(.winter, .day), 700), (.house(Front(), stage: 4, .winter, .day), 490), (.front(.wall(Front(), stage: 4, .winter, .night, inside: [])), 480), (.front(.yard(stage: 3, .winter, .night)), 490)])
 case "icon":
     // studio icon OUT.png
     let sprite = Sprite.ornament(.appIcon)
@@ -121,6 +125,7 @@ default:
       chains          every chain with costs
       art OUT WHAT    contact sheet: chain ids, cat, people, baby, looks, icons, board, room0 to room4
       home OUT ROOM   a furnished room, or all, or stage0 to stage4
+      front OUT STAGE [WORDS]  the closed house on a phone: 3 night roof=2.10 name=The_Lemon_House
       music FOLDER    render the music
       icon OUT        the app icon
       sounds          length and loudness of every sound effect

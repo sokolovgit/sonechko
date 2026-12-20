@@ -15,6 +15,9 @@ public struct House: Codable, Equatable, Sendable {
     public var shifts: [ProjectID: Shift] = [:]
     /// Everything that has moved in, in the order it came.
     public var things: [Thing] = []
+    /// The house from outside, and the shapes she has bought for it.
+    public var front = Front()
+    public var frontShapes: [Front.Part: Set<Int>] = [:]
     public init() {}
 
     public func finish(_ piece: Furnishing) -> Finish { finishes[ProjectID(piece.project)] ?? piece.offers[0] }
@@ -28,6 +31,8 @@ public struct House: Codable, Equatable, Sendable {
 
     public static let freeShapes = 2
     public func owns(_ shape: Int, of piece: Furnishing) -> Bool { shape < Self.freeShapes || shapes[ProjectID(piece.project)]?.contains(shape) == true }
+
+    public func owns(_ shape: Int, of part: Front.Part) -> Bool { shape < Self.freeShapes || frontShapes[part]?.contains(shape) == true }
 
     // MARK: Patterns
 

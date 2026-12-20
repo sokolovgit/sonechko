@@ -5,7 +5,8 @@ import SonechkoContent
 import Testing
 
 private let projects = World.book.chapters.flatMap(\.projects)
-private let allLines = Story.chapters.flatMap { $0.opening + $0.welcome + $0.finale } + Story.projects.values.flatMap(\.done)
+private let atTheFront: [Line] = Story.naming + [Story.named, Story.namedLater]
+private let allLines: [Line] = Story.chapters.flatMap { $0.opening + $0.welcome + $0.finale } + Story.projects.values.flatMap(\.done) + atTheFront
 
 @Test func everyProjectHasAStoryAndAPlace() {
     for p in projects {
@@ -49,6 +50,11 @@ private let allLines = Story.chapters.flatMap { $0.opening + $0.welcome + $0.fin
 @Test func noPronounsForTheFamily() {
     let words = allLines.map(\.text).joined(separator: " ").lowercased().split { !$0.isLetter && $0 != "'" }
     for pronoun in ["he", "she", "him", "her", "his", "hers", "he's", "she's"] { #expect(!words.contains(Substring(pronoun)), "\(pronoun)") }
+}
+
+/// Somebody is always glad she's back, whoever it is and whatever the hour.
+@Test func everybodyHasSomethingToSayWhenSheComesHome() {
+    for who in [PersonID.a, .b, .cat, .child, .gran] { for hour in 0...2 { #expect(Story.homecoming(who, hour: hour).contains("{\(who)}")) } }
 }
 
 @Test func everySpriteDraws() {
