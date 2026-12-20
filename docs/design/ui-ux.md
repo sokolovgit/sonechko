@@ -1,6 +1,6 @@
 # Screens
 
-Two places, **home** and **board**, and paper sheets that slide over them. Everything important is within reach of one thumb.
+Two places, **home** and **board**, and paper sheets that slide over them. Everything important is within reach of one thumb. A third place, the old wall behind the school, is an outing: she goes there when she likes and comes back home.
 
 | Screen | What's there |
 |---|---|
@@ -8,7 +8,8 @@ Two places, **home** and **board**, and paper sheets that slide over them. Every
 | **Board** | Wish cards, the board, an info bar between Home and the cupboard |
 | **Project / wish** | Who wants it, what they say, what's needed, what they give |
 | **Legend** | Every level of a family of items |
-| **Album** | Things, chapter pictures, the ladybug's notes |
+| **Album** | Things, chapter pictures, finds and postcards from behind the school, the ladybug's notes |
+| **The old wall** | The two who came along and what they ask for, a pit with earth, a plank with the finds. Home is always in the top left corner, because everything else on this screen comes from below. No numbers: how far she is can be seen in the pits, the finds and the wall |
 | **Shop** | See [`fake-shop.md`](fake-shop.md) |
 
 ## Rules

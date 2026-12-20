@@ -11,11 +11,12 @@ A cozy merge-2 game for iPhone (native Swift), made as a personal gift for one p
 | Where | What |
 |---|---|
 | `project/packages/Hearth/Sources/HearthCore` | The rules. Deterministic: `perform(Action, at:)` returns `[Happening]`. No clocks, no UI |
+| `…/HearthOuting` | The rules of an outing: a small board with earth on it, finds, and people who ask for things. `perform(Action)` returns `[Happening]`, as on the board at home |
 | `…/HearthInk` | The pen that draws everything |
 | `…/HearthSound` | Offline synth and mixer |
 | `…/HearthDiary` | The play diary: records every move, plays it back |
 | `…/HearthLab` | Bot player, content checks and the report on play diaries |
-| `…/HearthStage` | iPhone only: board scene, effects, vibration, sound playback. `Cue` names every moment worth feeling |
+| `…/HearthStage` | iPhone only: board scene, the pit (`DigScene`), effects, vibration, sound playback. `Cue` names every moment worth feeling |
 | `project/packages/SonechkoWorld/Sources/SonechkoContent` | Items, chapters, balance, story |
 | `…/SonechkoArt` | All drawings. `Sprite` lists them |
 | `…/SonechkoScore` | Sound effects and music |
