@@ -243,7 +243,7 @@ extension HomeScene {
         guard let view else { return }
         let p = convertPoint(fromView: g.location(in: view))
         switch g.state {
-        case .began: if canExplore, wet == nil { lift(at: p) }
+        case .began: if canExplore, wet == nil, facade == nil { lift(at: p) }
         case .changed: carry(to: p)
         default: release()
         }

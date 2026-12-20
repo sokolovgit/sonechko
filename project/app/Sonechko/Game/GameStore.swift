@@ -33,6 +33,8 @@ enum Moment: Equatable {
     case levelUp(Int, Reward)
     case finale(Int)
     case note(Int)
+    /// Somebody asks what the house is called.
+    case plate
     case habit(PersonID)
 }
 
@@ -86,6 +88,8 @@ final class GameStore: BoardHost {
     var wetWall: WetWall? { didSet { if wetWall != oldValue { home.wetChanged() } } }
     /// The house before each change, newest last.
     var houseHistory: [House] = []
+    /// Set while she's in front of the house.
+    var yard: Yard?
     var storageOpen = false { didSet { if storageOpen != oldValue { diary.event(storageOpen ? "open" : "close", "cupboard") } } }
     /// The house is putting on a show, so controls stay out of the way.
     private(set) var isShowtime = false
@@ -285,7 +289,7 @@ final class GameStore: BoardHost {
             case let .wentHome(_, piece):
                 if AtHome.fate(piece.item) == .worn { knit(piece.item, for: nil) }
                 toast(piece.item, moveIn(piece.item, for: nil) ? "It's home now." : "There's one at home already. This one goes next door.")
-            case let .chapterFinished(i): enqueue(.finale(i))
+            case let .chapterFinished(i): finish(i)
             // The fanfare comes first, then the new chapter's own theme.
             case .chapterStarted:
                 programme.arrive()
@@ -456,13 +460,19 @@ final class GameStore: BoardHost {
 
     private func place(_ id: ProjectID, after delay: TimeInterval) {
         // Placing comes before everything else that the same action caused.
-        let i = moments.firstIndex { switch $0 { case .levelUp, .finale, .lesson, .recast: true; default: false } } ?? moments.endIndex
+        let i = moments.firstIndex { switch $0 { case .levelUp, .finale, .lesson, .recast, .plate: true; default: false } } ?? moments.endIndex
         moments.insert(.place(id), at: i)
         held += 1
         after(delay) {
             self.held -= 1
             self.go(.home)
         }
+    }
+
+    /// Before the last evening somebody asks for a name for the house, once. The evening always comes between that and what's found after it.
+    private func finish(_ chapter: Int) {
+        if !progress.plate, house.front.name.isEmpty { enqueue(.plate) }
+        enqueue(.finale(chapter))
     }
 
     func go(_ to: Screen) {
@@ -481,6 +491,7 @@ final class GameStore: BoardHost {
         diary.event("seen", String("\(done)".prefix { $0 != "(" }))
         switch done {
         case .title:
+            home.comeInside()
             if let trouble { toast(nil, trouble) }
             trouble = nil
             if moments.isEmpty { catchUp() }
@@ -490,6 +501,10 @@ final class GameStore: BoardHost {
             if moments.isEmpty { catchUp() }
         case let .place(id):
             progress.unrevealed.removeAll { $0 == id }
+            if moments.isEmpty { catchUp() }
+        case .plate:
+            home.comeInside()
+            progress.plate = true
             if moments.isEmpty { catchUp() }
         case let .finale(i):
             progress.finales = max(progress.finales, i + 1)
@@ -515,7 +530,7 @@ final class GameStore: BoardHost {
     func catchUp() {
         guard moments.isEmpty else { return }
         if let waiting = progress.unrevealed.first { return enqueue(.place(waiting)) }
-        if engine.chapterDone, progress.finales <= state.chapter { return enqueue(.finale(state.chapter)) }
+        if engine.chapterDone, progress.finales <= state.chapter { return finish(state.chapter) }
         // A note can still be waiting if the app was closed, or if the last one has only just been allowed.
         if let i = (0..<progress.finales).first(where: { !progress.notes.contains($0) && isOpen(note: $0) }) { return enqueue(.note(i)) }
         guard progress.opened <= state.chapter else { return }
@@ -690,6 +705,7 @@ final class GameStore: BoardHost {
         inFlight = [:]
         selected = nil
         sheet = nil
+        yard = nil
         moments = [.title]
         screen = .home
         board.rebuild()
@@ -740,6 +756,7 @@ final class GameStore: BoardHost {
         inFlight = [:]
         selected = nil
         sheet = nil
+        yard = nil
         moments = []
         toasts = []
         board.rebuild()

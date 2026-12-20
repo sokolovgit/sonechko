@@ -112,6 +112,7 @@ public final class Haptics {
         case .open: return [tap(0, 0.4, 0.4)]
         case .page: return [tap(0, 0.2, 0.8)]
         case .step: return []
+        case .door: return [tap(0, 0.7, 0.6), tap(0.07, 0.5, 0.2), hum(0.34, 0.7, 0.25, 0.1)]
         }
     }
 }

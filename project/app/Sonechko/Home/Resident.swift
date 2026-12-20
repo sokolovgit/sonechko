@@ -45,8 +45,11 @@ class Resident {
         self.home = home
     }
 
-    /// Puts them somewhere at once, without walking.
-    func settle(in startRoom: Int) {}
+    /// Not drawn and not alive for now, because nobody can see them.
+    var isAway = false { didSet { (node.isHidden, node.isPaused) = (isAway, isAway) } }
+
+    /// Puts them somewhere at once, without walking: in this room if they can, or in any case if they have to stay there.
+    func settle(in startRoom: Int, stays: Bool = false) {}
     func go(to next: Goal, then done: (() -> Void)? = nil) {}
     /// Jumps straight to a spot, for when nobody should wait for walking.
     func hurry(to g: Goal) {}
@@ -174,8 +177,10 @@ final class FigureResident: Resident {
 
     // MARK: Living
 
-    override func settle(in startRoom: Int) {
-        appear(at: home.pickGoal(for: self, near: startRoom))
+    override func settle(in startRoom: Int, stays: Bool = false) {
+        drop()
+        appear(at: home.pickGoal(for: self, near: startRoom, stays: stays))
+        figure.fade(to: 1, duration: 0)
         relax(after: .random(in: 9...24))
     }
 
@@ -224,6 +229,14 @@ final class FigureResident: Resident {
         zees?.removeFromParent()
         zees = nil
         figure.removeAction(forKey: "plan")
+    }
+
+    /// Stops whatever they were up to, even halfway through a door.
+    private func drop() {
+        giveUp()
+        getUp()
+        figure.removeAction(forKey: "door")
+        (isOnTheWay, arrived) = (false, nil)
     }
 
     override func go(to next: Goal, then done: (() -> Void)? = nil) {
@@ -448,10 +461,7 @@ final class FigureResident: Resident {
 
     override func hurry(to g: Goal) {
         isBusy = true
-        giveUp()
-        getUp()
-        figure.removeAction(forKey: "door")
-        (isOnTheWay, arrived) = (false, nil)
+        drop()
         goal = g
         figure.fade(to: 0, duration: 0.12)
         figure.run(.sequence([.wait(forDuration: 0.13), .run { [weak self] in

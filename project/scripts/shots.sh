@@ -25,6 +25,8 @@ for b in "wall 0" "floor 0" bed basket; do
 done
 say "brush off" "pad" "wait 1"; shot "pad"
 say "pad off" "wait 0.4"
-for m in title box "create b" "create cat" "habit a" level "lesson 0" recast "finale 4" "note 4"; do
+for p in "" roof door boxes name; do say "outside $p" "wait 1.4"; shot "outside-$p"; done
+say "outside in" "wait 2"
+for m in title box "create b" "create cat" "habit a" level "lesson 0" recast plate "finale 4" "note 4"; do
   say "moment $m" "wait 2"; shot "moment-$(echo "$m" | tr ' ' '-')"; say next "wait 0.4" skip
 done

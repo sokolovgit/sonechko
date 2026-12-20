@@ -34,6 +34,10 @@ art out *what: studio
 room out which="all" done="9" style="0": studio
     {{studio}} home {{out}} {{which}} {{done}} {{style}}
 
+# Draw the closed house from outside, at a stage of the story (0 to 4): just front /tmp/f.png 3 night roof=2.10 name=The_Nest
+front out stage="4" *look: studio
+    {{studio}} front {{out}} {{stage}} {{look}}
+
 # Draw a full random board, to judge the art where it's used: just board /tmp/b.png 3
 board out number="1": studio
     {{studio}} board {{out}} {{number}}
