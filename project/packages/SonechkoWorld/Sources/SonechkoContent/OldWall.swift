@@ -154,11 +154,12 @@ public enum OldWall {
     /// What's said on a visit: stage 0 is arriving, then comes one for each finished pit. The last of them is the goodbye.
     public static func talk(visit: Int, stage: Int, with guests: [PersonID], chapter: Int) -> [Line] {
         guard talks.indices.contains(visit), talks[visit].indices.contains(stage) else { return [] }
-        return talks[visit][stage].map { say in
+        return talks[visit][stage].compactMap { say in
             switch say {
             case let .teller(text): return Line(nil, "calm", text)
             case let .caretaker(mood, text): return Line(.caretaker, mood, text)
             case let .guest(i, voices):
+                guard guests.indices.contains(i) else { return nil }
                 let (mood, text) = voices.of(guests[i], chapter)
                 return Line(guests[i], mood, text)
             }
@@ -220,7 +221,7 @@ public enum OldWall {
         Ask(Request("heap", .guest(0), "tool.5", "tool.4"),
             a: "The heap is higher than the wall now. That's progress, or the opposite.",
             b: "The heap has a better view than we have. It should move.",
-            cat: "(Is king of the heap.)",
+            cat: "(Is in charge of the heap now.)",
             baby: "(Climbs the heap. Slides down. Climbs the heap.)",
             child: "The heap is MY castle now! But it has to move a bit.",
             gran: "Somebody should take that heap away before we get fond of it."),

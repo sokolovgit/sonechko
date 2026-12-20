@@ -61,10 +61,11 @@ extension Outing {
         }
     }
 
-    /// Finds a place in the earth for each, the biggest first, so that none lies on another.
+    /// Finds a place in the earth for each, the biggest first, so that none lies on another. The last and smallest reaches to the edge, so the first find of a pit never takes long.
     private mutating func bury(_ finds: ArraySlice<Find>, beside taken: Set<Spot> = []) -> [Buried]? {
         guard let find = finds.first else { return [] }
-        for place in places(for: find).filter({ taken.isDisjoint(with: $0.cells) }).shuffled(using: &state.random) {
+        let edge = (state.cells.lastIndex { $0.earth > 0 } ?? 0) / rules.columns
+        for place in places(for: find).filter({ taken.isDisjoint(with: $0.cells) && (finds.count > 1 || $0.cells.last! / rules.columns == edge) }).shuffled(using: &state.random) {
             if let rest = bury(finds.dropFirst(), beside: taken.union(place.cells)) { return [place] + rest }
         }
         return nil

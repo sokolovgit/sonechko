@@ -101,6 +101,8 @@ private func words(_ text: String) -> [String] { text.lowercased().split { !$0.i
             }
         }
         #expect(talks.allSatisfy { Mood(rawValue: $0.mood) != nil && !$0.text.isEmpty })
+        #expect(OldWall.talk(visit: 0, stage: 3, with: [], chapter: 1).compactMap(\.who) == [.caretaker, .caretaker], "after everybody has gone home only the caretaker is left")
+        #expect(OldWall.talk(visit: 7, stage: 0, with: [.a, .b], chapter: 1).isEmpty && OldWall.talk(visit: 0, stage: 9, with: [.a, .b], chapter: 1).isEmpty)
         #expect(Set(talks.compactMap(\.who)) == Set(everybody + [.caretaker]))
     }
 

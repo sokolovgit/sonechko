@@ -201,6 +201,16 @@ import Testing
         }
         #expect(["cup", "spoon", "big"].allSatisfy { (30...270).contains(onTheirSide[$0] ?? 0) } && onTheirSide["tin"] == nil, "some lie one way, some the other")
     }
+
+    @Test func theSmallestReachesToTheEdgeSoTheFirstOneNeverTakesLong() {
+        var deep = 0
+        for seed in 0..<200 as Range<UInt64> {
+            let buried = visit([Pit("One", earth: [1, 2, 3], finds: [jar, cup, spoon], requests: [])], seed: seed).state.buried
+            #expect(buried.first { $0.id == "cup" }!.cells.contains { $0 / 5 == 2 })
+            deep += buried.count { !$0.cells.contains { $0 / 5 == 2 } }
+        }
+        #expect(deep > 40, "the others lie anywhere")
+    }
 }
 
 @Suite struct Sources {

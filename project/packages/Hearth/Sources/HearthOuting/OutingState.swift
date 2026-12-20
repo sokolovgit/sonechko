@@ -82,15 +82,19 @@ extension Outing {
     public enum Action: Codable, Sendable, Equatable {
         /// Leaves for the afternoon with these two.
         case setOut(with: [PersonID], seed: UInt64)
+        /// Only sources give something.
         case tap(Spot)
         case merge(from: Spot, to: Spot)
         case move(from: Spot, to: Spot)
         /// Drops a thing back into the source it came from. There's always more of it.
         case putBack(Spot)
+        /// By its place in the tray, counted from 0.
         case takeFromTray(Int)
         /// Hands over what somebody asked for.
         case give(RequestID)
+        /// Cleans a find that came out whole.
         case rub(ItemID)
+        /// Mends a broken one, or gives it another colour. Both also work at home.
         case mend(ItemID, Seam)
         /// On to the next pit, once this one is done.
         case goOn
