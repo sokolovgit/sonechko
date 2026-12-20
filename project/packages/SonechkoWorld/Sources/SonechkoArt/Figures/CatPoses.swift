@@ -62,16 +62,19 @@ extension CatPose {
         $0.tail = [Point3(6, 9, -33), Point3(20, 6, -38), Point3(34, 6, -28), Point3(40, 7, -13)]
     }
 
+    /// A loaf of bread: a rounded box with every paw tucked in, and the tail laid along its side.
     static let loaf = sphinx.with {
-        $0.rump = Bead(19, -18, 20, 18.5); $0.loin = Bead(20.5, -7, 21.5, 20); $0.back = Bead(20.5, 5, 21, 20); $0.chest = Bead(20, 16, 18.5, 18.5); $0.neck = Bead(26, 23, 13, 13)
-        $0.head = Point3(0, 41.5, 26); $0.nod = -8
-        $0.paws = [Point3(7, 3.8, 23), Point3(-7, 3.8, 23), Point3(12, 3.8, -8), Point3(-12, 3.8, -8)]
-        $0.tail = [Point3(8, 8, -32), Point3(23, 5.5, -30), Point3(29, 5, -14), Point3(27, 5, 2)]
+        $0.rump = Bead(19.5, -21, 23.5, 20.5); $0.loin = Bead(20, -9, 24.5, 20.5); $0.back = Bead(20.5, 4, 24, 21); $0.chest = Bead(20, 14, 23, 20.5); $0.neck = Bead(26, 20, 14, 13.5)
+        $0.round = 0.55
+        $0.head = Point3(0, 43, 21); $0.nod = -8
+        $0.paws = [Point3(7, 3.4, 12), Point3(-7, 3.4, 12), Point3(9, 3.4, -10), Point3(-9, 3.4, -10)]
+        $0.tail = [Point3(9, 7, -33), Point3(19, 4.8, -28), Point3(23, 4.5, -14), Point3(22, 4.5, 1)]
     }
 
     /// Asleep, rolled up to the left, with the tail round the nose.
     static let curl = loaf.with {
         $0.rump = Bead(15, -22, 15.5, 15, x: 13); $0.loin = Bead(17.5, -18, 18, 17.5, x: -4); $0.back = Bead(19, -2, 19, 19, x: -11); $0.chest = Bead(17.5, 15, 17, 17, x: -5); $0.neck = Bead(17, 23, 12, 12, x: 6)
+        $0.round = 0.85
         $0.head = Point3(15, 18.5, 21); $0.turn = 72; $0.nod = 4; $0.tilt = -6; $0.lids = 0
         $0.paws = [Point3(20, 3.8, 12), Point3(16, 3.8, 18), Point3(24, 3.8, -10), Point3(20, 3.8, -18)]
         $0.tail = [Point3(20, 8, -32), Point3(33, 5.5, -20), Point3(35, 5, 0), Point3(33, 5, 14)]

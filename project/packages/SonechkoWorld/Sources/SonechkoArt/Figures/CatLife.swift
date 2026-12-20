@@ -18,6 +18,7 @@ public final class CatLife: Puppet {
     public var heading: Float { walk.heading }
     public private(set) var height: Float = 0
     public private(set) var act = CatAct.sit
+    /// Spine, head, paws and tail. Spine, head and the root of the tail as the body sees them, without its turn; paws and the rest of the tail as the floor sees them.
     public private(set) var joints: [V3] = []
     /// How far each paw on the floor moved since the last frame, in figure units.
     public private(set) var slides: [Float] = []
@@ -35,17 +36,21 @@ public final class CatLife: Puppet {
     private var next: CatAct?, leap: (to: V2, height: Float)?, jump: Jump?
     private var hold = [Spring<Float>](repeating: Spring(0), count: 4), grips = [Handover<Bool>](repeating: Handover(), count: 4)
 
-    private var blink: Blink, glances: Glances, flick: Now, mood: Now, dice: Dice
-    private var breath = Breath(3.4), aim = V3.zero, ears = (Spring<Float>(0), Spring<Float>(0)), tail = Chain(), tailTurn: Float = 0, tailMood: Float = 1
-    private var bounce = Spring<Float>(33), squash = Spring<Float>(0), petted: Float = 0, stroke = V3.zero
+    private var blink: Blink, glances: Glances, flick: Now, mood: Now, fond: Now, dice: Dice
+    private var breath = Breath(3.4), aim = V3.zero, ears = (Spring<Float>(0), Spring<Float>(0)), tail = Chain(), tailTurn: Float = 0, tailMood: Float = 1, tailBack = false
+    private var bounce = Spring<Float>(33), squash = Spring<Float>(0), petted: Float = 0, stroke = V3.zero, thanks: Float?
+    /// Whether the head was behind the body in the last picture, as it is when the cat turns its back to us.
+    public private(set) var headBehind = false
 
     public init(_ look: CatLook, seed: Int = 1) {
         figure = CatFigure(look)
-        blink = Blink(seed, gaps: 2.2...6, slow: 0.35)
+        // A slow blink means something, so it's rare by itself. It comes when the cat looks at us, or has just been stroked.
+        blink = Blink(seed, gaps: 2.2...6, slow: 0.05)
         glances = Glances(seed + 1, gaps: 0.9...3.4, range: V3(38, 9, 7))
         flick = Now(seed + 2, gaps: 2.2...7)
         mood = Now(seed + 3, gaps: 4...9)
         dice = Dice(seed + 4)
+        fond = Now(seed + 5, gaps: 3.5...9)
     }
 
     // MARK: What it can be asked to do
@@ -65,6 +70,9 @@ public final class CatLife: Puppet {
         bend = 0
         tail = Chain()
         bounce = Spring(base.back.y)
+        headBehind = false
+        tailBack = wrapped(heading) > -132
+        tailTurn = tailGoal(wrapped(heading))
     }
 
     /// Does this here, after getting up or lying down as it needs to.
@@ -183,6 +191,8 @@ public final class CatLife: Puppet {
         if plan.isEmpty { actTime += dt }
         var held = [false, false, false, false]
         fly(dt, &held)
+        // On the way it turns back on the spot. Sitting, it shuffles round more calmly.
+        walk.spin = walk.isWalking ? 950 : 640
         if jump == nil, walk.move(dt), let act = next {
             next = nil
             change(to: act)
@@ -203,13 +213,19 @@ public final class CatLife: Puppet {
         let side = ramp(p.chest.y - p.rump.y, 12, 26) * pow(sin(walk.heading.radians), 2)
         p.backLeft.z += 8 * side; p.backRight.z += 8 * side
 
-        // Paws
+        // Paws. A paw that stands further from its shoulder or hip than the pose wants steps at once, and a leg that can't reach any further takes its paw along.
         let turn = Frame().turned(walk.heading), spots = p.paws, at = spots.map { s -> V2 in let v = turn.axes * V3(s.x, 0, s.z); return walk.at + V2(v.x, v.z) }
-        steps.move(at, way: jump == nil ? walk.way : .zero, left: walk.left, gait: gait, held: held, dt)
+        let hips = (0..<4).map { CatFigure.hip($0, p, root) }, long = 2 * CatFigure.bone, most = long * CatFigure.stretch
+        let strained = steps.feet.count < 4 ? [] : (0..<4).map { i -> Bool in
+            let foot = Floor.spot(steps.feet[i].at - walk.at) + V3(0, 4.8, 0), rest = Floor.spot(at[i] - walk.at) + V3(0, 4.8, 0)
+            return steps.feet[i].swing == nil && simd_distance(foot, hips[i]) > (walk.speed > 6 ? most : 1.05 * max(long, simd_distance(rest, hips[i])))
+        }
+        steps.move(at, way: jump == nil ? walk.way : .zero, left: walk.left, gait: gait, held: held, strained: strained, dt)
         let paws = (0..<4).map { i -> V3 in
             hold[i].follow(held[i] ? 1 : 0, halfLife: 0.035, dt)
             let foot = steps.feet[i], floor = Floor.spot(foot.at - walk.at, lift: foot.lift) + V3(0, 3.8, 0)
-            return grips[i].follow(held[i] ? root(spots[i].v) : floor, on: held[i], dt)
+            let paw = grips[i].follow(held[i] ? root(spots[i].v) : floor, on: held[i], dt), off = paw + V3(0, 1, 0) - hips[i], far = simd_length(off)
+            return far > most ? hips[i] + off * (most / far) - V3(0, 1, 0) : paw
         }
 
         // Tail
@@ -217,10 +233,15 @@ public final class CatLife: Puppet {
         let line = tail.follow(wag(p, dt).map { root($0.v) + here }, along: here - there, dt).map { $0 - here }
         there = here
 
-        joints = p.beads.map { root(p[keyPath: $0].x, p[keyPath: $0].y, p[keyPath: $0].z) } + [root(p.head.v)] + paws + line
+        // The body and the root of the tail are seen from the body, so that turning round doesn't count. Paws are seen from the floor they stand on,
+        // and the rest of the tail from where it trails behind.
+        joints = (p.beads.map { root(p[keyPath: $0].x, p[keyPath: $0].y, p[keyPath: $0].z) } + [root(p.head.v)]).map { turn.local($0) } + paws + [turn.local(line[0])] + line.dropFirst()
         slides = footprints.slides(zip(paws, steps.feet).enumerated().map { i, paw in paw.1.swing == nil && hold[i].value < 0.01 ? walk.at + V2(paw.0.x, paw.0.z) : nil })
-        return figure.solids(p, root, paws: paws, free: hold.map(\.value), tail: line, view: Frame.rotation(0, nod: 12)).squashed(p.squash)
+        return figure.solids(p, root, paws: paws, free: hold.map(\.value), tail: line, behind: &headBehind, view: Frame.rotation(0, nod: 12)).squashed(p.squash)
     }
+
+    /// Forward, then back one leg after the other.
+    private static let stretching = Keys<CatPose>([(0, .stand), (0.6, .bow.with { $0.yawn = 0.2 }), (0.95, .bow.with { $0.chest.y -= 1.5; $0.yawn = 1 }), (1.55, .bow.with { $0.rump.y += 1.5; $0.yawn = 0.9 }), (2.15, .stand), (2.75, .lunge), (3.25, .lunge.with { $0.chest.z += 2 }), (3.8, .stand), (6.5, .stand)])
 
     static func gait(_ speed: Float) -> Gait {
         speed > 230 ? Gait(stride: 150, stance: 0.36, lift: 9, beats: [0.52, 0.44, 0.08, 0], shuffle: 0.14)
@@ -310,7 +331,12 @@ public final class CatLife: Puppet {
             p.earLeft.turn += 12 * petted; p.earRight.turn += 12 * petted
         }
 
-        // Eyes
+        // Eyes: a slow blink at us now and then while it looks our way, and one more when the stroking stops and the eyes are open again.
+        if case .us = interest, fond.comes(dt) { blink.blink(slowly: true) }
+        if finger != nil { thanks = 0.75 } else if let t = thanks {
+            thanks = t > dt ? t - dt : nil
+            if thanks == nil { blink.blink(slowly: true) }
+        }
         var lids = blink.move(dt)
         lids = min(lids, 1 - ramp(petted, 0.35, 0.8))
         p.lids = min(p.lids, lids)
@@ -331,19 +357,27 @@ public final class CatLife: Puppet {
         p.squash += squash.value
     }
 
+    /// How far a sitting tail is swung round from beside the cat towards its back. Turned a little towards us, it comes forward and can be seen.
+    private func tailGoal(_ h: Float) -> Float {
+        h >= 0 ? (h <= 90 ? mix(-0.5 * h, 180 - h, ramp(h, 52, 80)) : 180 - h) : (h > -90 ? -h : tailBack ? 90 : 0)
+    }
+
     /// The tail has a mood of its own.
     private func wag(_ p: CatPose, _ dt: Float) -> [Point3] {
         var line = p.tail
         let sitting = ramp(p.chest.y - p.rump.y, 12, 26), up = ramp(p.tail3.y, 40, 62) * (1 - sitting)
-        // Beside a cat that faces us, behind one that looks to the side, so it can always be seen.
-        let aside = pow(sin(walk.heading.radians), 2)
-        tailTurn = glide(tailTurn, to: aside * 85, halfLife: 0.18, dt)
+        // A sitting cat lays its tail out to our right or our left, never towards us: beside it while it faces us, behind it in profile.
+        // With its back half turned to us there is no good side, so the tail swishes across once, quickly, and stays there.
+        let h = wrapped(walk.heading)
+        if h > -125 { tailBack = true } else if h < -140 { tailBack = false }
+        tailTurn = glide(tailTurn, to: tailGoal(h), halfLife: 0.18, dt)
         if sitting > 0 {
             let f = Frame(V3(0, 0, -9)).turned(tailTurn * sitting)
             for i in line.indices { line[i] = Point3(f(line[i].v - V3(0, 0, -9))) }
         }
         if mood.comes(dt) { tailMood = mood.roll(0.4...1.8) }
-        let asleep: Float = act == .sleep ? 0.12 : 1, beat = time * 2 * .pi / 2.5 + 1.6
+        // Asleep it hardly moves, and a loaf only twitches the tip of the tail that lies beside it.
+        let asleep: Float = act == .sleep ? 0.12 : act == .loaf ? 0.35 : 1, beat = time * 2 * .pi / 2.5 + 1.6
         let side = V3(1, 0.1, 0) * (1 - sitting) + simd_normalize(V3(0.8, 0.35, 0.3)) * sitting
         for i in 1..<4 {
             let k = Float(i) / 3, wave = sin(beat - k * 1.5) + 0.35 * sin(beat * 2.3 - k * 2)
@@ -464,9 +498,8 @@ public final class CatLife: Puppet {
                 held[i] = raise > 0.02
             }
         case .stretch:
-            let keys = Keys<CatPose>([(0, .stand), (0.6, .bow.with { $0.yawn = 0.2 }), (0.95, .bow.with { $0.chest.y -= 1.5; $0.yawn = 1 }), (1.55, .bow.with { $0.rump.y += 1.5; $0.yawn = 0.9 }), (2.15, .stand), (2.75, .lunge), (3.25, .lunge.with { $0.chest.z += 2 }), (3.8, .stand), (6.5, .stand)])
             let u = t < 6.5 ? t : (t - 6.5).truncatingRemainder(dividingBy: 6.5)
-            let pose = keys.pose(at: u)
+            let pose = Self.stretching.pose(at: u)
             p = pose
             p.rump.x += sin(u * 2 * .pi * 11) * 0.25 * window(u, 0.9, 1.6)
         }
