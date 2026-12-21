@@ -12,6 +12,7 @@ final class Diary {
     private let jobs: AsyncStream<Job>.Continuation
     private var isOpen = false
     private var left: Date?
+    private var moves = 0
     private let pulse = Pulse()
     /// Which screen a stutter happened on.
     var place: () -> String = { "" }
@@ -55,7 +56,13 @@ final class Diary {
         return true
     }
 
-    func move(_ action: HearthCore.Action, at now: Date) { write(Entry(now, .move(action))) }
+    /// Now and then it adds a fingerprint of the board the move left, so a replay can tell when it's no longer on the same one.
+    func move(_ action: HearthCore.Action, at now: Date, leaving state: GameState) {
+        guard isOpen else { return }
+        write(Entry(now, .move(action)))
+        moves += 1
+        if moves.isMultiple(of: Fingerprint.every) { event(Fingerprint.event, Fingerprint.of(state), at: now) }
+    }
     func event(_ name: String, _ detail: String? = nil, at now: Date = Date()) { write(Entry(now, .event(name, detail))) }
 
     func remark(_ text: String, picture: UIImage?, at now: Date) {

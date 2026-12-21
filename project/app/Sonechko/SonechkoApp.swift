@@ -67,6 +67,7 @@ private struct SheetLayer: View {
             case .post: PostSheet(onClose: close)
             case .road: RoadSheet(onClose: close)
             case let .project(id): ProjectSheet(id: id, onClose: close).id(id)
+            case .house: HouseSheet(onClose: close)
             case nil: EmptyView()
             }
         }

@@ -62,6 +62,16 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
         #expect(try SaveFile(data: JSONSerialization.data(withJSONObject: json)).progress.evenings == save.progress.evenings)
     }
 
+    @Test func anOldPostcardGetsTheNewFieldsToo() throws {
+        var save = SaveFile.fresh()
+        save.outings.wallPictures = [Snapshot(family: save.family, chapter: 1)]
+        var json = try #require(JSONSerialization.jsonObject(with: save.data()) as? Upgrade.JSON)
+        var outings = try #require(json["outings"] as? Upgrade.JSON)
+        outings["wallPictures"] = [["family": ["a": ["name": "Robin"]], "chapter": 1]]
+        json["outings"] = outings
+        #expect(try SaveFile(data: JSONSerialization.data(withJSONObject: json)).outings.wallPictures == save.outings.wallPictures)
+    }
+
     /// Copies from real phones stay out of the repo. Where there are any, they open, or are known to be older than the clean page.
     @Test func everyCopyFromAPhoneIsUnderstood() throws {
         let root = (0..<6).reduce(URL(filePath: #filePath)) { url, _ in url.deletingLastPathComponent() }
@@ -280,6 +290,17 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
             try played().write(to: url.appending(path: "save.backup.json"))
             guard case let .save(save) = SaveFolder(url).load() else { Issue.record("The backup didn't open"); return }
             #expect(save.state.level == 9)
+        }
+    }
+
+    @Test func aDamagedSaveIsKeptWhenTheBackupOpens() throws {
+        try inEmptyFolder { url in
+            let broken = Data("half a fi".utf8)
+            try broken.write(to: url.appending(path: "save.json"))
+            try played().write(to: url.appending(path: "save.backup.json"))
+            guard case .save = SaveFolder(url).load() else { Issue.record("The backup didn't open"); return }
+            let kept = try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil).filter { $0.lastPathComponent.hasPrefix("unreadable-") }
+            #expect(try kept.map { try Data(contentsOf: $0) } == [broken])
         }
     }
 

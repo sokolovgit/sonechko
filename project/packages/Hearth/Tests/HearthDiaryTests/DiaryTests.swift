@@ -1,6 +1,6 @@
 import Foundation
 import HearthCore
-import HearthDiary
+@testable import HearthDiary
 import Testing
 
 private let t0 = Date(timeIntervalSinceReferenceDate: 800_000_000.123456)
@@ -103,4 +103,15 @@ private func inEmptyFolder(_ body: (URL) async throws -> Void) async rethrows {
         #expect(names.contains("picture-5.jpg"))
         #expect(!names.contains("picture-0.jpg"))
     }
+}
+
+@Test func aFingerprintIsTheSameOnEveryPhoneAndChangesWithTheBoard() {
+    let state = game(moves: 30).1.state
+    #expect(Fingerprint.of(state) == Fingerprint.of(game(moves: 30).1.state))
+    #expect(Fingerprint.of(state).count == 16)
+    var richer = state, moved = state
+    richer.coins += 1
+    moved.cells.swapAt(0, 11)
+    #expect(Set([Fingerprint.of(state), Fingerprint.of(richer), Fingerprint.of(moved)]).count == 3)
+    #expect(Fingerprint.fnv1a("a") == 0xaf63_dc4c_8601_ec8c, "the same number in every run, unlike Swift's own hashes")
 }

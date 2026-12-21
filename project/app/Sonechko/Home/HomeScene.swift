@@ -20,7 +20,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     var unseen: Set<ItemID> = []
     var wet: Paintwork?
     private var ghosts: [String: SKSpriteNode] = [:]
-    private var markers: [String: SKNode] = [:]
+    private(set) var markers: [String: SKNode] = [:]
     var shells: [Int: SKNode] = [:]
     private var veils: [Int: SKSpriteNode] = [:]
     var people: [PersonID: Resident] = [:]
@@ -46,6 +46,9 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     private var preview: SKSpriteNode?
     var glide = CGVector.zero
     private(set) var focus = 0
+    /// The paper bubble over whoever would like something new for the house, and the thank-you that's on its way.
+    var houseBubble: SKNode?
+    var thanks: UUID?
 
     init(store: GameStore) {
         self.store = store
@@ -160,6 +163,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         preview = nil
         pending = nil
         facade = nil
+        houseBubble = nil
         // The very first look is always in daylight.
         light = rightLight
         builtStage = stage
@@ -889,6 +893,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         let p = convertPoint(fromView: spot)
         if store.brush != nil { return aimBrush(at: p) }
         if facade != nil, postbox?.frame.contains(p) != true, signpost?.frame.insetBy(dx: -8, dy: -6).contains(p) != true { return tapFront(at: p) }
+        if tapHouseBubble(at: p) { return }
         for (id, pin) in markers where pin.calculateAccumulatedFrame().insetBy(dx: -8, dy: -8).contains(p) {
             pin.run(.squash)
             store.fire(.tap)
@@ -1002,15 +1007,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         let n = SKNode(), k = eye.xScale
         n.name = name
         n.userData = ["who": who.who.rawValue]
-        let round = CGSize(width: 46, height: 46), paper = UIGraphicsImageRenderer(size: round).image { r in
-            let rect = CGRect(origin: .zero, size: round).insetBy(dx: 2, dy: 2)
-            UIColor(Color.paper).setFill()
-            UIBezierPath(ovalIn: rect).fill()
-            r.cgContext.addPath(InkEdge(radius: 21, weight: 1.8, seed: 5).path(in: rect).cgPath)
-            UIColor(Color.ink).setFill()
-            r.cgContext.fillPath()
-        }
-        n.addChild(SKSpriteNode(texture: SKTexture(image: paper), size: round))
+        n.addChild(SKSpriteNode(texture: Self.roundPaper, size: CGSize(width: 46, height: 46)))
         n.addChild(sprite(.icon(icon), 30, z: 1))
         n.position = p
         n.zPosition = 121
@@ -1029,6 +1026,19 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         }
     }
 
+    /// A small round piece of paper with an inked edge, for a picture that floats beside somebody.
+    static let roundPaper: SKTexture = {
+        let round = CGSize(width: 46, height: 46)
+        return SKTexture(image: UIGraphicsImageRenderer(size: round).image { r in
+            let rect = CGRect(origin: .zero, size: round).insetBy(dx: 2, dy: 2)
+            UIColor(Color.paper).setFill()
+            UIBezierPath(ovalIn: rect).fill()
+            r.cgContext.addPath(InkEdge(radius: 21, weight: 1.8, seed: 5).path(in: rect).cgPath)
+            UIColor(Color.ink).setFill()
+            r.cgContext.fillPath()
+        })
+    }()
+
     // MARK: Frame
 
     private var lastFrame: TimeInterval = 0
@@ -1037,6 +1047,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         let dt = lastFrame == 0 ? 0 : min(now - lastFrame, 1 / 20)
         lastFrame = now
         for r in people.values { r.frame() }
+        followHouseWish()
         if abs(glide.dx) + abs(glide.dy) > 8 {
             eye.position.x += glide.dx * dt
             eye.position.y += glide.dy * dt

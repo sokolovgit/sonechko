@@ -12,7 +12,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - A counter that says how many pairs can be merged. Tapping it shows one, and when there's nothing left it says so.
 - **Warmth.** Every merge warms whatever lies beside it. Parcels open, producers give free taps and later boxes unpack when they're warm enough, so it matters where things are merged.
 - Four tricks the board learns from new furniture, about one in a chapter: a cat that moves into empty parcels and leaves a twin, a toy train that merges its whole row, lamps that hand warmth on, and a clock that warms everything when it strikes.
-- Producers grow through eight looks. Each new look needs three different pieces, which come in parcels, on the lane home and as prizes. Grown producers have a switch for what they make.
+- Producers grow through eight looks. Each new look needs three different pieces, which come in parcels, on the lane home and as prizes. A piece hops into its producer by itself, so pieces never lie around on the board, and one that a producer at its last look can't use turns into coins. Grown producers have a switch for what they make.
 - A switch for double sunshine: two for a tap, everything one level better.
 - Helping paws: the cat walks over the board and merges up to 40 pairs.
 - A belt for boosters under the board. Tap one or drag it to where it's needed.
@@ -57,6 +57,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - Every new pattern says hello when it comes.
 - The album is one book now: things, patterns, suppers, evenings and notes.
 - People at home remember what she did: what she gave them, painted, moved and cooked. Tap somebody to hear about it.
+- **Wishes for the house.** Now and then, after a piece is built, somebody at home would like a new wall, a new floor or one of your drawings. It waits on the board and in a little bubble over their head, for as long as you like. Whatever you choose is right, and they say thank you with 25 coins.
 - The game starts with a merge: two buttons on a moving box. Then the family moves in.
 - Supper: now and then a shopping bag arrives with crockery and food. Something to drink or eat from and something to put into it make one of 25 dishes, for sunshine.
 - The van brings new boxes with every part of the story.
@@ -82,7 +83,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - The house stands between old trees now, with a path to the door and the sun or the moon beside the roof. Smoke comes out of the chimney once there's a stove.
 - The outlines of people and the cat no longer flicker.
 - The game opens on warm paper, or on a night sky in dark mode, instead of a white screen.
-- With Reduce Motion on, the camera fades from room to room instead of gliding, and only a little confetti falls.
+- With Reduce Motion on, the camera fades from room to room instead of gliding, only a little confetti falls, and twins that show a pair glow instead of hopping.
 - **Every family of things has a colour of its own,** on a calm sage green board: pink cloth, brown wood, yellow light, teal wool, red toys. All 133 things are drawn anew, with more to discover in them.
 - Producers have a mat that shows what they make, and three buttons on it for the pieces that are already in. Their eight looks go from a sewing basket to a little atelier.
 - Things that wait for their match lie in thin white paper tied with red thread. Parcels look like airmail, coins are copper and stars are white.
@@ -100,10 +101,12 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - The very last page stays closed until version 1.0.0.
 - Pictures in the album stay as the evening was, even after redecorating.
 - Wishes ask first for things nobody has been given yet, and leave alone what a project is waiting for.
-- A new wish never asks again for what was just given, swapped away or given back. Before, a thank-you could be exactly what the next wish wanted, and the same tiny wish came back dozens of times in a row. Wishes also keep to their size when one family has only tiny things left to offer.
+- A parcel or a bush that has already given something away no longer merges with its twin. Two of them used to become a bigger one, full again.
+- A new wish never asks again for what was just given, swapped away or given back. Before, a thank-you could be exactly what the next wish wanted, and the same tiny wish came back dozens of times in a row. Wishes keep to their size, and while a piece of furniture waits for the big wood or the big lamp, wishes may still ask for smaller ones of those families, so the small wish doesn't keep coming back to buttons and candles.
 - The garden, the attic, the nursery and the kitchen need more kinds of things.
 - Things can be dropped right onto a card.
 - Far less wobbling. One pair hops after four quiet seconds, and nothing else moves while there's a pair to notice.
+- **A full board doesn't buzz any more.** A tap there gets a soft bump, and two small twins hop to show where room can be made. With nothing to merge, it says what else makes room. A parcel that isn't warm yet answers softly too, and lights up the cells where a merge would warm it.
 - The music remembers what was heard, so no two sessions begin with the same recording. It steps back while somebody talks, waits while she listens to something of her own, and goes on where it was after a call.
 - If a save ever can't be opened, it's put aside instead of being replaced.
 

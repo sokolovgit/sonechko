@@ -114,7 +114,10 @@ final class FigureResident: Resident {
     var ground: CGPoint { CGPoint(x: CGFloat(place.x) * scale, y: CGFloat(place.y * Ground.slope) * scale) }
     /// The middle of the face, in the house.
     var head: CGPoint {
-        let joints = figure.puppet?.joints ?? [], at = isCat || joints.count < 3 ? V3(0, isCat ? 62 : 102, 0) : joints[2], foot = foot
+        let joints = figure.puppet.joints, foot = foot
+        var at = isCat || joints.count < 3 ? V3(0, isCat ? 62 : 102, 0) : joints[2]
+        // People give their joints as the body sees them, without its turn.
+        if let one = person as? PersonLife { at = Frame().turned(one.heading)(at) }
         return CGPoint(x: foot.x + CGFloat(at.x) * scale, y: foot.y + CGFloat(at.y) * scale)
     }
     private var foot: CGPoint { figure.parent.map { CGPoint(x: $0.position.x + figure.position.x, y: $0.position.y + figure.position.y) } ?? .zero }

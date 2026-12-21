@@ -21,7 +21,7 @@ public enum Upgrade {
             version += 1
         }
         save["version"] = version
-        return evenings(in: fill(save, from: fresh), from: fresh)
+        return postcards(in: evenings(in: fill(save, from: fresh), from: fresh), from: fresh)
     }
 
     /// Every evening in the album keeps a house and a family of its own. They get the same new fields.
@@ -30,6 +30,17 @@ public enum Upgrade {
         let evening = fresh.filter { ["house", "family"].contains($0.key) }
         progress["evenings"] = evenings.mapValues { ($0 as? JSON).map { fill($0, from: evening) } ?? $0 }
         return save.merging(["progress": progress]) { $1 }
+    }
+
+    /// So does everybody on the postcards from the old wall.
+    private static func postcards(in save: JSON, from fresh: JSON) -> JSON {
+        guard var outings = save["outings"] as? JSON, let pictures = outings["wallPictures"] as? [Any], let family = fresh["family"] as? JSON else { return save }
+        outings["wallPictures"] = pictures.map { picture -> Any in
+            guard var picture = picture as? JSON, let theirs = picture["family"] as? JSON else { return picture }
+            picture["family"] = fill(theirs, from: family)
+            return picture
+        }
+        return save.merging(["outings": outings]) { $1 }
     }
 
     /// Adds fields an old save doesn't have yet, with the values of a new game. Lists stay as they are.

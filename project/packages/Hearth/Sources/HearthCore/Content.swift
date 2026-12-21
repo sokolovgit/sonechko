@@ -344,6 +344,8 @@ public struct Balance: Sendable {
     public var wishCoins = 0.7
     /// The first thing of this level in a family brings a piece for a producer.
     public var pieceAtTier = 10
+    /// A piece that no producer can use any more turns into this many coins.
+    public var pieceCoins = 10
     /// The most sunshine each of the four wishes brings, and how much of its taps it may pay back.
     public var wishSunshine = [0, 0, 0, 0]
     public var wishSunshineShare = 1.0

@@ -85,6 +85,7 @@ public struct Engine: Sendable {
         case .catchLadybug: catchLadybug()
         case .tick, .undo: break
         }
+        feedPieces()
         wakeAll()
         goShopping()
         remember(before, action)
@@ -144,7 +145,8 @@ public struct Engine: Sendable {
     public func canMerge(_ from: Spot, _ to: Spot) -> Bool {
         guard from != to, isLoose(from), state.cells.indices.contains(to), state.cells[to].shows, let a = piece(at: from), let b = state.cells[to].piece,
               !b.isBubble, b.id != state.nap?.on, a.item == b.item else { return false }
-        return book[a.item].next != nil
+        // A parcel or a bush that has given something away is no longer a whole one.
+        return book[a.item].next != nil && a.charges >= maxCharges(a.item) && b.charges >= maxCharges(b.item)
     }
 
     /// Merges that are possible right now, each piece counted once. The first is an open piece, the second may be wrapped.
@@ -349,9 +351,10 @@ public struct Engine: Sendable {
         return book.chains[family]!.item(tier)
     }
 
-    /// Pieces go round: every producer that's out gets one before any gets a second. And there's never a copy.
+    /// Pieces go round: every producer that's out gets one before any gets a second. And there's never a copy, not even of one that a ribbon promises.
     private mutating func nextPiece() -> ItemID? {
-        let loose = Set((state.cells.compactMap { $0.cover == .shut ? nil : $0.piece } + state.storage.compactMap { $0 } + state.doorstep).map(\.item))
+        let promised = state.wishes.compactMap { if case let .thing(id)? = $0.ribbon { id } else { nil } }
+        let loose = Set((state.cells.compactMap { $0.cover == .shut ? nil : $0.piece } + state.storage.compactMap { $0 } + state.doorstep).map(\.item) + promised)
         func missing(_ producer: ChainID) -> ItemID? {
             guard let mine = standing(producer), book[mine.item].grown != nil else { return nil }
             return book.chains[producer]!.items.first { if case let .part(slot) = book[$0].role { !has(slot, mine) && !loose.contains($0) } else { false } }

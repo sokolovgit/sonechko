@@ -5,7 +5,7 @@ import HearthInk
 /// Interface pictures. Canvas 100 × 100.
 public enum Icon: String, Sendable, CaseIterable {
     case coins, energy, star, heart
-    case house, board, cupboard, album, shop, market, gear, gift, paint, letter, calendar, people
+    case house, board, cupboard, album, shop, market, gear, gift, paint, paintPot, letter, calendar, people
     case lock, check, cross, plus, info, undo, next, back, swap, speaker, buzz, note, question, pencil, hanger, hug, twins
     /// Two small hearts leaning together: somebody does something with somebody.
     case together
@@ -145,6 +145,14 @@ extension Pen {
             shape(blob((0..<32).map { i in let a = CGFloat(i) / 32 * 2 * .pi, r: CGFloat = (i / 2).isMultiple(of: 2) ? 42 : 32; return (50 + cos(a) * r, 50 + sin(a) * r) }, tension: 0.3), Hue.slate.light); shape(oval(50, 50, 13, 13), Hue.cream, shade: 0)
         case .gift: present(50, 88, 66, 50, Hue.rose, Hue.sunshine)
         case .paint: tube([(30, 78), (62, 40)], 11, Hue.wood); shape(blob([(56, 44), (66, 52), (88, 24), (82, 12), (70, 18)], tension: 0.5), Hue.teal); shape(blob([(12, 92), (14, 78), (28, 70), (38, 82), (28, 92)], tension: 0.9), Hue.terracotta)
+        case .paintPot:
+            // A tin of paint with its wire handle up, a label round its middle and a drip over the rim.
+            outline(blob([(25, 44), (29, 20), (50, 11), (71, 20), (75, 44)], closed: false), 1.3, Hue.iron)
+            shape(blob([(22, 44), (78, 44), (78, 84), (64, 90), (36, 90), (22, 84)], tension: 0.18), Hue.silver) { paint(box(18, 58, 64, 17, 0), Hue.sky) }
+            line([(23, 58), (77, 58)], 0.6); line([(23, 75), (77, 75)], 0.6)
+            shape(oval(50, 44, 28, 9), Hue.silver, shade: 0.04)
+            shape(oval(50, 45, 23, 6), Hue.rose, shade: 0, line: 0.7)
+            shape(blob([(31, 46), (30, 61), (34, 67), (38, 61), (40, 48)], tension: 0.7), Hue.rose, shade: 0, line: 0.8)
         case .letter: shape(box(10, 24, 80, 54, 5), Hue.white, shade: 0.1); line([(13, 28), (50, 56), (87, 28)], 1, smooth: false); shape(blob([(50, 66), (41, 56), (45, 49), (50, 53), (55, 49), (59, 56)], tension: 0.7), Hue.terracotta, shade: 0, line: 0.7)
         case .calendar: shape(box(14, 18, 72, 70, 7), Hue.white, shade: 0.08); shape(box(14, 18, 72, 20, 7), Hue.terracotta, shade: 0); for x in [32, 68] as [CGFloat] { line([(x, 10), (x, 26)], 1.8) }; star(50, 63, 17, Hue.sunshine)
         case .people: moved(-4, 6, scale: 0.52) { head(PersonLook(hair: 1, hairColor: 2), 60, 90, 1.5, .happy, blink: false, turn: 0) }; moved(34, 22, scale: 0.46) { head(PersonLook(skin: 2, hair: 0, hairColor: 0), 80, 90, 1.5, .happy, blink: false, turn: 0) }

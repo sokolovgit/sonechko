@@ -14,6 +14,8 @@ enum Screen: String { case home, board, wall }
 /// Something she opened herself.
 enum Sheets: Equatable {
     case legend(ItemID), wish(Int), album, shop, energy, settings, family, post, road, project(ProjectID), person(PersonID), sewing
+    /// Somebody would like something new for the house itself.
+    case house
 
     /// Without what's inside, for the play diary.
     var name: String { String("\(self)".prefix { $0 != "(" }) }
@@ -64,7 +66,15 @@ final class GameStore: BoardHost {
     var settings: GameSettings { didSet { applySettings() } }
     var progress: StoryProgress { didSet { if progress != oldValue { scheduleSave() } } }
 
-    var screen: Screen = .home { didSet { if screen != oldValue { diary.event("screen", screen.rawValue) } } }
+    var screen: Screen = .home {
+        didSet {
+            guard screen != oldValue else { return }
+            diary.event("screen", screen.rawValue)
+            if screen == .board { boardSince = .now }
+        }
+    }
+    /// When the board last came into view.
+    @ObservationIgnored private var boardSince = Date.distantFuture
     var selected: Spot?
     /// The drawing pad lies over everything else.
     var isDrawing = false
@@ -145,7 +155,9 @@ final class GameStore: BoardHost {
         house = save.house
         outings = save.outings.caughtUp
         settings = save.settings
-        progress = save.progress
+        var progress = save.progress
+        if progress.lessons == nil { progress.lessons = Set(Engine(book: World.book, state: save.state).tricks) }
+        self.progress = progress
         programme = Programme(memory: save.music, seed: .random(in: 1...UInt64.max))
         moments = [.title]
         art.cat = family.cat.look
@@ -170,7 +182,7 @@ final class GameStore: BoardHost {
                 self?.beat()
             }
         }
-        send(.tick)
+        if mayTick { send(.tick) }
     }
 
     private func applySettings() {
@@ -204,14 +216,19 @@ final class GameStore: BoardHost {
 
     // MARK: Time
 
+    /// Pieces left lying in an older game go into their producers with the next move. Time waits until the board has come in, so she sees them hop.
+    private var mayTick: Bool { engine.waitingPieces.isEmpty || screen == .board && board.isLaidOut && Date.now.timeIntervalSince(boardSince) > 0.6 }
+
     private func beat() {
         guard isActive else { return }
-        var copy = engine
-        let now = now, happened = copy.perform(.tick, at: now)
-        if !happened.isEmpty || copy.state.energy != engine.state.energy {
-            engine = copy
-            diary.move(.tick, at: now)
-            react(happened)
+        if mayTick {
+            var copy = engine
+            let now = now, happened = copy.perform(.tick, at: now)
+            if !happened.isEmpty || copy.state.energy != engine.state.energy {
+                engine = copy
+                diary.move(.tick, at: now, leaving: engine.state)
+                react(happened)
+            }
         }
         diary.flush()
     }
@@ -224,7 +241,7 @@ final class GameStore: BoardHost {
             if diary.begin(state, at: now, anew: false) { engine.forget() }
             haptics.start()
             sound.start()
-            send(.tick)
+            if mayTick { send(.tick) }
             if moment == nil || moment == .title { home.relight() }
         } else {
             haptics.stop()
@@ -236,11 +253,14 @@ final class GameStore: BoardHost {
 
     // MARK: Actions
 
-    func send(_ action: HearthCore.Action) {
+    func send(_ action: HearthCore.Action) { send(action, from: nil) }
+
+    /// `point` is where on the screen whatever is earned comes from, if it comes from somewhere in particular.
+    func send(_ action: HearthCore.Action, from point: CGPoint?) {
         let now = now, happened = engine.perform(action, at: now)
-        diary.move(action, at: now)
+        diary.move(action, at: now, leaving: engine.state)
         if let plate, engine.item(at: plate).map({ engine.isLoose(plate) && $0.isGood }) != true { self.plate = nil }
-        react(happened)
+        react(happened, from: point)
         scheduleSave()
     }
 
@@ -249,12 +269,12 @@ final class GameStore: BoardHost {
         haptics.play(cue)
     }
 
-    private func react(_ happened: [Happening]) {
+    private func react(_ happened: [Happening], from point: CGPoint? = nil) {
         guard !happened.isEmpty else { return }
         board.play(happened)
         home.play(happened)
         var earned: [Currency: Int] = [:]
-        var origin: CGPoint?
+        var origin = point
         for h in happened {
             switch h {
             case let .earned(kind, amount, nil): earned[kind, default: 0] += amount
@@ -340,11 +360,16 @@ final class GameStore: BoardHost {
     }
 
     private func refuse(_ why: Refusal) {
+        // The board answers a full board itself, softly, and shows a pair.
+        guard why != .noRoom else {
+            let line = engine.pairs.isEmpty ? wayOut ?? "The board is full" : "Merge a pair to make room"
+            if !toasts.contains(where: { $0.text == line }) { toast(nil, line) }
+            return
+        }
         fire(.refuse)
         switch why {
         case .cantAfford: toast(nil, "Not enough yet")
         case .soldOut: toast(nil, "That's all for today")
-        case .noRoom: toast(nil, "The board is full")
         case .storageFull: toast(nil, "The cupboard is full")
         default: break
         }
@@ -417,8 +442,8 @@ final class GameStore: BoardHost {
         }
     }
 
-    func collected(_ kind: Currency, _ amount: Int, from point: CGPoint) {
-        flyReward(kind, amount, from: CGPoint(x: point.x, y: board.size.height - point.y))
+    func collected(_ kind: Currency, _ amount: Int, from point: CGPoint, after delay: TimeInterval) {
+        flyReward(kind, amount, from: CGPoint(x: point.x, y: board.size.height - point.y), after: delay)
     }
 
     func gained(_ booster: Booster, from point: CGPoint) {
@@ -505,6 +530,10 @@ final class GameStore: BoardHost {
             if moments.isEmpty { catchUp() }
         case let .place(id):
             progress.unrevealed.removeAll { $0 == id }
+            offerHouseWish()
+            if moments.isEmpty { catchUp() }
+        case let .lesson(trick):
+            progress.lessons = (progress.lessons ?? []).union([trick])
             if moments.isEmpty { catchUp() }
         case .plate:
             home.comeInside()
@@ -534,16 +563,28 @@ final class GameStore: BoardHost {
     func catchUp() {
         guard moments.isEmpty else { return }
         if let waiting = progress.unrevealed.first { return enqueue(.place(waiting)) }
+        if let trick = progress.unseen(engine.tricks).first { return enqueue(.lesson(trick)) }
         if engine.chapterDone, progress.finales <= state.chapter { return finish(state.chapter) }
         // A note can still be waiting if the app was closed, or if the last one has only just been allowed.
         if let i = (0..<progress.finales).first(where: { !progress.notes.contains($0) && isOpen(note: $0) }) { return enqueue(.note(i)) }
-        guard progress.opened <= state.chapter else { return }
+        guard progress.opened <= state.chapter else { return resume() }
         if progress.opened == 0, state.stats.merges == 0 { enqueue(.box) }
         let chapter = Story.chapters[state.chapter]
         progress.opened = state.chapter + 1
         if !chapter.opening.isEmpty { enqueue(.talk(chapter.opening)) }
         if state.chapter == 4 { family.child.look.build = .child }
         for who in chapter.arrives { enqueue(.create(who)) }
+        enqueue(.talk(chapter.welcome))
+        home.refreshMarkers()
+    }
+
+    /// The app closed while a chapter was opening. Whoever hadn't been made yet comes back to be made, with the welcome after them.
+    private func resume() {
+        let waiting = progress.waiting(upTo: state.chapter), chapter = Story.chapters[state.chapter]
+        guard !waiting.isEmpty else { return }
+        if progress.created.isEmpty, state.stats.merges == 0 { enqueue(.box) }
+        if !chapter.opening.isEmpty, chapter.arrives.allSatisfy(waiting.contains) { enqueue(.talk(chapter.opening)) }
+        for who in waiting { enqueue(.create(who)) }
         enqueue(.talk(chapter.welcome))
         home.refreshMarkers()
     }
@@ -624,6 +665,15 @@ final class GameStore: BoardHost {
     }
 
     // MARK: BoardHost
+
+    /// Nothing is lost in the cupboard, and taking something home finds it a place, so selling comes last. Things come out of an open cupboard.
+    var wayOut: String? {
+        let loose = state.cells.indices.filter(engine.isLoose)
+        if !storageOpen, state.storage.contains(where: { $0 == nil }) { return "Put something in the cupboard" }
+        if loose.contains(where: canTakeHome) { return "Take something home" }
+        if loose.contains(where: { engine.item(at: $0).map { !$0.isProducer && engine.sellPrice($0.id) != nil } ?? false }) { return "Sell something to make room" }
+        return nil
+    }
 
     func dropped(_ spot: Spot, at point: CGPoint) -> Bool {
         let p = CGPoint(x: point.x, y: board.size.height - point.y)
@@ -707,6 +757,7 @@ final class GameStore: BoardHost {
         house = House()
         outings = Outings()
         progress = StoryProgress()
+        progress.lessons = []
         inFlight = [:]
         selected = nil
         sheet = nil
@@ -759,6 +810,7 @@ final class GameStore: BoardHost {
         house = save.house
         outings = save.outings.caughtUp
         progress = save.progress
+        if progress.lessons == nil { progress.lessons = Set(engine.tricks) }
         inFlight = [:]
         selected = nil
         sheet = nil

@@ -41,13 +41,14 @@ public struct Steps: Sendable {
 
     public init() {}
 
-    public mutating func stand(_ rest: [V2]) { feet = rest.map { Foot(at: $0) } }
+    private mutating func stand(_ rest: [V2]) { feet = rest.map { Foot(at: $0) } }
 
     /// - Parameters:
     ///   - rest: where each foot would stand under a body at rest.
     ///   - way: how the body moves over the floor, in units a second, and how far it still goes.
     ///   - held: feet that something else is using, like a paw being washed.
-    public mutating func move(_ rest: [V2], way: V2, left: Float = .infinity, gait: Gait, held: [Bool] = [], _ dt: Float) {
+    ///   - strained: feet further from the body than their leg likes to reach. They step at once, whatever the others do.
+    public mutating func move(_ rest: [V2], way: V2, left: Float = .infinity, gait: Gait, held: [Bool] = [], strained: [Bool] = [], _ dt: Float) {
         guard feet.count == rest.count else { return stand(rest) }
         let speed = simd_length(way), along = speed > 1 ? way / speed : .zero, goes = speed > 6
         if goes, !walking {
@@ -65,9 +66,11 @@ public struct Steps: Sendable {
             }
             let p = (phase + gait.beats[i]).truncatingRemainder(dividingBy: 1), off = rest[i] - feet[i].at, flies = p >= gait.stance
             if feet[i].swing == nil {
-                let others = feet.indices.contains { $0 != i && feet[$0].swing != nil && abs($0 - i) != 2 }
-                let late = goes && simd_dot(off, along) > reach * 1.3
-                if goes ? (flies || late) : (simd_length(off) > 1.6 && !others) {
+                // Four feet go in diagonal pairs. Two never leave the floor together, unless one of them can't reach any further.
+                // However far the body has gone, a foot that's behind waits while a pair is in the air, so that two always carry the body.
+                let others = feet.indices.contains { $0 != i && feet[$0].swing != nil && $0 + i != 3 }, up = feet.indices.filter { $0 != i && feet[$0].swing != nil }.count
+                let late = goes && up < 2 && simd_dot(off, along) > reach * 1.3, strain = strained.count > i && strained[i]
+                if goes ? (flies || late || strain) : (simd_length(off) > 1.6 && (!others || strain && feet.count > 2)) {
                     feet[i].swing = 0
                     feet[i].high = goes ? 1 : min(1, 0.35 + simd_length(off) / 20)
                 }
@@ -79,12 +82,13 @@ public struct Steps: Sendable {
             let land = goes ? rest[i] + along * min(left, reach + speed * air) : rest[i]
             // It goes on from where it is, so a change of plans can't make it jump.
             let go = (land - feet[i].at) * ((Self.course(on) - Self.course(t)) / max(0.0001, 1 - Self.course(t)))
-            let far = simd_length(go - way * dt), most = quick * dt, share = far > most ? most / far : 1
+            func high(_ t: Float) -> Float { gait.lift * feet[i].high * sin(.pi * t) }
+            let far = simd_length(V3(go - way * dt, high(on) - feet[i].lift)), most = quick * dt, share = far > most ? most / far : 1
             feet[i].at += (go - way * dt) * share + way * dt
             let now = t + (on - t) * share
             if now >= 0.999 { feet[i] = Foot(at: feet[i].at) } else {
                 feet[i].swing = now
-                feet[i].lift = gait.lift * feet[i].high * sin(.pi * now)
+                feet[i].lift = high(now)
             }
         }
     }

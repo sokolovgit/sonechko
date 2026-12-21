@@ -47,7 +47,28 @@ public struct StoryProgress: Codable, Equatable, Sendable {
     public var paintHintShown = false
     /// The last things she did at home, oldest first.
     public var memories: [Memory] = []
+    /// The board's tricks whose lesson she has seen. Nothing means a save from before they were kept, where everything it knows counts as seen.
+    public var lessons: Set<Trick>?
+    /// What somebody at home would like changed about the house itself, if anything.
+    public var houseWish: HouseRequest?
+    /// Every wall, floor and drawing she has changed, as "wall.0". Nobody asks for those first.
+    public var houseDone: Set<String> = []
+    /// How often somebody has asked for something for the house, by chapter.
+    public var houseOffers: [Int: Int] = [:]
+    /// How many pieces stood in the house when somebody last asked.
+    public var houseAskedAt = 0
     public init() {}
+}
+
+extension StoryProgress {
+    /// Everybody who should live here by this chapter and hasn't been made yet, because the app closed while they were arriving.
+    public func waiting(upTo chapter: Int) -> [PersonID] {
+        var seen = Set<PersonID>()
+        return Story.chapters.prefix(chapter + 1).flatMap(\.arrives).filter { seen.insert($0).inserted && !created.contains($0) }
+    }
+
+    /// Lessons that were cut short.
+    public func unseen(_ tricks: [Trick]) -> [Trick] { tricks.filter { !(lessons ?? Set(tricks)).contains($0) } }
 }
 
 /// A room with everybody in it, kept the way it was that day.

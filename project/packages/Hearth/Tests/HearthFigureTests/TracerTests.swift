@@ -5,7 +5,7 @@ import simd
 
 /// A head twice as wide as deep, with an eye on it, seen from different sides.
 @Suite struct TracerTests {
-    private enum Paper: Int, CaseIterable { case skin, eye, other, hair }
+    private enum Paper: Int, CaseIterable { case skin, eye, other, hair, ink, line }
 
     private func tracer() -> Tracer {
         // Every drawing in a column of its own, so a strip can be told by where it comes from.
@@ -149,6 +149,27 @@ import simd
                     let all = pieces([hair], .hair).map(area), wrong = min(all.filter { $0 > 0 }.reduce(0, +), -all.filter { $0 < 0 }.reduce(0, +))
                     #expect(wrong < 0.02 * all.reduce(0) { $0 + abs($1) } + 0.5, "turned by \(turn), bent by \(nod)")
                 }
+            }
+        }
+    }
+
+    @Test func linesOnAShellEndAtItsOutline() {
+        let mass = Profile([V2(0, 23), V2(16, 16), V2(23, 0), V2(16, -16), V2(0, -23)], rows: 13, depth: 0.8)
+        // The face is free below the border, which comes down steeply beside it, where the shell hugs the head most.
+        let edge = [(-180, -18, 0.4), (-100, -14, 0.5), (-80, -2, 1), (-60, 6, 1), (-30, 12, 1), (30, 12, 1), (60, 6, 1), (80, -2, 1), (100, -14, 0.5)].map { V3(Float($0.0).radians, mass.row(Float($0.1)), Float($0.2)) }
+        // Combed from the crown down past the border, so that some of them would end on the face.
+        let combed = stride(from: Float(-165), through: 165, by: 30).map { a in
+            Stroke(Paper.line.rawValue, width: 1, (0...6).map { k in let t = Float(k) / 6; return V2((a * (0.4 + 0.6 * t)).radians, mass.row(20 - 26 * t)) }, lift: 0.1)
+        }
+        func covers(_ t: [V2], _ q: V2) -> Bool { let x = area([t[0], t[1], q]), y = area([t[1], t[2], q]), z = area([t[2], t[0], q]); return min(x, y, z) > -0.02 || max(x, y, z) < 0.02 }
+        for turn in stride(from: Float(0), to: 360, by: 6) {
+            for nod in [-12, 0, 20] as [Float] {
+                var hair = Solid(0, .egg, mass.rings(Frame().turned(turn, nod: nod)), order: 0, fill: Paper.hair.rawValue)
+                (hair.cut, hair.strokes, hair.ink) = (Cut(edge, half: .near, hug: 0.9), combed, .init(Paper.ink.rawValue, width: 2, seed: 3))
+                // Whatever the fill or the ink line covers is inside.
+                let paint = (pieces([hair], .hair) + pieces([hair], .ink)).filter { abs(area($0)) > 0.001 }
+                let out = pieces([hair], .line).filter { abs(area($0)) > 0.001 }.joined().filter { q in !paint.contains { covers($0, q) } }
+                #expect(out.isEmpty, "turned by \(turn), bent by \(nod): \(out.count) corners of the lines lie outside")
             }
         }
     }

@@ -76,7 +76,7 @@ func save(_ image: CGImage?, to path: String) {
 // MARK: The play diary
 
 /// Every screen and sheet that can be opened, so the report can say what was never found.
-private let features = ["legend", "wish", "project", "album", "shop", "market", "hugs", "energy", "settings", "family", "road", "post", "person", "sewing", "brush", "pad", "front", "cupboard"]
+private let features = ["legend", "wish", "project", "album", "shop", "market", "hugs", "energy", "settings", "family", "road", "post", "person", "sewing", "brush", "pad", "front", "cupboard", "house"]
 
 /// Reads sessions from files or folders.
 private func sessions(_ paths: [String]) -> [Session] {
@@ -95,7 +95,19 @@ private func sessions(_ paths: [String]) -> [Session] {
 func readDiary(_ paths: [String]) {
     let all = sessions(paths)
     if let zone = all.first.flatMap({ TimeZone(identifier: $0.opening.timeZone) }) { NSTimeZone.default = zone }
-    DiaryReport(all, book: World.book, features: features).lines.forEach { print($0) }
+    DiaryReport(all, book: World.book, features: features, version: gameVersion).lines.forEach { print($0) }
+}
+
+/// The version these rules belong to, from the app's settings in the same repository as this tool.
+private var gameVersion: String? {
+    var folder = Bundle.main.executableURL?.resolvingSymlinksInPath().deletingLastPathComponent()
+    while let here = folder, here.pathComponents.count > 1 {
+        if let text = try? String(contentsOf: here.appending(path: "project/app/Config.xcconfig"), encoding: .utf8) {
+            return text.split(separator: "\n").first { $0.hasPrefix("MARKETING_VERSION") }?.split(separator: "=").last?.trimmingCharacters(in: .whitespaces)
+        }
+        folder = here.deletingLastPathComponent()
+    }
+    return nil
 }
 
 /// studio replay FILE MINUTES:SECONDS OUT.png

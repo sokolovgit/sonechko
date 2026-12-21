@@ -14,7 +14,7 @@ extension HomeScene {
     /// Everybody on two feet.
     private var folk: [FigureResident] { store.residents.compactMap { self.figure($0) }.filter { !$0.isCat && !$0.isBaby } }
     private var grownUps: [FigureResident] { [PersonID.a, .b, .gran].compactMap(figure) }
-    private var canPlay: Bool { !Task.isCancelled && store.moment == nil && !store.isOutside && store.brush == nil && store.sheet == nil && !store.isShowtime && store.screen == .home && pending == nil && builtStage >= 0 }
+    var canPlay: Bool { !Task.isCancelled && store.moment == nil && !store.isOutside && store.brush == nil && store.sheet == nil && !store.isShowtime && store.screen == .home && pending == nil && builtStage >= 0 }
 
     // MARK: Coming home
 
@@ -24,6 +24,11 @@ extension HomeScene {
         unseen = []
         guard builtStage >= 0 else { return }
         refreshThings()
+        // A wish for the house that came true while the app was closed is thanked for first.
+        if let wish = store.progress.houseWish, wish.isDone(in: store.house) {
+            for (i, thing) in new.enumerated() { popUp(thing.item, after: 0.7 + Double(i) * 0.3) }
+            return thank(for: wish)
+        }
         if let dish = store.progress.supper, store.engine.isPlaced("ktable"), pending == nil {
             for (i, thing) in new.enumerated() { popUp(thing.item, after: 0.7 + Double(i) * 0.3) }
             play?.cancel()
@@ -56,7 +61,7 @@ extension HomeScene {
         }, .scale(to: 1.2, duration: 0.12).eased(.easeOut), .scale(to: 1, duration: 0.14).eased()]))
     }
 
-    private func spot(_ room: Int, _ x: CGFloat, _ y: CGFloat, _ act: PersonAct = .idle, cat: CatAct = .sit, _ heading: Float = 0, _ key: String) -> Resident.Goal {
+    func spot(_ room: Int, _ x: CGFloat, _ y: CGFloat, _ act: PersonAct = .idle, cat: CatAct = .sit, _ heading: Float = 0, _ key: String) -> Resident.Goal {
         Resident.Goal(room: room, x: min(room == 4 ? 770 : 372, max(28, x)), y: y, act: act, catAct: cat, depth: depth(room, y), key: "play.\(key)", heading: heading)
     }
 
@@ -388,7 +393,7 @@ extension HomeScene {
         }
     }
 
-    private func onScreen(_ p: CGPoint) -> CGPoint { view.map { $0.convert(convertPoint(toView: p), to: nil) } ?? .zero }
+    func onScreen(_ p: CGPoint) -> CGPoint { view.map { $0.convert(convertPoint(toView: p), to: nil) } ?? .zero }
 
     // MARK: Stroking the cat
 

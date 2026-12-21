@@ -32,8 +32,21 @@ Ten little scenes for two, in the room they're in: a dance, a hug, tea, reading 
 - Scenes never hold her up: a sheet, the board or the story comes first, and afterwards everybody goes back to what they were doing. No moods, no meters, no rewards.
 - Every scene goes into the play diary, the asked ones marked as asked.
 
+## Wishes for the house
+
+Now and then somebody would like something new for the house itself, in the room of the chapter. Their lines live in `HouseWishes.swift`, beside `Story.swift`.
+
+| Wish | Who asks |
+|---|---|
+| A new wall | The second founder. In the attic, the grandparent |
+| A new floor | The first founder. In the kitchen, the cat, without a word |
+| One of her drawings on the wall | The second founder. In the attic, the grandparent |
+
+Nobody names a colour, a pattern, a floor or a piece: whatever she picks is right. When it's done, whoever asked comes over, says thank you and gives 25 coins.
+
 ## Writing rules
 
 - Lines never use pronouns for the family, so any name and anyone works. A test checks this.
 - Nobody speaks or wishes before they've arrived. A test checks this too.
+- Wishes for the house never name a colour, a pattern, a floor or a piece. A test checks this as well.
 - One or two short sentences. Always skippable.

@@ -109,6 +109,7 @@ enum Remote {
             case "post": .post
             case "road": .road
             case "project": .project(ProjectID(word(2)))
+            case "house": .house
             default: nil
             }
         case "auto": await autoplay(store, steps: Int(word(1)) ?? 20)
@@ -146,6 +147,7 @@ enum Remote {
             case "basket": store.openBrush(.basket)
             case "thing": store.openBrush(.thing(ItemID(word(2)))); if let c = Int(word(3)) { store.paint(ItemID(word(2)), c) }
             case "picture": store.openBrush(.picture(Int(word(2)) ?? 1))
+            case "undo": store.undoDecorating()
             default: store.openBrush(.piece(ProjectID(word(1))))
             }
         case "hometap": store.home.tap(at: CGPoint(x: Double(word(1)) ?? 0, y: Double(word(2)) ?? 0)) // hometap 200 300: a finger on the house, in screen points
@@ -181,6 +183,9 @@ enum Remote {
             default: store.enqueue(.title)
             }
         case "wall": await wall(Array(words.dropFirst()), store)
+        case "house": house(Array(words.dropFirst()), store)
+        case "lay": // lay ROOM KIND TONE: a new floor, the way the brush lays it
+            store.lay(Int(word(1)) ?? 0, Floor(Floor.Kind(rawValue: word(2)) ?? .tiles, Int(word(3)) ?? 4, 9))
         case "pad": if word(1) == "off" { withAnimation { store.isDrawing = false } } else { store.draw(on: Int(word(1))) }
         case "habit": store.enqueue(.habit(PersonID(word(1))))
         case "supper": store.home.play = Task { await store.home.haveSupper(Int(word(1)) ?? 7) }
@@ -265,6 +270,34 @@ enum Remote {
         var family = store.family
         family.child.look.build = c >= 4 ? .child : .baby
         store.load(SaveFile(state: engine.state, family: family, house: house, settings: store.settings, progress: progress))
+        // As if the last of those pieces had just been built.
+        store.offerHouseWish()
+    }
+
+    /// Somebody's wish for the house: `house offer` as after a piece, `house ask floor 1`, `house go`, `house later`, `house tap`, `house drop`, `house done wall.0`, `house forget`.
+    private static func house(_ words: [String], _ store: GameStore) {
+        func word(_ i: Int) -> String { words.count > i ? words[i] : "" }
+        switch word(0) {
+        case "offer": store.offerHouseWish()
+        case "ask": if let kind = HouseWishes.Kind(rawValue: word(1)) { store.progress.houseWish = HouseRequest(kind, in: Int(word(2)) ?? store.home.focus, line: Int(word(3)) ?? 0, house: store.house) }
+        case "go":
+            store.sheet = nil
+            store.startHouseWish()
+        case "later":
+            store.putOffHouseWish()
+            store.sheet = nil
+        case "tap":
+            guard let bubble = store.home.houseBubble else { break }
+            let frame = bubble.calculateAccumulatedFrame()
+            hits.append("house bubble \(store.home.tapHouseBubble(at: CGPoint(x: frame.midX, y: frame.midY)) ? "tapped" : "not there")")
+        case "drop": store.progress.houseWish = nil
+        case "done": store.progress.houseDone.insert(word(1))
+        case "forget":
+            store.progress.houseDone = []
+            store.progress.houseOffers = [:]
+            store.progress.houseAskedAt = 0
+        default: break
+        }
     }
 
     /// The figures of the new kind in the first room, beside the ones they will replace: `figures`, and `figures off`.
@@ -279,7 +312,7 @@ enum Remote {
         let nodes = [FigureNode(person, unit: 0.76), FigureNode(cat, unit: 0.567)]
         for node in nodes {
             floor.addChild(node)
-            node.wakeUp { $0.zPosition = home.depth(0, -$0.position.y) }
+            node.wakeUp { [weak home] in $0.zPosition = home?.depth(0, -$0.position.y) ?? $0.zPosition }
         }
         func on(_ node: FigureNode, _ x: CGFloat, _ y: CGFloat) -> V2 { node.floor(CGPoint(x: x, y: -y)) }
         person.settle(at: on(nodes[0], 150, 392), heading: 10, .wave)
@@ -314,6 +347,8 @@ enum Remote {
             "wall": wallReport(store),
             "scenes": store.progress.scenes, "playing": store.home.playing,
             "people": store.home.people.map { "\($0.key.rawValue): room \($0.value.room), \($0.value.goal?.key ?? "-")\($0.value.isBusy ? ", busy" : "")" }.sorted(),
+            "house": store.progress.houseWish.map { "\($0.id) by \($0.person)\($0.later ? ", later" : "")\($0.isDone(in: store.house) ? ", done" : "")" } ?? "",
+            "houseDone": store.progress.houseDone.sorted(), "houseOffers": store.progress.houseOffers.sorted { $0.key < $1.key }.map { "chapter \($0.key + 1): \($0.value)" },
         ]
         if let data = try? JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted, .sortedKeys]) { try? data.write(to: folder.appending(path: "out.json")) }
     }

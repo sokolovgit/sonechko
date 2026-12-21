@@ -7,6 +7,8 @@ final class PieceNode: SKNode {
     private(set) var piece: Piece
     let item: Item
     let body: SKSpriteNode
+    /// When it comes to rest after flying in, on the scene's clock.
+    var lands: TimeInterval = 0
     private let art: BoardArt
     private let cell: CGFloat
     private let shade: SKSpriteNode
@@ -91,11 +93,11 @@ final class PieceNode: SKNode {
         showWarmth(piece.warmth, of: look.ring, always: item.isParcel, delay)
         showBubbleTime()
         showBadge(look.price)
-        if item.grown != nil { showPieces(piece.fed) }
+        if item.grown != nil { showPieces(piece.fed, after: delay) }
     }
 
-    /// The three buttons for its next look, on the rim of the mat.
-    private func showPieces(_ bits: Int) {
+    /// The three buttons for its next look, on the rim of the mat. A new one lights up when its piece gets there.
+    private func showPieces(_ bits: Int, after delay: TimeInterval) {
         guard bits != shownPieces else { return }
         let isNew = shownPieces >= 0
         shownPieces = bits
@@ -108,7 +110,7 @@ final class PieceNode: SKNode {
             places = p
         }
         guard isNew else { return }
-        places?.run(.sequence([.wait(forDuration: 0.16), .setTexture(texture), .scale(to: 1.1, duration: 0.1).eased(.easeOut), .scale(to: 1, duration: 0.22).eased()]))
+        places?.run(.sequence([.wait(forDuration: max(0.16, delay)), .setTexture(texture), .scale(to: 1.1, duration: 0.1).eased(.easeOut), .scale(to: 1, duration: 0.22).eased()]))
     }
 
     private func showWarmth(_ warmth: Int, of needed: Int?, always: Bool, _ delay: TimeInterval) {

@@ -2,7 +2,7 @@
 /// Each cue is fired by exactly one place: whatever drives its animation.
 public enum Cue: Hashable, Sendable {
     // Board
-    case pickUp, hover, drop, swap, refuse, spawn, uncover, unwrap
+    case pickUp, hover, drop, swap, refuse, full, cold, spawn, uncover, unwrap
     case merge(run: Int, tier: Int)
     case feed, grow, ready, snip, bubble, pop, star, store, sell, parcel, undo, warm
     case nap, strike, train, learn
@@ -23,6 +23,7 @@ public enum Cue: Hashable, Sendable {
         case .hover: "hover"
         case .drop, .swap, .store: "drop"
         case .refuse: "refuse"
+        case .full, .cold: "full"
         case .spawn: "spawn"
         case .uncover: "uncover"
         case .unwrap, .page: "paper"

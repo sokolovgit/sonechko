@@ -157,8 +157,9 @@ public struct GameState: Codable, Sendable, Equatable {
 
     /// Things somebody has been given before. Wishes ask for others first.
     public var given: Set<ItemID> = []
-    /// What the last wishes asked for and what came back for them. A new wish asks for something else.
+    /// What the last wishes asked for, and the last thank-yous. A new wish asks for something else.
     public var lately: [ItemID] = []
+    public var thanked: [ItemID] = []
     public var seen: Set<ItemID> = []
 
     public var run = 0
@@ -274,7 +275,8 @@ public enum Happening: Sendable, Equatable {
     case supperReady
     case undone
     case stowed(Spot, slot: Int)
-    case unstowed(slot: Int, to: Spot)
+    /// As it was put away. Pieces that wait for it go in after this.
+    case unstowed(Piece, slot: Int, to: Spot)
     case slotBought
     case doorstepGrew(Int)
     case tookFromDoorstep(Piece, to: Spot)

@@ -15,7 +15,7 @@ public struct Dice: Sendable {
 
 /// Eyelids: 1 is open. Blinks come at uneven gaps and now and then in pairs.
 public struct Blink: Sendable {
-    private var next: Float, t: Float = 9, long: Float = 0.13
+    private var next: Float, t: Float = 9, long: Float = 0.13, lids: Float = 1
     private var dice: Dice
     public var gaps: ClosedRange<Float>
     /// Cats also close their eyes slowly at someone they like.
@@ -29,8 +29,10 @@ public struct Blink: Sendable {
     }
 
     public mutating func blink(slowly: Bool = false) {
-        t = 0
         long = slowly ? 1.1 : 0.15
+        // Eyes that are half shut go on closing from there, and the next blink waits until they're open again. Neither may snap them open.
+        t = 0.35 * long * (0.5 - sin(asin(1 - 2 * (1 - lids)) / 3))
+        next = max(next, long + 0.3)
     }
 
     public mutating func move(_ dt: Float) -> Float {
@@ -42,7 +44,8 @@ public struct Blink: Sendable {
         }
         let u = t / long
         // Shuts faster than it opens.
-        return u >= 1 ? 1 : u < 0.35 ? 1 - eased(u / 0.35) : u < 0.5 ? 0 : eased((u - 0.5) / 0.5)
+        lids = u >= 1 ? 1 : u < 0.35 ? 1 - eased(u / 0.35) : u < 0.5 ? 0 : eased((u - 0.5) / 0.5)
+        return lids
     }
 }
 
@@ -95,7 +98,7 @@ public struct Now: Sendable {
 public struct Breath: Sendable {
     private var t: Float = 0
     public var seconds: Float
-    public init(_ seconds: Float, start: Float = 0) { self.seconds = seconds; t = start }
+    public init(_ seconds: Float) { self.seconds = seconds }
     public mutating func move(_ dt: Float) -> Float {
         t = (t + dt / seconds).truncatingRemainder(dividingBy: 1)
         return t < 0.42 ? eased(t / 0.42) : 1 - eased((t - 0.42) / 0.58)
@@ -108,26 +111,27 @@ public struct Chain: Sendable {
     /// Swings a second near the root and at the tip.
     public var rate: (root: Float, tip: Float)
     public var damping: Float
-    /// No point goes further than this in a second.
+    /// No point goes further than this in a second, as seen from the body.
     public var quick: Float
 
-    public init(rate: (root: Float, tip: Float) = (4.5, 2), damping: Float = 0.45, quick: Float = 420) {
+    public init(rate: (root: Float, tip: Float) = (4.5, 2), damping: Float = 0.45, quick: Float = 390) {
         self.rate = rate
         self.damping = damping
         self.quick = quick
     }
 
     /// `goal` is the shape at rest. The first point is tied to it, and the lengths between the points stay as they are there.
-    public mutating func follow(_ goal: [V3], _ dt: Float) -> [V3] {
+    /// `along` is how far the body went in this frame, so that the tail can keep up with it.
+    public mutating func follow(_ goal: [V3], along: V3 = .zero, _ dt: Float) -> [V3] {
         guard points.count == goal.count else { points = goal.map { Spring($0) }; return goal }
         points[0] = Spring(goal[0])
         for i in 1..<goal.count {
             let k = Float(i) / Float(goal.count - 1), before = points[i].value
             points[i].swing(goal[i], rate: rate.root + (rate.tip - rate.root) * k, damping: damping, dt)
             let off = points[i].value - points[i - 1].value, l = simd_length(off), long = simd_distance(goal[i], goal[i - 1])
-            if l > 0.001 { points[i].value = points[i - 1].value + off * (mix(long, l, 0.15) / l) }
-            let go = points[i].value - before, far = simd_length(go)
-            if far > quick * dt { points[i].value = before + go * (quick * dt / far) }
+            if l > 0.001 { points[i].value = points[i - 1].value + off * (mix(long, l, pow(0.15, dt * 60)) / l) }
+            let go = points[i].value - before - along, far = simd_length(go)
+            if far > quick * dt { points[i].value = before + along + go * (quick * dt / far) }
         }
         return points.map(\.value)
     }

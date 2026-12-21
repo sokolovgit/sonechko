@@ -148,11 +148,11 @@ extension Engine {
         let free = rules.wishGap > 0 ? cast.subtracting(scarce) : cast
         // How much of what was lately given each try remembers: all of it, only the last wish, then nothing.
         let tries: [(Set<ChainID>, clear: Bool, memory: Int, sized: Bool)] = [
-            (free.subtracting(asked), true, 6, true), (cast.subtracting(asked), true, 6, true), (cast, true, 6, true),
+            (free.subtracting(asked), true, 6, true), (cast.subtracting(asked), true, 6, true), (cast, true, 6, true), (cast, true, 2, true),
             (cast, true, 6, false), (cast, true, 2, false), (cast, false, 2, false), (cast, false, 0, false),
         ]
         for (families, clear, memory, sized) in tries {
-            let clear = clear && rules.wishGap > 0, taken = wanted.union(state.lately.suffix(memory))
+            let clear = clear && rules.wishGap > 0, taken = wanted.union(state.lately.suffix(memory)).union(memory > 0 ? state.thanked : [])
             let able = families.filter { best(of: $0, for: budget, not: taken, clear: clear, sized: sized) != nil }
             if let wish = newWish(size, budget, from: able, clear: clear, memory: memory, sized: sized) { return wish }
         }
@@ -164,7 +164,7 @@ extension Engine {
         let able = book.tastes.filter { $0.chapters.contains(state.chapter) && $0.chains.contains(where: cast.contains) }, fresh = able.filter { !asking.contains($0.person) }
         guard var taste = state.random.pick(fresh.isEmpty ? able : fresh) else { return nil }
         // Two wishes never compete for the same thing.
-        var taken = wanted.union(state.lately.suffix(memory))
+        var taken = wanted.union(state.lately.suffix(memory)).union(memory > 0 ? state.thanked : [])
 
         var needs: [ItemID] = []
         if size < 2, state.random.chance(0.6), let found = somethingLyingAround(upTo: budget, not: taken, from: cast, clear: clear) {
@@ -198,11 +198,12 @@ extension Engine {
     }
 
     /// The highest level this many taps can pay for. Something that nobody has been given yet comes first, if it isn't much smaller.
-    /// When it has to be about the size of the wish, nothing much smaller will do.
+    /// When it has to be about the size of the wish, nothing much smaller will do, though up to twice as big will.
     private func best(of family: ChainID, for budget: Double, not taken: Set<ItemID>, clear: Bool, sized: Bool = false) -> ItemID? {
         let options = book.chains[family]!.items.filter { book[$0].isGood && (2...rules.wishTop).contains(book[$0].tier) && !book.isHeirloom($0) && !taken.contains($0) && !(clear && isProjectWork($0)) }
         let payable = options.filter { taps(for: $0) <= budget * 1.3 }, big = payable.filter { taps(for: $0) >= budget * 0.4 }
-        return big.last { !state.given.contains($0) } ?? big.last ?? (sized ? nil : payable.last ?? options.first)
+        let bigger = options.first { taps(for: $0) >= budget * 0.4 && taps(for: $0) <= budget * 2 }
+        return big.last { !state.given.contains($0) } ?? big.last ?? (sized ? bigger : payable.last ?? options.first)
     }
 
     /// Small wishes like to ask for what's already there, or one merge away. So lonely things find somebody.
@@ -259,7 +260,8 @@ extension Engine {
         let wish = state.wishes.remove(at: i), thanks = thanks(for: wish)
         for s in spots { state.cells[s].piece = nil }
         state.given.formUnion(wish.needs)
-        state.lately = Array((state.lately + wish.needs + [thanks].compactMap { $0 }).suffix(6))
+        state.lately = Array((state.lately + wish.needs).suffix(6))
+        if let thanks { state.thanked = Array((state.thanked + [thanks]).suffix(2)) }
         state.stats.wishes += 1
         log.append(.wishGranted(wish, from: spots))
         if let thanks {
@@ -412,7 +414,7 @@ extension Engine {
             for (n, part) in chapter.parts.enumerated() where (c, n) <= (state.chapter, state.part) { part.arrives.forEach { welcome($0) } }
         }
         unpack(rowsOpen)
-        recast()
+        recast(keepingSupper: true)
         if state.market.isEmpty || state.market.contains(where: { !cast.contains(book[$0.item].chain) }) { refreshMarket() }
     }
 
@@ -426,8 +428,9 @@ extension Engine {
     }
 
     /// A moving evening: whatever the new part doesn't need goes to rest, and what it does need comes back with everything that went with it.
-    public mutating func recast() {
-        let cast = cast
+    /// When the game is only opened again, a supper that has started stays as it is.
+    public mutating func recast(keepingSupper: Bool = false) {
+        let cast = cast, keeps = keepingSupper && state.hasShopped
         func needed(_ producer: ChainID) -> Bool { book.firstLook(of: producer)?.workshop?.makes.contains(where: cast.contains) ?? true }
         /// Which basket it belongs in, or nil if it stays.
         func basket(_ piece: Piece) -> ChainID? {
@@ -442,7 +445,10 @@ extension Engine {
             let item = book[piece.item]
             switch state.cells[spot].cover {
             case .open:
-                if isForSupper(item) { state.hasShopped = false }
+                if isForSupper(item) {
+                    if keeps { continue }
+                    state.hasShopped = false
+                }
                 if item.isProducer, !needed(item.chain) {
                     state.shelf.append(piece)
                     state.cells[spot].piece = nil
@@ -456,8 +462,9 @@ extension Engine {
             }
         }
         let waiting = state.doorstep
-        for piece in waiting { if let basket = basket(piece) { state.baskets[basket, default: []].append(piece) } }
-        state.doorstep = waiting.filter { basket($0) == nil }
+        func stays(_ piece: Piece) -> Bool { basket(piece) == nil || keeps && isForSupper(book[piece.item]) }
+        for piece in waiting where !stays(piece) { state.baskets[basket(piece)!, default: []].append(piece) }
+        state.doorstep = waiting.filter(stays)
 
         func comeBack(_ piece: Piece, _ e: inout Engine) {
             if let spot = e.nearestFree(to: e.front), e.freeSpots.count > 8 || e.book[piece.item].isProducer { e.state.cells[spot].piece = piece } else { e.state.doorstep.append(piece) }

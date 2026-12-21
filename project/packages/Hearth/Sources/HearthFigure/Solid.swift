@@ -187,6 +187,8 @@ public struct Solid: Sendable {
     public var tufts: [Tuft] = []
     public var patches: [Patch] = []
     public var strokes: [Stroke] = []
+    /// Below 1 while it comes or goes, like a mug that's picked up. It's shown over the rest then, as one picture.
+    public var fade: Float = 1
 
     public init(_ id: Int, _ form: Form, _ rings: [Ring], order: Float, fill: Int) {
         self.id = id

@@ -103,8 +103,9 @@ When the piece stands at home, the board learns its trick. One sentence, shown o
 
 ### Producers that grow
 
-- There is one of each, with **eight looks**. Every look needs the same **three different pieces** again, and there is never a copy of one that's already there.
+- There is one of each, with **eight looks**. Every look needs the same **three different pieces** again, and there is never a copy of one that's already there, or of one that a ribbon promises.
 - Pieces come in big parcels, with ribbons, and with the first level 10 of a family. They go round: every producer that's out gets one before any gets a second.
+- **A piece goes into its producer by itself** as soon as both are on the board, so pieces never lie around. While its producer is in the cupboard or on the shelf, it waits. One that its producer can't use any more, at its last look, turns into 10 coins.
 - They give what somebody is missing. From the third look she can choose the family herself.
 - A tap is worth 1.1 things of level 1 at first and 9.6 at the end. From look 4 on nothing of level 1 falls any more.
 
@@ -120,7 +121,7 @@ Every piece of furniture needs two to four things. **Each goes home as soon as i
 
 Four at a time (two in the first part of the story, three in the second): small, two middle ones, and a big one with **a ribbon that shows its prize**. Sizes count taps (9, 20, 26, 55), so they grow with her producers. They like to ask for something that's nearly there, and first for things that haven't moved in yet. Every wish brings 2, 4, 4 or 8 sunshine.
 
-- **Nobody asks for what a project is short of,** nor for what it's made of: while the lanterns wait for green things, nobody wishes for berries. If nothing else is left, wishes stay four levels below. When a new project opens, people change their mind, unless the thing is already there.
+- **Nobody asks for what a project is short of,** nor for what it's made of: while the lanterns wait for green things, nobody wishes for berries. If nothing else is left, wishes stay three levels below. A wish asks for something about its size, never for what was just given, swapped away or given back, and never for a thank-you. When a new project opens, people change their mind, unless the thing is already there.
 - **Whoever gets something gives something back:** one level smaller, from a family a project still needs. It lies where the first thing was. So lonely things turn into useful ones, and being generous never sets her back.
 
 ### Helping hands
