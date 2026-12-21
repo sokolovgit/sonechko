@@ -191,10 +191,13 @@ import Testing
         #expect(g.state == before)
     }
 
-    @Test func piecesLeftLyingInAnOlderGameGoInWhenItOpens() {
+    @Test func piecesLeftLyingInAnOlderGameGoInWithTheFirstTick() {
         var g = game([.item("yarn.3"), .item("bag.4"), .item("bag.1")])
         g.catchUp()
-        #expect(g.piece(at: 1)?.fed == 0b001 && g.count("bag.1") == 0)
+        #expect(g.count("bag.1") == 1, "opening a game says nothing, so nobody would see it go in")
+        #expect(g.waitingPieces == [2])
+        #expect(g.perform(.tick, at: t0).contains(.fed(1, from: 2)))
+        #expect(g.piece(at: 1)?.fed == 0b001 && g.count("bag.1") == 0 && g.waitingPieces.isEmpty)
     }
 }
 

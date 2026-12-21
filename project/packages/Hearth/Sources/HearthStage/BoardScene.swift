@@ -52,6 +52,8 @@ public final class BoardScene: SKScene, PieceTable {
 
     var columns: Int { host?.engine.book.balance.columns ?? 7 }
     var rows: Int { host?.engine.book.balance.rows ?? 9 }
+    /// Whether it knows where the board is, so it can play what happens.
+    public var isLaidOut: Bool { area != .zero }
 
     public init(art: BoardArt) {
         self.art = art

@@ -216,6 +216,11 @@ extension Engine {
         return nil
     }
 
+    /// Pieces on the board that go into their producer with the next action. Only an opened game has any.
+    public var waitingPieces: [Spot] {
+        state.cells.indices.filter { from in item(at: from)?.isPart == true && state.cells.indices.contains { canUse(from, on: $0) } }
+    }
+
     /// Whether this producer has a switch: two families to make right now, and grown enough.
     public func canChoose(_ spot: Spot) -> Bool {
         guard let item = item(at: spot), let shop = item.workshop else { return false }

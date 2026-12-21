@@ -64,7 +64,15 @@ final class GameStore: BoardHost {
     var settings: GameSettings { didSet { applySettings() } }
     var progress: StoryProgress { didSet { if progress != oldValue { scheduleSave() } } }
 
-    var screen: Screen = .home { didSet { if screen != oldValue { diary.event("screen", screen.rawValue) } } }
+    var screen: Screen = .home {
+        didSet {
+            guard screen != oldValue else { return }
+            diary.event("screen", screen.rawValue)
+            if screen == .board { boardSince = .now }
+        }
+    }
+    /// When the board last came into view.
+    @ObservationIgnored private var boardSince = Date.distantFuture
     var selected: Spot?
     /// The drawing pad lies over everything else.
     var isDrawing = false
@@ -170,7 +178,7 @@ final class GameStore: BoardHost {
                 self?.beat()
             }
         }
-        send(.tick)
+        if mayTick { send(.tick) }
     }
 
     private func applySettings() {
@@ -204,14 +212,19 @@ final class GameStore: BoardHost {
 
     // MARK: Time
 
+    /// Pieces left lying in an older game go into their producers with the next move. Time waits until the board has come in, so she sees them hop.
+    private var mayTick: Bool { engine.waitingPieces.isEmpty || screen == .board && board.isLaidOut && Date.now.timeIntervalSince(boardSince) > 0.6 }
+
     private func beat() {
         guard isActive else { return }
-        var copy = engine
-        let now = now, happened = copy.perform(.tick, at: now)
-        if !happened.isEmpty || copy.state.energy != engine.state.energy {
-            engine = copy
-            diary.move(.tick, at: now)
-            react(happened)
+        if mayTick {
+            var copy = engine
+            let now = now, happened = copy.perform(.tick, at: now)
+            if !happened.isEmpty || copy.state.energy != engine.state.energy {
+                engine = copy
+                diary.move(.tick, at: now)
+                react(happened)
+            }
         }
         diary.flush()
     }
@@ -224,7 +237,7 @@ final class GameStore: BoardHost {
             if diary.begin(state, at: now, anew: false) { engine.forget() }
             haptics.start()
             sound.start()
-            send(.tick)
+            if mayTick { send(.tick) }
             if moment == nil || moment == .title { home.relight() }
         } else {
             haptics.stop()
