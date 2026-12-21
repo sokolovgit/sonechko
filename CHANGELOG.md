@@ -123,6 +123,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - A new line in a conversation no longer shows whole for a moment before it's written out.
 - A quick second tap no longer lands on whatever comes next, like the next person to make.
 - The button for the whole house says "Closer" only when the whole house is in view, also after decorating or building.
+- Nobody stays stuck in a chair, at the tea table, in bed or in a doorway when a little scene at home is cut short.
 
 ## [0.0.1] - 2026-12-20
 
