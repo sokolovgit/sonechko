@@ -114,6 +114,10 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - Dewdrops, the hourglass and everything they were for.
 - Producer parts on the board.
 
+### Fixed
+
+- A thing dragged onto a card is the one that's given. Its twin used to go instead, and the dragged one was left hanging over the cards.
+
 ## [0.0.1] - 2026-12-20
 
 The first playable version, from the first empty room to the last party. Not yet playtested.

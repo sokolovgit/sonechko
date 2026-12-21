@@ -683,8 +683,8 @@ final class GameStore: BoardHost {
         if let table = anchors[.table], table.insetBy(dx: -14, dy: -14).contains(p) { return setTable(spot) }
         func isOver(_ id: AnchorID) -> Bool { anchors[id]?.insetBy(dx: -10, dy: -10).contains(p) ?? false }
         if let item = engine.item(at: spot)?.id {
-            if let project = engine.openProjects.first(where: { isOver(.project($0.id)) && engine.needs(of: $0).contains(item) }) { send(.giveProject(project.id)); return true }
-            if let wish = state.wishes.first(where: { isOver(.wish($0.id)) && $0.needs.contains(item) && engine.spots(for: $0.needs) != nil }) { send(.giveWish(wish.id)); return true }
+            if let project = engine.openProjects.first(where: { isOver(.project($0.id)) && engine.needs(of: $0).contains(item) }) { send(.giveProject(project.id, from: spot)); return true }
+            if let wish = state.wishes.first(where: { isOver(.wish($0.id)) && $0.needs.contains(item) && engine.spots(for: $0.needs) != nil }) { send(.giveWish(wish.id, from: spot)); return true }
         }
         guard let cupboard = anchors[.storage], cupboard.insetBy(dx: -30, dy: -34).contains(p) else { return false }
         guard state.storage.contains(where: { $0 == nil }) else { return false }

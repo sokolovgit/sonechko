@@ -219,9 +219,10 @@ public enum Action: Codable, Sendable, Equatable {
     /// Which family a producer of two makes. Nil for both.
     case choose(Spot, ChainID?)
     case setDouble(Bool)
-    case giveWish(Int)
+    /// `from` is the piece she dragged onto the card. It goes before its twins.
+    case giveWish(Int, from: Spot? = nil)
     case swapWish(Int)
-    case giveProject(ProjectID)
+    case giveProject(ProjectID, from: Spot? = nil)
     case startNextChapter
     case setFavourites([ChainID])
     case openPost

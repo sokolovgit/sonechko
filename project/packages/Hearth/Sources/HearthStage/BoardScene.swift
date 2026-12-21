@@ -322,7 +322,11 @@ public final class BoardScene: SKScene, PieceTable {
         if let match = d.match { return host.send(host.engine.canMerge(d.spot, match) ? .merge(from: d.spot, to: match) : .use(from: d.spot, on: match)) }
         d.node.body.run(.sequence([.scale(to: 1, duration: 0.1), .run { [weak n = d.node] in n?.liven() }]))
         let target = spot(at: d.node.position)
-        if target == nil, host.dropped(d.spot, at: d.finger) { return }
+        if target == nil, host.dropped(d.spot, at: d.finger) {
+            // Whatever was taken has flown off. If it wasn't this one, this one goes back to where it was.
+            if shown[d.spot] === d.node { settle(d.node, to: point(d.spot), 0.2) }
+            return
+        }
         if let target, target != d.spot, host.engine.state.cells[target].cover == .open, shown[target].map({ $0.piece.id != host.engine.state.nap?.on }) ?? true {
             host.send(.move(from: d.spot, to: target))
         } else {
