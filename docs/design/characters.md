@@ -22,6 +22,16 @@ Behaviour belongs to the furniture: every finished piece adds places to sit, sle
 
 Tapping someone gives hearts and a line. Tapping the cat gives a purr, in sound and vibration.
 
+## Together
+
+Ten little scenes for two, in the room they're in: a dance, a hug, tea, reading aloud, the knitting lesson, hide and seek, chasing the cat, the cat after the broom, the cat on a lap, and good night (only at night). Each needs what it needs: free seats, something to hide behind, a bed.
+
+- Now and then one starts by itself when she comes home, at most every two and a half minutes.
+- Tapping somebody also brings two small hearts beside the hanger, whenever that one can do something with somebody right now. A tap on them starts the possible scene she has seen least, with that one in a part that suits: the cat is held, chased or swept around, and the baby listens or crawls after the cat. Nothing else is chosen, and there's no menu.
+- The hearts don't come while something is being played, during the story, a sheet or the brush.
+- Scenes never hold her up: a sheet, the board or the story comes first, and afterwards everybody goes back to what they were doing. No moods, no meters, no rewards.
+- Every scene goes into the play diary, the asked ones marked as asked.
+
 ## Writing rules
 
 - Lines never use pronouns for the family, so any name and anyone works. A test checks this.

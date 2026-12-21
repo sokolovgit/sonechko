@@ -7,6 +7,8 @@ public enum Icon: String, Sendable, CaseIterable {
     case coins, energy, star, heart
     case house, board, cupboard, album, shop, market, gear, gift, paint, letter, calendar, people
     case lock, check, cross, plus, info, undo, next, back, swap, speaker, buzz, note, question, pencil, hanger, hug, twins
+    /// Two small hearts leaning together: somebody does something with somebody.
+    case together
 }
 
 public enum Ornament: Hashable, Sendable {
@@ -168,6 +170,12 @@ extension Pen {
             glow(50, 50, 48, 0xFFD45E, 0.9)
             for (x, y, t) in [(34, 56, Hue.rose), (66, 44, Hue.rose)] as [(CGFloat, CGFloat, Tone)] { shape(oval(x, y, 23, 23), t); for d in [-6, 6] as [CGFloat] { dot(x + d, y, 3.6) } }
         case .hug: shape(blob([(50, 84), (20, 56), (22, 30), (38, 22), (50, 36), (62, 22), (78, 30), (80, 56)], tension: 0.7), Hue.rose); tube([(14, 66), (30, 72), (50, 62)], 10, 0xF7D2B2); tube([(86, 66), (70, 72), (50, 62)], 10, 0xE9B88F)
+        case .together:
+            for (x, y, k, tilt, tone) in [(35, 43, 0.6, -16, Hue.rose), (65, 59, 0.54, 14, Hue.terracotta)] as [(CGFloat, CGFloat, CGFloat, CGFloat, Tone)] {
+                rotated(tilt, x, y) {
+                    moved(x - 50 * k, y - 52 * k, scale: k) { shape(blob([(50, 86), (16, 54), (18, 26), (36, 18), (50, 32), (64, 18), (82, 26), (84, 54)], tension: 0.7), tone) { paint(oval(32, 36, 7, 10), tone.light) } }
+                }
+            }
         }
     }
 }

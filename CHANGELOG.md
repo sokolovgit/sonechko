@@ -35,6 +35,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - The front door has a sound of its own.
 - **People and the cat move smoothly.** They turn, walk, sit down, get into bed and look at you when you touch them.
 - They do things together: dance, read to each other, play hide and seek, chase the cat, drink tea. The cat likes laps.
+- Tap somebody at home, then the two hearts beside the hanger: they do something with somebody right there, whatever you've seen least of.
 - Stroke the cat with a finger.
 - **The baby is alive.** It sits and sways, sucks its thumb, studies its hands, holds its feet and crawls wherever it wants to be. Now and then it pulls itself up, stands for two wobbly seconds, sits down with a bump and applauds itself.
 - It climbs into its cot by itself, yawns, and sleeps under its own blanket with one bare foot out. Its onesie can be any of your cloths.
