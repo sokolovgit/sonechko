@@ -429,15 +429,9 @@ private struct CoachLayer: View {
         if let step, let line = Story.coaching[step], tray.width > 0 {
             ZStack {
                 if let move = move(for: step) { CoachHand(from: move.0, to: move.1).id("\(step.rawValue)\(move.0.x)\(move.0.y)") }
-                HStack(alignment: .bottom, spacing: 4) {
-                    Face(line.who ?? .a, .happy, 70)
-                    Text(store.family.fill(line.text)).font(.ui(16, 600)).foregroundStyle(Color.ink)
-                        .padding(.horizontal, 14).padding(.vertical, 10)
-                        .paper(.paper, radius: 18)
-                }
-                .padding(.horizontal, 14)
-                .position(x: tray.midX, y: tray.minY + 62)
-                .transition(.scale(scale: 0.8).combined(with: .opacity))
+                CoachLine(line: line)
+                    .position(x: tray.midX, y: tray.minY + 62)
+                    .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
             .ignoresSafeArea()
             .allowsHitTesting(false)
@@ -471,7 +465,23 @@ private struct CoachLayer: View {
     }
 }
 
-private struct CoachHand: View {
+/// Somebody from the family says what to do.
+struct CoachLine: View {
+    @Environment(GameStore.self) private var store
+    let line: Line
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 4) {
+            Face(line.who ?? .a, .happy, 70)
+            Text(store.family.fill(line.text)).font(.ui(16, 600)).foregroundStyle(Color.ink)
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .paper(.paper, radius: 18)
+        }
+        .padding(.horizontal, 14)
+    }
+}
+
+/// Drags from one point to the other, or taps where they're the same.
+struct CoachHand: View {
     let from: CGPoint, to: CGPoint
     @State private var there = false
     var body: some View {

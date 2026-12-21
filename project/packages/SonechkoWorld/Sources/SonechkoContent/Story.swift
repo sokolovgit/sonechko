@@ -288,7 +288,7 @@ public enum Story {
         .tap: a("happy", "Tap the workbench or the sewing basket. Each tap takes a little sunshine."),
         .deliver: b("love", "That's exactly what we needed! Tap the green button to hand it over."),
         .warmth: b("thinking", "That parcel likes company. Merge right beside it, and it warms up and opens."),
-        .house: b("happy", "Shall we see how it looks?"),
+        .house: b("happy", "Let's make those curtains. Tap Make things."),
     ]
 
     /// What the moving boxes say that wait for a later room. No room gives itself away.

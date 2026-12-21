@@ -10,6 +10,8 @@ struct HomeScreen: View {
     @Environment(GameStore.self) private var store
 
     private var isQuiet: Bool { store.moment == nil && !store.isShowtime }
+    /// Nothing has been merged yet, and somebody shows where things are made.
+    private var isCoached: Bool { !store.progress.coachDone && store.progress.opened > 0 && store.state.stats.merges == 0 && store.sheet == nil }
 
     var body: some View {
         ZStack {
@@ -36,7 +38,8 @@ struct HomeScreen: View {
                     Spacer()
                     if store.canGoOn { Doorbell() }
                     if store.state.chapter > 0 { RoomTabs() }
-                    HomeBar()
+                    if isCoached { HomeCoach().transition(.scale(scale: 0.8).combined(with: .opacity)) }
+                    HomeBar(isCoached: isCoached)
                 }
                 .padding(.top, 2)
                 .transition(.opacity)
@@ -104,6 +107,7 @@ private struct RoomTabs: View {
 
 private struct HomeBar: View {
     @Environment(GameStore.self) private var store
+    let isCoached: Bool
     var body: some View {
         HStack(alignment: .bottom, spacing: 12) {
             SideButton(icon: .album, title: "Album") { store.sheet = .album }
@@ -117,10 +121,27 @@ private struct HomeBar: View {
             }
             .buttonStyle(Squish())
             .modifier(Bob(on: store.state.stats.merges == 0))
+            .overlay {
+                if isCoached {
+                    GeometryReader { box in
+                        let middle = CGPoint(x: box.size.width * 0.62, y: box.size.height * 0.45)
+                        CoachHand(from: middle, to: middle)
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
             .anchor(.board, store)
             SideButton(icon: .paint, title: "Decorate", badge: store.house.things.count { $0.place == nil }) { store.openBrush(store.house.things.contains { $0.place == nil } ? .basket : .wall(store.home.focus)) }
         }
         .padding(.horizontal, 12).padding(.bottom, 4)
+    }
+}
+
+/// The first line at home, over the big green button.
+private struct HomeCoach: View {
+    @Environment(GameStore.self) private var store
+    var body: some View {
+        if let line = Story.coaching[.house] { CoachLine(line: line) }
     }
 }
 
