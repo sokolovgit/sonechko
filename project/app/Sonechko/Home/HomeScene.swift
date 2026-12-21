@@ -1017,7 +1017,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     }
 
     /// Both buttons beside somebody pop and go.
-    private func popButtons() {
+    func popButtons() {
         for name in ["together", "hanger"] {
             guard let n = world.childNode(withName: name) else { continue }
             n.name = nil

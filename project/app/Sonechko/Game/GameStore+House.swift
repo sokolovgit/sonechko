@@ -87,6 +87,8 @@ extension GameStore {
         withAnimation(.spring(duration: 0.35, bounce: 0.2)) { brush = target }
         diary.event("open", "brush")
         home.lookAt(target)
+        // The buttons beside somebody would move the brush, not answer.
+        home.popButtons()
     }
 
     func closeBrush() {
