@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import HearthFigure
+import HearthInk
 import HearthPuppet
 import SonechkoArt
 import SpriteKit
@@ -11,7 +12,7 @@ import SpriteKit
     func share(_ a: [Float], _ k: Double) -> Float { a.isEmpty ? 0 : a.sorted()[min(a.count - 1, Int(Double(a.count) * k))] }
 
     // The same people as today
-    for (name, who) in [("Cat", "cat"), ("Adult, bob and dungarees", "robin"), ("Adult, tousled and jumper", "sam")] {
+    for (name, who) in [("Cat", "cat"), ("Adult, bob and dungarees", "robin"), ("Adult, tousled and jumper", "sam"), ("Baby", "baby")] {
         let k = overlap(Actor(who))
         row("\(name): overlap with today", "90%", String(format: "%.1f%%", k * 100), k >= 0.9)
     }
@@ -36,8 +37,10 @@ import SpriteKit
         row("Cat, \(act): head and body from 24 sides", walks ? "in front at 0°, behind at 180°, two changes" : "in front at 0°, at most two changes", "\(behind.map { $0 ? "b" : "f" }.joined()), \(changes) changes", !behind[0] && (walks ? behind[12] && changes == 2 : changes <= 2))
     }
 
-    // Still means still
-    for (name, puppet, unit) in [("Cat", CatLife(CatLook()) as Puppet, Scenes.catUnit), ("Adult", PersonLife(studioLook("robin")), Scenes.personUnit)] {
+    // Still means still. A baby that's left alone soon finds something to play with, so this one watches us.
+    let watching = BabyLife(studioLook("baby"))
+    watching.interest = .us
+    for (name, puppet, unit) in [("Cat", CatLife(CatLook()) as Puppet, Scenes.catUnit), ("Adult", PersonLife(studioLook("robin")), Scenes.personUnit), ("Baby", watching, Scenes.personUnit)] {
         let changes = flicker(FigureNode(puppet, unit: unit), seconds: 12)
         let mean = changes.reduce(0, +) / Float(changes.count), over = Float(changes.filter { $0 > 3 }.count) / Float(changes.count) * 100
         row("\(name), still: pixels that change per frame", "at most 3%", String(format: "on average %.2f%%, median %.2f%%. Above 3%% in %.0f%% of frames, most %.1f%%", mean, share(changes, 0.5), over, share(changes, 1)), mean <= 3)
@@ -45,6 +48,7 @@ import SpriteKit
 
     // No cuts
     let parts = ["rump", "loin", "back", "chest", "neck", "head", "front left paw", "front right paw", "hind left paw", "hind right paw", "tail", "tail", "tail", "tail tip"], limbs = ["hips", "chest", "head", "left hand", "right hand", "left foot", "right foot"]
+    let little = ["rump", "chest", "head", "left hand", "right hand", "left knee", "right knee", "left foot", "right foot"]
     let cats = jumps(CatAct.allCases, names: parts, seconds: 4.5) { a in
         let cat = CatLife(CatLook(), seed: 2)
         cat.settle(at: .zero, heading: -40, a)
@@ -55,39 +59,51 @@ import SpriteKit
         one.settle(at: .zero, a == .walk ? .idle : a)
         return (one, { b in if b == .walk { one.go(to: V2(200, 60)) } else { one.begin(b) } }, { one.slides })
     }
-    for (name, all) in [("Cat", cats), ("Adult", people)] {
+    let baby = jumps(["idle", "walk", "sleep", "cheer", "wave", "dance"] + BabyLife.Habit.allCases.map(\.rawValue), names: little, seconds: 5) { a in
+        let one = BabyLife(studioLook("baby"), seed: 2)
+        func does(_ what: String) { if let act = PersonAct(rawValue: what) { one.begin(act) } else { one.begin(.idle); one.play(BabyLife.Habit(rawValue: what)!) } }
+        one.settle(at: .zero)
+        does(a)
+        return (one, { b in if b == "walk" { one.go(to: V2(120, 60)) } else { does(b) } }, { one.slides })
+    }
+    for (name, all) in [("Cat", cats), ("Adult", people), ("Baby", baby)] {
         row("\(name): largest joint jump in a frame", "at most 8 units", String(format: "%.1f units, %@", all.jumps[0].0, all.jumps[0].1), all.jumps[0].0 <= 8)
         for (far, what) in all.jumps.dropFirst().prefix(loud ? 14 : 0) { print(String(format: "      %.1f %@", far, what)) }
     }
-    var moves: [(Float, String)] = [], slide = cats.slide.0 > people.slide.0 ? cats.slide : people.slide
+    var moves: [(Float, String)] = [], slide = cats.slide.0 > people.slide.0 ? cats.slide : people.slide, crawl = baby.slide
     func follow(_ name: String, _ puppets: [Puppet], seconds: Float, _ step: (Float) -> Void) {
         var last: [[V3]] = [], worst: (Float, String) = (0, name)
         for i in 1...Int(seconds * 60) {
             step(Float(i) / 60)
             let now = puppets.map(\.joints)
-            let names = puppets.flatMap { $0 is CatLife ? parts : limbs }
+            let names = puppets.flatMap { $0 is CatLife ? parts : $0 is BabyLife ? little : limbs }
             for (k, (x, y)) in zip(last.joined(), now.joined()).enumerated() where simd_distance(x, y) > worst.0 { worst = (simd_distance(x, y), String(format: "%@, %@ at %.2f s", name, names[k], Float(i) / 60)) }
             last = now
-            if let most = puppets.flatMap({ ($0 as? CatLife)?.slides ?? ($0 as? PersonLife)?.slides ?? [] }).max(), most > slide.0 { slide = (most, String(format: "%@ at %.2f s", name, Float(i) / 60)) }
+            for one in puppets {
+                guard let most = ((one as? CatLife)?.slides ?? (one as? any Somebody)?.slides ?? []).max() else { continue }
+                let at = String(format: "%@ at %.2f s", name, Float(i) / 60)
+                if one is BabyLife { if most > crawl.0 { crawl = (most, at) } } else if most > slide.0 { slide = (most, at) }
+            }
         }
         moves.append(worst)
     }
-    for (who, names) in [("cat", Move.cats), ("robin", Move.people)] {
+    for (who, names) in [("cat", Move.cats), ("robin", Move.people), ("baby", Move.babies)] {
         for name in names {
-            let actor = Actor(who), puppet = actor.node.puppet
-            var cues = actor.move(name).cues
-            follow("\(who) \(name)", [puppet], seconds: 5) { t in
+            let actor = Actor(who), puppet = actor.node.puppet, move = actor.move(name)
+            var cues = move.cues
+            follow("\(who) \(name)", [puppet], seconds: max(5, move.to + 1)) { t in
                 while let cue = cues.first, cue.at <= t { cue.act(); cues.removeFirst() }
                 _ = puppet.live(1 / 60)
             }
         }
     }
-    for name in ["first", "lap"] {
+    let films = ["first", "lap", "nursery"]
+    for name in films {
         let (set, length) = Scenes.named(name)
         follow("film \(name)", set.figures.map(\.node.puppet), seconds: length) { _ in set.step(1 / 60) }
     }
     // What joints can't show: one part popping in front of another, or behind the furniture
-    for name in ["first", "lap"] {
+    for name in films {
         let found = spikes(name)
         row("Film \(name): frames where the picture pops", "none", found.isEmpty ? "none" : found.prefix(5).map { String(format: "%.2f s, %d px", $0.0, $0.1) }.joined(separator: "; "), found.isEmpty)
     }
@@ -95,9 +111,10 @@ import SpriteKit
     row("Moves and films: largest joint jump in a frame", "at most 8 units", String(format: "%.1f units, %@", moves[0].0, moves[0].1), moves[0].0 <= 8)
     for (far, what) in moves.dropFirst().prefix(loud ? 14 : 0) { print(String(format: "      %.1f %@", far, what)) }
     row("Feet on the floor: largest slide in a frame", "less than 1 unit", String(format: "%.3f units, %@", slide.0, slide.1), slide.0 < 1)
+    row("Baby's hands and knees: largest slide in a frame", "less than 1 unit", String(format: "%.3f units, %@", crawl.0, crawl.1), crawl.0 < 1)
 
     // The pen: as wide as in today's drawings, at three pixels a point
-    for (name, puppet, unit) in [("Cat", CatLife(CatLook()) as Puppet, Scenes.catUnit), ("Adult", PersonLife(studioLook("robin")), Scenes.personUnit)] {
+    for (name, puppet, unit) in [("Cat", CatLife(CatLook()) as Puppet, Scenes.catUnit), ("Adult", PersonLife(studioLook("robin")), Scenes.personUnit), ("Baby", BabyLife(studioLook("baby")), Scenes.personUnit)] {
         let widths = FigureNode(puppet, unit: unit).penWidths().map { Float($0) * 3 }.sorted(), m = widths[widths.count / 2], today = 1.9 * Float(unit) * 3
         row("\(name): ink at zoom 1", String(format: "%.1f px, 15%% more or less", today), String(format: "median %.1f px, middle half %.1f to %.1f", m, widths[widths.count / 4], widths[widths.count * 3 / 4]), abs(m / today - 1) < 0.15)
     }
@@ -109,7 +126,7 @@ import SpriteKit
     func person(_ name: String, _ look: PersonLook, _ wearing: [Garment]? = nil) { all.append((name, Float(Scenes.personUnit), { let one = PersonLife(look, wearing: wearing); one.settle(at: .zero); return one })) }
     // Dark hair can't be told from ink, so they're all fair.
     for i in PersonLook.hairNames.indices { person("\(PersonLook.hairNames[i]), outfit \(i % 6)", PersonLook(skin: i % 3, hair: i, hairColor: 5, outfit: i % 6, color: i % 8, glasses: i % 3 == 0)) }
-    for clothes in [[Garment.raincoat], [.blouse, .pleatedSkirt], [.jumper, .scarf, .beanie]] { person(clothes.map(\.name).joined(separator: " and ").lowercased(), studioLook("robin"), Garment.basics + clothes) }
+    for clothes in [[Garment.raincoat], [.blouse, .pleatedSkirt], [.jumper, .scarf, .beanie]] { person(clothes.map(\.name).joined(separator: " and ").lowercased(), studioLook("robin"), [Garment.trousers, .boots] + clothes) }
     var gaps: [(Float, String)] = [], spots: [(Int, String)] = []
     for (name, unit, make) in all {
         let puppet = make(), node = FigureNode(puppet, unit: CGFloat(unit))
@@ -223,31 +240,77 @@ import SpriteKit
         .map { (Float($0 + 2) / 60, changed[$0]) }
 }
 
-/// Share of the figure's pixels that change visibly from one frame to the next, in percent.
-@MainActor func flicker(_ node: FigureNode, seconds: Int) -> [Float] {
+/// What somebody looks like on every frame, on the spot and at three pixels a point.
+@MainActor private func film(_ node: FigureNode, seconds: Int, _ move: (Float) -> Void = { _ in }, _ show: ([UInt8]) -> Void) {
     let scene = SKScene(size: CGSize(width: 130, height: 130)), camera = Camera()!, w = 390, h = 390
     let stand = SKNode()
     stand.position = CGPoint(x: 65, y: 20)
     stand.addChild(node)
     scene.addChild(stand)
-    var last: [UInt8] = [], out: [Float] = []
     for i in 0..<(seconds * 60) {
+        move(Float(i) / 60)
         node.live(1 / 60)
-        guard let film = camera.expose(scene, at: Double(i) / 60, width: w, height: h) else { return [] }
+        node.position = CGPoint(x: 0, y: CGFloat(node.puppet.height) * node.unit)
+        guard let film = camera.expose(scene, at: Double(i) / 60, width: w, height: h) else { return }
         var px = [UInt8](repeating: 0, count: w * h * 4)
         film.getBytes(&px, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
-        if !last.isEmpty {
-            var body = 0, moved = 0
-            for k in stride(from: 0, to: px.count, by: 4) where px[k + 3] > 8 || last[k + 3] > 8 {
-                body += 1
-                let a = (Int(px[k]) + 2 * Int(px[k + 1]) + Int(px[k + 2])) / 4, b = (Int(last[k]) + 2 * Int(last[k + 1]) + Int(last[k + 2])) / 4
-                if abs(a - b) > 10 { moved += 1 }
-            }
-            out.append(Float(moved) / Float(max(1, body)) * 100)
+        show(px)
+    }
+}
+
+private func light(_ px: [UInt8], _ k: Int) -> Int { (Int(px[k]) + 2 * Int(px[k + 1]) + Int(px[k + 2])) / 4 }
+
+/// Share of the figure's pixels that change visibly from one frame to the next, in percent.
+@MainActor func flicker(_ node: FigureNode, seconds: Int) -> [Float] {
+    var last: [UInt8] = [], out: [Float] = []
+    film(node, seconds: seconds) { px in
+        defer { last = px }
+        guard !last.isEmpty else { return }
+        var body = 0, moved = 0
+        for k in stride(from: 0, to: px.count, by: 4) where px[k + 3] > 8 || last[k + 3] > 8 {
+            body += 1
+            if abs(light(px, k) - light(last, k)) > 10 { moved += 1 }
         }
-        last = px
+        out.append(Float(moved) / Float(max(1, body)) * 100)
     }
     return out
+}
+
+/// Share of the pixels that are different for a single frame and then as before. Whatever moves doesn't do that, so it finds what flickers in any activity.
+@MainActor func blinks(_ node: FigureNode, seconds: Int, _ move: (Float) -> Void) -> [Float] {
+    var before: [UInt8] = [], last: [UInt8] = [], out: [Float] = []
+    film(node, seconds: seconds, move) { px in
+        defer { (before, last) = (last, px) }
+        guard !before.isEmpty else { return out.append(0) }
+        var body = 0, gone = 0
+        for k in stride(from: 0, to: px.count, by: 4) where px[k + 3] > 8 || last[k + 3] > 8 {
+            body += 1
+            let a = light(before, k), b = light(last, k), c = light(px, k)
+            if abs(a - c) < 12, min(abs(b - a), abs(b - c)) > 40 { gone += 1 }
+        }
+        out.append(Float(gone) / Float(max(1, body)) * 100)
+    }
+    return out
+}
+
+/// A frame and the two before it, side by side, to see what it is that flickers.
+@MainActor func blinking(_ node: FigureNode, seconds: Int, at frame: Int, _ move: (Float) -> Void) -> CGImage? {
+    let w = 390, h = 390, space = CGColorSpace(name: CGColorSpace.sRGB)!, info = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+    guard let c = CGContext(data: nil, width: w * 3, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: info) else { return nil }
+    c.setFillColor((0xF6E8CE as Tone).cg)
+    c.fill(CGRect(x: 0, y: 0, width: w * 3, height: h))
+    var i = 0
+    film(node, seconds: seconds, move) { px in
+        defer { i += 1 }
+        let k = i - frame + 2
+        guard (0...2).contains(k) else { return }
+        // The picture keeps its own copy of the pixels.
+        guard let paper = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space, bitmapInfo: info), let pixels = paper.data else { return }
+        pixels.copyMemory(from: px, byteCount: min(px.count, w * h * 4))
+        guard let shot = paper.makeImage() else { return }
+        c.draw(shot, in: CGRect(x: k * w, y: 0, width: w, height: h))
+    }
+    return c.makeImage()
 }
 
 /// Six figures at work on a phone-sized picture.

@@ -4,12 +4,15 @@ public enum Cue: Hashable, Sendable {
     // Board
     case pickUp, hover, drop, swap, refuse, spawn, uncover, unwrap
     case merge(run: Int, tier: Int)
-    case feed, grow, drain, ready, snip, bubble, pop, star, store, sell, parcel, undo
-    case ladybug, luckyStart, luckyTick(secondsLeft: Int), luckyEnd
+    case feed, grow, ready, snip, bubble, pop, star, store, sell, parcel, undo, warm
+    case nap, strike, train, learn
+    case ladybug, freeTaps, freeTapsEnd
+    // At a dig
+    case earth, find, rub
     // Rewards
-    case coin, gem, energy, xp, gift, wish, levelUp, discover
+    case coin, energy, xp, gift, wish, supper, levelUp, discover
     // Home
-    case hammer, land, restyle, finished, chapter, heart, hop, purr, page, step
+    case hammer, land, restyle, brush, finished, chapter, heart, hop, purr, page, step, door
     // Screens
     case tap, open, close
 
@@ -23,10 +26,9 @@ public enum Cue: Hashable, Sendable {
         case .spawn: "spawn"
         case .uncover: "uncover"
         case .unwrap, .page: "paper"
-        case let .merge(run, _): "merge\(min(max(run, 1), 13))"
+        case .merge: "merge 12" // SoundBox finds the note that fits the music.
         case .feed: "feed"
         case .grow: "grow"
-        case .drain: "drain"
         case .ready: "ready"
         case .snip: "snip"
         case .bubble: "bubble"
@@ -35,11 +37,18 @@ public enum Cue: Hashable, Sendable {
         case .star, .xp: "star"
         case .sell, .coin: "coin"
         case .parcel, .gift: "gift"
+        case .warm: "warm"
+        case .nap: "purr"
+        case .strike: "strike"
+        case .train: "train"
+        case .learn: "learn"
         case .ladybug: "ladybug"
-        case .luckyStart: "lucky"
-        case let .luckyTick(left): left <= 5 ? "tickUrgent" : "tick"
-        case .luckyEnd: "luckyEnd"
-        case .gem: "gem"
+        case .freeTaps: "lucky"
+        case .freeTapsEnd: "luckyEnd"
+        case .earth: "earth"
+        case .find: "find"
+        case .rub: "rub"
+        case .supper: "supper"
         case .energy: "energy"
         case .wish: "wish"
         case .levelUp: "levelUp"
@@ -47,12 +56,14 @@ public enum Cue: Hashable, Sendable {
         case .hammer: "hammer"
         case .land: "land"
         case .restyle: "restyle"
+        case .brush: "brush"
         case .finished: "finished"
         case .chapter: "chapter"
         case .heart: "heart"
         case .hop: "hop"
         case .purr: "purr"
         case .step: "step"
+        case .door: "door"
         case .tap: "tap"
         case .open: "open"
         case .close: "close"

@@ -29,7 +29,7 @@ struct BoardScreen: View {
             }
             .padding(.top, 2).padding(.bottom, -12)
             Stage(store.board, hotArea: store.storageOpen ? .zero : tray).ignoresSafeArea()
-            if tray.width > 0 { LuckyBar().position(x: tray.midX, y: tray.minY - 4).ignoresSafeArea() }
+            if tray.width > 0 { FreeTapsBar().position(x: tray.midX, y: tray.minY - 4).ignoresSafeArea() }
             if store.storageOpen { StorageDrawer() }
             CoachLayer(tray: tray)
         }
@@ -57,30 +57,28 @@ struct Backdrop: View {
     }
 }
 
-/// Time left in the lucky minute.
-private struct LuckyBar: View {
+/// Free taps that are left from the ladybug.
+private struct FreeTapsBar: View {
     @Environment(GameStore.self) private var store
     var body: some View {
-        if store.state.luckyUntil != nil {
-            TimelineView(.animation(minimumInterval: 0.05)) { _ in
-                let left = max(0, store.state.luckyUntil?.timeIntervalSince(store.now) ?? 0)
-                HStack(spacing: 8) {
-                    Art(.ladybug(open: 0, 0), 26)
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.linen)
-                        Capsule().fill(Color(left < 10 ? Hue.terracotta : Hue.honey)).frame(width: max(8, 128 * left / 60))
-                        InkEdge(radius: 8, weight: 1.4).fill(Color.ink)
-                    }
-                    .frame(width: 128, height: 14)
-                    Text("\(Int(left.rounded(.up)))").font(.ui(17, 800)).foregroundStyle(Color.ink).monospacedDigit().frame(width: 26)
+        let left = store.state.freeTaps, all = max(left, store.book.balance.freeTaps)
+        if left > 0 {
+            HStack(spacing: 8) {
+                Art(.ladybug(open: 0, 0), 26)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.linen)
+                    Capsule().fill(Color(Hue.honey)).frame(width: max(8, 118 * CGFloat(left) / CGFloat(all)))
+                    InkEdge(radius: 8, weight: 1.4).fill(Color.ink)
                 }
-                .padding(.horizontal, 12).padding(.vertical, 4)
-                .paper(Color(0xFFF0C4 as Tone), radius: 16)
-                .scaleEffect(left < 10 && Int(left * 2).isMultiple(of: 2) ? 1.05 : 1)
+                .frame(width: 118, height: 14)
+                Text("\(left) free").font(.ui(15, 800)).foregroundStyle(Color.ink).monospacedDigit().contentTransition(.numericText())
             }
+            .padding(.horizontal, 12).padding(.vertical, 4)
+            .paper(Color(0xFFF0C4 as Tone), radius: 16)
+            .animation(.snappy(duration: 0.2), value: left)
             .allowsHitTesting(false)
             .transition(.scale)
-            .accessibilityLabel("Lucky minute")
+            .accessibilityLabel("\(left) free taps")
         }
     }
 }
@@ -91,10 +89,11 @@ struct WishRow: View {
     @Environment(GameStore.self) private var store
 
     private enum Entry: Identifiable {
-        case doorstep, project(Project), wish(Wish)
+        case doorstep, project(Project), wish(Wish), table
         var id: String {
             switch self {
             case .doorstep: "doorstep"
+            case .table: "table"
             case let .project(p): "p.\(p.id)"
             case let .wish(w): "w.\(w.id)"
             }
@@ -103,12 +102,14 @@ struct WishRow: View {
 
     private var entries: [Entry] {
         let projects = store.engine.openProjects, wishes = store.state.wishes
-        func ready(_ needs: [ItemID]) -> Bool { store.engine.spots(for: needs) != nil }
+        func takes(_ p: Project) -> Bool { !store.engine.ready(for: p).isEmpty }
+        func ready(_ w: Wish) -> Bool { store.engine.spots(for: w.needs) != nil }
         var list: [Entry] = store.state.doorstep.isEmpty ? [] : [.doorstep]
-        list += projects.filter { ready($0.needs) }.map(Entry.project)
-        list += wishes.filter { ready($0.needs) }.map(Entry.wish)
-        list += projects.filter { !ready($0.needs) }.map(Entry.project)
-        list += wishes.filter { !ready($0.needs) }.map(Entry.wish)
+        list += projects.filter(takes).map(Entry.project)
+        list += wishes.filter(ready).map(Entry.wish)
+        list += projects.filter { !takes($0) }.map(Entry.project)
+        list += wishes.filter { !ready($0) }.map(Entry.wish)
+        if store.engine.hasKitchen { list.append(.table) }
         return list
     }
 
@@ -119,8 +120,9 @@ struct WishRow: View {
                     Group {
                         switch entry {
                         case .doorstep: DoorstepCard()
-                        case let .project(p): AskCard(who: p.person, needs: p.needs, reward: p.reward, anchor: .project(p.id), isProject: true, onGive: { store.send(.giveProject(p.id)) }, onOpen: { store.sheet = .project(p.id) })
-                        case let .wish(w): AskCard(who: w.person, needs: w.needs, reward: w.reward, anchor: .wish(w.id), isProject: false, onGive: { store.send(.giveWish(w.id)) }, onOpen: { openWish(w) })
+                        case .table: SupperCard()
+                        case let .project(p): AskCard(who: p.person, needs: p.needs, have: store.engine.progress(of: p), reward: p.reward, anchor: .project(p.id), isProject: true, onGive: { store.send(.giveProject(p.id)) }, onOpen: { store.sheet = .project(p.id) })
+                        case let .wish(w): AskCard(who: w.person, needs: w.needs, have: store.engine.readiness(w.needs).map { $0 ? .here : .missing }, reward: w.reward, anchor: .wish(w.id), isProject: false, ribbon: w.ribbon, thanks: store.engine.thanks(for: w), onGive: { store.send(.giveWish(w.id)) }, onOpen: { openWish(w) })
                         }
                     }
                     .transition(.asymmetric(insertion: .scale(scale: 0.4).combined(with: .opacity), removal: .move(edge: .top).combined(with: .opacity)))
@@ -137,14 +139,17 @@ struct WishRow: View {
     private func openWish(_ w: Wish) { store.sheet = .wish(w.id) }
 }
 
-/// One person asking for something. Items tick off one by one; when all are there, the card turns green.
+/// One person asking for something. A wish takes everything at once, a project takes its parts as they come.
 private struct AskCard: View {
     @Environment(GameStore.self) private var store
-    let who: PersonID, needs: [ItemID], reward: Reward, anchor: AnchorID, isProject: Bool
+    let who: PersonID, needs: [ItemID], have: [Engine.Need], reward: Reward, anchor: AnchorID, isProject: Bool
+    var ribbon: Loot?
+    /// What comes back for a wish.
+    var thanks: ItemID?
     let onGive: () -> Void, onOpen: () -> Void
 
     var body: some View {
-        let have = store.engine.readiness(needs), ready = have.allSatisfy(\.self)
+        let isLast = !have.contains(.missing), ready = isLast || isProject && have.contains(.here)
         let tile: CGFloat = needs.count > 3 ? 36 : 43
         Button {
             store.fire(.tap)
@@ -159,13 +164,17 @@ private struct AskCard: View {
                 }
                 ZStack {
                     if ready {
-                        Text(isProject ? "Build it!" : "Give").font(.ui(16, 800)).foregroundStyle(Color.ink)
+                        HStack(spacing: 5) {
+                            Text(!isProject ? "Give" : isLast ? "Build it!" : "Bring it").font(.ui(16, 800)).foregroundStyle(Color.ink)
+                            if let thanks { Art(thanks, 25) }
+                        }
                             .frame(maxWidth: .infinity).frame(height: 30)
                             .paper(Color(0xA9C77F as Tone), radius: 12, weight: 1.5, lift: 2)
                     } else {
                         HStack(spacing: 3) {
                             if isProject { Art(.house, 18) }
                             RewardStrip(reward: reward, size: 17, compact: true)
+                            if let thanks { Art(thanks, 24) }
                         }
                         .frame(height: 30)
                     }
@@ -175,11 +184,12 @@ private struct AskCard: View {
             .padding(.horizontal, 7).padding(.vertical, 6)
             .frame(height: 112)
             .paper(isProject ? Color(0xFFEBC0 as Tone) : .paper, radius: 18)
+            .overlay(alignment: .topTrailing) { if let ribbon { RibbonTag(prize: ribbon).offset(x: 7, y: -7) } }
             .modifier(Bob(on: ready))
         }
         .buttonStyle(Squish(depth: 0.96))
         .anchor(anchor, store)
-        .accessibilityLabel("\(store.family.name(who)) would like \(needs.map { store.book[$0].name }.formatted())\(ready ? ", ready" : "")")
+        .accessibilityLabel("\(store.family.name(who)) would like \(needs.map { store.book[$0].name }.formatted())\(ready ? ", ready" : "")\(thanks.map { ". Gives back: " + store.book[$0].name } ?? "")")
     }
 }
 
@@ -195,15 +205,17 @@ struct Bob: ViewModifier {
     }
 }
 
+/// One thing somebody needs: missing, lying on the board, or already brought.
 struct NeedTile: View {
     @Environment(GameStore.self) private var store
-    let item: ItemID, have: Bool
+    let item: ItemID, have: Engine.Need
     var size: CGFloat = 44
     var body: some View {
         Art(item, size * 0.86)
+            .opacity(have == .given ? 0.45 : 1)
             .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: size * 0.26).fill(have ? Color(0xDCE8C2 as Tone) : .linen))
-            .overlay(alignment: .bottomTrailing) { if have { Art(.ornament(.tick), size * 0.38).offset(x: 3, y: 3).transition(.scale) } }
+            .background(RoundedRectangle(cornerRadius: size * 0.26).fill(have == .missing ? .linen : have == .here ? Color(0xFFE3A0 as Tone) : Color(0xC9DDA6 as Tone)))
+            .overlay(alignment: .bottomTrailing) { if have != .missing { Art(.ornament(.tick), size * 0.38).offset(x: 3, y: 3).transition(.scale) } }
             .animation(.spring(duration: 0.3, bounce: 0.5), value: have)
     }
 }
@@ -223,11 +235,12 @@ struct RewardStrip: View {
             ForEach(Array(reward.items.prefix(compact ? 1 : 6).enumerated()), id: \.offset) { _, id in
                 Art(id.rawValue.hasPrefix("?") ? .icon(.gift) : .item(id.rawValue), size * 1.15)
             }
+            ForEach(reward.boosters.prefix(compact ? 1 : 4), id: \.self) { Art($0.picture, size * 1.15) }
         }
         .fixedSize()
     }
     private var parts: [(Icon, Int)] {
-        [(.coins, reward.coins), (.gems, reward.gems), (.star, compact ? 0 : reward.xp), (.energy, reward.energy)].filter { $0.1 > 0 }
+        [(.coins, reward.coins), (.energy, reward.energy), (.star, compact ? 0 : reward.xp)].filter { $0.1 > 0 }
     }
 }
 
@@ -255,49 +268,6 @@ private struct DoorstepCard: View {
     }
 }
 
-// MARK: Tools
-
-/// Small helpers between the board and the bar, within reach of a thumb.
-private struct ToolRow: View {
-    @Environment(GameStore.self) private var store
-    var body: some View {
-        let pairs = store.engine.pairs.count
-        HStack(spacing: 7) {
-            Tool(.undo, "Undo", isOn: store.engine.canUndo) { store.send(.undo) }
-            Tool(.twins, pairs == 0 ? "All matched" : pairs == 1 ? "1 pair" : "\(pairs) pairs", isOn: pairs > 0) {
-                store.fire(.tap)
-                store.board.hintAtPair(glowing: true)
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(height: 38)
-        .padding(.horizontal, 10)
-    }
-}
-
-private struct Tool: View {
-    let icon: Icon, title: String, isOn: Bool, action: () -> Void
-    init(_ icon: Icon, _ title: String, isOn: Bool, action: @escaping () -> Void) {
-        self.icon = icon
-        self.title = title
-        self.isOn = isOn
-        self.action = action
-    }
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                Art(icon, 22)
-                Text(title).font(.ui(13.5, 700)).foregroundStyle(Color.ink).contentTransition(.numericText())
-            }
-            .padding(.leading, 8).padding(.trailing, 11).frame(height: 36)
-            .paper(isOn ? .paper : .linen, radius: 13, weight: 1.4, lift: isOn ? 2 : 0)
-            .opacity(isOn ? 1 : 0.6)
-        }
-        .buttonStyle(Squish())
-        .animation(.snappy(duration: 0.2), value: title)
-    }
-}
-
 // MARK: Bottom
 
 private struct BottomBar: View {
@@ -318,7 +288,7 @@ private struct BottomBar: View {
         .padding(.horizontal, 10)
         .padding(.bottom, 2)
     }
-    private var projectReady: Bool { store.engine.openProjects.contains { store.engine.spots(for: $0.needs) != nil } }
+    private var projectReady: Bool { store.engine.openProjects.contains(where: store.engine.canFinish) }
 }
 
 private struct BigIcon: View {
@@ -334,104 +304,20 @@ private struct BigIcon: View {
     }
 }
 
-/// What's selected, what it does, and what can be done with it.
-private struct InfoBar: View {
-    @Environment(GameStore.self) private var store
-
-    var body: some View {
-        Group {
-            if let spot = store.selected, let cell = Optional(store.state.cells[spot]), cell.cover == .covered {
-                message("Still packed. Merge something next to it to open it.")
-            } else if let spot = store.selected, let piece = store.state.cells[spot].piece {
-                details(spot, piece, store.book[piece.item])
-            } else {
-                message("Tap something to see what it is.")
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: 68, maxHeight: 68)
-        .paper(.paper, radius: 18)
-    }
-
-    private func message(_ text: String) -> some View {
-        Text(text).font(.ui(14, 500)).foregroundStyle(Color.soft).multilineTextAlignment(.center).padding(.horizontal, 12)
-    }
-
-    private func details(_ spot: Spot, _ piece: Piece, _ item: Item) -> some View {
-        HStack(spacing: 6) {
-            Button { store.fire(.tap); store.sheet = .legend(item.id) } label: {
-                HStack(spacing: 6) {
-                    Art(item.id, 42).overlay(alignment: .bottomTrailing) { Art(.info, 17).offset(x: 3, y: 2) }
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(item.name).font(.ui(15, 800)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.7)
-                        TimelineView(.periodic(from: .now, by: 1)) { _ in
-                            Text(hint(spot, piece, item)).font(.ui(11.5, 500)).foregroundStyle(Color.soft).lineLimit(3).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(Squish(depth: 0.97))
-            Spacer(minLength: 0)
-            tool(spot, piece, item)
-        }
-        .padding(.horizontal, 8)
-    }
-
-    private func hint(_ spot: Spot, _ piece: Piece, _ item: Item) -> String {
-        let wrapped = store.state.cells[spot].cover == .wrapped
-        if wrapped { return "Wrapped. Drag another \(item.name.lowercased()) here." }
-        if let until = piece.bubbleUntil { return "A second one, in a bubble! Keep it, or pop it for coins. \(Duration.seconds(max(0, until.timeIntervalSince(store.now)).rounded(.up)).formatted(.time(pattern: .minuteSecond)))" }
-        let now = store.now
-        func time(_ date: Date) -> String { Duration.seconds(max(0, date.timeIntervalSince(now)).rounded(.up)).formatted(.time(pattern: .minuteSecond)) }
-        switch item.role {
-        case .producer:
-            if let ready = piece.readyAt, ready > now { return "Resting for \(time(ready))" }
-            let grow = store.engine.foodNeeded(item.id).map { " · grows \(piece.fed)/\($0)" } ?? ""
-            return "Tap it. \(piece.charges) left\(grow)"
-        case .parcel:
-            if let ready = piece.readyAt, ready > now { return "Unwrapping: \(time(ready))" }
-            return piece.readyAt == nil ? "Tap to start unwrapping." : "Tap! \(piece.charges) things inside."
-        case .bundle: return "Tap it. \(piece.charges) left."
-        case .booster, .currency: return item.note
-        case .plain:
-            if store.book.families.contains(item.chain) { return "Merge it, or feed it to your \(store.book[store.book.chains[item.chain]!.item(4)].name.lowercased())." }
-            if store.engine.wanted.contains(item.id) { return "Somebody's waiting for this one!" }
-            return item.next == nil ? "The very best of its kind." : "Level \(item.tier). \(item.note)"
-        }
-    }
-
-    @ViewBuilder private func tool(_ spot: Spot, _ piece: Piece, _ item: Item) -> some View {
-        if store.state.cells[spot].cover == .open {
-            if piece.isBubble {
-                SmallButton(icon: .coins, title: "\(store.engine.bubblePrice(item.id))", caption: "Keep") { store.send(.keepBubble(spot)) }
-                SmallButton(icon: .coins, title: "+\(store.engine.popWorth(item.id))", caption: "Pop") {
-                    store.send(.popBubble(spot))
-                    store.selected = nil
-                }
-            } else if let price = store.engine.skipPrice(spot, at: store.now) {
-                SmallButton(icon: .gems, title: "\(price)") { store.send(.skipWait(spot)) }
-            } else if item.isPlain, let coins = store.engine.sellPrice(item.id) {
-                SmallButton(icon: .coins, title: "+\(coins)", caption: "Sell") {
-                    store.send(.sell(spot))
-                    store.selected = nil
-                }
-            }
-        }
-    }
-}
-
 struct SmallButton: View {
     @Environment(GameStore.self) private var store
     let icon: Icon, title: String
     var caption: String?
+    /// What VoiceOver says, if the caption and title don't say it.
+    var label: String?
     let action: () -> Void
     var body: some View {
         Button { store.fire(.tap); action() } label: {
             VStack(spacing: -1) {
                 if let caption { Text(caption).font(.ui(11, 600)).foregroundStyle(Color.ink) }
                 HStack(spacing: 3) {
-                    Art(icon, 18)
-                    Text(title).font(.ui(14, 800)).foregroundStyle(Color.ink)
+                    Art(icon, title.isEmpty ? 22 : 18)
+                    if !title.isEmpty { Text(title).font(.ui(14, 800)).foregroundStyle(Color.ink) }
                 }
             }
             .padding(.horizontal, 8).frame(minWidth: 52, minHeight: 46)
@@ -439,7 +325,7 @@ struct SmallButton: View {
         }
         .buttonStyle(Squish())
         .fixedSize()
-        .accessibilityLabel("\(caption ?? "") \(title) \(icon.rawValue)")
+        .accessibilityLabel(label ?? "\(caption ?? "") \(title) \(icon.rawValue)")
     }
 }
 
@@ -468,7 +354,7 @@ private struct StorageDrawer: View {
                         Button { store.send(.buySlot) } label: {
                             VStack(spacing: 0) {
                                 Art(.plus, 22)
-                                PriceTag(price: price, size: 13)
+                                PriceTag(coins: price, size: 13)
                             }
                             .frame(maxWidth: .infinity).frame(height: 62)
                             .paper(Color(0xDCE8C2 as Tone), radius: 14, weight: 1.4, lift: 1)
@@ -505,15 +391,12 @@ private struct StorageDrawer: View {
 }
 
 struct PriceTag: View {
-    let price: Offer.Price
+    let coins: Int
     var size: CGFloat = 15
     var body: some View {
         HStack(spacing: 3) {
-            switch price {
-            case let .coins(n): Art(.coins, size * 1.2); Text("\(n)")
-            case let .gems(n): Art(.gems, size * 1.2); Text("\(n)")
-            case let .promise(what): Art(.hug, size * 1.4); Text("1 \(what)")
-            }
+            Art(.coins, size * 1.2)
+            Text("\(coins)")
         }
         .font(.ui(size, 700)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.7)
     }
@@ -530,10 +413,14 @@ private struct CoachLayer: View {
         guard !store.progress.coachDone, store.moment == nil, store.sheet == nil else { return nil }
         let s = store.state.stats
         if s.merges == 0 { return .merge }
-        if store.state.placed.isEmpty, store.engine.openProjects.contains(where: { store.engine.spots(for: $0.needs) != nil }) { return .deliver }
+        if store.state.placed.isEmpty, store.engine.openProjects.contains(where: store.engine.canFinish) { return .deliver }
         if s.merges < 3, store.state.cells.contains(where: { $0.cover == .wrapped }) { return .wrapped }
-        return s.taps < 4 ? .tap : nil
+        if s.taps < 4 { return .tap }
+        // The first parcel explains warmth.
+        return s.parcels == 0 && closedParcel != nil ? .warmth : nil
     }
+
+    private var closedParcel: Spot? { store.state.cells.indices.first { store.engine.item(at: $0)?.isParcel == true && !store.engine.piece(at: $0)!.isOpen } }
 
     var body: some View {
         if let step, let line = Story.coaching[step], tray.width > 0 {
@@ -551,7 +438,6 @@ private struct CoachLayer: View {
             }
             .ignoresSafeArea()
             .allowsHitTesting(false)
-            .onChange(of: store.state.placed.count) { if store.state.stats.taps >= 4 { store.progress.coachDone = true } }
         }
     }
 
@@ -565,11 +451,18 @@ private struct CoachLayer: View {
             for a in engine.state.cells.indices { if let b = engine.state.cells.indices.first(where: { engine.canMerge(a, $0) }) { return (at(a), at(b)) } }
             return nil
         case .tap:
-            guard let s = engine.state.cells.indices.first(where: { engine.item(at: $0)?.isProducer == true && engine.piece(at: $0)?.readyAt == nil }) else { return nil }
+            guard let s = engine.state.cells.indices.first(where: { engine.item(at: $0)?.isProducer == true }) else { return nil }
             return (at(s), at(s))
         case .deliver:
-            guard let p = store.engine.openProjects.first(where: { store.engine.spots(for: $0.needs) != nil }), let r = store.anchors[.project(p.id)] else { return nil }
+            guard let p = store.engine.openProjects.first(where: store.engine.canFinish), let r = store.anchors[.project(p.id)] else { return nil }
             return (CGPoint(x: r.midX, y: r.maxY - 24), CGPoint(x: r.midX, y: r.maxY - 24))
+        case .warmth:
+            // Any pair will do, as long as it ends up beside the parcel.
+            guard let parcel = closedParcel, let pair = engine.pairs.first else { return nil }
+            let beside = engine.neighbours(parcel)
+            if beside.contains(pair.to) { return (at(pair.from), at(pair.to)) }
+            guard let free = beside.first(where: engine.isFree) else { return nil }
+            return (at(pair.from), at(free))
         default: return nil
         }
     }

@@ -53,13 +53,13 @@ public final class FigureNode: SKNode {
     /// Where a point of the picture is on the puppet's floor. The floor begins where the parent has its zero.
     public func floor(_ p: CGPoint) -> V2 {
         let x = Float(p.x / unit), y = Float(p.y / unit)
-        return V2(x, -y / Floor.slope)
+        return V2(x, -y / Ground.slope)
     }
 
     /// Lives on by `dt` seconds. The node goes where the puppet goes.
     public func live(_ dt: TimeInterval) {
         show(puppet.live(Float(dt)))
-        let up = puppet.height - puppet.place.y * Floor.slope
+        let up = puppet.height - puppet.place.y * Ground.slope
         position = CGPoint(x: CGFloat(puppet.place.x) * unit, y: CGFloat(up) * unit)
     }
 

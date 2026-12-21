@@ -118,13 +118,19 @@ public struct Tuft: Sendable {
     public var height: Float, spread: Float
     /// Runs on along the surface this way, so that it can be seen from more sides.
     public var along: V3, stretch: Float
-    public init(_ out: V3, height: Float, spread: Float, along: V3 = .zero, stretch: Float = 1) {
+    /// Like a petal, instead of pointed like a lock.
+    public var isRound: Bool
+    public init(_ out: V3, height: Float, spread: Float, along: V3 = .zero, stretch: Float = 1, isRound: Bool = false) {
         self.out = out
         self.height = height
         self.spread = spread
         self.along = along
         self.stretch = stretch
+        self.isRound = isRound
     }
+
+    /// How far it sticks out, from 0 in its middle to 1 at its edge.
+    func high(_ away: Float) -> Float { height * (isRound ? (1 - away * away).squareRoot() : (1 - away) * (1 - away) * (1 + 1.6 * away)) }
 }
 
 /// A simple body that knows what it looks like from every side.
@@ -173,6 +179,10 @@ public struct Solid: Sendable {
     /// The end of a tube that's inside something else, so there's no line round it.
     public var grows: End?
     public enum End: Sendable { case first, last }
+    /// Something comes out of the first end, like a waist out of a skirt. Its far edge is hidden, and what its drawing leaves free can be seen through.
+    public var open = false
+    /// Shows the far half of its drawing, as one sees it through what its drawing leaves free.
+    public var inside = false
     public var cut: Cut?
     public var tufts: [Tuft] = []
     public var patches: [Patch] = []
@@ -211,15 +221,17 @@ public struct Profile: Sendable {
     ///   - points: half width and height, top first. A half width of 0 closes the end.
     ///   - depth: depth as a share of the width.
     ///   - ahead: how far each height sits in front of the axis.
-    public init(_ points: [V2], rows n: Int = 12, depth: Float = 1, ahead: (Float) -> Float = { _ in 0 }) {
-        self.init(points, rows: n, depth: { _ in depth }, ahead: ahead)
+    ///   - straight: cut off at both ends like a ribbon, instead of round like a jumper.
+    public init(_ points: [V2], rows n: Int = 12, depth: Float = 1, ahead: (Float) -> Float = { _ in 0 }, straight: Bool = false) {
+        self.init(points, rows: n, depth: { _ in depth }, ahead: ahead, straight: straight)
     }
 
     /// The same with a depth that changes with the height.
-    public init(_ points: [V2], rows n: Int, depth: (Float) -> Float, ahead: (Float) -> Float) {
+    public init(_ points: [V2], rows n: Int, depth: (Float) -> Float, ahead: (Float) -> Float, straight: Bool = false) {
         let m = points.count
         // Past a closed end the curve goes on down the other side.
         func at(_ i: Int) -> V2 {
+            if straight, i < 0 || i >= m { return i < 0 ? points[0] * 2 - points[1] : points[m - 1] * 2 - points[m - 2] }
             if i < 0 { let q = points[min(m - 1, points[0].x == 0 ? -i : -i - 1)]; return V2(-q.x, q.y) }
             if i >= m { let q = points[max(0, 2 * m - i - (points[m - 1].x == 0 ? 2 : 1))]; return V2(-q.x, q.y) }
             return points[i]

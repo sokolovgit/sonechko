@@ -7,6 +7,8 @@ public struct SaveFolder: Sendable {
         case save(SaveFile)
         /// There was a save, but it couldn't be opened. It was put aside under this name.
         case putAside(URL)
+        /// A house from before the game began again. It's put aside too, and a new one starts.
+        case fromBefore(URL)
     }
 
     let folder: URL
@@ -16,15 +18,19 @@ public struct SaveFolder: Sendable {
     public init(_ folder: URL) { self.folder = folder }
 
     public func load(now: Date = Date()) -> Found {
+        var isOld = false
         for url in [file, backup] {
-            guard let data = try? Data(contentsOf: url), let save = try? SaveFile(data: data) else { continue }
-            keepOriginal(data, now)
-            return .save(save)
+            guard let data = try? Data(contentsOf: url) else { continue }
+            do {
+                let save = try SaveFile(data: data)
+                keepOriginal(data, now)
+                return .save(save)
+            } catch Upgrade.Failure.fromBefore { isOld = true } catch {}
         }
         guard FileManager.default.fileExists(atPath: file.path) || FileManager.default.fileExists(atPath: backup.path) else { return .nothing }
-        let safe = folder.appending(path: "unreadable-\(Self.stamp(now)).json")
+        let safe = folder.appending(path: "\(isOld ? "first-house" : "unreadable")-\(Self.stamp(now)).json")
         try? FileManager.default.copyItem(at: FileManager.default.fileExists(atPath: file.path) ? file : backup, to: safe)
-        return .putAside(safe)
+        return isOld ? .fromBefore(safe) : .putAside(safe)
     }
 
     /// The first time a save from an older version is opened, a copy of the original stays here.
@@ -43,6 +49,12 @@ public struct SaveFolder: Sendable {
             try? old.write(to: backup, options: .atomic)
         }
         try? data.write(to: file, options: .atomic)
+    }
+
+    /// Another house moves in. The one that was here stays in a file of its own.
+    public func swap(for save: SaveFile, now: Date = Date()) {
+        if FileManager.default.fileExists(atPath: file.path) { try? FileManager.default.copyItem(at: file, to: folder.appending(path: "swapped-\(Self.stamp(now)).json")) }
+        write(save)
     }
 
     /// Starting over still keeps one copy of the game that was given up.

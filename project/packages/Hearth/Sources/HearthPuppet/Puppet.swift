@@ -18,7 +18,7 @@ public protocol Puppet: AnyObject {
 }
 
 /// The floor of a room is drawn steeper than the things on it. One step towards us is this far down on the picture.
-public enum Floor {
+public enum Ground {
     public static let slope: Float = 0.36
     /// Where something on the floor lies in figure space, so that it ends up at the right point of the picture.
     public static func spot(_ off: V2, lift: Float = 0, pitch: Float = 12) -> V3 {

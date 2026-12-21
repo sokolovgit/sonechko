@@ -18,7 +18,7 @@ import SpriteKit
     init(room: Int = 0, style: Int = 0) {
         scene = SKScene(size: size)
         scene.anchorPoint = CGPoint(x: 0, y: 1)
-        let wall = sprite(.room(room, wall: room == 2 ? 100 : 0, floor: 0, .winter, .day))
+        let wall = sprite(.room(room, .first(in: room), .first, .winter, .day))
         wall.position = CGPoint(x: size.width / 2, y: -size.height / 2)
         wall.zPosition = 0
         for f in Furnishing.all where f.room == room && f.project != "wallpaper" {
@@ -37,7 +37,7 @@ import SpriteKit
 
     @discardableResult
     func piece(_ id: String, _ style: Int = 0) -> SKSpriteNode {
-        let f = Furnishing.byProject[id.replacingOccurrences(of: "+", with: "")]!, node = sprite(.furniture(id, style: style, 0)), edge = f.bleed / f.canvas.height
+        let f = Furnishing.byProject[id.replacingOccurrences(of: "+", with: "")]!, node = sprite(.furniture(id, f.offers[style], 0)), edge = f.bleed / f.canvas.height
         node.anchorPoint = CGPoint(x: 0.5, y: f.layer == .hanging ? 1 - edge : edge)
         node.position = CGPoint(x: f.x, y: -(f.layer == .hanging ? f.y - f.size.height : f.y))
         return node
@@ -59,7 +59,7 @@ import SpriteKit
         cues.removeAll { $0.at <= time }
         for (node, depth) in figures {
             node.live(TimeInterval(dt))
-            node.zPosition = depth() ?? self.depth(CGFloat(node.puppet.place.y * Floor.slope) * node.unit)
+            node.zPosition = depth() ?? self.depth(CGFloat(node.puppet.place.y * Ground.slope) * node.unit)
         }
         each(dt)
     }
@@ -141,8 +141,30 @@ enum Scenes {
         return (set, 14)
     }
 
+    /// An afternoon in the nursery: somebody knits, and the baby finds out what else there is, until it climbs into its cot.
+    @MainActor static func nursery(_ look: PersonLook) -> (set: RoomSet, length: Float) {
+        let set = RoomSet(room: 2), baby = BabyLife(look, seed: 4), person = PersonLife(studioLook("robin"), seed: 6), cot = Furnishing.byProject["cot"]!, chair = Furnishing.byProject["rocker"]!
+        let b = set.add(baby, unit: personUnit) { baby.isUp ? set.depth(cot.y) + 0.3 : nil }, p = set.add(person, unit: personUnit) { set.depth(chair.y) + 0.3 }
+        func bf(_ x: CGFloat, _ y: CGFloat) -> V2 { b.floor(CGPoint(x: x, y: -y)) }
+        person.settle(at: p.floor(CGPoint(x: 336, y: -404)), height: Float(30 / personUnit), .knit)
+        baby.settle(at: bf(160, 396), heading: 12)
+        set.at(0.8) { baby.play(.hands) }
+        set.at(6) { baby.go(to: bf(250, 400), heading: 40) }
+        set.at(8) { person.interest = .point(V3(-80, 10, 60)) }
+        set.at(10.4) { baby.play(.stand) }
+        set.at(17.3) { baby.interest = .us; baby.begin(.wave) }
+        set.at(19.8) { baby.begin(.cheer); person.mood = .love }
+        set.at(22) { baby.begin(.idle); baby.interest = .nothing; person.interest = .nothing; person.mood = nil }
+        set.at(22.8) { baby.sit(at: bf(92, 336), height: Float(36 / b.unit), via: [bf(180, 380)], from: bf(92, 362), .sleep) }
+        return (set, 38)
+    }
+
     @MainActor static func named(_ name: String) -> (set: RoomSet, length: Float) {
-        name == "lap" ? lap(studioLook("gran"), CatLook(coat: .grey, marks: 3)) : first(studioLook("robin"), CatLook())
+        switch name {
+        case "lap": lap(studioLook("gran"), CatLook(coat: .grey, marks: 3))
+        case "nursery": nursery(studioLook("baby"))
+        default: first(studioLook("robin"), CatLook())
+        }
     }
 }
 

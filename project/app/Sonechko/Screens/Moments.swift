@@ -8,35 +8,63 @@ import SwiftUI
 
 // MARK: Title
 
+/// Her own house from outside, in the light of the real hour. A tap opens the door, and so does waiting.
 struct TitleView: View {
     @Environment(GameStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var calm
     @State private var shown = false
-    @State private var isNight = false
+    @State private var leaving = false
+    @State private var light = Daylight.day
+    @State private var words = "a house that grows"
+
+    /// The very first time she opens the door herself.
+    private var isFirst: Bool { store.progress.opened == 0 }
+
     var body: some View {
-        let letters: Color = isNight ? .paper : .ink, halo: Color = isNight ? .ink : .paper
-        VStack {
-            VStack(spacing: -4) {
-                Text("Sonechko").font(.ui(62, 800)).foregroundStyle(letters)
-                    .shadow(color: halo, radius: 0, x: 0, y: 3).shadow(color: halo, radius: 5)
-                Text("a house that grows").font(.note(28)).foregroundStyle(letters).shadow(color: halo, radius: 4)
+        let letters: Color = light == .night ? .paper : .ink, halo: Color = light == .night ? Color(Place.sky(store.home.season, light).top) : .paper, door = doorOnScreen, isShort = store.screenSize.height < 760
+        ZStack(alignment: .top) {
+            Color.clear.contentShape(Rectangle()).onTapGesture(perform: open)
+            VStack(spacing: -13) {
+                Text("Sonechko").font(.ui(isShort ? 46 : 56, 800)).shadow(color: halo, radius: 0, x: 0, y: 3).shadow(color: halo, radius: 5)
+                Text(words).font(.note(isShort ? 23 : 27)).shadow(color: halo, radius: 4)
             }
-            .scaleEffect(shown ? 1 : 0.7).opacity(shown ? 1 : 0)
-            .padding(.top, 64)
-            Spacer()
-            InkButton(title: store.progress.opened > 0 ? "Go home" : "Move in", icon: .house, size: 24) {
-                store.fire(.finished)
-                store.home.focus(on: min(store.state.chapter, 4))
-                withAnimation(.easeInOut(duration: 0.4)) { store.finishMoment() }
+            .foregroundStyle(letters)
+            .scaleEffect(shown || calm ? 1 : 0.8).opacity(shown && !leaving ? 1 : 0)
+            .padding(.top, isShort ? 6 : 52)
+            .allowsHitTesting(false)
+            Button(action: open) { Color.clear.contentShape(Rectangle()) }
+                .accessibilityLabel(isFirst ? "Move in" : "Go in")
+                .frame(width: door.width, height: door.height).position(x: door.midX, y: door.midY)
+            if isFirst, shown, !leaving {
+                Art(.ornament(.hand), 58).modifier(Bob(on: true)).position(x: door.midX + 24, y: door.midY + 44).allowsHitTesting(false).accessibilityHidden(true)
+                Text("It's yours. Tap the door.").font(.ui(17, 700)).foregroundStyle(Color.ink)
+                    .padding(.horizontal, 16).padding(.vertical, 9).paper(.paper, radius: 17)
+                    .position(x: store.screenSize.width / 2, y: door.maxY + 66).allowsHitTesting(false)
             }
-            .modifier(Bob(on: true))
-            .padding(.bottom, 70)
         }
-        .frame(maxWidth: .infinity)
+        .ignoresSafeArea()
         .onAppear {
-            store.home.overview(underTitle: true)
-            isNight = store.home.light == .night
-            withAnimation(.spring(duration: 0.9, bounce: 0.4).delay(0.3)) { shown = true }
+            store.home.stepOutside(animated: false)
+            light = store.home.light
+            if let who = store.home.facade?.greeter { words = store.family.fill(Story.homecoming(who, hour: light.rawValue)) }
+            store.remoteControl = { _ in open() }
+            withAnimation(.spring(duration: 0.8, bounce: 0.3).delay(0.2)) { shown = true }
         }
+        .task {
+            try? await Task.sleep(for: .seconds(2))
+            if !isFirst { open() }
+        }
+    }
+
+    private func open() {
+        guard !leaving else { return }
+        withAnimation(.easeOut(duration: 0.25)) { leaving = true }
+        store.home.openFront { withAnimation(.easeInOut(duration: 0.4)) { store.finishMoment() } }
+    }
+
+    private var doorOnScreen: CGRect {
+        let plan = FrontPlan(stage: min(store.state.chapter, 4)), screen = store.screenSize, view = plan.view(on: screen), d = plan.doorFrame
+        return CGRect(x: (d.minX - view.centre.x) / view.scale + screen.width / 2, y: (d.minY - view.centre.y) / view.scale + screen.height / 2, width: d.width / view.scale, height: d.height / view.scale)
     }
 }
 
@@ -46,6 +74,8 @@ struct TitleView: View {
 struct TalkView: View {
     @Environment(GameStore.self) private var store
     let lines: [Line]
+    /// What everybody is wearing while they talk.
+    var occasion = Occasion.home
     let onDone: () -> Void
     @State private var index = 0
     @State private var letters = 0
@@ -58,7 +88,7 @@ struct TalkView: View {
                 if let who = line.who {
                     HStack(alignment: .bottom, spacing: 0) {
                         if isRight(who) { Spacer() }
-                        Face(who, Mood(rawValue: line.mood) ?? .calm, 150)
+                        Face(who, Mood(rawValue: line.mood) ?? .calm, 150, in: occasion)
                             .id("\(who)\(line.mood)")
                             .transition(.scale(scale: 0.86, anchor: .bottom).combined(with: .opacity))
                         if !isRight(who) { Spacer() }
@@ -124,18 +154,18 @@ struct PlaceView: View {
     let id: ProjectID
     fileprivate enum Step { case choose, build, talk }
     @State fileprivate var step = Step.choose
-    @State fileprivate var style = 0
+    @State fileprivate var choice = 0
 
     var body: some View {
         ZStack(alignment: .bottom) {
             if step == .choose {
                 VStack(spacing: 14) {
                     Text("How should it look?").font(.ui(21, 800)).foregroundStyle(Color.ink)
-                    StylePicker(id: id, selected: style) { i in
-                        style = i
-                        store.home.tryStyle(id, i)
+                    OfferPicker(piece: piece, selected: choice) { i in
+                        choice = i
+                        store.home.tryOn(id, piece.offers[i])
                     }
-                    Text("You can change it any time, for free.").font(.ui(13, 500)).foregroundStyle(Color.soft)
+                    Text("Tap it later to change its shape, wood and colours.").font(.ui(13, 500)).foregroundStyle(Color.soft)
                     InkButton(title: "Build it", icon: .paint, size: 20, action: build)
                 }
                 .padding(18)
@@ -153,17 +183,19 @@ struct PlaceView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .onAppear {
             store.remoteControl = { words in
-                if words.first == "style", let i = Int(words.last ?? "") { style = i; store.home.tryStyle(id, i) } else { build() }
+                if words.first == "style", let i = Int(words.last ?? "") { choice = i; store.home.tryOn(id, piece.offers[i]) } else { build() }
             }
             store.home.beginPlacing(id)
-            store.after(0.5) { if step == .choose { store.home.tryStyle(id, style) } }
+            store.after(0.5) { if step == .choose { store.home.tryOn(id, piece.offers[choice]) } }
         }
     }
 }
 
 private extension PlaceView {
+    var piece: Furnishing { Furnishing.byProject[id.rawValue]! }
+
     func build() {
-        store.send(.setStyle(id, style))
+        store.restyle(id, piece.offers[choice], quietly: true)
         withAnimation(.easeIn(duration: 0.2)) { step = .build }
         Task {
             await store.home.build(id, by: store.book.projects[id]?.person ?? .a)
@@ -214,7 +246,6 @@ struct LevelUpView: View {
         withAnimation(.easeIn(duration: 0.22)) { leaving = true; shown = false }
         let middle = CGPoint(x: store.screenSize.width / 2, y: store.screenSize.height * 0.58)
         store.flyReward(.coins, reward.coins, from: middle)
-        store.flyReward(.gems, reward.gems, from: middle, after: 0.1)
         store.flyReward(.energy, reward.energy, from: middle, after: 0.2)
         store.after(0.24) { store.finishMoment() }
     }
@@ -287,7 +318,7 @@ struct ChapterPicture: View {
     let chapter: Int, width: CGFloat
     var body: some View {
         VStack(spacing: 8) {
-            RoomPicture(room: chapter, width: width - 24)
+            RoomPicture(room: chapter, width: width - 24, evening: store.progress.evenings[chapter])
                 .clipShape(RoundedRectangle(cornerRadius: 4))
             Text(Story.chapters[chapter].caption).font(.note(width * 0.085)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.6)
         }
@@ -299,38 +330,63 @@ struct ChapterPicture: View {
     }
 }
 
-/// A still of a room with its furniture in the chosen styles and the family in it.
+/// A still of a room with the family in it, as it is or as it was on an evening she remembers.
 struct RoomPicture: View {
     @Environment(GameStore.self) private var store
     let room: Int, width: CGFloat
+    var evening: Evening?
+
+    private var house: House { evening?.house ?? store.house }
+    private var family: Family { evening?.family ?? store.family }
+
     var body: some View {
         let size = Place.size(room), k = width / size.width
         let season: Season = [.spring, .summer, .autumn, .winter, .spring][room]
-        let placed = Furnishing.all.filter { $0.room == room && store.state.placed[ProjectID($0.project)] != nil && $0.project != "wallpaper" }
+        let placed = Furnishing.all.filter { $0.room == room && store.engine.isPlaced(ProjectID($0.project)) && $0.project != "wallpaper" }
         let order = placed.sorted { rank($0) < rank($1) }
         ZStack(alignment: .topLeading) {
             if room == 4 {
                 Color(0xA9D3E0 as Tone)
                 Art(.garden(season, .day, stage: 9), width)
             } else {
-                Art(.room(room, wall: room == 2 ? 100 + (store.state.placed["wallpaper"] ?? 0) : 0, floor: 0, season, .day), width)
+                Art(.room(room, house.wall(room), house.floor(room), season, .day), width)
+            }
+            if let quilt = house.quilt, quilt.room == room {
+                let size = Quilt.size(house.scraps.count)
+                Art(.quilt(house.scraps.map(\.cloth)), size.width * k).offset(x: (quilt.x - size.width / 2) * k, y: (quilt.y - size.height / 2) * k)
+            }
+            ForEach(house.pictures.filter { $0.room == room }) { p in
+                Art(.drawing(p.drawing, framed: true), Picture.width * k).offset(x: (p.x - Picture.width / 2) * k, y: (p.y - Picture.width / 2) * k)
             }
             ForEach(order, id: \.project) { f in
-                Art(.furniture(f.project, style: store.state.placed[ProjectID(f.project)] ?? 0, 0), f.canvas.width * k)
-                    .offset(x: (f.x - f.canvas.width / 2) * k, y: (f.y - f.canvas.height + f.bleed) * k)
+                Art(.furniture(f.project, house.finish(f), 0, bare: house.bare(f)), f.canvas.width * k)
+                    .scaleEffect(x: house.shifts[ProjectID(f.project)]?.flipped == true ? -1 : 1)
+                    .offset(x: (house.spot(f).x - f.canvas.width / 2) * k, y: (house.spot(f).y - f.canvas.height + f.bleed) * k)
+            }
+            ForEach(house.things.filter { $0.perch?.room == room }) { thing in
+                let perch = thing.perch!, at = house.spot(perch), w = perch.width(of: thing.item)
+                Art(house.sprite(thing, family, cast), w * k).offset(x: (at.x - w / 2) * k, y: (at.y - (perch.kind == .hang ? 0 : w * 0.94)) * k)
             }
             ForEach(Array(cast.enumerated()), id: \.offset) { i, who in
-                let w: CGFloat = who == .cat ? 66 : 112, x = size.width * (0.5 + (CGFloat(i) - CGFloat(cast.count - 1) / 2) * (room == 4 ? 0.1 : 0.19)), y = size.height - (room == 4 ? 150 : 12)
-                Group {
-                    if who == .cat { Art(.cat(store.family.cat.look, .sit, 2), w * k) } else { Art(.person(store.family[who].look, i.isMultiple(of: 2) ? .wave : .idle, 2), w * k) }
-                }
-                .offset(x: (x - w / 2) * k, y: (y - (who == .cat ? w * 0.84 : w * 1.2)) * k)
+                let x = size.width * (0.5 + (CGFloat(i) - CGFloat(cast.count - 1) / 2) * (room == 4 ? 0.1 : 0.19)), y = size.height - (room == 4 ? 150 : 12)
+                guest(who, waves: i.isMultiple(of: 2), k).offset(x: x * k, y: y * k)
             }
         }
         .frame(width: width, height: size.height * k, alignment: .topLeading)
         .clipped()
         .drawingGroup()
         .accessibilityHidden(true)
+    }
+
+    /// Dressed for best, standing with the feet at the corner of a frame without size.
+    private func guest(_ who: PersonID, waves: Bool, _ k: CGFloat) -> some View {
+        let model = family.model(who, .best), unit = who == .cat ? FigureResident.catUnit : FigureResident.personUnit, box = Crop.whole.box(model)
+        return Group {
+            if let image = ArtStore.shared.still(.somebody(model, .happy, heading: 0, .whole, act: waves ? .wave : .idle), box.width * unit * k) {
+                Image(decorative: image, scale: ArtStore.shared.scale).resizable().frame(width: box.width * unit * k, height: box.height * unit * k).offset(y: -box.minY * unit * k)
+            }
+        }
+        .frame(width: 0, height: 0, alignment: .bottom)
     }
 
     private var cast: [PersonID] { [[.a, .b], [.a, .b, .cat], [.a, .b, .cat, .child], [.a, .b, .gran, .child, .cat], [.a, .b, .gran, .child, .cat]][room] }

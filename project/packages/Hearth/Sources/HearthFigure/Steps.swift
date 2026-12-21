@@ -66,12 +66,11 @@ public struct Steps: Sendable {
             }
             let p = (phase + gait.beats[i]).truncatingRemainder(dividingBy: 1), off = rest[i] - feet[i].at, flies = p >= gait.stance
             if feet[i].swing == nil {
-                // Four feet go in diagonal pairs. Two never leave the floor together.
-                let others = feet.indices.contains { $0 != i && feet[$0].swing != nil && $0 + i != 3 }
-                let late = goes && simd_dot(off, along) > reach * 1.3, strain = strained.count > i && strained[i]
-                // When the body has gone far, all four catch up at once.
-                let hurry = feet.count > 2 && (strain || simd_length(off) > gait.stride * 0.5)
-                if goes ? (flies || late || strain) : (simd_length(off) > 1.6 && (!others || hurry)) {
+                // Four feet go in diagonal pairs. Two never leave the floor together, unless one of them can't reach any further.
+                // However far the body has gone, a foot that's behind waits while a pair is in the air, so that two always carry the body.
+                let others = feet.indices.contains { $0 != i && feet[$0].swing != nil && $0 + i != 3 }, up = feet.indices.filter { $0 != i && feet[$0].swing != nil }.count
+                let late = goes && up < 2 && simd_dot(off, along) > reach * 1.3, strain = strained.count > i && strained[i]
+                if goes ? (flies || late || strain) : (simd_length(off) > 1.6 && (!others || strain && feet.count > 2)) {
                     feet[i].swing = 0
                     feet[i].high = goes ? 1 : min(1, 0.35 + simd_length(off) / 20)
                 }

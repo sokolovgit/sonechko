@@ -1,40 +1,76 @@
 import Foundation
-import HearthCore
+@testable import HearthCore
 
-let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+let t0: Date = {
+    var c = DateComponents()
+    (c.year, c.month, c.day, c.hour) = (2027, 3, 1, 21)
+    return Calendar.current.date(from: c)!
+}()
 
-/// A tiny game: one chain, one producer family, a parcel, a joker, coins.
-func book(_ start: [StartCell], tune: (inout Balance) -> Void = { _ in }) -> Rulebook {
+/// The same evening's afternoon, when the sun is out.
+let noon = t0 - 9 * 3600
+
+/// A tiny game: wool and flowers, a bag and a can that make them, a parcel. 3 rows of 4.
+func book(_ start: [StartCell], teaches: [Trick] = [], tune: (inout Balance) -> Void = { _ in }) -> Rulebook {
     var b = Balance()
     b.rows = 3
     b.columns = 4
+    b.rowsByChapter = [3]
     b.bubbleChance = 0
     b.starMinTier = 99
-    b.slotPrices = [.coins(30)]
+    b.slotPrices = [30]
     b.levels = [10, 20]
     b.levelRewards = [Reward(coins: 5, items: ["box.1"]), Reward()]
+    b.wishTaps = [2, 6]
+    b.ribbons = [.thing("?part"), .booster(.joker)]
+    b.doubleUntil = 2
     tune(&b)
     let cells = start + Array(repeating: StartCell.empty, count: 12 - start.count)
+    func growing(_ what: ChainID, _ name: String) -> [Chain.Step] {
+        [
+            .init("String", "", .part(0)), .init("Button", "", .part(1)), .init("Clasp", "", .part(2)),
+            .init(name, "", .producer(Workshop(makes: [what], odds: [1]))),
+            .init("Good \(name)", "", .producer(Workshop(makes: [what], odds: [0, 1]))),
+            .init("Best \(name)", "", .producer(Workshop(makes: [what], odds: [0, 0, 1]))),
+        ]
+    }
+    // The teaching projects are already finished when a test needs a trick.
+    let lessons = teaches.enumerated().map { Project(ProjectID("lesson\($0.offset)"), "Lesson", by: "x", needs: ["yarn.1"], reward: Reward(), teaches: $0.element) }
     return Rulebook(
         chains: [
-            Chain("yarn", "Yarn", [.init("Fluff"), .init("Ball"), .init("Scarf"), .init("Jumper")]),
-            Chain("bag", "Bag", [
-                .init("String"), .init("Pouch"),
-                .init("Bag", "", .producer(drops: DropTable([("yarn.1", 1)]), capacity: 2, rest: 60)),
-                .init("Big bag", "", .producer(drops: DropTable([("yarn.2", 1)]), capacity: 5, rest: 60)),
-            ]),
-            Chain("coin", "Coin", special: true, [.init("Coin", "", .currency(.coins, 3))]),
-            Chain("box", "Box", special: true, [.init("Box", "", .parcel(drops: DropTable([("yarn.1", 1)]), count: 2, wait: 10))]),
-            Chain("joker", "Joker", special: true, [.init("Joker", "", .booster(.joker))]),
+            Chain("yarn", "Yarn", [.init("Fluff"), .init("Ball"), .init("Scarf"), .init("Jumper"), .init("Coat")]),
+            Chain("rose", "Roses", [.init("Petal"), .init("Daisy"), .init("Posy"), .init("Bouquet"), .init("Arch")]),
+            Chain("bag", "Bag", growing("yarn", "Bag")),
+            Chain("can", "Can", growing("rose", "Can")),
+            Chain("box", "Box", [.init("Box", "", .parcel(LootTable([(.thing("yarn.1"), 1)]), count: 2, ring: 8))]),
+            Chain("parcel", "Parcels", [.init("Small", "", .parcel(LootTable(sure: [.thing("yarn.1")]), count: 1, ring: 2)), .init("Big", "", .parcel(LootTable(sure: [.thing("yarn.2")]), count: 1, ring: 2))]),
+            Chain("empty", "Empty box", [.init("Empty box")]),
+            Chain("shopping", "Shopping", [.init("Shopping bag", "", .parcel(LootTable(sure: [.thing("yarn.2"), .thing("rose.1"), .thing("rose.2")]), count: 3, ring: 2))]),
+            Chain("paper", "Paper", [.init("Pattern", "", .parcel(LootTable(sure: [.thing("sleeve.1"), .thing("sleeve.1")]), count: 2, ring: 1))]),
+            Chain("sleeve", "Sleeve", [.init("Piece", "", .keepsake), .init("Shirt", "", .keepsake)]),
         ],
         chapters: [
-            Chapter("a", "A", arrives: [], reward: Reward(coins: 7), projects: [Project("rug", "Rug", by: "x", needs: ["yarn.3"], reward: Reward(xp: 10))]),
-            Chapter("b", "B", arrives: ["bag.3"], reward: Reward(), projects: [Project("bed", "Bed", by: "x", needs: ["yarn.4"], after: [], reward: Reward())]),
+            Chapter("a", "A", reward: Reward(coins: 7), parts: [
+                Part(["yarn"], [Project("rug", "Rug", by: "x", needs: ["yarn.3"], reward: Reward(xp: 10))] + lessons),
+                Part(["yarn", "rose"], arrives: ["can.4"], brings: ["paper.1"], [Project("vase", "Vase", by: "x", needs: ["rose.2"], reward: Reward())]),
+            ]),
+            Chapter("b", "B", reward: Reward(), parts: [Part(["rose"], [Project("bed", "Bed", by: "x", needs: ["rose.4", "rose.2"], reward: Reward())])]),
         ],
-        tastes: [Taste("x", from: 0, likes: ["yarn"], lines: ["Hi"])],
-        offers: [Offer("hug", "Hug", "", price: .promise("hug"), gives: Reward(energy: 5), perDay: 1)],
-        start: cells, balance: b, runGifts: DropTable([("coin.1", 1)]), dailyGifts: [Reward(coins: 1)]
+        tastes: [Taste("x", from: 0, likes: ["yarn", "rose"], lines: ["Hi"])],
+        offers: [Offer("hug", "Hug", "", for: "hug", gives: Reward(energy: 5), perDay: 1)],
+        start: cells, balance: b, runGifts: LootTable([(.give(.coins, 3), 1)]), boxes: LootTable([(.thing("?good.2"), 1)]), post: [Reward(coins: 1), Reward(coins: 2)],
+        kitchen: Kitchen(vessels: [["yarn.2"], ["yarn.3", "yarn.4"]], tastes: [["rose.1"], ["rose.2"]], table: "rug", bag: "shopping.1", pause: 2, sunshine: 5, sunshineForNew: 8)
     )
 }
 
-func game(_ start: [StartCell], tune: (inout Balance) -> Void = { _ in }) -> Engine { Engine(book: book(start, tune: tune), seed: 1, now: t0) }
+func game(_ start: [StartCell], knows tricks: [Trick] = [], at now: Date = t0, tune: (inout Balance) -> Void = { _ in }) -> Engine {
+    let book = book(start, teaches: tricks, tune: tune), fresh = Engine(book: book, seed: 1, now: now)
+    guard !tricks.isEmpty else { return fresh }
+    var state = fresh.state
+    state.placed = tricks.indices.map { ProjectID("lesson\($0)") }
+    return Engine(book: book, state: state)
+}
+
+extension Engine {
+    func count(_ id: ItemID) -> Int { spots(holding: id).count }
+}

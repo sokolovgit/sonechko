@@ -73,7 +73,6 @@ public final class Haptics {
         case .unwrap: return [tap(0, 0.3, 0.9), tap(0.05, 0.4, 0.8), tap(0.11, 0.5, 0.5)]
         case .feed: return [tap(0, 0.45, 0.2), tap(0.07, 0.3, 0.2)]
         case .grow: return [hum(0, 0.28, 0.5, 0.2), tap(0.16, 0.7, 0.5), tap(0.28, 1, 0.5), tap(0.4, 0.6, 0.8)]
-        case .drain: return [hum(0, 0.16, 0.35, 0.05)]
         case .ready: return [tap(0, 0.35, 0.6), tap(0.1, 0.5, 0.7)]
         case .snip: return [tap(0, 0.7, 1), tap(0.09, 0.5, 1)]
         case .bubble: return [hum(0, 0.12, 0.2, 0.6)]
@@ -81,7 +80,13 @@ public final class Haptics {
         case .undo: return [tap(0, 0.35, 0.5), tap(0.07, 0.45, 0.2)]
         case .star, .xp: return [tap(0, 0.3, 0.9), tap(0.06, 0.3, 1)]
         case .sell, .coin: return [tap(0, 0.35, 1), tap(0.05, 0.3, 1)]
-        case .gem, .energy: return [tap(0, 0.4, 0.8)]
+        case .energy: return [tap(0, 0.4, 0.8)]
+        case .warm: return [tap(0, 0.22, 0.5)]
+        case .nap: return (0..<20).map { tap(Double($0) * 0.038, 0.2 + 0.12 * sin(Double($0) * 0.17), 0.05) }
+        case .strike: return (0..<3).flatMap { i in [tap(Double(i) * 0.34, 0.8, 0.25), hum(Double(i) * 0.34 + 0.02, 0.22, 0.35, 0.1)] }
+        case .train: return (0..<8).map { tap(Double($0) * 0.11, $0.isMultiple(of: 2) ? 0.5 : 0.3, 0.3) }
+        case .learn: return [tap(0, 0.4, 0.5), tap(0.12, 0.55, 0.6), hum(0.2, 0.35, 0.35, 0.3)]
+        case .supper: return [tap(0, 0.5, 0.7), tap(0.09, 0.4, 0.8), tap(0.2, 0.7, 0.4), hum(0.22, 0.3, 0.4, 0.2)]
         case .parcel, .gift: return [tap(0, 0.5, 0.4), tap(0.09, 0.65, 0.5), tap(0.18, 0.8, 0.6)]
         case .discover: return [tap(0, 0.35, 0.8), tap(0.1, 0.5, 0.9)]
         case .wish: return [tap(0, 0.6, 0.5), tap(0.1, 0.8, 0.6)]
@@ -89,6 +94,7 @@ public final class Haptics {
         case .hammer: return [tap(0, 0.8, 0.35)]
         case .land: return [tap(0, 1, 0.1), hum(0.01, 0.22, 0.7, 0.05), tap(0.2, 0.35, 0.2)]
         case .restyle: return [tap(0, 0.45, 0.8)]
+        case .brush: return [tap(0, 0.16, 0.2)]
         case .finished: return [tap(0, 0.6, 0.4), tap(0.13, 0.75, 0.5), tap(0.26, 0.9, 0.6), hum(0.3, 0.5, 0.6, 0.3), tap(0.42, 1, 0.7)]
         case .chapter:
             return (0..<9).map { tap(Double($0) * 0.12, 0.4 + Double($0) * 0.07, 0.3 + Double($0) * 0.05) } + [hum(1.05, 0.9, 0.7, 0.2), tap(1.08, 1, 0.6), tap(1.5, 0.7, 0.6)]
@@ -100,15 +106,16 @@ public final class Haptics {
                 return tap(t, 0.24 + 0.16 * sin(t * 2 * .pi / 1.4), 0.05)
             }
         case .ladybug: return [tap(0, 0.4, 0.9), tap(0.09, 0.4, 0.9), tap(0.18, 0.55, 1)]
-        case .luckyStart: return (0..<7).map { tap(Double($0) * 0.055, 0.35 + Double($0) * 0.1, 0.4 + Double($0) * 0.08) }
-        case let .luckyTick(left):
-            let urgent = left <= 5
-            return [tap(0, urgent ? 0.7 : 0.4, 0.3), tap(0.13, urgent ? 0.5 : 0.25, 0.3)]
-        case .luckyEnd: return [tap(0, 0.7, 0.3), tap(0.16, 0.45, 0.2)]
+        case .freeTaps: return (0..<7).map { tap(Double($0) * 0.055, 0.35 + Double($0) * 0.1, 0.4 + Double($0) * 0.08) }
+        case .freeTapsEnd: return [tap(0, 0.7, 0.3), tap(0.16, 0.45, 0.2)]
+        case .earth: return [tap(0, 0.5, 0.1), hum(0.01, 0.1, 0.32, 0.05), tap(0.06, 0.26, 0.35), tap(0.11, 0.18, 0.5)]
+        case .find: return [hum(0, 0.26, 0.4, 0.1), tap(0.26, 0.9, 0.35), tap(0.4, 0.45, 0.8), tap(0.52, 0.3, 0.9)]
+        case .rub: return [tap(0, 0.2, 0.4)]
         case .tap, .close: return [tap(0, 0.3, 0.5)]
         case .open: return [tap(0, 0.4, 0.4)]
         case .page: return [tap(0, 0.2, 0.8)]
         case .step: return []
+        case .door: return [tap(0, 0.7, 0.6), tap(0.07, 0.5, 0.2), hum(0.34, 0.7, 0.25, 0.1)]
         }
     }
 }

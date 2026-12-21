@@ -17,6 +17,13 @@ public enum Place {
         [CGPoint(x: 0, y: 0), CGPoint(x: 400, y: 0), CGPoint(x: 0, y: -420), CGPoint(x: 400, y: -420), CGPoint(x: 0, y: 452)][room]
     }
     public static func size(_ room: Int) -> CGSize { room == 4 ? gardenSize : roomSize }
+    static let windows = [CGRect(x: 146, y: 48, width: 118, height: 108), CGRect(x: 34, y: 44, width: 116, height: 108), CGRect(x: 274, y: 46, width: 96, height: 104), CGRect(x: 182, y: 96, width: 88, height: 88)]
+
+    /// Where nothing can hang: the window with its frame and sill, and the slope of the roof.
+    public static func gaps(_ room: Int) -> [CGRect] {
+        guard windows.indices.contains(room) else { return [] }
+        return [windows[room].insetBy(dx: -12, dy: -12)] + (room == 3 ? [CGRect(x: 236, y: 0, width: 164, height: 46), CGRect(x: 284, y: 0, width: 116, height: 94), CGRect(x: 336, y: 0, width: 64, height: 162)] : [])
+    }
 
     /// The lawn around the house, also used to fill the screen below it.
     public static func lawn(_ season: Season, _ light: Daylight) -> Tone {
@@ -40,66 +47,62 @@ public enum Place {
 extension Pen {
     // MARK: Walls
 
-    static let plaster: [Tone] = [0xF5DFBB, 0xE6E7CB, 0xF6DACB, 0xDFD6DF]
-
-    private func wallpaper(_ room: Int, _ kind: Int, _ r: CGRect) {
-        let base = Pen.plaster[room % 4]
-        func grid(_ dx: CGFloat, _ dy: CGFloat, _ draw: (CGFloat, CGFloat, Int, Int) -> Void) {
-            var row = 0
-            for y in stride(from: r.minY + dy * 0.6, to: r.maxY, by: dy) {
-                var col = 0
-                for x in stride(from: r.minX + (row.isMultiple(of: 2) ? dx * 0.35 : dx * 0.85), to: r.maxX, by: dx) { draw(x, y, row, col); col += 1 }
-                row += 1
-            }
-        }
-        switch kind {
-        case 100...: nurseryWall(kind - 100, r)
-        case 1: // sprigs
-            paint(box(r.minX, r.minY, r.width, r.height, 0), 0xEFE9CF)
-            grid(46, 38) { x, y, _, _ in
-                line([(x, y + 9), (x + 1, y - 6)], 0.5, Hue.moss)
-                for a in [-40, -140] as [CGFloat] { leafAt(x, y + 3, a, 9, Hue.sage) }
-                dot(x + 1, y - 8, 2.6, Hue.rose)
-            }
-        case 2: // stripes
-            paint(box(r.minX, r.minY, r.width, r.height, 0), 0xF8E9CC)
-            for x in stride(from: r.minX, to: r.maxX, by: 44) { paint(box(x, r.minY - 4, 22, r.height + 8, 0), [0xF0CFA2, 0xC9D6B4, 0xF0C2B4, 0xC9C6DA][room % 4]); line([(x + 27, r.minY), (x + 27, r.maxY)], 0.5, Hue.sand) }
-        case 3: // dots
-            paint(box(r.minX, r.minY, r.width, r.height, 0), [0xF3C6A5, 0xB9D3CC, 0xF2BDB4, 0xB9B4D0][room % 4])
-            grid(34, 29) { x, y, _, _ in dot(x, y, 5, Hue.cream.alpha(0.9)) }
-        case 4: // meadow
-            wash(box(r.minX, r.minY, r.width, r.height, 0), 0xDCEBE4, 0xF8EBCB)
-            for (k, t) in [Hue.sage, Hue.leaf].enumerated() {
-                let y = r.maxY - 92 + CGFloat(k) * 40
-                paint(blob([(r.minX - 20, r.maxY + 20), (r.minX - 20, y + 14), (r.minX + 90, y - 10), (r.minX + 210, y + 16), (r.minX + 320, y - 8), (r.maxX + 20, y + 10), (r.maxX + 20, r.maxY + 20)]), t.light.mixed(Hue.cream, 0.25))
-            }
-            grid(37, 24) { x, y, row, col in
-                guard y > r.maxY - 92 else { return }
-                line([(x, y + 12), (x, y)], 0.6, Hue.moss); flower(x, y, 6, [Hue.rose, Hue.white, Hue.honey, Hue.lilac][(row + col * 3) % 4], petals: 5)
-            }
-            for (x, y) in [(70, 60), (190, 34), (310, 72)] as [(CGFloat, CGFloat)] { paint(blob([(x - 26, y + 6), (x - 12, y - 8), (x + 6, y - 11), (x + 25, y + 3), (x + 12, y + 9), (x - 14, y + 10)], tension: 0.9), Hue.white.alpha(0.85)) }
-        case 5: // night sky
-            wash(box(r.minX, r.minY, r.width, r.height, 0), 0x5C6790, 0x8E8DB0)
-            grid(41, 33) { x, y, row, col in (row * 5 + col * 3) % 7 == 0 ? star(x, y, 7, Hue.sunshine, line: 0.4) : dot(x, y, 1.5, Hue.cream.alpha(0.85)) }
-            moonShape(r.maxX - 62, r.minY + 60, 24)
-        case 6: // gingham
-            let t: Tone = [0xE8A98D, 0x9DBFB8, 0xE9A9A4, 0xA9A4C6][room % 4]
-            paint(box(r.minX, r.minY, r.width, r.height, 0), 0xFCF3E0)
-            for x in stride(from: r.minX, to: r.maxX, by: 32) { paint(box(x, r.minY - 4, 16, r.height + 8, 0), t.alpha(0.4)) }
-            for y in stride(from: r.minY, to: r.maxY, by: 32) { paint(box(r.minX - 4, y, r.width + 8, 16, 0), t.alpha(0.4)) }
-        default:
-            paint(box(r.minX, r.minY, r.width, r.height, 0), base)
+    /// Paper, or a picture of its own, and painted boards below if there are any.
+    func wall(_ wall: Wall, _ r: CGRect, boards: CGFloat = 66) {
+        switch wall.mural {
+        case .meadow: meadow(r)
+        case .night: nightSky(r)
+        case nil:
+            let f = wall.paper.fabric
+            paint(box(r.minX - 4, r.minY - 4, r.width + 8, r.height + 8, 0), f.base)
+            weave(r, f, scale: 2.6)
+            guard wall.paper.pattern == .plain else { break }
             for i in 0..<16 {
                 let x = r.minX + CGFloat((i * 97 + 31) % 380), y = r.minY + CGFloat((i * 61 + 17) % 270)
-                line([(x, y), (x + 9, y - 2), (x + 20, y + 1)], 0.6, base.shade.alpha(0.35))
+                line([(x, y), (x + 9, y - 2), (x + 20, y + 1)], 0.6, f.base.shade.alpha(0.35))
             }
         }
+        guard let panel = wall.panel else { return }
+        let t = Paint.tone(panel)
+        for x in stride(from: r.minX, to: r.maxX, by: 25) { wood(box(x, r.maxY - boards + 4, 25, boards, 0), t, grain: 0, shade: 0) }
+        wood(box(r.minX - 4, r.maxY - boards - 2, r.width + 8, 9, 1), t.light, grain: 0)
+    }
+
+    /// Spots in rows, every other one shifted.
+    private func rows(_ r: CGRect, _ dx: CGFloat, _ dy: CGFloat, _ draw: (CGFloat, CGFloat, Int, Int) -> Void) {
+        var row = 0
+        for y in stride(from: r.minY + dy * 0.6, to: r.maxY, by: dy) {
+            var col = 0
+            for x in stride(from: r.minX + (row.isMultiple(of: 2) ? dx * 0.35 : dx * 0.85), to: r.maxX, by: dx) { draw(x, y, row, col); col += 1 }
+            row += 1
+        }
+    }
+
+    private func meadow(_ r: CGRect) {
+        wash(box(r.minX, r.minY, r.width, r.height, 0), 0xDCEBE4, 0xF8EBCB)
+        for (k, t) in [Hue.sage, Hue.leaf].enumerated() {
+            let y = r.maxY - 92 + CGFloat(k) * 40
+            paint(blob([(r.minX - 20, r.maxY + 20), (r.minX - 20, y + 14), (r.minX + 90, y - 10), (r.minX + 210, y + 16), (r.minX + 320, y - 8), (r.maxX + 20, y + 10), (r.maxX + 20, r.maxY + 20)]), t.light.mixed(Hue.cream, 0.25))
+        }
+        rows(r, 37, 24) { x, y, row, col in
+            guard y > r.maxY - 92 else { return }
+            line([(x, y + 12), (x, y)], 0.6, Hue.moss)
+            flower(x, y, 6, [Hue.rose, Hue.white, Hue.honey, Hue.lilac][(row + col * 3) % 4], petals: 5)
+        }
+        for (x, y) in [(70, 60), (190, 34), (310, 72)] as [(CGFloat, CGFloat)] { paint(blob([(x - 26, y + 6), (x - 12, y - 8), (x + 6, y - 11), (x + 25, y + 3), (x + 12, y + 9), (x - 14, y + 10)], tension: 0.9), Hue.white.alpha(0.85)) }
+    }
+
+    private func nightSky(_ r: CGRect) {
+        wash(box(r.minX, r.minY, r.width, r.height, 0), 0x5C6790, 0x8E8DB0)
+        rows(r, 41, 33) { x, y, row, col in (row * 5 + col * 3) % 7 == 0 ? star(x, y, 7, Hue.sunshine, line: 0.4) : dot(x, y, 1.5, Hue.cream.alpha(0.85)) }
+        moonShape(r.maxX - 62, r.minY + 60, 24)
     }
 
     // MARK: Floors
 
-    private func floorboards(_ kind: Int, _ r: CGRect) {
-        let boards: (Tone) -> Void = { [self] t in
+    private func floorboards(_ floor: Floor, _ r: CGRect) {
+        let tone = Timber.tone(floor.tone), second = Paint.tone(floor.second)
+        func boards(_ t: Tone) {
             paint(box(r.minX - 4, r.minY, r.width + 8, r.height + 6, 0), t)
             let rows: [CGFloat] = [0, 13, 29, 48, 71, 98, 126]
             for (i, y) in rows.enumerated() where r.minY + y < r.maxY {
@@ -120,20 +123,22 @@ extension Pen {
             }
             return poly([p(u0, v0), p(u1, v0), p(u1, v1), p(u0, v1)])
         }
-        switch kind {
-        case 1: boards(0x9A6E52)
-        case 2, 5:
-            let (a, b): (Tone, Tone) = kind == 2 ? (0xFBF1DD, 0x9DBDB6) : (0xD98E6C, 0xCF7F60)
-            for row in 0..<4 { for col in 0..<10 { let p = tile(CGFloat(col) / 10, CGFloat(col + 1) / 10, CGFloat(row) / 4, CGFloat(row + 1) / 4); shape(p, (row + col).isMultiple(of: 2) ? a : b, shade: 0, line: kind == 2 ? 0.4 : 0) ; if kind == 5 { outline(p, 0.8, 0xF0C9A8) } } }
-        case 3:
-            paint(box(r.minX - 4, r.minY, r.width + 8, r.height + 6, 0), 0xC9925F)
+        switch floor.kind {
+        case .boards: boards(tone)
+        case .tiles, .bricks:
+            let chequered = floor.kind == .tiles
+            for row in 0..<4 { for col in 0..<10 {
+                let p = tile(CGFloat(col) / 10, CGFloat(col + 1) / 10, CGFloat(row) / 4, CGFloat(row + 1) / 4), even = (row + col).isMultiple(of: 2)
+                shape(p, chequered ? (even ? tone : second) : (even ? tone : tone.mixed(tone.shade, 0.5)), shade: 0, line: chequered ? 0.4 : 0)
+                if !chequered { outline(p, 0.8, second) }
+            } }
+        case .herringbone:
+            paint(box(r.minX - 4, r.minY, r.width + 8, r.height + 6, 0), tone.shade)
             for row in 0..<5 { for col in 0..<12 {
                 let v0 = CGFloat(row) / 5, v1 = CGFloat(row + 1) / 5, u = CGFloat(col) / 12, s: CGFloat = row.isMultiple(of: 2) ? 0.045 : -0.045
                 func p(_ u: CGFloat, _ v: CGFloat) -> (CGFloat, CGFloat) { let w = r.width * (1.15 + v * 0.5); return (r.midX + (u - 0.5) * w, r.minY + r.height * (v * 0.62 + v * v * 0.38)) }
-                shape(poly([p(u, v0), p(u + 1 / 12, v0), p(u + 1 / 12 + s, v1), p(u + s, v1)]), (row + col).isMultiple(of: 2) ? 0xD6A26F : 0xC58D5B, shade: 0, line: 0.45)
+                shape(poly([p(u, v0), p(u + 1 / 12, v0), p(u + 1 / 12 + s, v1), p(u + s, v1)]), (row + col).isMultiple(of: 2) ? tone : tone.mixed(tone.shade, 0.45), shade: 0, line: 0.45)
             } }
-        case 4: boards(0xDCE3D4)
-        default: boards(0xDDB07F)
         }
         wash(box(r.minX, r.minY, r.width, 16, 0), Hue.walnut.alpha(0.28), Hue.walnut.alpha(0))
     }
@@ -167,8 +172,39 @@ extension Pen {
             return
         }
         let leaf: Tone = switch season { case .spring: 0xB5CE8C; case .summer: Hue.moss; default: 0xDB9A55 }
-        for (dx, dy, s) in [(-24, -84, 0.72), (24, -88, 0.72), (0, -112, 0.9), (0, -80, 0.62)] as [(CGFloat, CGFloat, CGFloat)] { bush(x + dx * k, y + dy * k, s * k, dim(leaf)) {} }
-        if season == .spring { for (dx, dy) in [(-30, -92), (-8, -122), (14, -104), (32, -84), (-4, -82)] as [(CGFloat, CGFloat)] { dot(x + dx * k, y + dy * k, 4 * k, dim(Hue.blush)) } }
+        foliage(x, y - 94 * k, 56 * k, 48 * k, dim(leaf)) {
+            if season == .spring { for (dx, dy) in [(-30, -92), (-8, -122), (14, -104), (32, -84), (-4, -82)] as [(CGFloat, CGFloat)] { dot(x + dx * k, y + dy * k, 4 * k, dim(Hue.blush)) } }
+        }
+    }
+
+    /// Leaves in one mass: round tufts with a single outline, lighter where the light falls.
+    func foliage(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ t: Tone, tufts n: Int = 10, _ inside: () -> Void = {}) {
+        let tufts = (0..<n).map { i in
+            let a = (CGFloat(i) + 0.3) / CGFloat(n) * 2 * .pi, r = min(rx, ry) * [0.42, 0.34, 0.46, 0.37][i % 4]
+            return (x: x + cos(a) * (rx - r), y: y + sin(a) * (ry - r), r: r)
+        }
+        shape(tufts.reduce(oval(x, y, rx * 0.74, ry * 0.74)) { $0.union(oval($1.x, $1.y, $1.r, $1.r)) }, t, shade: 0.09) {
+            for u in tufts { paint(oval(u.x - u.r * 0.2, u.y - u.r * 0.24, u.r * 0.62, u.r * 0.52), t.mixed(t.light, 0.6).alpha(0.6)) }
+            // Nobody sees the single leaves of something small.
+            for (i, u) in tufts.enumerated() where rx > 40 {
+                let at = (x: x + (u.x - x) * [0.95, 0.5][i % 2], y: y + (u.y - y) * [0.95, 0.5][i % 2]), r = u.r * 0.42
+                line([(at.x - r, at.y - r * 0.1), (at.x - r * 0.5, at.y + r * 0.55), (at.x + r * 0.3, at.y + r * 0.6), (at.x + r, at.y)], 0.55, t.deep.alpha(0.6))
+            }
+            inside()
+        }
+    }
+
+    /// A leaf with a tip, from its stalk.
+    func leaf(_ x: CGFloat, _ y: CGFloat, _ angle: CGFloat, _ size: CGFloat, _ t: Tone) {
+        rotated(angle, x, y) {
+            shape(blob([(x, y), (x + size * 0.32, y - size * 0.34), (x + size * 0.62, y - size * 0.22), (x + size, y), (x + size * 0.62, y + size * 0.22), (x + size * 0.32, y + size * 0.34)], tension: 0.5), t, shade: 0.12, line: 0.65)
+            line([(x - size * 0.3, y), (x + size * 0.75, y)], 0.5, t.deep)
+        }
+    }
+
+    /// Three blades of grass from one root.
+    func tuft(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat, _ t: Tone) {
+        for (dx, dy) in [(-9, -10), (-1, -17), (8, -12)] as [(CGFloat, CGFloat)] { line([(x + dx * 0.2 * k, y), (x + dx * 0.4 * k, y + dy * 0.6 * k), (x + dx * k, y + dy * k)], 0.65, t) }
     }
 
     private func window(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ season: Season, _ light: Daylight, round: Bool = false) {
@@ -185,23 +221,19 @@ extension Pen {
 
     // MARK: Rooms
 
-    /// The empty shell of a room: walls, floor, window, skirting. Walls from 100 are the nursery's own papers.
-    func room(_ room: Int, wall: Int, floor: Int, season: Season, light: Daylight) {
+    /// The empty shell of a room: walls, floor, window, skirting.
+    func room(_ room: Int, _ wall: Wall, _ floor: Floor, season: Season, light: Daylight) {
         let w = Place.roomSize.width, h = Place.roomSize.height, line0 = Place.floorLine
         clipped(box(0, 0, w, h, 0)) {
-            wallpaper(room, wall, CGRect(x: 0, y: 0, width: w, height: line0))
+            self.wall(wall, CGRect(x: 0, y: 0, width: w, height: line0))
             wash(box(0, 0, w, 46, 0), Hue.walnut.alpha(0.2), Hue.walnut.alpha(0))
-            switch room {
-            case 0: window(146, 48, 118, 108, season, light)
-            case 1: window(34, 44, 116, 108, season, light)
-            case 2: window(274, 46, 96, 104, season, light)
-            default: window(182, 96, 88, 88, season, light, round: true)
-            }
-            if room != 3, wall < 100 { // picture rail
-                wood(box(-6, 9, w + 12, 6, 2), Pen.plaster[room % 4].light, grain: 0)
+            let hole = Place.windows[min(room, 3)]
+            window(hole.minX, hole.minY, hole.width, hole.height, season, light, round: room == 3)
+            if room != 3 { // picture rail
+                wood(box(-6, 9, w + 12, 6, 2), Paint.tone(wall.paper.base).light, grain: 0)
             }
             floorboards(floor, CGRect(x: 0, y: line0, width: w, height: h - line0))
-            if wall < 100 { wood(box(-6, line0 - 13, w + 12, 14, 1), Hue.white, grain: 0, shade: 0) }
+            if wall.panel == nil { wood(box(-6, line0 - 13, w + 12, 14, 1), Hue.white, grain: 0, shade: 0) }
             if room == 3 { // under the roof
                 wood(poly([(236, -6), (w + 8, -6), (w + 8, 158)]), Hue.wood, grain: 0)
                 for k in 0..<4 { let d = CGFloat(k) * 34; line([(262 + d, -4), (w + 4, 132 - d)], 0.7, Hue.bark) }
@@ -271,42 +303,7 @@ extension Pen {
         }
     }
 
-    // MARK: The house from outside
-
-    /// Everything around the rooms. Chapters 0 to 4 each add to it. Draws in `Place.houseFrame`.
-    func house(stage: Int, season: Season) {
-        moved(-Place.houseFrame.minX, -Place.houseFrame.minY) {
-            let upLeft = stage >= 2, upRight = stage >= 3, kitchen = stage >= 1
-            func roof(_ x0: CGFloat, _ x1: CGFloat, _ y: CGFloat, _ rise: CGFloat) {
-                let mid = (x0 + x1) / 2, p = poly([(x0 - 44, y + 10), (x0 + 36, y - rise), (x1 - 36, y - rise), (x1 + 44, y + 10)])
-                let tile: Tone = 0xD0795E
-                shape(p, tile, shade: 0.06) {
-                    var row = 0
-                    for yy in stride(from: y - rise, to: y + 14, by: 19) {
-                        for xx in stride(from: x0 - 60 + (row.isMultiple(of: 2) ? 0 : 15), to: x1 + 60, by: 30) {
-                            shape(blob([(xx, yy - 3), (xx + 30, yy - 3), (xx + 29, yy + 14), (xx + 15, yy + 21), (xx + 1, yy + 14)], tension: 0.4), (Int(xx) / 30 + row * 3) % 5 == 0 ? tile.light.mixed(tile, 0.5) : tile, shade: 0, line: 0.5)
-                        }
-                        row += 1
-                    }
-                    if season == .winter { paint(blob([(x0 - 50, y - rise - 30), (x1 + 50, y - rise - 30), (x1 + 10, y - rise + 52), (mid + 120, y - rise + 34), (mid + 20, y - rise + 60), (mid - 100, y - rise + 36), (x0 - 10, y - rise + 56)]), Hue.white) }
-                }
-                wood(box(x0 - 48, y + 2, x1 - x0 + 96, 15, 3), Hue.white, grain: 0)
-                tube([(x0 + 30, y - rise), (x1 - 30, y - rise)], 13, season == .winter ? Hue.white : 0xB8654D)
-            }
-            func chimney(_ x: CGFloat, _ y: CGFloat) { shape(box(x, y - 96, 46, 110, 2), Hue.brick) { for r in 0..<9 { line([(x, y - 96 + CGFloat(r) * 13), (x + 46, y - 96 + CGFloat(r) * 13)], 0.5, Hue.ink.alpha(0.5)) } }; shape(box(x - 6, y - 104, 58, 14, 3), season == .winter ? Hue.white : Hue.brick.light) }
-            func walls(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat) { wood(box(x - 18, y - 4, w + 36, 446, 3), 0xF3E2C4, grain: 0) }
-
-            if upRight { chimney(700, -560); roof(0, 800, -420, 158) } else if upLeft { chimney(300, -560); roof(0, 400, -420, 158) }
-            if kitchen, !upRight { chimney(700, -122); roof(upLeft ? 400 : 0, 800, 0, 138) }
-            if !kitchen { chimney(290, -122); roof(0, 400, 0, 138) }
-            if upLeft { walls(0, -420, upRight ? 800 : 400) }
-            walls(0, 0, kitchen ? 800 : 400)
-            if upLeft { shape(oval(upRight ? 400 : 200, -490, 30, 30), Hue.white); shape(oval(upRight ? 400 : 200, -490, 21, 21), 0xFFE6AE, shade: 0, line: 0.8); line([(upRight ? 400 : 200, -511), (upRight ? 400 : 200, -469)], 1); line([(upRight ? 379 : 179, -490), (upRight ? 421 : 221, -490)], 1) }
-            // The stone step the house stands on.
-            let right: CGFloat = kitchen ? 826 : 426
-            shape(box(-26, 420, right + 26, 34, 4), 0xCDBFAE) { for x in stride(from: CGFloat(-20), to: right, by: 46) { line([(x, 420), (x + 3, 436)], 0.6); line([(x + 22, 436), (x + 20, 454)], 0.6) }; line([(-26, 437), (right, 436)], 0.6) }
-        }
-    }
+    // MARK: Around the house
 
     /// The inked beams between rooms, drawn over them.
     func beams(stage: Int) {
@@ -324,30 +321,33 @@ extension Pen {
     }
 
     /// Hills, trees and sky around the house. Canvas 1400 × 1700, horizon at 1180.
-    /// `garden` leaves the lawn empty, because the real garden lies on top of it.
-    func outdoors(season: Season, light: Daylight, garden: Bool) {
+    /// The lawn right in front is empty, because the yard or the garden lies on top of it.
+    func outdoors(season: Season, light: Daylight) {
         let sky = Place.sky(season, light)
         wash(box(-5, -5, 1410, 1710, 0), sky.top, sky.horizon)
         let dim: (Tone) -> Tone = { light == .night ? $0.mixed(0x46528A, 0.5) : light == .evening ? $0.mixed(0xE99C70, 0.2) : $0 }
-        func cloud(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat) { paint(blob([(x - 90 * k, y + 16 * k), (x - 60 * k, y - 18 * k), (x - 20 * k, y - 34 * k), (x + 22 * k, y - 22 * k), (x + 62 * k, y - 12 * k), (x + 92 * k, y + 16 * k), (x, y + 24 * k)], tension: 0.9), (light == .night ? Tone(0x9AA0C6) : Hue.white).alpha(light == .night ? 0.35 : 0.8)) }
-        if light == .night { for i in 0..<90 { dot(CGFloat((i * 211 + 37) % 1400), CGFloat((i * 157 + 13) % 1000), i.isMultiple(of: 7) ? 3 : 1.7, Hue.cream.alpha(0.9)) }; moonShape(1120, 260, 62) } else { glow(1120, 270, 260, Hue.sunshine, 0.5); dot(1120, 270, 62, light == .evening ? 0xFFC36E : Hue.sunshine) }
-        cloud(300, 240, 1.3); cloud(820, 160, 1); cloud(140, 560, 0.9); cloud(1240, 620, 1.2)
+        func cloud(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat) {
+            let puffs = [(-52, 0, 25), (-16, -17, 33), (28, -10, 28), (62, 3, 21)] as [(CGFloat, CGFloat, CGFloat)]
+            paint(puffs.reduce(box(x - 78 * k, y - 2 * k, 162 * k, 26 * k, 13 * k)) { $0.union(oval(x + $1.0 * k, y + $1.1 * k, $1.2 * k, $1.2 * k)) }, (light == .night ? Tone(0x9AA0C6) : Hue.white).alpha(light == .night ? 0.3 : 0.75))
+        }
+        if light == .night { for i in 0..<90 { dot(CGFloat((i * 211 + 37) % 1400), CGFloat((i * 157 + 13) % 1000), i.isMultiple(of: 7) ? 3 : 1.7, Hue.cream.alpha(0.9)) } }
+        // One for every stage of the house, where its title leaves room.
+        for (x, y, k) in [(120, 420, 1.2), (560, 752, 0.5), (800, 560, 0.8), (770, 432, 0.55), (1180, 640, 1.2), (980, 250, 1), (330, 130, 1.3)] as [(CGFloat, CGFloat, CGFloat)] { cloud(x, y, k) }
         let hill: Tone = switch season { case .spring: 0xB9CF91; case .summer: 0xA7C27F; case .autumn: 0xD3A866; case .winter: 0xEEF1EE }
         shape(blob([(-40, 1760), (-40, 1070), (180, 990), (430, 1090), (700, 1010), (960, 1080), (1230, 980), (1440, 1060), (1440, 1760)], tension: 0.6), dim(hill.mixed(sky.horizon, 0.45)), shade: 0, line: 0.8)
         for (x, y, k) in [(90, 1120, 1.1), (1290, 1110, 1.2), (240, 1080, 0.8), (1150, 1080, 0.85)] as [(CGFloat, CGFloat, CGFloat)] { tree(x, y, k * 1.7, season, dim) }
         shape(blob([(-40, 1760), (-40, 1180), (240, 1140), (700, 1170), (1160, 1140), (1440, 1180), (1440, 1760)], tension: 0.6), dim(hill), shade: 0, line: 0.8)
-        // The lawn in front: a path from the step, tufts, small flowers or leaves.
+        // Tufts, small flowers or leaves.
         let lawn = dim(hill)
-        if !garden { shape(blob([(524, 1150), (578, 1150), (588, 1230), (626, 1340), (712, 1470), (760, 1760), (640, 1760), (600, 1500), (538, 1350), (520, 1240)], tension: 0.6), dim(season == .winter ? 0xE2DED5 : 0xE5CFA8), shade: 0, line: 0.4) }
-        for (x, y, r) in [(551, 1186, 15), (548, 1222, 16), (562, 1262, 18), (580, 1306, 19), (602, 1352, 20), (628, 1402, 22), (652, 1456, 23), (672, 1516, 25), (686, 1580, 26), (698, 1650, 28)] as [(CGFloat, CGFloat, CGFloat)] where !garden { paint(oval(x, y, r, r * 0.42), dim(season == .winter ? 0xF3F0EA : 0xF1E2C2)) }
+        weight = 1.5
         for i in 0..<90 {
             let x = CGFloat((i * 223 + 61) % 1390), y = 1180 + CGFloat((i * 137 + 29) % 500)
-            if !garden, abs(x - 548 - (y - 1180) * 0.32) < 84 { continue }
-            if garden, x > 400, x < 1000, y < 1500 { continue }
-            for d in [-5, 0, 6] as [CGFloat] { line([(x + d, y), (x + d * 1.5, y - 13)], 0.55, lawn.deep.alpha(0.55)) }
-            if season == .spring || season == .summer, i.isMultiple(of: 4) { for k in 0..<5 { let a = CGFloat(k) * 1.257; dot(x + 20 + cos(a) * 5, y - 6 + sin(a) * 5, 3.6, dim([Hue.white, Hue.blush, Hue.sunshine][i / 4 % 3])) }; dot(x + 20, y - 6, 2.6, dim(Hue.honey)) }
-            if season == .autumn, i.isMultiple(of: 3) { leafAt(x + 16, y, CGFloat(i * 40), 15, dim(i.isMultiple(of: 2) ? 0xC9743F : 0xE3B45C)) }
+            if x > 400, x < 1000, y < 1500 { continue }
+            tuft(x, y, 0.75, lawn.deep.alpha(0.62))
+            if season == .spring || season == .summer, i.isMultiple(of: 4) { flower(x + 20, y - 6, 7, dim([Hue.white, Hue.blush, Hue.sunshine][i / 4 % 3]), petals: 5, heart: dim(Hue.honey)) }
+            if season == .autumn, i.isMultiple(of: 3) { leaf(x + 16, y, CGFloat(i * 40), 15, dim(i.isMultiple(of: 2) ? 0xC9743F : 0xE3B45C)) }
         }
+        weight = 2.6
         for (x, y, k) in [(40, 1330, 1.5), (1370, 1340, 1.5)] as [(CGFloat, CGFloat, CGFloat)] { tree(x, y, k * 1.7, season, dim) }
     }
 

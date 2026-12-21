@@ -214,16 +214,18 @@ public final class CatLife: Puppet {
         p.backLeft.z += 8 * side; p.backRight.z += 8 * side
 
         // Paws. A paw that stands further from its shoulder or hip than the pose wants steps at once, and a leg that can't reach any further takes its paw along.
+        // When the body has gone far from where the paws stand, all four catch up at once.
         let turn = Frame().turned(walk.heading), spots = p.paws, at = spots.map { s -> V2 in let v = turn.axes * V3(s.x, 0, s.z); return walk.at + V2(v.x, v.z) }
-        let hips = (0..<4).map { CatFigure.hip($0, p, root) }, long = 2 * CatFigure.bone, most = long * CatFigure.stretch
+        let hips = (0..<4).map { CatFigure.hip($0, p, root) }, long = 2 * CatFigure.bone, most = long * CatFigure.stretch, still = jump != nil || walk.speed <= 6
         let strained = steps.feet.count < 4 ? [] : (0..<4).map { i -> Bool in
-            let foot = Floor.spot(steps.feet[i].at - walk.at) + V3(0, 4.8, 0), rest = Floor.spot(at[i] - walk.at) + V3(0, 4.8, 0)
-            return steps.feet[i].swing == nil && simd_distance(foot, hips[i]) > (walk.speed > 6 ? most : 1.05 * max(long, simd_distance(rest, hips[i])))
+            let foot = Ground.spot(steps.feet[i].at - walk.at) + V3(0, 4.8, 0), rest = Ground.spot(at[i] - walk.at) + V3(0, 4.8, 0)
+            let far = still && simd_distance(steps.feet[i].at, at[i]) > gait.stride * 0.5
+            return steps.feet[i].swing == nil && (far || simd_distance(foot, hips[i]) > (walk.speed > 6 ? most : 1.05 * max(long, simd_distance(rest, hips[i]))))
         }
         steps.move(at, way: jump == nil ? walk.way : .zero, left: walk.left, gait: gait, held: held, strained: strained, dt)
         let paws = (0..<4).map { i -> V3 in
             hold[i].follow(held[i] ? 1 : 0, halfLife: 0.035, dt)
-            let foot = steps.feet[i], floor = Floor.spot(foot.at - walk.at, lift: foot.lift) + V3(0, 3.8, 0)
+            let foot = steps.feet[i], floor = Ground.spot(foot.at - walk.at, lift: foot.lift) + V3(0, 3.8, 0)
             let paw = grips[i].follow(held[i] ? root(spots[i].v) : floor, on: held[i], dt), off = paw + V3(0, 1, 0) - hips[i], far = simd_length(off)
             return far > most ? hips[i] + off * (most / far) - V3(0, 1, 0) : paw
         }
@@ -510,7 +512,7 @@ extension FigureNode {
     /// Keeps a cat on the lap of somebody who sits. Call it every frame, after both have lived. False when there's no lap any more.
     @discardableResult
     public func ride(on person: FigureNode) -> Bool {
-        guard let cat = puppet as? CatLife, let life = person.puppet as? PersonLife, let lap = life.lap else { return false }
+        guard let cat = puppet as? CatLife, let life = person.puppet as? any Somebody, let lap = life.lap else { return false }
         let k = Float(person.unit / unit)
         cat.ride(at: (life.place + V2(lap.x, 0)) * k, height: (life.height + lap.y) * k)
         zPosition = person.zPosition + 0.05

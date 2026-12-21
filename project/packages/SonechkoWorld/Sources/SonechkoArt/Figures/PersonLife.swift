@@ -5,8 +5,7 @@ import simd
 
 /// How a person lives. Standing still means shifting weight, breathing and looking round; sitting down and getting up are real movements;
 /// and a new activity grows out of the one before.
-public final class PersonLife: Puppet {
-    public enum Interest: Sendable { case nothing, us, point(V3) }
+public final class PersonLife: Somebody {
     private enum Posture { case stand, sit, lie }
     private struct Hop { var t: Float = 0, long: Float, from: V2, to: V2, low: Float, high: Float, arc: Float }
 
@@ -17,6 +16,7 @@ public final class PersonLife: Puppet {
     public var heading: Float { walk.heading }
     public private(set) var height: Float = 0
     public private(set) var act = PersonAct.idle
+    public var hurries = false { didSet { walk.pace = figure.stature.pace * (hurries ? 1.7 : 1) } }
     /// Hips, chest, head, hands and feet. All but the feet as the body sees them, without its turn; the feet as the floor sees them.
     public private(set) var joints: [V3] = []
     /// How far each foot on the floor moved since the last frame, in figure units.
@@ -38,7 +38,7 @@ public final class PersonLife: Puppet {
     private var planTime: Float = 0, actTime: Float = 0, time: Float = 0, cut: Float?
     private var next: (act: PersonAct, seat: (at: V2, height: Float)?)?, hop: Hop?, floor: (at: V2, height: Float)?
 
-    private var blink: Blink, glances: Glances, shift: Now, breath = Breath(3.8), aim = V3.zero
+    private var blink: Blink, glances: Glances, shift: Now, breath = Breath(3.8), aim = V3.zero, swerve: Float = 0
     private var weight = Spring<Float>(0), weightGoal: Float = 0, squash = Spring<Float>(0), bounce = Spring<Float>(0)
     private var hands = [Spring(V3.zero), Spring(V3.zero)], settled = false, hair = Spring(V3.zero), hem = Spring(V3.zero), chains: [Chain]
     private var face = Face(), faceGoal = Face(), swap: (eyes: Float, mouth: Float) = (1, 1), prop = Prop.none, propShown: Float = 0
@@ -198,6 +198,8 @@ public final class PersonLife: Puppet {
 
         var p = base
         let k = min(1, walk.speed / 50)
+        // At a corner of the way the turn starts at once. The body leans into it a moment later, or the turn would begin with a jerk.
+        swerve = glide(swerve, to: min(1, max(-1, walk.turning / 300)), halfLife: 0.06, dt)
         if ready, hop == nil { perform(&p, k) }
         if k > 0 { stride(&p, k) }
         if let halfLife = cut { carry.change(to: p, halfLife: halfLife); cut = nil }
@@ -222,11 +224,11 @@ public final class PersonLife: Puppet {
         let held = posture != .stand || hop != nil, turn = Frame().turned(walk.heading), spots = [p.footLeft, p.footRight]
         let rest = spots.map { s -> V2 in let v = turn.axes * V3(s.x, 0, s.z); return walk.at + V2(v.x, v.z) }
         let hips = [figure.hip(0, bones), figure.hip(1, bones)], most = 2 * PersonFigure.leg * PersonFigure.stretch.leg
-        let strained = steps.feet.indices.map { i in steps.feet[i].swing == nil && simd_distance(PersonFigure.ankle(Floor.spot(steps.feet[i].at - walk.at), root), hips[i]) > most * 0.96 }
+        let strained = steps.feet.indices.map { i in steps.feet[i].swing == nil && simd_distance(PersonFigure.ankle(Ground.spot(steps.feet[i].at - walk.at), root), hips[i]) > most * 0.96 }
         steps.move(rest, way: walk.way, left: walk.left, gait: Gait(stride: figure.stature.stride, stance: 0.58, lift: 5.5, beats: [0, 0.5], shuffle: 0.17), held: [held, held], strained: strained, dt)
         let feet = steps.feet.enumerated().map { i, foot -> V3 in
             toes[i].follow(foot.swing.map { 34 * (1 - $0) * (1 - $0) - 16 * ramp($0, 0.55, 0.9) } ?? 0, halfLife: 0.02, dt)
-            let floor = Floor.spot(foot.at - walk.at, lift: foot.lift) + V3(0, spots[i].y, 0)
+            let floor = Ground.spot(foot.at - walk.at, lift: foot.lift) + V3(0, spots[i].y, 0)
             let at = grips[i].follow(held ? root(spots[i].v) : floor, on: held, dt), off = PersonFigure.ankle(at, root) - hips[i], far = simd_length(off)
             return far > most ? at + off * (most / far - 1) : at
         }
@@ -256,7 +258,7 @@ public final class PersonLife: Puppet {
         }
         let top = behind(&hair, bones.head.at, rate: 2.6, 0.8, most: 5), low = behind(&hem, bones.hips(0, 15, 0), rate: 2.3, 0.7, most: 6)
         let ends = figure.hang(bones, lie: p.lie).enumerated().map { i, line in
-            figure.lay(chains[i].follow(line.map { $0 + here }, dt).map { $0 - here }, i, on: bones)
+            figure.soft[i].strand.stiff ? line : figure.lay(chains[i].follow(line.map { $0 + here }, dt).map { $0 - here }, i, on: bones)
         }
         return (V2(low.x, low.z), top, ends)
     }
@@ -340,7 +342,7 @@ public final class PersonLife: Puppet {
             p.right = mix(p.right, Point3(24.5, 37.5 + abs(s) * 1.5, 4 + 12 * s), k)
         }
         // Into the turn, the head first.
-        let t = min(1, max(-1, walk.turning / 300)) * k
+        let t = swerve * k
         p.lean += 5 * t
         p.twist += 12 * t
     }
