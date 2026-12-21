@@ -91,10 +91,12 @@ extension GameStore {
 
     func closeBrush() {
         if let wet = wetWall { paint(wet.room, wet.wall) }
+        let before = houseHistory.first ?? house
         withAnimation(.easeInOut(duration: 0.25)) { brush = nil }
         houseHistory = []
         fire(.close)
         home.focus(on: home.focus)
+        houseChanged(since: before)
     }
 
     // MARK: Shapes for coins

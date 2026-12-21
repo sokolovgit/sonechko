@@ -34,9 +34,10 @@ Why each rule is the way it is, and what was tried before, is in [`after-playtes
 | **Undo** | The last ten steps, free. Giving something away ends the list | Nobody has to be careful |
 | **Cupboard** | 5 free shelves, then bought one by one | A place for "later" |
 | **Doorstep** | Every reward that's a thing waits there until there's room | Nothing is ever lost |
+| **Wishes for the house** | After a piece is built, somebody may ask for a new wall, floor or drawing in the chapter's room: after two of its pieces, then two pieces later, three times a chapter at most. First what she has never done anywhere, wall before floor before drawing, then what this room hasn't had. One at a time, no timer, never after a note, never the garden. "Not now" hides it until the next piece. Any change that's still there at Done counts, even one nobody asked for. 25 coins | Decorating becomes something she can finish, and somebody is glad about it |
 
 ## Finishing a project
 
-The last thing flies to the person → home → three offers, tried on live in the room → the family hammers → it lands with a thump → sparkles, cheering → somebody uses it → two or three lines → the next outlines appear → a card from town comes by post.
+The last thing flies to the person → home → three offers, tried on live in the room → the family hammers → it lands with a thump → sparkles, cheering → somebody uses it → two or three lines → the next outlines appear → a card from town comes by post. Now and then somebody would also like something new for the house: a card on the board and a bubble over their head. The card shows what they said and the room, the bubble goes straight to that wall, floor or a clean sheet.
 
 Closing the app in the middle is safe. The story picks up where it stopped.

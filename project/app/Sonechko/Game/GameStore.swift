@@ -14,6 +14,8 @@ enum Screen: String { case home, board, wall }
 /// Something she opened herself.
 enum Sheets: Equatable {
     case legend(ItemID), wish(Int), album, shop, energy, settings, family, post, road, project(ProjectID), person(PersonID), sewing
+    /// Somebody would like something new for the house itself.
+    case house
 
     /// Without what's inside, for the play diary.
     var name: String { String("\(self)".prefix { $0 != "(" }) }
@@ -236,11 +238,14 @@ final class GameStore: BoardHost {
 
     // MARK: Actions
 
-    func send(_ action: HearthCore.Action) {
+    func send(_ action: HearthCore.Action) { send(action, from: nil) }
+
+    /// `point` is where on the screen whatever is earned comes from, if it comes from somewhere in particular.
+    func send(_ action: HearthCore.Action, from point: CGPoint?) {
         let now = now, happened = engine.perform(action, at: now)
         diary.move(action, at: now)
         if let plate, engine.item(at: plate).map({ engine.isLoose(plate) && $0.isGood }) != true { self.plate = nil }
-        react(happened)
+        react(happened, from: point)
         scheduleSave()
     }
 
@@ -249,12 +254,12 @@ final class GameStore: BoardHost {
         haptics.play(cue)
     }
 
-    private func react(_ happened: [Happening]) {
+    private func react(_ happened: [Happening], from point: CGPoint? = nil) {
         guard !happened.isEmpty else { return }
         board.play(happened)
         home.play(happened)
         var earned: [Currency: Int] = [:]
-        var origin: CGPoint?
+        var origin = point
         for h in happened {
             switch h {
             case let .earned(kind, amount, nil): earned[kind, default: 0] += amount
@@ -505,6 +510,7 @@ final class GameStore: BoardHost {
             if moments.isEmpty { catchUp() }
         case let .place(id):
             progress.unrevealed.removeAll { $0 == id }
+            offerHouseWish()
             if moments.isEmpty { catchUp() }
         case .plate:
             home.comeInside()

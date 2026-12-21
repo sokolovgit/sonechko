@@ -89,13 +89,14 @@ struct WishRow: View {
     @Environment(GameStore.self) private var store
 
     private enum Entry: Identifiable {
-        case doorstep, project(Project), wish(Wish), table
+        case doorstep, project(Project), wish(Wish), table, house(HouseRequest)
         var id: String {
             switch self {
             case .doorstep: "doorstep"
             case .table: "table"
             case let .project(p): "p.\(p.id)"
             case let .wish(w): "w.\(w.id)"
+            case let .house(h): "h.\(h.id)"
             }
         }
     }
@@ -107,6 +108,7 @@ struct WishRow: View {
         var list: [Entry] = store.state.doorstep.isEmpty ? [] : [.doorstep]
         list += projects.filter(takes).map(Entry.project)
         list += wishes.filter(ready).map(Entry.wish)
+        if let wish = store.houseWishShown { list.append(.house(wish)) }
         list += projects.filter { !takes($0) }.map(Entry.project)
         list += wishes.filter { !ready($0) }.map(Entry.wish)
         if store.engine.hasKitchen { list.append(.table) }
@@ -121,6 +123,7 @@ struct WishRow: View {
                         switch entry {
                         case .doorstep: DoorstepCard()
                         case .table: SupperCard()
+                        case let .house(wish): HouseCard(wish: wish)
                         case let .project(p): AskCard(who: p.person, needs: p.needs, have: store.engine.progress(of: p), reward: p.reward, anchor: .project(p.id), isProject: true, onGive: { store.send(.giveProject(p.id)) }, onOpen: { store.sheet = .project(p.id) })
                         case let .wish(w): AskCard(who: w.person, needs: w.needs, have: store.engine.readiness(w.needs).map { $0 ? .here : .missing }, reward: w.reward, anchor: .wish(w.id), isProject: false, ribbon: w.ribbon, thanks: store.engine.thanks(for: w), onGive: { store.send(.giveWish(w.id)) }, onOpen: { openWish(w) })
                         }
