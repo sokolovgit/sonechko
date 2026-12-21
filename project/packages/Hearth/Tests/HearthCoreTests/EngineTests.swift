@@ -61,6 +61,16 @@ import Testing
     }
 }
 
+@Suite struct Parcels {
+    @Test func aParcelThatHasGivenSomethingAwayIsNoLongerAWholeOne() {
+        var g = game([.item("parcel.1"), .item("parcel.1")])
+        #expect(g.canMerge(0, 1))
+        g.state.cells[0].piece?.charges -= 1
+        #expect(!g.canMerge(0, 1) && !g.canMerge(1, 0))
+        #expect(g.perform(.merge(from: 1, to: 0), at: t0) == [.refused(.notPossible, at: 1)])
+    }
+}
+
 @Suite struct Producers {
     @Test func aTapCostsOneSunshineAndAProducerNeverRests() {
         var g = game([.item("bag.4")]) { $0.energyCap = 11 }
@@ -500,6 +510,16 @@ import Testing
         g.state.placed = ["rug"]
         g.state.hasShopped = true
         #expect(g.nextPawsMerge.map { [$0.from, $0.to] } == [3, 4])
+    }
+
+    @Test func openingTheGameAgainLeavesTheSupperWhereItIs() {
+        var g = game([.item("can.4"), .item("yarn.2"), .item("rose.1")])
+        (g.state.chapter, g.state.chaptersFinished, g.state.placed, g.state.hasShopped) = (1, 1, ["rug", "vase"], true)
+        #expect(g.isForSupper(g.book["yarn.2"]))
+        g.catchUp()
+        g.perform(.tick, at: t0)
+        #expect(g.count("yarn.2") == 1 && g.state.baskets.isEmpty && g.state.hasShopped)
+        #expect(!g.state.doorstep.contains { $0.item == "shopping.1" })
     }
 
     @Test func aNewPartPutsTheShoppingAwayAndSendsAnotherBag() {

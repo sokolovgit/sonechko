@@ -414,7 +414,7 @@ extension Engine {
             for (n, part) in chapter.parts.enumerated() where (c, n) <= (state.chapter, state.part) { part.arrives.forEach { welcome($0) } }
         }
         unpack(rowsOpen)
-        recast()
+        recast(keepingSupper: true)
         if state.market.isEmpty || state.market.contains(where: { !cast.contains(book[$0.item].chain) }) { refreshMarket() }
     }
 
@@ -428,8 +428,9 @@ extension Engine {
     }
 
     /// A moving evening: whatever the new part doesn't need goes to rest, and what it does need comes back with everything that went with it.
-    public mutating func recast() {
-        let cast = cast
+    /// When the game is only opened again, a supper that has started stays as it is.
+    public mutating func recast(keepingSupper: Bool = false) {
+        let cast = cast, keeps = keepingSupper && state.hasShopped
         func needed(_ producer: ChainID) -> Bool { book.firstLook(of: producer)?.workshop?.makes.contains(where: cast.contains) ?? true }
         /// Which basket it belongs in, or nil if it stays.
         func basket(_ piece: Piece) -> ChainID? {
@@ -444,7 +445,10 @@ extension Engine {
             let item = book[piece.item]
             switch state.cells[spot].cover {
             case .open:
-                if isForSupper(item) { state.hasShopped = false }
+                if isForSupper(item) {
+                    if keeps { continue }
+                    state.hasShopped = false
+                }
                 if item.isProducer, !needed(item.chain) {
                     state.shelf.append(piece)
                     state.cells[spot].piece = nil
@@ -458,8 +462,9 @@ extension Engine {
             }
         }
         let waiting = state.doorstep
-        for piece in waiting { if let basket = basket(piece) { state.baskets[basket, default: []].append(piece) } }
-        state.doorstep = waiting.filter { basket($0) == nil }
+        func stays(_ piece: Piece) -> Bool { basket(piece) == nil || keeps && isForSupper(book[piece.item]) }
+        for piece in waiting where !stays(piece) { state.baskets[basket(piece)!, default: []].append(piece) }
+        state.doorstep = waiting.filter(stays)
 
         func comeBack(_ piece: Piece, _ e: inout Engine) {
             if let spot = e.nearestFree(to: e.front), e.freeSpots.count > 8 || e.book[piece.item].isProducer { e.state.cells[spot].piece = piece } else { e.state.doorstep.append(piece) }
