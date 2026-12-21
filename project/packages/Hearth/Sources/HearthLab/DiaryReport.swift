@@ -12,7 +12,7 @@ public struct DiaryReport {
     public init(_ sessions: [Session], book: Rulebook, features: [String]) {
         let sessions = sessions.sorted { $0.opening.time < $1.opening.time }
         guard !sessions.isEmpty else { lines = ["No sessions."]; return }
-        var played = 0.0, opened: [String: Int] = [:], refused: [String: Int] = [:], done: [(String, Double)] = [], notes: [String] = []
+        var played = 0.0, opened: [String: Int] = [:], scenes: [String: Int] = [:], refused: [String: Int] = [:], done: [(String, Double)] = [], notes: [String] = []
 
         for (i, session) in sessions.enumerated() {
             let start = session.opening.time
@@ -30,6 +30,7 @@ public struct DiaryReport {
                 case let .event(what, detail):
                     name = [what, detail].compactMap(\.self).joined(separator: " ")
                     if what == "open" { opened[detail ?? "", default: 0] += 1 }
+                    if what == "scene" { scenes[detail ?? "", default: 0] += 1 }
                     if what == "stutter" { stutters.append(Double(detail?.split(separator: " ").first ?? "") ?? 0) }
                 case let .note(text, picture):
                     name = "note"
@@ -76,6 +77,7 @@ public struct DiaryReport {
         lines.append("  Opened: " + (opened.isEmpty ? "nothing" : opened.sorted { $0.value > $1.value }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")))
         let never = features.filter { opened[$0] == nil }
         if !never.isEmpty { lines.append("  Never opened: " + never.joined(separator: ", ")) }
+        lines.append("  Scenes at home: " + (scenes.isEmpty ? "none in the diary" : scenes.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")))
         if !notes.isEmpty { lines += ["", "NOTES"] + notes }
     }
 
