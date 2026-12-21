@@ -144,7 +144,8 @@ public struct Engine: Sendable {
     public func canMerge(_ from: Spot, _ to: Spot) -> Bool {
         guard from != to, isLoose(from), state.cells.indices.contains(to), state.cells[to].shows, let a = piece(at: from), let b = state.cells[to].piece,
               !b.isBubble, b.id != state.nap?.on, a.item == b.item else { return false }
-        return book[a.item].next != nil
+        // A parcel or a bush that has given something away is no longer a whole one.
+        return book[a.item].next != nil && a.charges >= maxCharges(a.item) && b.charges >= maxCharges(b.item)
     }
 
     /// Merges that are possible right now, each piece counted once. The first is an open piece, the second may be wrapped.
