@@ -302,6 +302,39 @@ func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
         }.filter { q in !all.contains { $0.covers(q) } }.count
     }
 
+    /// The triangles a solid is cut into, by the drawing they come from.
+    private func drawn(_ solid: Solid, drawings: Int) -> [Int: [Triangle]] {
+        var tracer = Tracer(corner: .zero, size: V2(1, 1), tiles: (0..<drawings).map { Tile(corner: V2(Float($0), 0), size: V2(0.99, 1)) })
+        tracer.trace([solid])
+        let from = tracer.strips.source, p = tracer.strips.target
+        var out: [Int: [Triangle]] = [:]
+        for k in stride(from: 0, to: p.count - 3, by: 2) where (k...(k + 3)).allSatisfy({ Int(from[$0].x) == Int(from[k].x) }) {
+            for t in [Triangle(a: p[k], b: p[k + 1], c: p[k + 2]), Triangle(a: p[k + 1], b: p[k + 3], c: p[k + 2])] where abs(t.area) > 0.001 { out[Int(from[k].x), default: []].append(t) }
+        }
+        return out
+    }
+
+    /// Lines combed into hair end where the hair does, from every side and with the head turned either way from behind:
+    /// at its outline, which hugging the head squeezes more than the lines just inside it, and at the border, which some of them reach past.
+    @Test(arguments: PersonLook.hairNames.indices) func hairLinesStayOnTheHair(hair: Int) {
+        let poses = stride(from: 0, to: 360, by: 10).map { (Float($0), Float?.none) } + stride(from: -30, through: 30, by: 3).map { (Float(180), Float?.some(Float($0))) }
+        for hat in [[], [Garment.beret]] {
+            let one = PersonLife(PersonLook(hair: hair), wearing: [Garment.trousers, .boots, .jumper] + hat), drawings = one.cutouts.count
+            for (heading, head) in poses {
+                one.settle(at: .zero, heading: heading)
+                one.interest = head.map { let a = (heading + $0).radians; return .point(V3(sin(a) * 2000, 95, cos(a) * 2000)) } ?? .nothing
+                var solids: [Solid] = []
+                for _ in 0..<20 { solids = one.live(1 / 60) }
+                for s in solids where s.cut != nil && !s.strokes.isEmpty {
+                    // Whatever the fill or the ink line covers is inside.
+                    let parts = drawn(s, drawings: drawings), paint = (parts[s.fill] ?? []) + (s.ink.flatMap { parts[$0.cutout] } ?? [])
+                    let out = Set(s.strokes.map(\.ink)).flatMap { parts[$0] ?? [] }.flatMap { [$0.a, $0.b, $0.c] }.filter { q in !paint.contains { $0.covers(q) } }
+                    #expect(out.isEmpty, "\(PersonLook.hairNames[hair]) \(hat.map(\.name)) at \(heading)°, head turned by \(head ?? 0)°: \(out.count) corners of its lines lie outside")
+                }
+            }
+        }
+    }
+
     @Test(arguments: PersonLook.hairNames.indices) func hairStaysOffTheFace(hair: Int) {
         for hat in [[], [Garment.beanie], [.raincoat]] {
             let one = PersonLife(PersonLook(hair: hair), wearing: [Garment.trousers, .boots] + [.jumper] + hat)

@@ -96,7 +96,9 @@ public struct Tracer: Sendable {
         for p in s.patches where p.under { pin(p, s, rings) }
         if let shade = s.shade { for loop in loops { shadow(loop, tiles[shade.cutout], shade.depth, thin: s.cut != nil) } }
         for p in s.patches where !p.under { pin(p, s, rings) }
-        for line in s.strokes { stroke(line, s, rings) }
+        // Like the shell itself, the lines on it end at its outline.
+        let fence = s.cut == nil || s.strokes.isEmpty ? nil : Fence(loops)
+        for line in s.strokes { stroke(line, s, rings, within: fence) }
         if let ink = s.ink { for loop in loops { outline(loop, ink) } }
     }
 
@@ -672,20 +674,31 @@ public struct Tracer: Sendable {
 
     // MARK: Ink
 
-    private mutating func stroke(_ line: Stroke, _ s: Solid, _ rings: [Ring]) {
+    private mutating func stroke(_ line: Stroke, _ s: Solid, _ rings: [Ring], within fence: Fence?) {
         let last = Float(rings.count - 1), n = line.points.count, middle = (rings[0].at + rings[rings.count - 1].at) / 2, high = simd_distance(rings[0].at, rings[rings.count - 1].at)
         let pts = line.points.map { p -> (V2, Float) in
             var q = Surface(rings, p.y * last).point(p.x)
             if let cut = s.cut { q.at = middle + (q.at - middle) * cut.squeeze(cut.end(p.x), p.y, high) }
             return ((q.at + q.out * line.lift).xy, ramp(q.out.z, 0.08, 0.36))
         }
+        // How far inside the outline each point lies. Hugging what's under it squeezes a shell's outline more than a line just inside it,
+        // where the border is further away, and a line may also run on past the border.
+        let room = fence.map { f in pts.map { f.depth($0.0) } }, tile = tiles[line.ink]
         strips.begin()
         for i in 0..<n {
+            if let fence, let room, i > 0, (room[i] > 0) != (room[i - 1] > 0) {
+                // It comes in or goes out to a point right on the outline.
+                let (inside, outside) = room[i] > 0 ? (pts[i].0, pts[i - 1].0) : (pts[i - 1].0, pts[i].0), way = pts[i].0 - pts[i - 1].0, l = simd_length(way)
+                let at = mix(inside, outside, fence.crossing(inside, outside)), out = l > 0.001 ? V2(-way.y, way.x) / l * 0.01 : .zero
+                if room[i] > 0 { strips.begin() }
+                strips.row(at + out, tile.at(0, 0.5), at - out, tile.at(1, 0.5))
+                if room[i] <= 0 { strips.begin() }
+            }
             let along = pts[min(n - 1, i + 1)].0 - pts[max(0, i - 1)].0, l = simd_length(along)
-            let w = line.width * 0.5 * Ribbon.bleed * pts[i].1 * (0.9 + 0.2 * Wobble.at(Float(i) * 0.7, s.id))
+            let w = min(room?[i] ?? .infinity, line.width * 0.5 * Ribbon.bleed * pts[i].1 * (0.9 + 0.2 * Wobble.at(Float(i) * 0.7, s.id)))
             guard l > 0.001, w > 0.05 else { strips.begin(); continue }
             let out = V2(-along.y, along.x) / l * w
-            strips.row(pts[i].0 + out, tiles[line.ink].at(0, 0.5), pts[i].0 - out, tiles[line.ink].at(1, 0.5))
+            strips.row(pts[i].0 + out, tile.at(0, 0.5), pts[i].0 - out, tile.at(1, 0.5))
         }
     }
 
@@ -846,6 +859,40 @@ private struct Bead: Sendable {
     }
     /// How far inside a point lies, roughly.
     func depth(_ p: V2) -> Float { (1 - simd_length(back * (p - at))) * size }
+}
+
+/// The outlines of a shell, so that what's drawn on it ends where they do.
+private struct Fence {
+    private let edges: [(from: V2, way: V2)]
+
+    init(_ loops: [Tracer.Loop]) {
+        edges = loops.flatMap { loop in loop.points.indices.map { i in (loop.points[i].at, loop.points[(i + 1) % loop.points.count].at - loop.points[i].at) } }
+    }
+
+    /// How far a point lies inside the outlines, and negative outside them.
+    func depth(_ p: V2) -> Float {
+        var near = Float.infinity, round = 0
+        for (a, d) in edges {
+            let q = p - a, t = min(1, max(0, simd_dot(q, d) / max(0.000001, simd_length_squared(d)))), side = d.x * q.y - d.y * q.x
+            near = min(near, simd_length_squared(q - d * t))
+            // Inside is wherever the outline goes round.
+            if a.y <= p.y, a.y + d.y > p.y, side > 0 { round += 1 } else if a.y > p.y, a.y + d.y <= p.y, side < 0 { round -= 1 }
+        }
+        return round == 0 ? -near.squareRoot() : near.squareRoot()
+    }
+
+    /// Where the way from a point inside to one outside first meets an outline, as a share of the way.
+    func crossing(_ from: V2, _ to: V2) -> Float {
+        let r = to - from
+        var first: Float?
+        for (a, d) in edges {
+            let cross = r.x * d.y - r.y * d.x
+            guard abs(cross) > 0.000001 else { continue }
+            let q = a - from, t = (q.x * d.y - q.y * d.x) / cross, u = (q.x * r.y - q.y * r.x) / cross
+            if t >= 0, t <= 1, u >= 0, u <= 1, t < first ?? 2 { first = t }
+        }
+        return first ?? 0
+    }
 }
 
 /// The room a solid takes up, as a string of squashed balls.
