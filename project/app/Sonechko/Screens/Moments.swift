@@ -165,7 +165,7 @@ struct PlaceView: View {
                         choice = i
                         store.home.tryOn(id, piece.offers[i])
                     }
-                    Text("Tap it later to change its shape, wood and colours. Walls and floors too.").font(.ui(13, 500)).foregroundStyle(Color.soft).multilineTextAlignment(.center)
+                    Text("Tap it later to change its shape, wood and colours.\nWalls and floors too.").font(.ui(13, 500)).foregroundStyle(Color.soft).multilineTextAlignment(.center)
                     InkButton(title: "Build it", icon: .paint, size: 20, action: build)
                 }
                 .padding(18)
