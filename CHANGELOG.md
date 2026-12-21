@@ -122,6 +122,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - A few sounds and buzzes no longer play twice at once: a "no" that isn't about one thing on the board, a new shape, the postbox and the first thing on the supper tray.
 - A new line in a conversation no longer shows whole for a moment before it's written out.
 - A quick second tap no longer lands on whatever comes next, like the next person to make.
+- The button for the whole house says "Closer" only when the whole house is in view, also after decorating or building.
 
 ## [0.0.1] - 2026-12-20
 

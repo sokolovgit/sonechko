@@ -108,6 +108,8 @@ final class GameStore: BoardHost {
     var storageOpen = false { didSet { if storageOpen != oldValue { diary.event(storageOpen ? "open" : "close", "cupboard") } } }
     /// The house is putting on a show, so controls stay out of the way.
     private(set) var isShowtime = false
+    /// The camera shows every room at once. The house says so whenever it moves the camera.
+    var seesWholeHouse = false
     var isActive = true
 
     @ObservationIgnored var anchors: [AnchorID: CGRect] = [:]

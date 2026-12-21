@@ -8,7 +8,6 @@ import SwiftUI
 
 struct HomeScreen: View {
     @Environment(GameStore.self) private var store
-    @State private var zoomedOut = false
 
     private var isQuiet: Bool { store.moment == nil && !store.isShowtime }
 
@@ -27,17 +26,16 @@ struct HomeScreen: View {
                         Spacer()
                         VStack(spacing: 12) {
                             if store.hasPost { IconButton(icon: .letter, label: "The postbox", size: 52, badge: store.postCount, fill: Color(0xFFE3A8 as Tone)) { store.sheet = .post } }
-                            IconButton(icon: zoomedOut ? .plus : .people, label: zoomedOut ? "Closer" : "See the whole house", size: 46) {
-                                zoomedOut.toggle()
-                                if zoomedOut { store.home.overview() } else { store.home.focus(on: store.home.focus) }
+                            IconButton(icon: store.seesWholeHouse ? .plus : .people, label: store.seesWholeHouse ? "Closer" : "See the whole house", size: 46) {
+                                if store.seesWholeHouse { store.home.focus(on: store.home.focus) } else { store.home.overview() }
                             }
-                            FrontButton { zoomedOut = false; store.goOutside() }
+                            FrontButton { store.goOutside() }
                         }
                     }
                     .padding(.horizontal, 12)
                     Spacer()
                     if store.canGoOn { Doorbell() }
-                    if store.state.chapter > 0 { RoomTabs(zoomedOut: $zoomedOut) }
+                    if store.state.chapter > 0 { RoomTabs() }
                     HomeBar()
                 }
                 .padding(.top, 2)
@@ -85,14 +83,12 @@ private struct Doorbell: View {
 
 private struct RoomTabs: View {
     @Environment(GameStore.self) private var store
-    @Binding var zoomedOut: Bool
     var body: some View {
         HStack(spacing: 7) {
             ForEach(0...store.state.chapter, id: \.self) { i in
                 let waiting = i == store.state.chapter && store.engine.openProjects.contains { !store.engine.ready(for: $0).isEmpty }
                 Button {
                     store.fire(.tap)
-                    zoomedOut = false
                     store.home.focus(on: i)
                 } label: {
                     Art([.item("wood.6"), .item("clay.6"), .item("toy.5"), .item("curio.8"), .item("bloom.6")][i], 32)

@@ -803,10 +803,14 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     }
 
     /// All rooms at once.
-    func overview() { moveEye(to: overviewCentre, scale: overviewScale, duration: 0.8) }
+    func overview() {
+        store.seesWholeHouse = true
+        moveEye(to: overviewCentre, scale: overviewScale, duration: 0.8)
+    }
 
     func focus(on room: Int, animated: Bool = true, over seconds: TimeInterval = 0.7) {
         focus = room
+        store.seesWholeHouse = false
         store.progress.room = room
         let o = Place.origin(room), s = Place.size(room), k = room == 4 ? 1.35 : 432 / screen.width
         moveEye(to: CGPoint(x: o.x + s.width / 2, y: -(o.y + s.height / 2) + 6), scale: k, duration: animated ? seconds : 0)
