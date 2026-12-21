@@ -145,7 +145,9 @@ final class GameStore: BoardHost {
         house = save.house
         outings = save.outings.caughtUp
         settings = save.settings
-        progress = save.progress
+        var progress = save.progress
+        if progress.lessons == nil { progress.lessons = Set(Engine(book: World.book, state: save.state).tricks) }
+        self.progress = progress
         programme = Programme(memory: save.music, seed: .random(in: 1...UInt64.max))
         moments = [.title]
         art.cat = family.cat.look
@@ -506,6 +508,9 @@ final class GameStore: BoardHost {
         case let .place(id):
             progress.unrevealed.removeAll { $0 == id }
             if moments.isEmpty { catchUp() }
+        case let .lesson(trick):
+            progress.lessons = (progress.lessons ?? []).union([trick])
+            if moments.isEmpty { catchUp() }
         case .plate:
             home.comeInside()
             progress.plate = true
@@ -534,16 +539,28 @@ final class GameStore: BoardHost {
     func catchUp() {
         guard moments.isEmpty else { return }
         if let waiting = progress.unrevealed.first { return enqueue(.place(waiting)) }
+        if let trick = progress.unseen(engine.tricks).first { return enqueue(.lesson(trick)) }
         if engine.chapterDone, progress.finales <= state.chapter { return finish(state.chapter) }
         // A note can still be waiting if the app was closed, or if the last one has only just been allowed.
         if let i = (0..<progress.finales).first(where: { !progress.notes.contains($0) && isOpen(note: $0) }) { return enqueue(.note(i)) }
-        guard progress.opened <= state.chapter else { return }
+        guard progress.opened <= state.chapter else { return resume() }
         if progress.opened == 0, state.stats.merges == 0 { enqueue(.box) }
         let chapter = Story.chapters[state.chapter]
         progress.opened = state.chapter + 1
         if !chapter.opening.isEmpty { enqueue(.talk(chapter.opening)) }
         if state.chapter == 4 { family.child.look.build = .child }
         for who in chapter.arrives { enqueue(.create(who)) }
+        enqueue(.talk(chapter.welcome))
+        home.refreshMarkers()
+    }
+
+    /// The app closed while a chapter was opening. Whoever hadn't been made yet comes back to be made, with the welcome after them.
+    private func resume() {
+        let waiting = progress.waiting(upTo: state.chapter), chapter = Story.chapters[state.chapter]
+        guard !waiting.isEmpty else { return }
+        if progress.created.isEmpty, state.stats.merges == 0 { enqueue(.box) }
+        if !chapter.opening.isEmpty, chapter.arrives.allSatisfy(waiting.contains) { enqueue(.talk(chapter.opening)) }
+        for who in waiting { enqueue(.create(who)) }
         enqueue(.talk(chapter.welcome))
         home.refreshMarkers()
     }
@@ -707,6 +724,7 @@ final class GameStore: BoardHost {
         house = House()
         outings = Outings()
         progress = StoryProgress()
+        progress.lessons = []
         inFlight = [:]
         selected = nil
         sheet = nil
@@ -759,6 +777,7 @@ final class GameStore: BoardHost {
         house = save.house
         outings = save.outings.caughtUp
         progress = save.progress
+        if progress.lessons == nil { progress.lessons = Set(engine.tricks) }
         inFlight = [:]
         selected = nil
         sheet = nil
