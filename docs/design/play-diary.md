@@ -15,7 +15,7 @@ A record of how the game is played, so that changes rest on what happened instea
 | **Header** | Game version, time zone, iPhone model, and the full game state when the session starts |
 | **Moves** | Every action given to the engine, with its time, including clock ticks that changed something |
 | **Fingerprints** | After every 20 moves, a short mark of the board: what's in each cell, the coins, the sunshine and the level |
-| **Around the rules** | Screens and sheets opened and closed, drags that ended nowhere, skipped lines, settings changed, stutters, sessions that ended without saying goodbye (crashes) |
+| **Around the rules** | Screens and sheets opened and closed, drags that ended nowhere, skipped lines, settings changed, stutters, sessions that ended without saying goodbye (crashes), and every little scene at home, marked when she asked for it |
 | **The old wall** | When an afternoon begins and ends, each new pit and each find. Not the moves in the pit: they belong to another board, so they can't be replayed |
 | **Notes** | What was typed, a screenshot, and the number of the last move |
 
@@ -54,4 +54,5 @@ The report answers:
 - Moves and sunshine per minute, and how long each project and chapter took.
 - Free cells and the number of item families on the board over time, and the longest time without a merge.
 - Which features were never opened.
+- Which little scenes at home she saw, and which ones she asked for.
 - The notes, each with its screenshot.

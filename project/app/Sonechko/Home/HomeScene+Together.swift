@@ -67,6 +67,8 @@ extension HomeScene {
 
     private func carryIn(_ thing: Thing, _ who: FigureResident) async {
         guard let perch = thing.perch else { return }
+        playing += 1
+        defer { playing -= 1 }
         if focus != perch.room { focus(on: perch.room) }
         let at = store.house.spot(perch), side: CGFloat = at.x > Place.size(perch.room).width - 70 ? -34 : 34
         let floor = perch.project.flatMap { Furnishing.byProject[$0] }.map { store.house.spot($0).y + 18 } ?? at.y + 8
@@ -103,6 +105,8 @@ extension HomeScene {
     /// The table is laid, and everybody comes. Two sit, the others stand behind it, and the cat hopes.
     func haveSupper(_ dish: Int) async {
         guard let table = Furnishing.byProject["ktable"], canPlay else { return }
+        playing += 1
+        defer { playing -= 1 }
         store.progress.supper = nil
         lastPlay = Date()
         let at = store.house.spot(table), back = depth(of: table) - 0.4
@@ -191,29 +195,44 @@ extension HomeScene {
         }
     }
 
-    /// Who plays it in the room she's looking at, or nil if it isn't possible there.
-    private func cast(for scene: LittleScene) -> [FigureResident]? {
-        let cat = figure(.cat), small = figure(.child), gran = figure(.gran), pair = grownUps.shuffled()
+    /// Who plays it, in the room she's looking at unless another is given, or nil if it isn't possible there.
+    /// Somebody she asked always has a part, one that suits them: the cat is held, chased or swept around, and a baby listens or crawls after the cat.
+    private func cast(for scene: LittleScene, in place: Int? = nil, with asked: FigureResident? = nil) -> [FigureResident]? {
+        let room = place ?? focus, cat = figure(.cat), small = figure(.child), gran = figure(.gran), pair: [FigureResident?] = grownUps.shuffled()
         // A baby listens to stories and goes after the cat. Hiding and knitting come later.
         let child = small?.isBaby == true ? nil : small
-        func seats(_ act: Set<PersonAct>) -> Int { free(act).count }
-        switch scene {
-        case .lap: return cat.flatMap { c in pair.first.flatMap { seats([.read, .knit]) > 0 ? [$0, c] : nil } }
-        case .dance, .hug: return pair.count > 1 ? Array(pair.prefix(2)) : nil
-        case .readAloud: return (small ?? cat).flatMap { l in (gran ?? pair.first).flatMap { seats([.read, .knit]) > 0 ? [$0, l] : nil } }
-        case .hideAndSeek: return pair.first.flatMap { s in (child ?? pair.dropFirst().first).flatMap { h in hidingPlace != nil ? [s, h] : nil } }
-        case .chase: return cat.flatMap { c in (small ?? pair.first).map { [$0, c] } }
-        case .broom: return cat.flatMap { c in pair.first.map { [$0, c] } }
-        case .tea: return pair.count > 1 && seats([.tea]) > 1 ? Array(pair.prefix(2)) : nil
-        case .goodNight: return light == .night && pair.count > 1 && seats([.sleep]) > 0 ? Array(pair.prefix(2)) : nil
-        case .lesson: return gran.flatMap { g in (child ?? pair.first { $0 !== g }).flatMap { seats([.read, .knit]) > 0 ? [g, $0] : nil } }
+        func seats(_ act: Set<PersonAct>) -> Int { free(act, in: room).count }
+        // Everybody who could play each part, the likeliest first.
+        let parts: [[FigureResident?]] = switch scene {
+        case .lap: seats([.read, .knit]) > 0 ? [pair, [cat]] : []
+        case .dance, .hug: [pair, pair]
+        case .readAloud: seats([.read, .knit]) > 0 ? [[gran] + pair, [small, cat]] : []
+        case .hideAndSeek: hidingPlace(in: room) != nil ? [pair, [child] + pair] : []
+        case .chase: [[small] + pair, [cat]]
+        case .broom: [pair, [cat]]
+        case .tea: seats([.tea]) > 1 ? [pair, pair] : []
+        case .goodNight: light == .night && seats([.sleep]) > 0 ? [pair, pair] : []
+        case .lesson: seats([.read, .knit]) > 0 ? [[gran], [child] + pair] : []
         }
+        guard !parts.isEmpty else { return nil }
+        var cast = [FigureResident?](repeating: nil, count: parts.count)
+        if let asked {
+            if asked.isCat, ![.lap, .chase, .broom].contains(scene) { return nil }
+            if asked.isBaby, ![.readAloud, .chase].contains(scene) { return nil }
+            guard let i = parts.firstIndex(where: { part in part.contains { $0 === asked } }) else { return nil }
+            cast[i] = asked
+        }
+        for i in parts.indices where cast[i] == nil {
+            guard let next = parts[i].lazy.compactMap({ $0 }).first(where: { who in !cast.contains { $0 === who } }) else { return nil }
+            cast[i] = next
+        }
+        return cast.compactMap { $0 }
     }
 
-    /// Seats in this room that nobody uses.
-    private func free(_ acts: Set<PersonAct>) -> [Resident.Goal] {
+    /// Seats in a room that nobody uses.
+    private func free(_ acts: Set<PersonAct>, in room: Int) -> [Resident.Goal] {
         let taken = Set(people.values.compactMap { $0.goal?.key })
-        return Furnishing.all.filter { $0.room == focus && store.engine.isPlaced(ProjectID($0.project)) && $0.project != pending }.flatMap { f in
+        return Furnishing.all.filter { $0.room == room && store.engine.isPlaced(ProjectID($0.project)) && $0.project != pending }.flatMap { f in
             f.seats.enumerated().compactMap { i, seat in
                 guard let act = seat.act, acts.contains(act), !taken.contains("\(f.project).\(i)") else { return nil }
                 return place(seat, f, "\(f.project).\(i)")
@@ -222,15 +241,40 @@ extension HomeScene {
     }
 
     /// Something big enough to stand behind.
-    private var hidingPlace: Furnishing? {
-        Furnishing.all.filter { f in f.room == focus && f.layer == .standing && f.size.width > 84 && f.size.height > 88 && store.house.spot(f).y > (focus == 4 ? 150 : 345) && store.engine.isPlaced(ProjectID(f.project)) }.max { $0.size.height < $1.size.height }
+    private func hidingPlace(in room: Int) -> Furnishing? {
+        Furnishing.all.filter { f in f.room == room && f.layer == .standing && f.size.width > 84 && f.size.height > 88 && store.house.spot(f).y > (room == 4 ? 150 : 345) && store.engine.isPlaced(ProjectID(f.project)) }.max { $0.size.height < $1.size.height }
     }
 
-    func play(_ scene: LittleScene) async {
-        guard let cast = cast(for: scene), let one = cast.first, let two = cast.last, one !== two else { return }
+    // MARK: Asked for
+
+    /// What somebody could do with somebody else right now, in the room they're in. The one she has seen least comes first.
+    func scenes(with who: Resident) -> [LittleScene] {
+        guard let asked = who as? FigureResident else { return [] }
+        return LittleScene.allCases.filter { cast(for: $0, in: who.room, with: asked) != nil }.shuffled().sorted { store.progress.scenes[$0.rawValue, default: 0] < store.progress.scenes[$1.rawValue, default: 0] }
+    }
+
+    /// Whether somebody she tapped can be asked to do something with somebody: nothing else is being played or shown, nobody is on the way to say thank you for the house, and there's something possible.
+    func canAsk(_ who: Resident) -> Bool { canPlay && playing == 0 && thanks == nil && !scenes(with: who).isEmpty }
+
+    /// She asked. Whatever is possible that she has seen least is played right where they are, without waiting for the next one.
+    func playTogether(_ who: Resident) {
+        guard canPlay, playing == 0, thanks == nil, let asked = who as? FigureResident, let scene = scenes(with: who).first, let cast = cast(for: scene, in: who.room, with: asked) else { return }
+        let room = who.room
+        play?.cancel()
+        play = Task { await play(scene, cast: cast, in: room) }
+    }
+
+    // MARK: Playing
+
+    /// Plays a scene. A cast that's given was asked for, and plays in the room that's given.
+    func play(_ scene: LittleScene, cast asked: [FigureResident]? = nil, in place: Int? = nil) async {
+        guard let cast = asked ?? cast(for: scene), let one = cast.first, let two = cast.last, one !== two else { return }
         lastPlay = Date()
         store.progress.scenes[scene.rawValue, default: 0] += 1
-        let room = focus, wide = Place.size(room).width, mid = room == 4 ? 590 : wide * 0.46, front: CGFloat = room == 4 ? 342 : 394
+        store.diary.event("scene", asked == nil ? scene.rawValue : "\(scene.rawValue) asked")
+        playing += 1
+        defer { playing -= 1 }
+        let room = place ?? focus, wide = Place.size(room).width, mid = room == 4 ? 590 : wide * 0.46, front: CGFloat = room == 4 ? 342 : 394
         func rest(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
         func eachOther(_ seconds: Double) {
             one.watch(seconds) { [weak two] in two?.head }
@@ -246,7 +290,7 @@ extension HomeScene {
 
         switch scene {
         case .lap:
-            guard let seat = free([.read, .knit]).randomElement() else { return }
+            guard let seat = free([.read, .knit], in: room).randomElement() else { return }
             two.watch(12) { [weak one] in one?.head }
             await together(seat, spot(room, seat.x - 46, min(402, (seat.floor ?? seat.y) + 34), cat: .sit, 30, "lap"))
             one.watch(9) { [weak two] in two?.head }
@@ -276,7 +320,7 @@ extension HomeScene {
             one.do(.idle); two.do(.idle)
             await rest(1)
         case .readAloud, .lesson:
-            guard var seat = free([.read, .knit]).randomElement() else { return }
+            guard var seat = free([.read, .knit], in: room).randomElement() else { return }
             seat.act = scene == .lesson ? .knit : .read
             let left: CGFloat = seat.x > 110 ? -58 : 58
             await together(seat, spot(room, seat.x + left, min(402, (seat.floor ?? seat.y) + 30), .sit, cat: .loaf, left < 0 ? 36 : -36, "listen"))
@@ -288,7 +332,7 @@ extension HomeScene {
             one.watch(3) { [weak two] in two?.head }
             await rest(3)
         case .hideAndSeek:
-            guard let f = hidingPlace else { return }
+            guard let f = hidingPlace(in: room) else { return }
             let at = store.house.spot(f), away: CGFloat = at.x > wide / 2 ? -1 : 1
             await two.come(to: spot(room, at.x, at.y - 9, .idle, 0, "hide"), running: true)
             await one.come(to: spot(room, at.x + away * 128, front, .idle, 0, "seek"))
@@ -327,7 +371,7 @@ extension HomeScene {
             await two.come(to: spot(room, mid - 70, front, cat: .stretch, -30, "away"))
             await rest(2)
         case .tea:
-            let seats = free([.tea])
+            let seats = free([.tea], in: room)
             guard seats.count > 1 else { return }
             await together(seats[0], seats[1])
             eachOther(9)
@@ -335,7 +379,7 @@ extension HomeScene {
             one.feel(.love, 5); two.feel(.love, 5)
             await rest(10)
         case .goodNight:
-            guard let bed = free([.sleep]).first else { return }
+            guard let bed = free([.sleep], in: room).first else { return }
             await one.come(to: bed)
             await rest(2.5)
             await two.come(to: spot(room, bed.x + 64, min(402, (bed.floor ?? bed.y) + 22), .idle, -70, "good night"))

@@ -150,6 +150,20 @@ enum Remote {
             case "undo": store.undoDecorating()
             default: store.openBrush(.piece(ProjectID(word(1))))
             }
+        case "hometap": store.home.tap(at: CGPoint(x: Double(word(1)) ?? 0, y: Double(word(2)) ?? 0)) // hometap 200 300: a finger on the house, in screen points
+        case "pet": // pet a: somebody at home is tapped
+            let home = store.home
+            if let one = home.people[PersonID(word(1))] { home.pet(one, at: home.convertPoint(toView: CGPoint(x: one.box.midX, y: one.box.midY))) }
+        case "together": // the two hearts beside whoever was tapped last are tapped
+            if let hearts = store.home.world.childNode(withName: "together") { store.home.tap(at: store.home.convertPoint(toView: hearts.position)) } else { hits.append("together: no button") }
+        case "where": // where a, where hanger, where bed: somebody, something named or a piece, in screen points
+            let home = store.home
+            if let box = home.people[PersonID(word(1))]?.box ?? home.world.childNode(withName: word(1))?.calculateAccumulatedFrame() {
+                let a = home.convertPoint(toView: CGPoint(x: box.minX, y: box.maxY)), b = home.convertPoint(toView: CGPoint(x: box.maxX, y: box.minY))
+                hits.append("\(word(1)): \(Int(a.x)),\(Int(a.y)) to \(Int(b.x)),\(Int(b.y))")
+            } else if let p = home.screenPoint(of: ProjectID(word(1))) {
+                hits.append("\(word(1)): \(Int(p.x)),\(Int(p.y))")
+            }
         case "movein": for id in words.dropFirst() { store.moveIn(ItemID(id), for: .a) }
         case "wetwall": store.wetWall = WetWall(room: Int(word(1)) ?? 0, wall: Wall(Cloth.readyMade[Int(word(2)) ?? 5]))
         case "stroke": store.home.debugStroke(Double(word(1)) ?? 0.5)
@@ -331,6 +345,8 @@ enum Remote {
             "wishes": e.state.wishes.map { "\($0.person): \($0.needs.map(\.rawValue).joined(separator: " "))" },
             "projects": e.openProjects.map { "\($0.id): \(e.needs(of: $0).map(\.rawValue).joined(separator: " "))" },
             "wall": wallReport(store),
+            "scenes": store.progress.scenes, "playing": store.home.playing,
+            "people": store.home.people.map { "\($0.key.rawValue): room \($0.value.room), \($0.value.goal?.key ?? "-")\($0.value.isBusy ? ", busy" : "")" }.sorted(),
             "house": store.progress.houseWish.map { "\($0.id) by \($0.person)\($0.later ? ", later" : "")\($0.isDone(in: store.house) ? ", done" : "")" } ?? "",
             "houseDone": store.progress.houseDone.sorted(), "houseOffers": store.progress.houseOffers.sorted { $0.key < $1.key }.map { "chapter \($0.key + 1): \($0.value)" },
         ]

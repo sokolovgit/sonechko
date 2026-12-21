@@ -36,6 +36,8 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     /// The little scene that's being played, when the last one was, and who's being stroked.
     var play: Task<Void, Never>?
     var lastPlay = Date.distantPast
+    /// Scenes, suppers and things being carried in that are still under way.
+    var playing = 0
     weak var stroked: FigureResident?
     /// Her drawings, by their number.
     var pictures: [Int: SKSpriteNode] = [:]
@@ -142,6 +144,9 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     }
 
     func rebuild() {
+        // A scene that's under way ends with the people it waits for, or it would wait forever and count as playing.
+        play?.cancel()
+        for r in people.values { r.leave() }
         world.removeAllChildren()
         people = [:]
         furniture = [:]
@@ -247,6 +252,9 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
 
     private func doneCount(_ room: Int) -> Int { store.book.chapters[room].projects.filter { store.engine.isPlaced($0.id) && $0.id.rawValue != pending }.count }
 
+    /// The nursery wall stays bare until its paper is up.
+    var isNurseryBare: Bool { pending == "wallpaper" || !store.engine.isPlaced("wallpaper") }
+
     func buildRoom(_ room: Int) {
         shells[room]?.removeFromParent()
         let group = SKNode(), size = Place.size(room), o = Place.origin(room), done = doneCount(room)
@@ -254,7 +262,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         if room == 4 {
             group.addChild(sprite(.garden(season, light, stage: done), z: -15))
         } else {
-            let bare = room == 2 && (pending == "wallpaper" || !store.engine.isPlaced("wallpaper"))
+            let bare = room == 2 && isNurseryBare
             group.addChild(sprite(.room(room, bare ? .first(in: room) : store.wall(room), store.floor(room), season, light), z: 0))
             if done < 6 { group.addChild(sprite(.shabby(room, stage: done), z: 1)) }
         }
@@ -875,8 +883,14 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     }
 
     @objc private func tapped(_ g: UITapGestureRecognizer) {
+        guard let view else { return }
+        tap(at: g.location(in: view))
+    }
+
+    /// A finger touched the house here, in points of the view. The debug remote taps through this too.
+    func tap(at spot: CGPoint) {
         guard canExplore, let view else { return }
-        let p = convertPoint(fromView: g.location(in: view))
+        let p = convertPoint(fromView: spot)
         if store.brush != nil { return aimBrush(at: p) }
         if facade != nil, postbox?.frame.contains(p) != true, signpost?.frame.insetBy(dx: -8, dy: -6).contains(p) != true { return tapFront(at: p) }
         if tapHouseBubble(at: p) { return }
@@ -895,14 +909,20 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
             signpost.run(.squash)
             return store.goToWall()
         }
+        if let hearts = world.childNode(withName: "together"), hypot(hearts.position.x - p.x, hearts.position.y - p.y) < 26 * eye.xScale, let who = (hearts.userData?["who"] as? String).flatMap({ people[PersonID($0)] }) {
+            popButtons()
+            store.fire(.tap)
+            return playTogether(who)
+        }
         if let hanger = world.childNode(withName: "hanger"), let who = hanger.userData?["who"] as? String, hypot(hanger.position.x - p.x, hanger.position.y - p.y) < 30 {
             hanger.removeFromParent()
+            world.childNode(withName: "together")?.removeFromParent()
             store.fire(.open)
             store.sheet = .person(PersonID(who))
             return
         }
         let near = somebody(at: p)
-        if let near { return pet(near, at: g.location(in: nil)) }
+        if let near { return pet(near, at: view.convert(spot, to: nil)) }
         if let item = thing(at: p) {
             things[item]?.run(.squash)
             store.fire(.open)
@@ -917,13 +937,44 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         if let f = piece(at: p) {
             furniture[f.project]?.run(.squash)
             store.fire(.open)
-            store.openBrush(.piece(ProjectID(f.project)))
+            return store.openBrush(f.project == "wallpaper" ? .wall(2) : .piece(ProjectID(f.project)))
         }
+        guard isClear(p) else { return }
+        // The outline of a piece still to come shows what it needs, like its pin.
+        if let (id, ghost) = outline(at: p) {
+            ghost.run(.squash)
+            store.fire(.tap)
+            store.sheet = .project(ProjectID(id))
+            return
+        }
+        // Nothing in front of it: the wall or the floor itself.
+        if let target = bareSurface(at: p) {
+            dab(at: p)
+            store.fire(.open)
+            store.openBrush(target)
+        }
+    }
+
+    /// Whether a tap is clear of everybody: a finger that just missed somebody, what they're saying, or the buttons beside them were meant for them.
+    private func isClear(_ p: CGPoint) -> Bool {
+        let k = eye.xScale
+        if people.values.contains(where: { $0.box.insetBy(dx: -30 * k, dy: -30 * k).contains(p) }) { return false }
+        if world.childNode(withName: "speech")?.frame.contains(p) == true { return false }
+        for name in ["hanger", "together"] { if let button = world.childNode(withName: name), hypot(button.position.x - p.x, button.position.y - p.y) < 40 * k { return false } }
+        return true
     }
 
     /// The finished piece under a finger, the front one first. Big soft ones like rugs come last.
     func piece(at p: CGPoint) -> Furnishing? {
         Furnishing.all.filter { f in furniture[f.project].map { $0.frame.insetBy(dx: f.bleed, dy: f.bleed).contains(p) } ?? false }.max { depth(of: $0) < depth(of: $1) }
+    }
+
+    /// The sketch of a piece that can be made next, under a finger.
+    private func outline(at p: CGPoint) -> (String, SKSpriteNode)? {
+        ghosts.filter { id, ghost in
+            let bleed = Furnishing.byProject[id]?.bleed ?? 0
+            return ghost.frame.insetBy(dx: bleed, dy: bleed).contains(p)
+        }.max { $0.value.zPosition < $1.value.zPosition }.map { ($0.key, $0.value) }
     }
 
     private func somebody(at p: CGPoint) -> Resident? { people.values.filter { $0.box.contains(p) }.max { $0.node.zPosition < $1.node.zPosition } }
@@ -941,19 +992,38 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         offerHanger(who)
     }
 
-    /// The way to the wardrobe, for as long as they're talking.
+    /// The way to the wardrobe, for as long as they're talking. Beside it two hearts, when they could do something with somebody right now.
+    /// The hearts stay level with the hanger: above it is where the words are.
     private func offerHanger(_ who: Resident) {
-        world.childNode(withName: "hanger")?.removeFromParent()
-        let n = SKNode(), k = eye.xScale, side: CGFloat = who.box.midX > eye.position.x ? -1 : 1
-        n.name = "hanger"
+        for name in ["hanger", "together"] { world.childNode(withName: name)?.removeFromParent() }
+        let k = eye.xScale, side: CGFloat = who.box.midX > eye.position.x ? -1 : 1
+        let at = CGPoint(x: who.box.midX + side * (who.box.width / 2 + 26 * k), y: who.box.midY)
+        world.addChild(roundButton("hanger", .hanger, for: who, at: at, after: 0.25))
+        if canAsk(who) { world.addChild(roundButton("together", .together, for: who, at: CGPoint(x: at.x + side * 54 * k, y: at.y), after: 0.33)) }
+    }
+
+    /// A round paper button beside somebody. It pops up, stays four seconds and goes.
+    private func roundButton(_ name: String, _ icon: Icon, for who: Resident, at p: CGPoint, after delay: TimeInterval) -> SKNode {
+        let n = SKNode(), k = eye.xScale
+        n.name = name
         n.userData = ["who": who.who.rawValue]
         n.addChild(SKSpriteNode(texture: Self.roundPaper, size: CGSize(width: 46, height: 46)))
-        n.addChild(sprite(.icon(.hanger), 30, z: 1))
-        n.position = CGPoint(x: who.box.midX + side * (who.box.width / 2 + 26 * k), y: who.box.midY)
+        n.addChild(sprite(.icon(icon), 30, z: 1))
+        n.position = p
         n.zPosition = 121
         n.setScale(0)
-        n.run(.sequence([.wait(forDuration: 0.25), .scale(to: 1.15 * k, duration: 0.12).eased(.easeOut), .scale(to: k, duration: 0.08), .wait(forDuration: 4), .scale(to: 0, duration: 0.15), .removeFromParent()]))
-        world.addChild(n)
+        n.run(.sequence([.wait(forDuration: delay), .scale(to: 1.15 * k, duration: 0.12).eased(.easeOut), .scale(to: k, duration: 0.08), .wait(forDuration: 4), .scale(to: 0, duration: 0.15), .removeFromParent()]))
+        return n
+    }
+
+    /// Both buttons beside somebody pop and go.
+    private func popButtons() {
+        for name in ["together", "hanger"] {
+            guard let n = world.childNode(withName: name) else { continue }
+            n.name = nil
+            n.removeAllActions()
+            n.run(.sequence([.scale(to: n.xScale * 1.15, duration: 0.06).eased(.easeOut), .scale(to: 0, duration: 0.12).eased(.easeIn), .removeFromParent()]))
+        }
     }
 
     /// A small round piece of paper with an inked edge, for a picture that floats beside somebody.
