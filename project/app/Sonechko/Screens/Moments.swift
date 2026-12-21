@@ -247,9 +247,7 @@ struct LevelUpView: View {
     private func collect() {
         guard !leaving else { return }
         withAnimation(.easeIn(duration: 0.22)) { leaving = true; shown = false }
-        let middle = CGPoint(x: store.screenSize.width / 2, y: store.screenSize.height * 0.58)
-        store.flyReward(.coins, reward.coins, from: middle)
-        store.flyReward(.energy, reward.energy, from: middle, after: 0.2)
+        store.handOver(reward, from: CGPoint(x: store.screenSize.width / 2, y: store.screenSize.height * 0.58))
         store.after(0.24) { store.finishMoment() }
     }
 }

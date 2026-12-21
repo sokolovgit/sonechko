@@ -118,6 +118,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 
 - A thing dragged onto a card is the one that's given. Its twin used to go instead, and the dragged one was left hanging over the cards.
 - "A moving evening" waits until the new room has risen and everybody has said hello.
+- Coins and sunshine no longer jump up, drop and climb again at a new level. The reward counts when it lands.
 
 ## [0.0.1] - 2026-12-20
 

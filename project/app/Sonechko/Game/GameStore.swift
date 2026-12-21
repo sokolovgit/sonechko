@@ -94,6 +94,10 @@ final class GameStore: BoardHost {
     private(set) var toasts: [Toast] = []
     /// Rewards still flying through the air, so counters tick up when they land.
     private(set) var inFlight: [Currency: Int] = [:]
+    /// Level rewards the counters keep back until they're handed over.
+    @ObservationIgnored private var kept: [Currency: Int] = [:]
+    /// The level that's being celebrated has given its reward.
+    @ObservationIgnored private var isHandedOver = false
     /// Out while she's decorating.
     var brush: BrushTarget?
     var wetWall: WetWall? { didSet { if wetWall != oldValue { home.wetChanged() } } }
@@ -310,7 +314,9 @@ final class GameStore: BoardHost {
                     if let spot { self.fx.hearts(self.art.texture(.icon(.heart), 22), at: spot, count: 4) }
                 }
             case let .discovered(item): if let pattern = House.pattern(from: item) { celebrate(pattern) }
-            case let .leveledUp(level, reward): enqueue(.levelUp(level, reward))
+            case let .leveledUp(level, reward):
+                keepBack(reward)
+                enqueue(.levelUp(level, reward))
             case let .learned(trick): enqueue(.lesson(trick))
             case let .recast(resting, back) where !state.placed.isEmpty:
                 if opensRoom { afterWelcome.append(.recast(resting, back)) } else { enqueue(.recast(resting, back)) }
@@ -421,20 +427,24 @@ final class GameStore: BoardHost {
         return max(0, real - inFlight[kind, default: 0])
     }
 
-    /// `point` in screen points, y down.
-    func flyReward(_ kind: Currency, _ amount: Int, from point: CGPoint, after delay: TimeInterval = 0) {
+    /// `point` in screen points, y down. `keptBack` is how much of it the counters have left out already.
+    func flyReward(_ kind: Currency, _ amount: Int, from point: CGPoint, after delay: TimeInterval = 0, keptBack: Int = 0) {
         let id: AnchorID = switch kind {
         case .coins: .coins
         case .energy: .energy
         case .xp: .xp
         }
-        guard amount > 0, let target = anchors[id] else { return }
+        guard amount > 0 else { return }
+        guard let target = anchors[id] else {
+            inFlight[kind, default: 0] -= keptBack
+            return
+        }
         let icon: Icon = switch kind {
         case .coins: .coins
         case .energy: .energy
         case .xp: .star
         }
-        inFlight[kind, default: 0] += amount
+        inFlight[kind, default: 0] += amount - keptBack
         let pieces = min(amount, kind == .coins ? 9 : 6)
         var left = amount
         for i in 0..<pieces {
@@ -447,6 +457,25 @@ final class GameStore: BoardHost {
                     fire(kind == .coins ? .coin : kind == .energy ? .energy : .xp)
                 }
             }
+        }
+    }
+
+    /// A new level's reward is in the rules at once, but the counters keep it back until it's handed over in its own moment.
+    private func keepBack(_ reward: Reward) {
+        for (kind, amount) in [(Currency.coins, reward.coins), (.energy, reward.energy)] {
+            kept[kind, default: 0] += amount
+            inFlight[kind, default: 0] += amount
+        }
+    }
+
+    /// The reward of the level that's being celebrated flies to the counters. Without a point it simply shows, for a moment that was skipped.
+    func handOver(_ reward: Reward, from point: CGPoint?) {
+        guard !isHandedOver else { return }
+        isHandedOver = true
+        for (kind, amount, delay) in [(Currency.coins, reward.coins, 0.0), (.energy, reward.energy, 0.2)] {
+            let share = min(amount, kept[kind, default: 0])
+            kept[kind, default: 0] -= share
+            if let point { flyReward(kind, amount, from: point, after: delay, keptBack: share) } else { inFlight[kind, default: 0] -= share }
         }
     }
 
@@ -542,6 +571,10 @@ final class GameStore: BoardHost {
             if moments.isEmpty { catchUp() }
         case let .lesson(trick):
             progress.lessons = (progress.lessons ?? []).union([trick])
+            if moments.isEmpty { catchUp() }
+        case let .levelUp(_, reward):
+            handOver(reward, from: nil)
+            isHandedOver = false
             if moments.isEmpty { catchUp() }
         case .plate:
             home.comeInside()
@@ -771,6 +804,8 @@ final class GameStore: BoardHost {
         progress = StoryProgress()
         progress.lessons = []
         inFlight = [:]
+        kept = [:]
+        isHandedOver = false
         afterWelcome = []
         selected = nil
         sheet = nil
@@ -825,6 +860,8 @@ final class GameStore: BoardHost {
         progress = save.progress
         if progress.lessons == nil { progress.lessons = Set(engine.tricks) }
         inFlight = [:]
+        kept = [:]
+        isHandedOver = false
         afterWelcome = []
         selected = nil
         sheet = nil
