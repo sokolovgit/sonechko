@@ -120,6 +120,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - "A moving evening" waits until the new room has risen and everybody has said hello.
 - Coins and sunshine no longer jump up, drop and climb again at a new level. The reward counts when it lands.
 - A few sounds and buzzes no longer play twice at once: a "no" that isn't about one thing on the board, a new shape, the postbox and the first thing on the supper tray.
+- A new line in a conversation no longer shows whole for a moment before it's written out.
 
 ## [0.0.1] - 2026-12-20
 

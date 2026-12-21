@@ -99,7 +99,8 @@ struct TalkView: View {
                     if let who = line.who { Text(store.family.name(who)).font(.ui(15, 800)).foregroundStyle(Color(Hue.terracotta.deep)) }
                     ZStack(alignment: .topLeading) {
                         Text(text).opacity(0)
-                        Text(String(text.prefix(letters)))
+                        // Letters come one by one, and never fade in or out.
+                        Text(String(text.prefix(letters))).contentTransition(.identity)
                     }
                     .font(line.who == nil ? .note(25) : .ui(20, 600)).foregroundStyle(Color.ink)
                     .frame(maxWidth: .infinity, minHeight: 54, alignment: .topLeading)
@@ -128,7 +129,6 @@ struct TalkView: View {
     private func isRight(_ who: PersonID) -> Bool { who == .b || who == .child }
 
     private func type(_ text: String, cat: Bool) async {
-        letters = 0
         if cat { store.sound.play("meow", volume: 0.8) } else { store.fire(.page) }
         while letters < text.count {
             letters += 1
@@ -142,6 +142,8 @@ struct TalkView: View {
         if letters < text.count {
             letters = text.count
         } else if index + 1 < lines.count {
+            // The next line starts empty in the same moment it comes, or it would show whole for a frame.
+            letters = 0
             withAnimation(.spring(duration: 0.3, bounce: 0.3)) { index += 1 }
         } else {
             onDone()
