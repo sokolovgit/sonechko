@@ -75,6 +75,7 @@ public struct Player {
     /// Every move with its time, if `keepsDiary` is on.
     public private(set) var diary: [Entry] = []
     public var keepsDiary = false
+    private var written = 0
     /// Where to stop: a chapter and a part, both counted from 0.
     public var goal: (chapter: Int, part: Int)?
     private var isThere: Bool { goal.map { (engine.state.chapter, engine.state.part) >= ($0.chapter, $0.part) } ?? false }
@@ -98,6 +99,10 @@ public struct Player {
         if report.stretches.last.map({ $0.chapter != engine.state.chapter || $0.part != engine.state.part }) ?? true { report.stretches.append(Stretch(chapter: engine.state.chapter, part: engine.state.part)) }
         let i = report.stretches.count - 1, before = engine.state.stats
         let full = engine.state.energy, log = engine.perform(action, at: now)
+        if keepsDiary {
+            written += 1
+            if written.isMultiple(of: Fingerprint.every) { diary.append(Entry(now, .event(Fingerprint.event, Fingerprint.of(engine.state)))) }
+        }
         count(log, action, full)
         report.stretches[i].minutes += seconds / 60
         report.stretches[i].taps += engine.state.stats.taps - before.taps

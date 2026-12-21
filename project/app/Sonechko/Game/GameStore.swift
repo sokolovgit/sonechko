@@ -222,7 +222,7 @@ final class GameStore: BoardHost {
             let now = now, happened = copy.perform(.tick, at: now)
             if !happened.isEmpty || copy.state.energy != engine.state.energy {
                 engine = copy
-                diary.move(.tick, at: now)
+                diary.move(.tick, at: now, leaving: engine.state)
                 react(happened)
             }
         }
@@ -251,7 +251,7 @@ final class GameStore: BoardHost {
 
     func send(_ action: HearthCore.Action) {
         let now = now, happened = engine.perform(action, at: now)
-        diary.move(action, at: now)
+        diary.move(action, at: now, leaving: engine.state)
         if let plate, engine.item(at: plate).map({ engine.isLoose(plate) && $0.isGood }) != true { self.plate = nil }
         react(happened)
         scheduleSave()
