@@ -747,8 +747,8 @@ final class GameStore: BoardHost {
         }
         let kitchen = book.kitchen!, fits = (kitchen.vessels + kitchen.tastes).contains { $0.contains(item.id) }
         guard fits else { refuse(.notPossible); return false }
+        // It stays on the board until supper is served, and the board says when it's back in its cell.
         plate = spot
-        fire(.drop)
         return false
     }
 

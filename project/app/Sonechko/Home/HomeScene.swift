@@ -893,7 +893,8 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
         }
         if let postbox, postbox.frame.insetBy(dx: -10, dy: -6).contains(p) {
             postbox.run(.squash)
-            store.fire(.page)
+            // A card that comes out rustles by itself.
+            if !store.hasPost { store.fire(.page) }
             return store.openPost()
         }
         if let signpost, signpost.frame.insetBy(dx: -8, dy: -6).contains(p) {

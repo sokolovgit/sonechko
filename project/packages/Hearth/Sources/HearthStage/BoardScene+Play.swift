@@ -251,9 +251,11 @@ extension BoardScene {
 
     private func refuse(_ why: Refusal, _ at: Spot?) {
         if why == .noRoom { return full(at) }
-        if why == .stillClosed, let at, shown[at]?.item.isParcel == true { return closed(at) }
+        // Without a spot it wasn't the board that said no, and the host answers.
+        guard let at else { return }
+        if why == .stillClosed, shown[at]?.item.isParcel == true { return closed(at) }
         host?.fire(.refuse)
-        guard let at, let node = shown[at] else { return }
+        guard let node = shown[at] else { return }
         node.position = point(at)
         node.run(.wiggle)
         let text: String? = switch why {

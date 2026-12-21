@@ -104,9 +104,9 @@ extension GameStore {
     func buyShape(_ shape: Int, of piece: Furnishing) {
         let price = House.price(piece), id = ProjectID(piece.project)
         guard state.coins >= price else { return fire(.refuse) }
+        // The chime comes with the payment.
         send(.pay(price, "shape"))
         house.shapes[id, default: []].insert(shape)
-        fire(.gift)
     }
 
     // MARK: Things move in
