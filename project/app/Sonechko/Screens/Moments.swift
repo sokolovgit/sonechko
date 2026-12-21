@@ -121,6 +121,8 @@ struct TalkView: View {
         }
         .task(id: index) { await type(text, cat: line.who == .cat) }
         .accessibilityElement(children: .contain)
+        // line: the same as a tap
+        .onAppear { let other = store.remoteControl; store.remoteControl = { words in if words.first == "line" { next() } else { other?(words) } } }
     }
 
     private func isRight(_ who: PersonID) -> Bool { who == .b || who == .child }
@@ -235,6 +237,7 @@ struct LevelUpView: View {
             .offset(y: leaving ? 60 : 0).opacity(leaving ? 0 : 1)
         }
         .onAppear {
+            store.remoteControl = { _ in collect() }
             store.fire(.levelUp)
             withAnimation(.spring(duration: 0.6, bounce: 0.45)) { shown = true }
             store.fx.confetti(store.art.texture(.ornament(.petal), 14), tones: confettiTones)

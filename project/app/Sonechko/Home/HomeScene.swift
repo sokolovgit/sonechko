@@ -875,8 +875,13 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     }
 
     @objc private func tapped(_ g: UITapGestureRecognizer) {
-        guard canExplore, let view else { return }
-        let p = convertPoint(fromView: g.location(in: view))
+        guard let view else { return }
+        tap(at: convertPoint(fromView: g.location(in: view)), screen: g.location(in: nil))
+    }
+
+    /// A finger lifts here, in the house. Also used by the debug remote.
+    func tap(at p: CGPoint, screen: CGPoint) {
+        guard canExplore else { return }
         if store.brush != nil { return aimBrush(at: p) }
         if facade != nil, postbox?.frame.contains(p) != true, signpost?.frame.insetBy(dx: -8, dy: -6).contains(p) != true { return tapFront(at: p) }
         if tapHouseBubble(at: p) { return }
@@ -902,7 +907,7 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
             return
         }
         let near = somebody(at: p)
-        if let near { return pet(near, at: g.location(in: nil)) }
+        if let near { return pet(near, at: screen) }
         if let item = thing(at: p) {
             things[item]?.run(.squash)
             store.fire(.open)

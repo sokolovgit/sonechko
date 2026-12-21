@@ -267,6 +267,9 @@ final class GameStore: BoardHost {
     func fire(_ cue: Cue) {
         sound.play(cue)
         haptics.play(cue)
+        #if targetEnvironment(simulator)
+        Remote.heard(cue)
+        #endif
     }
 
     private func react(_ happened: [Happening], from point: CGPoint? = nil) {
