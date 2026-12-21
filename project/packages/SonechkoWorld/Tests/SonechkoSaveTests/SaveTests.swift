@@ -75,6 +75,17 @@ private func inEmptyFolder(_ body: (URL) throws -> Void) rethrows {
         let save = try SaveFile(data: played())
         #expect(try SaveFile(data: save.data()) == save)
     }
+
+    /// The hand that shows how paper goes on comes once. A house from before it hasn't seen it yet.
+    @Test func theHandThatPaintsComesOnce() throws {
+        var json = try #require(JSONSerialization.jsonObject(with: played()) as? Upgrade.JSON), progress = try #require(json["progress"] as? Upgrade.JSON)
+        progress["paintHintShown"] = nil
+        json["progress"] = progress
+        #expect(try !SaveFile(data: JSONSerialization.data(withJSONObject: json)).progress.paintHintShown)
+        var save = SaveFile.fresh()
+        save.progress.paintHintShown = true
+        #expect(try SaveFile(data: save.data()).progress.paintHintShown)
+    }
 }
 
 @Suite struct Houses {

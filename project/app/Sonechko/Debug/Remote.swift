@@ -148,6 +148,15 @@ enum Remote {
             case "picture": store.openBrush(.picture(Int(word(2)) ?? 1))
             default: store.openBrush(.piece(ProjectID(word(1))))
             }
+        case "hometap": store.home.tap(at: CGPoint(x: Double(word(1)) ?? 0, y: Double(word(2)) ?? 0)) // hometap 200 300: a finger on the house, in screen points
+        case "where": // where a, where hanger, where bed: somebody, something named or a piece, in screen points
+            let home = store.home
+            if let box = home.people[PersonID(word(1))]?.box ?? home.world.childNode(withName: word(1))?.calculateAccumulatedFrame() {
+                let a = home.convertPoint(toView: CGPoint(x: box.minX, y: box.maxY)), b = home.convertPoint(toView: CGPoint(x: box.maxX, y: box.minY))
+                hits.append("\(word(1)): \(Int(a.x)),\(Int(a.y)) to \(Int(b.x)),\(Int(b.y))")
+            } else if let p = home.screenPoint(of: ProjectID(word(1))) {
+                hits.append("\(word(1)): \(Int(p.x)),\(Int(p.y))")
+            }
         case "movein": for id in words.dropFirst() { store.moveIn(ItemID(id), for: .a) }
         case "wetwall": store.wetWall = WetWall(room: Int(word(1)) ?? 0, wall: Wall(Cloth.readyMade[Int(word(2)) ?? 5]))
         case "stroke": store.home.debugStroke(Double(word(1)) ?? 0.5)

@@ -43,6 +43,8 @@ public struct StoryProgress: Codable, Equatable, Sendable {
     public var supper: Int?
     /// How often each little scene at home has been played. New ones come first.
     public var scenes: [String: Int] = [:]
+    /// A hand has shown how new paper is painted on, which it does once.
+    public var paintHintShown = false
     /// The last things she did at home, oldest first.
     public var memories: [Memory] = []
     public init() {}

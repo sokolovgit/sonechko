@@ -295,12 +295,29 @@ extension HomeScene {
         } else if let f = piece(at: p) {
             furniture[f.project]?.run(.squash)
             store.openBrush(f.project == "wallpaper" ? .wall(2) : .piece(ProjectID(f.project)))
-        } else if let room = room(at: p), room != 4 {
-            store.openBrush(local(p, room).y < Place.floorLine ? .wall(room) : .floor(room))
+        } else if let target = bareSurface(at: p) {
+            store.openBrush(target)
         } else {
             return
         }
         store.fire(.tap)
+    }
+
+    /// The wall or the floor of a room that's built, under a finger. Not the garden, and not the nursery wall before its paper is up.
+    func bareSurface(at p: CGPoint) -> BrushTarget? {
+        guard let room = room(at: p), room != 4 else { return nil }
+        guard local(p, room).y < Place.floorLine else { return .floor(room) }
+        return room == 2 && isNurseryBare ? nil : .wall(room)
+    }
+
+    /// A wall or a floor gives a little under a finger, the way furniture does.
+    func dab(at p: CGPoint) {
+        let k = eye.xScale, dab = SKSpriteNode(texture: Self.bristles, size: CGSize(width: 30 * k, height: 30 * k))
+        dab.position = p
+        dab.zPosition = 96
+        dab.alpha = 0.6
+        dab.run(.sequence([.squash, .fadeOut(withDuration: 0.25), .removeFromParent()]))
+        world.addChild(dab)
     }
 
     /// The panel covers the lower part of the screen, so the camera aims lower than the thing it shows.
@@ -329,6 +346,7 @@ extension HomeScene {
         guard let new = store.wetWall else {
             wet?.crop.removeFromParent()
             wet = nil
+            for holder in [world, eye] as [SKNode] { holder.childNode(withName: "paint hand")?.removeFromParent() }
             return
         }
         if wet?.room != new.room {
@@ -339,12 +357,36 @@ extension HomeScene {
             work.crop.zPosition = 1.4
             world.addChild(work.crop)
             wet = work
+            if !store.progress.paintHintShown { showHowToPaint(on: new.room) }
         }
         wet?.paper?.removeFromParent()
         let paper = sprite(.room(new.room, new.wall, store.floor(new.room), season, light), z: 0)
         wet?.crop.addChild(paper)
         wet?.paper = paper
     }
+
+    /// The first new paper on the brush: a hand sweeps once across the wall, the way a finger paints it on. Without motion it waits beside the words for two seconds.
+    private func showHowToPaint(on room: Int) {
+        store.progress.paintHintShown = true
+        let calm = UIAccessibility.isReduceMotionEnabled, hand = sprite(.ornament(.hand), calm ? 58 : 58 * eye.xScale, z: 110)
+        hand.name = "paint hand"
+        // Held by the fingertip.
+        hand.anchorPoint = CGPoint(x: 0.34, y: 0.9)
+        hand.alpha = 0
+        if calm {
+            // On the camera, just above the words, so it stays there whatever the camera does.
+            hand.position = CGPoint(x: -96, y: Self.handAboveWords - store.screenSize.height / 2)
+            eye.addChild(hand)
+            hand.run(.sequence([.fadeIn(withDuration: 0.2), .wait(forDuration: 2), .fadeOut(withDuration: 0.25), .removeFromParent()]))
+        } else {
+            hand.position = point(room, 64, 214)
+            world.addChild(hand)
+            hand.run(.sequence([.wait(forDuration: 0.3), .fadeIn(withDuration: 0.15), .move(to: point(room, 336, 164), duration: 1.1).eased(), .fadeOut(withDuration: 0.3), .removeFromParent()]))
+        }
+    }
+
+    /// How far above the bottom of the screen the fingertip is, when the hand waits beside "Paint it on with your finger".
+    private static let handAboveWords: CGFloat = 498
 
     private static let bristles: SKTexture = {
         let s = CGSize(width: 96, height: 96)
