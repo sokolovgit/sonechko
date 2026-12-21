@@ -45,6 +45,8 @@ public enum Effects {
             let second: Double = t > 0.09 ? sine(175, t) * exp(-26 * (t - 0.09)) : 0
             return first + second
         }))
+        // A full board says so softly: one round note that doesn't fall.
+        out.append(("full", Synth.render(0.18, gain: 0.2) { t in (sine(262, t) + 0.3 * sine(524, t)) * min(1, t / 0.012) * exp(-20 * t) }))
         out.append(("uncover", noise(3, 0.2, 0.16) { sin(.pi * min(1, $0 / 0.2)) * 0.75 }))
         for seed in [11, 12] as [UInt64] {
             out.append(("paper", noise(seed, 0.26, 0.5) { t in (exp(-30 * t) + 0.7 * exp(-40 * abs(t - 0.09)) + 0.5 * exp(-36 * abs(t - 0.17))) * 0.22 }))

@@ -5,7 +5,7 @@ import SpriteKit
 // MARK: Warmth and light
 
 extension BoardScene {
-    private var amber: UIColor { UIColor(red: 1, green: 0.72, blue: 0.3, alpha: 1) }
+    var amber: UIColor { UIColor(red: 1, green: 0.72, blue: 0.3, alpha: 1) }
 
     /// A few glowing dots on their way to something that takes warmth.
     func sendWarmth(from: Spot, to: Spot, after delay: TimeInterval) {

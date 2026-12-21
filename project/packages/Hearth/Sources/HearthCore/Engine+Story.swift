@@ -413,6 +413,7 @@ extension Engine {
         }
         unpack(rowsOpen)
         recast()
+        feedPieces()
         if state.market.isEmpty || state.market.contains(where: { !cast.contains(book[$0.item].chain) }) { refreshMarket() }
     }
 

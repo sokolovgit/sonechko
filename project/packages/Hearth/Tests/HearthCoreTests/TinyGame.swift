@@ -10,7 +10,7 @@ let t0: Date = {
 /// The same evening's afternoon, when the sun is out.
 let noon = t0 - 9 * 3600
 
-/// A tiny game: wool and flowers, a bag and a can that make them, a parcel. 3 rows of 4.
+/// A tiny game: wool and flowers, a bag and a can that make them, parcels, a gift with a piece in it. 3 rows of 4.
 func book(_ start: [StartCell], teaches: [Trick] = [], tune: (inout Balance) -> Void = { _ in }) -> Rulebook {
     var b = Balance()
     b.rows = 3
@@ -48,6 +48,7 @@ func book(_ start: [StartCell], teaches: [Trick] = [], tune: (inout Balance) -> 
             Chain("shopping", "Shopping", [.init("Shopping bag", "", .parcel(LootTable(sure: [.thing("yarn.2"), .thing("rose.1"), .thing("rose.2")]), count: 3, ring: 2))]),
             Chain("paper", "Paper", [.init("Pattern", "", .parcel(LootTable(sure: [.thing("sleeve.1"), .thing("sleeve.1")]), count: 2, ring: 1))]),
             Chain("sleeve", "Sleeve", [.init("Piece", "", .keepsake), .init("Shirt", "", .keepsake)]),
+            Chain("gift", "Gift", [.init("Gift", "", .parcel(LootTable(sure: [.thing("?part")]), count: 1, ring: 2))]),
         ],
         chapters: [
             Chapter("a", "A", reward: Reward(coins: 7), parts: [

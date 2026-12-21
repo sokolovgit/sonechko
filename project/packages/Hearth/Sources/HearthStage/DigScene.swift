@@ -81,7 +81,8 @@ public final class DigScene: SKScene, PieceTable {
     private var drag: Drag?
     /// Somebody waits for a find that's on its way.
     private var onArrival: (() -> Void)?
-    private var lastFrame: TimeInterval = 0, clock: TimeInterval = 0, idleSince: TimeInterval = 0, nextHop: TimeInterval = 0
+    private(set) var clock: TimeInterval = 0
+    private var lastFrame: TimeInterval = 0, idleSince: TimeInterval = 0, nextHop: TimeInterval = 0
     private var hinted = -1
 
     private var columns: Int { host?.outing.book.rules.columns ?? 7 }
@@ -598,8 +599,7 @@ public final class DigScene: SKScene, PieceTable {
     public func hintAtPair(glowing: Bool = false) {
         guard let pairs = host?.outing.pairs, !pairs.isEmpty else { return wave() }
         hinted = (hinted + 1) % pairs.count
-        guard let first = shown[pairs[hinted].from], let second = shown[pairs[hinted].to] else { return }
-        hop(first, second, glowing: glowing)
+        hop(pairs[hinted], glowing: glowing)
     }
 
     /// Nothing to merge: the sources wave, because that's where new things come from.

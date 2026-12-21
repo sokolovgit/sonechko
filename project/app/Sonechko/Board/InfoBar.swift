@@ -71,7 +71,9 @@ struct InfoBar: View {
         case .parcel: return piece.isOpen ? "Tap! \(piece.charges) things inside." : "Merge beside it to open it: \(warmth ?? "")."
         case .bundle: return engine.bears(item) ? "Tap it for berries. \(piece.charges) left." : "No berries right now. Merge it instead."
         case .keepsake: return item.next == nil ? "Finished! Who is it for?" : "Two of these make the next step. \(item.note)"
-        case .part: return "A piece for your \(engine.look(of: item.chain)?.name.lowercased() ?? "producer"). Drop it there."
+        case .part:
+            let producer = engine.look(of: item.chain)?.name.lowercased() ?? "producer"
+            return "A piece for your \(producer). It hops in by itself when the \(producer) is on the board and needs it."
         case .plain: break
         }
         if engine.wanted.contains(item.id) { return "Somebody's waiting for this one!" }

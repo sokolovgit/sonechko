@@ -340,11 +340,16 @@ final class GameStore: BoardHost {
     }
 
     private func refuse(_ why: Refusal) {
+        // The board answers a full board itself, softly, and shows a pair.
+        guard why != .noRoom else {
+            let line = "Merge a pair to make room"
+            if !toasts.contains(where: { $0.text == line }) { toast(nil, line) }
+            return
+        }
         fire(.refuse)
         switch why {
         case .cantAfford: toast(nil, "Not enough yet")
         case .soldOut: toast(nil, "That's all for today")
-        case .noRoom: toast(nil, "The board is full")
         case .storageFull: toast(nil, "The cupboard is full")
         default: break
         }

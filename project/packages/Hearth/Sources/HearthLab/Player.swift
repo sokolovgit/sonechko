@@ -233,10 +233,6 @@ public struct Player {
         if !engine.state.post.isEmpty { return act(.openPost, 4) }
         if engine.state.pawsLeft > 0 { return act(.pawsStep, 0.35) }
         if useBelt(free) { return true }
-
-        for s in spots where engine.item(at: s)?.isPart == true {
-            if let target = spots.first(where: { engine.canUse(s, on: $0) }) { return act(.use(from: s, on: target), habits.tap) }
-        }
         if merge() { return true }
         for s in spots {
             guard let piece = engine.piece(at: s), !piece.isBubble else { continue }
