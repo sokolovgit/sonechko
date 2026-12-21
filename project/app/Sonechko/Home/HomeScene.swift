@@ -141,6 +141,9 @@ final class HomeScene: SKScene, UIGestureRecognizerDelegate {
     }
 
     func rebuild() {
+        // A scene that's under way ends with the people it waits for, or it would wait forever and count as playing.
+        play?.cancel()
+        for r in people.values { r.leave() }
         world.removeAllChildren()
         people = [:]
         furniture = [:]
