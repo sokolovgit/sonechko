@@ -223,7 +223,9 @@ extension Garment {
 
     /// A striped shirt and the dungarees over it are one thing.
     public static let dungarees = Garment("Dungarees", .top, body: Body(widths: [V2(9, 67.5), V2(15.5, 63.5), V2(20.5, 47), V2(22, 35), V2(21.6, 28), V2(17.6, 20)], base: Hue.cream, hem: false) { pen, c in
-        for y in stride(from: CGFloat(8), to: 30, by: 7) { pen.paint(pen.box(-c.around / 2, c.at(0, y).1, c.around, 2.7, 0), Hue.terracotta.alpha(0.55)) }
+        let half = c.around / 2, hem = c.height + 4, low = c.row(36), high = c.row(44), seam = CGPath(rect: CGRect(x: -half, y: -1, width: 2 * half, height: hem + 1), transform: nil)
+        // The shirt ends at the back seam like the cloth over it, or its stripes would come out on the cloth beyond the seam.
+        pen.clipped(seam) { for y in stride(from: CGFloat(8), to: 30, by: 7) { pen.paint(pen.box(-half, c.at(0, y).1, c.around, 2.7, 0), Hue.terracotta.alpha(0.55)) } }
         // The straps run up to the top, over the shoulders.
         for s in [-1, 1] as [CGFloat] {
             for line in [[c.at(s * 10.5, 19), c.at(s * 12.5, 3), c.at(s * 7, 0)], [c.at(s * 7, 24, back: true), c.at(-s * 11, 3, back: true), c.at(-s * 7, 0, back: true)]] {
@@ -232,11 +234,10 @@ extension Garment {
             }
         }
         // The bib in front, lower at the sides, up again at the back where the straps cross. The two lines meet at the sides; the others go on into the legs.
-        let half = c.around / 2, hem = c.height + 4, low = c.row(36), high = c.row(44)
         let front = [(-half + 22, low), c.at(-20, 31), c.at(-13, 17), c.at(13, 17), c.at(20, 31), (half - 22, low)]
         let back = [(half - 28, low), (half - 21, low), (half - 10, high), (half + 10, high), (half + 21, low), (half + 28, low)]
         // Its round corners would bulge past the back seam and show there as a patch without the pattern.
-        pen.clipped(CGPath(rect: CGRect(x: -half, y: -1, width: 2 * half, height: hem + 1), transform: nil)) {
+        pen.clipped(seam) {
             c.cover(pen.blob([(-half - 0.4, high), (-half + 10, high)] + front + [(half - 10, high), (half + 0.4, high), (half + 0.4, hem), (-half - 0.4, hem)], tension: 0.35), pen)
         }
         pen.outline(pen.blob(front, closed: false, tension: 0.35))
@@ -310,7 +311,7 @@ extension Garment {
             if i.isMultiple(of: 2) { pen.paint(pen.poly([(x, 4), (x + c.around / 22, 4), (x + c.around / 22, c.height), (x, c.height)]), c.tone.shade.alpha(0.55)) }
             pen.line([(x, 3), (x, c.height)], 0.45, c.tone.deep)
         }
-        pen.paint(pen.box(-c.around, 0, c.around * 2, 4, 0), c.tone.deep.alpha(0.7))
+        pen.band(c, 0, 4, c.tone.deep)
     })
 
     public static let raincoat = Garment("Raincoat", .coat, body: Body(widths: [V2(10, 68), V2(17.5, 63.5), V2(22, 47), V2(25, 30), V2(29, 13), V2(28, 10.5)], sway: 0.35) { pen, c in

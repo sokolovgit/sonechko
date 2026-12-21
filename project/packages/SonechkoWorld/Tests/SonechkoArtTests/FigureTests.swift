@@ -1,5 +1,6 @@
 import Foundation
 import HearthFigure
+import HearthInk
 import HearthPuppet
 import SonechkoArt
 import SpriteKit
@@ -480,6 +481,30 @@ func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
             #expect(Float(box.minX) < low.x && Float(box.maxX) > high.x && Float(box.minY) < low.y && Float(box.maxY) > high.y, "\(id) is cut off")
             #expect(max(high.x - low.x, high.y - low.y) > Float(box.width) * 0.45, "\(id) is lost on its card")
         }
+    }
+}
+
+@Suite struct SheetTests {
+    /// Cloth once round is drawn three times side by side, so that it goes on past its ends. At the back seam two of them each cover a part of
+    /// the same pixel, and the two parts must still cover all of it.
+    @Test func nothingShowsThroughTheBackSeam() {
+        // 112.5 pixels once round, so that the seams lie inside pixels.
+        let around: CGFloat = 37.5, sheet = Sheet([.wrapped(around: around, 10) { pen in
+            pen.c.setFillColor(CGColor(gray: 0.4, alpha: 1))
+            pen.c.fill(CGRect(x: -around / 2, y: -1, width: around, height: 12))
+        }], density: 3)
+        let image = sheet.image, w = image.width, h = image.height, tile = sheet.tiles[0]
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        px.withUnsafeMutableBytes { CGContext(data: $0.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h)) }
+        // The pixels of the cloth, without the outermost ones.
+        let left = Int(tile.corner.x * Float(w) + 0.5), top = Int((1 - tile.corner.y) * Float(h) + 0.5)
+        let wide = Int(tile.size.x * Float(w) + 0.5), high = Int(-tile.size.y * Float(h) + 0.5)
+        var thinnest: [Int: UInt8] = [:]
+        for x in (left + 1)..<(left + wide - 1) {
+            for y in (top + 1)..<(top + high - 1) { thinnest[x] = min(thinnest[x] ?? 255, px[(y * w + x) * 4 + 3]) }
+        }
+        let open = thinnest.filter { $0.value < 255 }.sorted { $0.key < $1.key }
+        #expect(open.isEmpty, "columns one can see through: \(open)")
     }
 }
 
