@@ -72,8 +72,11 @@ struct InfoBar: View {
         case .bundle: return engine.bears(item) ? "Tap it for berries. \(piece.charges) left." : "No berries right now. Merge it instead."
         case .keepsake: return item.next == nil ? "Finished! Who is it for?" : "Two of these make the next step. \(item.note)"
         case .part:
+            let isProducer = { (piece: Piece) in store.book[piece.item].isProducer && store.book[piece.item].chain == item.chain }
             let producer = engine.look(of: item.chain)?.name.lowercased() ?? "producer"
-            return "A piece for your \(producer). It hops in by itself when the \(producer) is on the board and needs it."
+            if store.state.cells.contains(where: { $0.cover == .open && $0.piece.map(isProducer) == true }) { return "A piece for your \(producer). It hops in by itself." }
+            if store.state.storage.contains(where: { $0.map(isProducer) == true }) { return "A piece for your \(producer). It hops in once that's out of the cupboard." }
+            return "A piece for your \(producer). It hops in once that's back on the board."
         case .plain: break
         }
         if engine.wanted.contains(item.id) { return "Somebody's waiting for this one!" }
