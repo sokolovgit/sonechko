@@ -24,7 +24,9 @@ extension HomeScene {
         }
         guard let bubble = houseBubble else { return }
         bubble.isHidden = who.isAway || facade != nil || store.moment != nil || store.brush != nil || store.isDrawing || store.isShowtime
-        let above = CGPoint(x: who.box.midX, y: who.box.maxY + 28), was = bubble.userData?["aside"] as? CGFloat ?? 0
+        // Bigger when the house is seen from further away, and always clear of the head, which is theirs to tap.
+        let k = min(1.5, max(1, eye.xScale))
+        let above = CGPoint(x: who.box.midX, y: who.box.maxY + 5 + 23 * k), was = bubble.userData?["aside"] as? CGFloat ?? 0
         // It steps aside for the pin of a piece that can be built there, so the two don't sit on each other.
         let pin = markers.values.first { abs($0.position.x - above.x) < 50 && abs($0.position.y + 26 - above.y) < 64 }
         let aside = was + ((pin.map { above.x >= $0.position.x ? 52 : -52 } ?? 0) - was) * 0.15
@@ -35,7 +37,7 @@ extension HomeScene {
             paper.run(.sequence([.scale(to: 1.12, duration: 0.14).eased(.easeOut), .scale(to: 1, duration: 0.1)]), withKey: "pop")
         }
         bubble.position = CGPoint(x: above.x + aside, y: above.y)
-        bubble.setScale(min(1.5, max(1, eye.xScale)))
+        bubble.setScale(k)
     }
 
     private func paperBubble(_ kind: HouseWishes.Kind, named name: String) -> SKNode {
@@ -52,7 +54,12 @@ extension HomeScene {
 
     /// A tap on the bubble goes straight to what they'd like, and they say so. From another room they come along, so she sees them say it.
     func tapHouseBubble(at p: CGPoint) -> Bool {
-        guard let bubble = houseBubble, !bubble.isHidden, let wish = store.houseWishShown, bubble.calculateAccumulatedFrame().insetBy(dx: -10, dy: -10).contains(p) else { return false }
+        guard let bubble = houseBubble, !bubble.isHidden, let wish = store.houseWishShown else { return false }
+        let paper = bubble.calculateAccumulatedFrame()
+        guard paper.insetBy(dx: -10, dy: -10).contains(p) else { return false }
+        // Words somebody is saying lie over it, and the edge around it belongs to whoever stands there.
+        if world.childNode(withName: "speech")?.calculateAccumulatedFrame().contains(p) == true { return false }
+        if !paper.contains(p), people.values.contains(where: { $0.box.contains(p) }) { return false }
         bubble.children.first?.run(.squash)
         store.fire(.open)
         if let who = people[wish.person] {
