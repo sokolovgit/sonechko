@@ -101,6 +101,14 @@ public final class PersonLife: Somebody {
 
     public func turn(to heading: Float) { walk.facing = heading }
 
+    /// How far the head turns towards us: more as the body turns away, then back to straight ahead as the back comes round,
+    /// so looking over one shoulder never whips over to the other.
+    public static func towardsUs(_ heading: Float, share: Float, most: Float) -> Float {
+        let h = abs(wrapped(heading)), from = max(most / share, 110)
+        let size = min(most, h * share, most * (180 - h) / (180 - from))
+        return wrapped(heading) > 0 ? -size : size
+    }
+
     /// Gets down from a seat before walking off.
     private func leave(for act: PersonAct = .walk) { if self.act != act { change(to: act) } }
 
@@ -370,10 +378,10 @@ public final class PersonLife: Somebody {
         // Head
         let free: Float = asleep || posture == .lie ? 0 : [.read, .knit, .hammer, .sweep].contains(act) ? 0.2 : act == .dance || act == .cheer ? 0.35 : 1
         let heading = walk.heading, glance = glances.move(dt)
-        var wish = V3(min(50, max(-50, -wrapped(heading) * 0.5)) * (1 - 0.5 * busy), 0, 0) + glance * (1 - 0.5 * busy)
+        var wish = V3(Self.towardsUs(heading, share: 0.5, most: 50) * (1 - 0.5 * busy), 0, 0) + glance * (1 - 0.5 * busy)
         switch interest {
         case .nothing: break
-        case .us: wish = V3(min(70, max(-70, -wrapped(heading))), -1, 0)
+        case .us: wish = V3(Self.towardsUs(heading, share: 1, most: 70), -1, 0)
         case let .point(q):
             let g = gaze(from: V3(0, 90 + p.hips.y, 0), to: q)
             wish = V3(min(70, max(-70, wrapped(g.turn - heading))), min(17, max(-20, g.nod)), 0)

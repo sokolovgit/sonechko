@@ -161,6 +161,19 @@ func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
         #expect(one.act == .idle && one.lying < 0.01 && one.height == 0)
     }
 
+    /// Turning round, the head looks back at us over a shoulder, then straight ahead once the back is turned, and never whips from one shoulder to the other.
+    @Test func looksBackWithoutAWhip() {
+        for (share, most): (Float, Float) in [(0.5, 50), (1, 70)] {
+            var last = PersonLife.towardsUs(-180, share: share, most: most)
+            for heading in stride(from: Float(-179), through: 180, by: 1) {
+                let now = PersonLife.towardsUs(heading, share: share, most: most)
+                #expect(abs(now - last) <= 1.05, "at \(heading)")
+                last = now
+            }
+            #expect(PersonLife.towardsUs(0, share: share, most: most) == 0 && abs(PersonLife.towardsUs(-90, share: share, most: most)) == min(most, 90 * share))
+        }
+    }
+
     @Test func nobodyStandsStiff() {
         let one = PersonLife(look)
         one.settle(at: .zero)
