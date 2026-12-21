@@ -204,7 +204,7 @@ extension PieceTable {
         ]), withKey: "hint")
     }
 
-    /// Two quick hops towards each other.
+    /// Two quick hops towards each other. With Reduce Motion they only light up.
     func hop(_ pair: (from: Spot, to: Spot), glowing: Bool) {
         guard let first = shown[pair.from], let second = shown[pair.to] else { return }
         // A hop starts from the cell, even if the last one is still going on.
@@ -212,12 +212,13 @@ extension PieceTable {
             node.removeAction(forKey: "hint")
             node.position = point(spot)
         }
+        let calm = UIAccessibility.isReduceMotionEnabled
         for (node, other) in [(first, second), (second, first)] {
             let dx = other.position.x - node.position.x, dy = other.position.y - node.position.y, d = max(1, hypot(dx, dy))
             let lean = CGVector(dx: dx / d * cell * 0.13, dy: dy / d * cell * 0.13 + cell * 0.1)
             let hop = SKAction.sequence([.move(by: lean, duration: 0.1).eased(.easeOut), .move(by: CGVector(dx: -lean.dx, dy: -lean.dy), duration: 0.14).eased(.easeIn)])
-            node.run(.sequence([hop, hop]), withKey: "hint")
-            guard glowing else { continue }
+            if !calm { node.run(.sequence([hop, hop]), withKey: "hint") }
+            guard glowing || calm else { continue }
             node.stand(out: true)
             run(.sequence([.wait(forDuration: 1.5), .run { [weak self, weak node] in if self?.held == nil { node?.stand(out: nil) } }]))
         }

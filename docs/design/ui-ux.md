@@ -17,7 +17,7 @@ Two places, **home** and **board**, and paper sheets that slide over them. Every
 
 - **One thing at a time.** Story, level-ups and presents queue up and never stack. Several levels at once become one celebration.
 - **Ready things come to the front:** the card slides forward, turns green and bounces. So does the Home button when a project can be built.
-- **Say why not.** "Out of sunshine" or "Merge beside it" appears on the piece that was tapped. A full board doesn't scold: what was tapped bumps softly, and two twins hop where room can be made.
+- **Say why not.** "Out of sunshine" or "Merge beside it" appears on the piece that was tapped. A full board doesn't scold: what was tapped bumps softly, and two twins hop where room can be made. With nothing to merge, it says what else makes room: the cupboard, taking something home or selling.
 - **The first minutes are coached** by the family, one sentence and one pointing hand at a time, and then never again.
 - Touch targets are 44 points or close to it. Layout is checked on iPhone SE, 17 and 17 Pro Max.
-- Reduce Motion turns off screen shakes, and the front of the house dissolves instead of swinging open. Vibration, sounds and music have their own sliders. Buttons have VoiceOver labels, but the board itself can't be played with VoiceOver.
+- Reduce Motion turns off screen shakes, twins that show a pair glow instead of hopping, and the front of the house dissolves instead of swinging open. Vibration, sounds and music have their own sliders. Buttons have VoiceOver labels, but the board itself can't be played with VoiceOver.

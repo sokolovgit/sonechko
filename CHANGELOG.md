@@ -102,7 +102,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - The garden, the attic, the nursery and the kitchen need more kinds of things.
 - Things can be dropped right onto a card.
 - Far less wobbling. One pair hops after four quiet seconds, and nothing else moves while there's a pair to notice.
-- **A full board doesn't buzz any more.** A tap there gets a soft bump, and two small twins hop to show where room can be made. A parcel that isn't warm yet lights up the cells where a merge would warm it.
+- **A full board doesn't buzz any more.** A tap there gets a soft bump, and two small twins hop to show where room can be made. With nothing to merge, it says what else makes room. A parcel that isn't warm yet lights up the cells where a merge would warm it.
 - The music remembers what was heard, so no two sessions begin with the same recording. It steps back while somebody talks, waits while she listens to something of her own, and goes on where it was after a call.
 - If a save ever can't be opened, it's put aside instead of being replaced.
 

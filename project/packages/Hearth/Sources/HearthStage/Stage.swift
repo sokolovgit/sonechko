@@ -58,6 +58,8 @@ public protocol BoardHost: AnyObject {
     func fire(_ cue: Cue)
     /// A piece was dropped outside the board, in scene points. Return true if something took it.
     func dropped(_ spot: Spot, at point: CGPoint) -> Bool
+    /// What else makes room on a full board when nothing can be merged, if anything does.
+    var wayOut: String? { get }
     /// Where things fly to and from, in scene points.
     func anchor(_ place: BoardAnchor) -> CGPoint
     /// An animation wants rewards to fly from here.

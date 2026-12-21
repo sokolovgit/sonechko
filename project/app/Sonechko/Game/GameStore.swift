@@ -355,7 +355,7 @@ final class GameStore: BoardHost {
     private func refuse(_ why: Refusal) {
         // The board answers a full board itself, softly, and shows a pair.
         guard why != .noRoom else {
-            let line = "Merge a pair to make room"
+            let line = engine.pairs.isEmpty ? wayOut ?? "The board is full" : "Merge a pair to make room"
             if !toasts.contains(where: { $0.text == line }) { toast(nil, line) }
             return
         }
@@ -642,6 +642,15 @@ final class GameStore: BoardHost {
     }
 
     // MARK: BoardHost
+
+    /// Nothing is lost in the cupboard, and taking something home finds it a place, so selling comes last. Things come out of an open cupboard.
+    var wayOut: String? {
+        let loose = state.cells.indices.filter(engine.isLoose)
+        if !storageOpen, state.storage.contains(where: { $0 == nil }) { return "Put something in the cupboard" }
+        if loose.contains(where: canTakeHome) { return "Take something home" }
+        if loose.contains(where: { engine.item(at: $0).map { !$0.isProducer && engine.sellPrice($0.id) != nil } ?? false }) { return "Sell something to make room" }
+        return nil
+    }
 
     func dropped(_ spot: Spot, at point: CGPoint) -> Bool {
         let p = CGPoint(x: point.x, y: board.size.height - point.y)

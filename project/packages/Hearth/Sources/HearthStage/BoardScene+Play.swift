@@ -277,22 +277,24 @@ extension BoardScene {
     /// A full board answers softly: whatever was tapped bumps, and two twins show where room can be made.
     private func full(_ at: Spot?) {
         let fresh = mayAnswer(.noRoom)
-        if fresh {
-            host?.fire(.full)
-            if let at { shown[at]?.squash() }
-        }
+        if let at { shown[at]?.squash() }
+        if fresh { host?.fire(.full) }
         // The twins hop once the quick taps have stopped, because a touch stops a hop.
         guard fresh || action(forKey: "room") != nil else { return }
         run(.sequence([.wait(forDuration: 0.35), .run { [weak self] in self?.showRoom(near: at) }]), withKey: "room")
     }
 
     /// Twins from the family of what was tapped come first, the smallest first, and never what somebody waits for.
+    /// With nothing to merge, what was tapped says what else makes room.
     private func showRoom(near at: Spot?) {
-        guard let engine = host?.engine else { return }
-        let wanted = engine.wanted, families = at.flatMap { engine.piece(at: $0) }.map { engine.families(of: $0) } ?? []
+        guard let host else { return }
+        let engine = host.engine, wanted = engine.wanted, families = at.flatMap { engine.piece(at: $0) }.map { engine.families(of: $0) } ?? []
         let spare = engine.pairs.filter { engine.item(at: $0.from).map { $0.isGood && !wanted.contains($0.id) && !engine.isForSupper($0) } ?? false }
         func smaller(_ a: (from: Spot, to: Spot), _ b: (from: Spot, to: Spot)) -> Bool { (engine.item(at: a.from)!.tier, a.from) < (engine.item(at: b.from)!.tier, b.from) }
-        guard let pair = spare.filter({ families.contains(engine.item(at: $0.from)!.chain) }).min(by: smaller) ?? spare.min(by: smaller) ?? engine.pairs.first else { return }
+        guard let pair = spare.filter({ families.contains(engine.item(at: $0.from)!.chain) }).min(by: smaller) ?? spare.min(by: smaller) ?? engine.pairs.first else {
+            if let at, shown[at] != nil, let line = host.wayOut { puff(line, at: at, .plain, cue: nil) }
+            return
+        }
         hop(pair, glowing: true)
     }
 
