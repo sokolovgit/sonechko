@@ -72,17 +72,13 @@ extension BoardScene {
             case .pawsStarted: pawsStart()
             case .pawsStopped: pawsStop()
             case let .vanished(spot, _): vanish(spot)
-            case let .earned(kind, amount, from): if let from { host.collected(kind, amount, from: point(from)) }
+            case let .earned(kind, amount, from): if let from { host.collected(kind, amount, from: point(from), after: 0) }
             case let .gotBooster(booster, from): if let from { host.gained(booster, from: point(from)) }
-            case let .sold(spot, _, coins):
-                if let node = shown.removeValue(forKey: spot) { node.run(.sequence([.group([.scale(to: 0.1, duration: 0.16), .fadeOut(withDuration: 0.16)]), .removeFromParent()])) }
-                host.fire(.sell)
-                host.collected(.coins, coins, from: point(spot))
+            case let .sold(spot, _, coins): sell(spot, coins)
             case .undone: goBack()
             case let .stowed(spot, _): fly(spot, to: .storage, cue: .store)
             case let .wentHome(spot, _): fly(spot, to: .home, cue: .store)
-            case let .unstowed(_, spot):
-                if let piece = host.engine.state.cells[spot].piece { arrive(piece, spot, from: host.anchor(.storage)) }
+            case let .unstowed(piece, _, spot): arrive(piece, spot, from: host.anchor(.storage))
             case let .tookFromDoorstep(piece, spot): arrive(piece, spot, from: host.anchor(.doorstep))
             case let .wishGranted(wish, spots):
                 giver = .wish(wish.id)
@@ -158,6 +154,7 @@ extension BoardScene {
 
     private func appear(_ piece: Piece, _ spot: Spot, after delay: TimeInterval, cue: Cue = .star) {
         let node = add(piece, at: spot)
+        node.lands = clock + delay + 0.34
         node.setScale(0.01)
         node.run(.sequence([.wait(forDuration: delay), .run { [weak self] in
             guard let self else { return }
@@ -198,27 +195,47 @@ extension BoardScene {
     }
 
     private func feed(_ spot: Spot, _ from: Spot) {
-        swallow(from, into: spot)
-        host?.fire(.feed)
-        shown[spot]?.squash()
-        burst(at: CGPoint(x: point(spot).x, y: point(spot).y - cell * 0.36), count: 10, reach: 0.9, tones: [gold, .white])
+        let arrives = swallow(from, into: spot), producer = shown[spot]
+        feeding[spot] = arrives
+        board.run(.sequence([.wait(forDuration: arrives), .run { [weak self, weak producer] in
+            guard let self else { return }
+            host?.fire(.feed)
+            producer?.squash()
+            burst(at: CGPoint(x: point(spot).x, y: point(spot).y - cell * 0.36), count: 10, reach: 0.9, tones: [gold, .white])
+        }]))
     }
 
+    /// The new look shows when the last piece gets there.
     private func grow(_ spot: Spot, _ from: Spot, _ piece: Piece) {
-        if from != spot { swallow(from, into: spot) }
-        shown.removeValue(forKey: spot)?.removeFromParent()
+        let arrives = from != spot ? swallow(from, into: spot) : 0
+        shown.removeValue(forKey: spot).map { old in old.run(.sequence([.wait(forDuration: arrives), .removeFromParent()])) }
         let node = add(piece, at: spot), p = point(spot)
+        node.isHidden = arrives > 0
         node.zPosition = 30
         node.calm()
         node.body.setScale(0.4)
-        node.body.run(.sequence([.pop(1.45), .run { [weak node] in
-            node?.zPosition = 5
-            node?.liven()
+        board.run(.sequence([.wait(forDuration: arrives), .run { [weak self, weak node] in
+            guard let self, let node else { return }
+            node.isHidden = false
+            node.body.run(.sequence([.pop(1.45), .run { [weak node] in
+                node?.zPosition = 5
+                node?.liven()
+            }]))
+            host?.fire(.grow)
+            ring(at: p, scale: 3, tone: gold)
+            burst(at: p, count: 30, reach: 2, tones: art.sparkTones(for: piece.item))
+            shake(4)
         }]))
-        host?.fire(.grow)
-        ring(at: p, scale: 3, tone: gold)
-        burst(at: p, count: 30, reach: 2, tones: art.sparkTones(for: piece.item))
-        shake(4)
+    }
+
+    /// Turns into coins where it lies, once it has landed. A piece that no producer can use does that by itself.
+    private func sell(_ spot: Spot, _ coins: Int) {
+        guard let host else { return }
+        let node = shown.removeValue(forKey: spot), lands = node?.lands ?? 0, wait = lands > clock ? lands - clock + 0.02 : 0
+        node?.run(.sequence([.wait(forDuration: wait), .group([.scale(to: 0.1, duration: 0.16), .fadeOut(withDuration: 0.16)]), .removeFromParent()]))
+        host.collected(.coins, coins, from: point(spot), after: wait)
+        guard wait > 0 else { return host.fire(.sell) }
+        run(.sequence([.wait(forDuration: wait), .run { [weak self] in self?.host?.fire(.sell) }]))
     }
 
     private func vanish(_ spot: Spot) {
@@ -233,19 +250,61 @@ extension BoardScene {
     }
 
     private func refuse(_ why: Refusal, _ at: Spot?) {
+        if why == .noRoom { return full(at) }
+        if why == .stillClosed, let at, shown[at]?.item.isParcel == true { return closed(at) }
         host?.fire(.refuse)
         guard let at, let node = shown[at] else { return }
         node.position = point(at)
         node.run(.wiggle)
         let text: String? = switch why {
-        case .noRoom: "No room"
         case .noEnergy: "Out of sunshine"
-        case .stillClosed: node.item.isParcel ? "Merge beside it" : "Not in season"
+        case .stillClosed: "Not in season"
         case .cantAfford: "Not enough yet"
         case .storageFull: "The cupboard is full"
         default: nil
         }
         if let text { puff(text, at: at, .warning, cue: nil) }
+    }
+
+    /// Only now and then, because late taps come a few a second.
+    private func mayAnswer(_ why: Refusal) -> Bool {
+        guard clock - answered[why, default: -.infinity] >= 1.5 else { return false }
+        answered[why] = clock
+        return true
+    }
+
+    /// A full board answers softly: whatever was tapped bumps, and two twins show where room can be made.
+    private func full(_ at: Spot?) {
+        let fresh = mayAnswer(.noRoom)
+        if let at { shown[at]?.squash() }
+        if fresh { host?.fire(.full) }
+        // The twins hop once the quick taps have stopped, because a touch stops a hop.
+        guard fresh || action(forKey: "room") != nil else { return }
+        run(.sequence([.wait(forDuration: 0.35), .run { [weak self] in self?.showRoom(near: at) }]), withKey: "room")
+    }
+
+    /// Twins from the family of what was tapped come first, the smallest first, and never what somebody waits for.
+    /// With nothing to merge, what was tapped says what else makes room.
+    private func showRoom(near at: Spot?) {
+        guard let host else { return }
+        let engine = host.engine, wanted = engine.wanted, families = at.flatMap { engine.piece(at: $0) }.map { engine.families(of: $0) } ?? []
+        let spare = engine.pairs.filter { engine.item(at: $0.from).map { $0.isGood && !wanted.contains($0.id) && !engine.isForSupper($0) } ?? false }
+        func smaller(_ a: (from: Spot, to: Spot), _ b: (from: Spot, to: Spot)) -> Bool { (engine.item(at: a.from)!.tier, a.from) < (engine.item(at: b.from)!.tier, b.from) }
+        guard let pair = spare.filter({ families.contains(engine.item(at: $0.from)!.chain) }).min(by: smaller) ?? spare.min(by: smaller) ?? engine.pairs.first else {
+            if let at, shown[at] != nil, let line = host.wayOut { puff(line, at: at, .plain, cue: nil) }
+            return
+        }
+        hop(pair, glowing: true)
+    }
+
+    /// A parcel that isn't warm yet shows where merges would warm it.
+    private func closed(_ at: Spot) {
+        shown[at]?.squash()
+        guard mayAnswer(.stillClosed), let engine = host?.engine else { return }
+        host?.fire(.cold)
+        ring(at: point(at), scale: 1.35, tone: amber)
+        for (i, n) in engine.neighbours(at).filter({ engine.state.cells[$0].shows }).enumerated() { ring(at: point(n), scale: 1.15, tone: amber, after: 0.08 + 0.05 * Double(i)) }
+        puff("Merge beside it", at: at, .plain, cue: nil)
     }
 
     // MARK: Hints
@@ -259,8 +318,7 @@ extension BoardScene {
     public func hintAtPair(glowing: Bool = false) {
         guard let pairs = host?.engine.pairs, !pairs.isEmpty else { return wave() }
         hinted = (hinted + 1) % pairs.count
-        guard let first = shown[pairs[hinted].from], let second = shown[pairs[hinted].to] else { return }
-        hop(first, second, glowing: glowing)
+        hop(pairs[hinted], glowing: glowing)
     }
 
     /// Nothing to merge: the producers wave, because that's where new things come from.

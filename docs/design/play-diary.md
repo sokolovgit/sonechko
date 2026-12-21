@@ -14,6 +14,7 @@ A record of how the game is played, so that changes rest on what happened instea
 |---|---|
 | **Header** | Game version, time zone, iPhone model, and the full game state when the session starts |
 | **Moves** | Every action given to the engine, with its time, including clock ticks that changed something |
+| **Fingerprints** | After every 20 moves, a short mark of the board: what's in each cell, the coins, the sunshine and the level |
 | **Around the rules** | Screens and sheets opened and closed, drags that ended nowhere, skipped lines, settings changed, stutters, sessions that ended without saying goodbye (crashes) |
 | **The old wall** | When an afternoon begins and ends, each new pit and each find. Not the moves in the pit: they belong to another board, so they can't be replayed |
 | **Notes** | What was typed, a screenshot, and the number of the last move |
@@ -23,6 +24,7 @@ A record of how the game is played, so that changes rest on what happened instea
 The engine is deterministic: the same start, moves and times always give the same game. A recorded session can be replayed and every board looked at again. Tried with a whole bot game: 66,407 moves took 3.4 MB as text, 0.4 MB compressed, and ended in exactly the same state.
 
 - A replay needs the same rules, so it runs with the tools of the version that recorded it. Release tags make that possible.
+- The report says when a session was recorded by another version. It stops counting where the replay leaves the game she played: at a move the phone only sends when it's allowed, like a merge, a gift or a sale, that these rules refuse, or after the last fingerprint that the replay still matches. Only the moves themselves are counted after that.
 - New numbers can't be tried on an old recording, because the moves would no longer fit. The diary is used to teach the bot to play like the real players, and the bot then tries the new numbers.
 - A new day starts by the calendar, so the time zone has to be recorded.
 

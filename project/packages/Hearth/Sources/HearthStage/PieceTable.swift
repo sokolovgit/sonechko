@@ -9,6 +9,8 @@ protocol PieceTable: SKScene {
     var cell: CGFloat { get }
     var shown: [Spot: PieceNode] { get set }
     var liveSparks: Int { get set }
+    /// The scene's time, from its last frame.
+    var clock: TimeInterval { get }
     /// What's in her hand right now.
     var held: PieceNode? { get }
     func point(_ spot: Spot) -> CGPoint
@@ -53,6 +55,7 @@ extension PieceTable {
     func spawn(_ piece: Piece, _ from: Spot, _ to: Spot) {
         shown[from]?.squash()
         let node = add(piece, at: to)
+        node.lands = clock + 0.2
         fire(.spawn)
         guard from != to else { return node.body.run(.pop(1.2)) }
         let a = point(from), b = point(to)
@@ -131,10 +134,16 @@ extension PieceTable {
         ]))
     }
 
-    func swallow(_ from: Spot, into spot: Spot) {
-        guard let node = shown.removeValue(forKey: from) else { return }
-        node.zPosition = 50
-        node.run(.sequence([.group([.move(to: point(spot), duration: 0.12).eased(.easeIn), .scale(to: 0.3, duration: 0.12)]), .removeFromParent()]))
+    /// Goes into another thing, once both have landed if they're still flying in. Says how long until it gets there.
+    @discardableResult
+    func swallow(_ from: Spot, into spot: Spot) -> TimeInterval {
+        guard let node = shown.removeValue(forKey: from) else { return 0 }
+        let lands = max(node.lands, shown[spot]?.lands ?? 0), wait = lands > clock ? lands - clock + 0.02 : 0
+        node.run(.sequence([
+            .wait(forDuration: wait), .run { [weak node] in node?.zPosition = 50 },
+            .group([.move(to: point(spot), duration: 0.12).eased(.easeIn), .scale(to: 0.3, duration: 0.12)]), .removeFromParent(),
+        ]))
+        return wait + 0.12
     }
 
     /// Flies away from the board and is gone.
@@ -153,6 +162,7 @@ extension PieceTable {
 
     func arrive(_ piece: Piece, _ spot: Spot, from start: CGPoint, after delay: TimeInterval = 0) {
         let node = add(piece, at: spot)
+        node.lands = clock + delay + 0.28
         node.position = start
         node.zPosition = 60
         node.setScale(delay > 0 ? 0 : 0.5)
@@ -194,23 +204,32 @@ extension PieceTable {
         ]), withKey: "hint")
     }
 
-    /// Two quick hops towards each other.
-    func hop(_ first: PieceNode, _ second: PieceNode, glowing: Bool) {
+    /// Two quick hops towards each other. With Reduce Motion they only light up.
+    func hop(_ pair: (from: Spot, to: Spot), glowing: Bool) {
+        guard let first = shown[pair.from], let second = shown[pair.to] else { return }
+        // A hop starts from the cell, even if the last one is still going on.
+        for (spot, node) in [(pair.from, first), (pair.to, second)] where node.action(forKey: "hint") != nil {
+            node.removeAction(forKey: "hint")
+            node.position = point(spot)
+        }
+        let calm = UIAccessibility.isReduceMotionEnabled
         for (node, other) in [(first, second), (second, first)] {
             let dx = other.position.x - node.position.x, dy = other.position.y - node.position.y, d = max(1, hypot(dx, dy))
             let lean = CGVector(dx: dx / d * cell * 0.13, dy: dy / d * cell * 0.13 + cell * 0.1)
             let hop = SKAction.sequence([.move(by: lean, duration: 0.1).eased(.easeOut), .move(by: CGVector(dx: -lean.dx, dy: -lean.dy), duration: 0.14).eased(.easeIn)])
-            node.run(.sequence([hop, hop]), withKey: "hint")
-            guard glowing else { continue }
+            if !calm { node.run(.sequence([hop, hop]), withKey: "hint") }
+            guard glowing || calm else { continue }
             node.stand(out: true)
             run(.sequence([.wait(forDuration: 1.5), .run { [weak self, weak node] in if self?.held == nil { node?.stand(out: nil) } }]))
         }
     }
 
     func stopHints() {
-        for node in shown.values where node.action(forKey: "hint") != nil {
+        for (spot, node) in shown where node.action(forKey: "hint") != nil {
             node.removeAction(forKey: "hint")
             node.zRotation = 0
+            // A hop that's cut short would leave it beside its cell.
+            node.position = point(spot)
         }
     }
 }

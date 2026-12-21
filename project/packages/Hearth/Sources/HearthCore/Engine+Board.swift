@@ -203,6 +203,30 @@ extension Engine {
         log.append(.grew(on, from: from, producer))
     }
 
+    /// Pieces go into their producer by themselves, as soon as both are on the board. One that its producer can never use turns into a few coins.
+    mutating func feedPieces() {
+        while let next = nextFeed { use(next.from, next.on) }
+        for spot in state.cells.indices where isLoose(spot) {
+            guard let piece = piece(at: spot), book[piece.item].isPart, look(of: book[piece.item].chain)?.grown == nil, standing(book[piece.item].chain) != nil else { continue }
+            state.cells[spot].piece = nil
+            state.coins += rules.pieceCoins
+            log.append(.sold(spot, piece, coins: rules.pieceCoins))
+        }
+    }
+
+    /// A piece on the board and the producer it can go into.
+    private var nextFeed: (from: Spot, on: Spot)? {
+        for from in state.cells.indices where item(at: from)?.isPart == true {
+            if let on = state.cells.indices.first(where: { canUse(from, on: $0) }) { return (from, on) }
+        }
+        return nil
+    }
+
+    /// Pieces on the board that go into their producer with the next action. Only an opened game has any.
+    public var waitingPieces: [Spot] {
+        state.cells.indices.filter { from in item(at: from)?.isPart == true && state.cells.indices.contains { canUse(from, on: $0) } }
+    }
+
     /// Whether this producer has a switch: two families to make right now, and grown enough.
     public func canChoose(_ spot: Spot) -> Bool {
         guard let item = item(at: spot), let shop = item.workshop else { return false }
@@ -354,7 +378,7 @@ extension Engine {
         guard let spot = to.flatMap({ isFree($0) ? $0 : nil }) ?? nearestFree(to: to ?? middle) else { return refuse(.noRoom) }
         state.storage[slot] = nil
         state.cells[spot].piece = piece
-        log.append(.unstowed(slot: slot, to: spot))
+        log.append(.unstowed(piece, slot: slot, to: spot))
     }
 
     mutating func deliver(_ pieces: [Piece]) {

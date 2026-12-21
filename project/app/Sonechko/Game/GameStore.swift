@@ -64,7 +64,15 @@ final class GameStore: BoardHost {
     var settings: GameSettings { didSet { applySettings() } }
     var progress: StoryProgress { didSet { if progress != oldValue { scheduleSave() } } }
 
-    var screen: Screen = .home { didSet { if screen != oldValue { diary.event("screen", screen.rawValue) } } }
+    var screen: Screen = .home {
+        didSet {
+            guard screen != oldValue else { return }
+            diary.event("screen", screen.rawValue)
+            if screen == .board { boardSince = .now }
+        }
+    }
+    /// When the board last came into view.
+    @ObservationIgnored private var boardSince = Date.distantFuture
     var selected: Spot?
     /// The drawing pad lies over everything else.
     var isDrawing = false
@@ -172,7 +180,7 @@ final class GameStore: BoardHost {
                 self?.beat()
             }
         }
-        send(.tick)
+        if mayTick { send(.tick) }
     }
 
     private func applySettings() {
@@ -206,14 +214,19 @@ final class GameStore: BoardHost {
 
     // MARK: Time
 
+    /// Pieces left lying in an older game go into their producers with the next move. Time waits until the board has come in, so she sees them hop.
+    private var mayTick: Bool { engine.waitingPieces.isEmpty || screen == .board && board.isLaidOut && Date.now.timeIntervalSince(boardSince) > 0.6 }
+
     private func beat() {
         guard isActive else { return }
-        var copy = engine
-        let now = now, happened = copy.perform(.tick, at: now)
-        if !happened.isEmpty || copy.state.energy != engine.state.energy {
-            engine = copy
-            diary.move(.tick, at: now)
-            react(happened)
+        if mayTick {
+            var copy = engine
+            let now = now, happened = copy.perform(.tick, at: now)
+            if !happened.isEmpty || copy.state.energy != engine.state.energy {
+                engine = copy
+                diary.move(.tick, at: now, leaving: engine.state)
+                react(happened)
+            }
         }
         diary.flush()
     }
@@ -226,7 +239,7 @@ final class GameStore: BoardHost {
             if diary.begin(state, at: now, anew: false) { engine.forget() }
             haptics.start()
             sound.start()
-            send(.tick)
+            if mayTick { send(.tick) }
             if moment == nil || moment == .title { home.relight() }
         } else {
             haptics.stop()
@@ -240,7 +253,7 @@ final class GameStore: BoardHost {
 
     func send(_ action: HearthCore.Action) {
         let now = now, happened = engine.perform(action, at: now)
-        diary.move(action, at: now)
+        diary.move(action, at: now, leaving: engine.state)
         if let plate, engine.item(at: plate).map({ engine.isLoose(plate) && $0.isGood }) != true { self.plate = nil }
         react(happened)
         scheduleSave()
@@ -342,11 +355,16 @@ final class GameStore: BoardHost {
     }
 
     private func refuse(_ why: Refusal) {
+        // The board answers a full board itself, softly, and shows a pair.
+        guard why != .noRoom else {
+            let line = engine.pairs.isEmpty ? wayOut ?? "The board is full" : "Merge a pair to make room"
+            if !toasts.contains(where: { $0.text == line }) { toast(nil, line) }
+            return
+        }
         fire(.refuse)
         switch why {
         case .cantAfford: toast(nil, "Not enough yet")
         case .soldOut: toast(nil, "That's all for today")
-        case .noRoom: toast(nil, "The board is full")
         case .storageFull: toast(nil, "The cupboard is full")
         default: break
         }
@@ -419,8 +437,8 @@ final class GameStore: BoardHost {
         }
     }
 
-    func collected(_ kind: Currency, _ amount: Int, from point: CGPoint) {
-        flyReward(kind, amount, from: CGPoint(x: point.x, y: board.size.height - point.y))
+    func collected(_ kind: Currency, _ amount: Int, from point: CGPoint, after delay: TimeInterval) {
+        flyReward(kind, amount, from: CGPoint(x: point.x, y: board.size.height - point.y), after: delay)
     }
 
     func gained(_ booster: Booster, from point: CGPoint) {
@@ -641,6 +659,15 @@ final class GameStore: BoardHost {
     }
 
     // MARK: BoardHost
+
+    /// Nothing is lost in the cupboard, and taking something home finds it a place, so selling comes last. Things come out of an open cupboard.
+    var wayOut: String? {
+        let loose = state.cells.indices.filter(engine.isLoose)
+        if !storageOpen, state.storage.contains(where: { $0 == nil }) { return "Put something in the cupboard" }
+        if loose.contains(where: canTakeHome) { return "Take something home" }
+        if loose.contains(where: { engine.item(at: $0).map { !$0.isProducer && engine.sellPrice($0.id) != nil } ?? false }) { return "Sell something to make room" }
+        return nil
+    }
 
     func dropped(_ spot: Spot, at point: CGPoint) -> Bool {
         let p = CGPoint(x: point.x, y: board.size.height - point.y)
