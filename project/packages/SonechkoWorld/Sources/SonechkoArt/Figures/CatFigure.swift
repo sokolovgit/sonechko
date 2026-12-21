@@ -78,10 +78,19 @@ public struct CatFigure: Sendable {
         return s
     }
 
-    /// The cat as solids. `root` stands on the floor and looks where the cat is heading; paws and tail are already in place.
-    /// `free` says which paws are off the floor and busy.
+    /// Upper and lower bone of every leg, and how far a leg may stretch before the paw has to come along.
+    static let bone: Float = 14, stretch: Float = 1.3
+
+    /// Where a leg starts: front ones under the chest, hind ones under the rump. Paws go 0 front left, 1 front right, 2 hind left, 3 hind right.
+    static func hip(_ i: Int, _ p: CatPose, _ root: Frame) -> V3 {
+        let s: Float = i % 2 == 0 ? 1 : -1, front = i < 2, hold = front ? p.chest : p.rump
+        return root(hold.x + s * hold.wide * 0.52, hold.y - (front ? 5 : 2), hold.z + (front ? 2 : 1))
+    }
+
+    /// The cat as solids. `root` stands on the floor and looks where the cat is heading; paws and tail are already in place, and every paw within reach.
+    /// `free` says which paws are off the floor and busy. `behind` is whether the head was behind the body in the last picture, and is now.
     /// The body is 0 in the painter's order and the head 50 in front of or behind it. Everything else finds its place between them.
-    func solids(_ p: CatPose, _ root: Frame, paws: [V3], free: [Float] = [0, 0, 0, 0], tail line: [V3], view: simd_float3x3) -> [Solid] {
+    func solids(_ p: CatPose, _ root: Frame, paws: [V3], free: [Float] = [0, 0, 0, 0], tail line: [V3], behind: inout Bool, view: simd_float3x3) -> [Solid] {
         let pen: Float = 2
         func seen(_ rings: [Ring]) -> [Ring] { rings.map { Ring(view * $0.at, side: view * $0.side, front: view * $0.front) } }
         var out: [Solid] = []
@@ -89,14 +98,21 @@ public struct CatFigure: Sendable {
         // Body, from the neck down, so that its drawing starts at the top when it sits.
         let beads = [p.neck, p.chest, p.back, p.loin, p.rump]
         let spine = [Ring].along(beads.map { root($0.x, $0.y, $0.z) }, beads.map { V2($0.wide, $0.deep) }, cuts: 2, side: -root.axes.columns.0).map { Ring($0.at, side: -$0.side, front: $0.front) }
+        let head = Frame(root(p.head.v), axes: root.axes).turned(p.turn, nod: p.nod, tilt: p.tilt)
+        // The head is in front of the body while it's nearer to us than the neck. Turning away it goes behind, where the two hardly overlap,
+        // and it stays on its side until that's clear, so a nod can't make it flicker.
+        let ahead = (view * (head.at - spine[0].at)).z
+        behind = behind ? ahead < 1.5 : ahead < -1.5
+        let top: Float = behind ? -50 : 50
         var body = Solid(Part.body.rawValue, .tube, spine, order: 0, fill: Paper.coat.rawValue)
         body.ends = V2(0.6, p.round)
         body.wrap = Paper.body.rawValue
-        out.append(shaded(body, 6, ink: pen))
+        // Seen from behind the neck goes into the head without a line.
+        body.grows = behind ? .first : nil
+        out.append(shaded(body, 6, ink: pen, behind ? [(.head, 1)] : []))
         let trunk = Volume(seen(spine), ends: body.ends), middle = (view * spine[4].at).z
 
-        let head = Frame(root(p.head.v), axes: root.axes).turned(p.turn, nod: p.nod, tilt: p.tilt)
-        let face = Volume(seen(Self.skull.rings(head))), top: Float = (view * (head.at - spine[2].at)).z > -12 ? 50 : -50
+        let face = Volume(seen(Self.skull.rings(head)))
         /// Where something of this size at this point comes in the painter's order.
         func place(_ at: V3, _ size: Float, under: Float = 0) -> Float {
             let c = view * at, d = c.z + size - (trunk.front(c.xy).map { $0 + under } ?? middle), order = min(40, max(-40, d))
@@ -104,14 +120,15 @@ public struct CatFigure: Sendable {
             return top + 5 + min(40, c.z + size - cheek)
         }
 
-        var tail = Solid(Part.tail.rawValue, .tube, .along(line, [4.9, 4.8, 4.7, 4.6].map { V2($0, $0) }, cuts: 3, side: root.axes.columns.1), order: place((line[1] + line[2]) / 2, 2), fill: Paper.coat.rawValue)
+        // A cat seen from behind holds its tail towards us, in front of everything else.
+        let tailOrder = place((line[1] + line[2]) / 2, 2)
+        var tail = Solid(Part.tail.rawValue, .tube, .along(line, [4.9, 4.6, 4.2, 3.6].map { V2($0, $0) }, cuts: 3, side: root.axes.columns.1), order: behind ? max(1, tailOrder) : tailOrder, fill: Paper.coat.rawValue)
         tail.wrap = Paper.tail.rawValue
         out.append(shaded(tail, 3.6, ink: pen * 0.95, [(.body, 1)]))
 
         for (i, foot) in paws.enumerated() {
-            let s: Float = i % 2 == 0 ? 1 : -1, front = i < 2, hold = front ? p.chest : p.rump
-            let hip = root(hold.x + s * hold.wide * 0.52, hold.y - (front ? 5 : 2), hold.z + (front ? 2 : 1))
-            let bend = reach(from: hip, to: foot + V3(0, 1, 0), 14, 14, hint: root.axes * (front ? V3(s * 0.15, 0, -1) : V3(s * 0.05, 0.7, 1)), stretch: 1.6)
+            let s: Float = i % 2 == 0 ? 1 : -1, front = i < 2, hip = Self.hip(i, p, root)
+            let bend = reach(from: hip, to: foot + V3(0, 1, 0), Self.bone, Self.bone, hint: root.axes * (front ? V3(s * 0.15, 0, -1) : V3(s * 0.05, 0.7, 1)), stretch: Self.stretch)
             let sizes: [Float] = front ? [6, 5, 4.6] : [8.5, 6, 4.7]
             // Legs that hardly stand out from the body stay behind it, like the front ones of a sitting cat.
             var leg = Solid(Part.leg.rawValue + i, .tube, .along([hip, bend.middle, bend.end], sizes.map { V2($0, $0) }, cuts: 3, side: root.axes.columns.0), order: place((bend.middle + bend.end) / 2, 4.5, under: 9 - 13 * free[i]), fill: Paper.coat.rawValue)

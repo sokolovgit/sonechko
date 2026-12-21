@@ -39,6 +39,11 @@ public struct Strips: Sendable {
     }
 
     mutating func begin() { fresh = true }
+    /// Forgets everything after the first `count` points.
+    mutating func back(to count: Int) {
+        source.removeLast(source.count - count)
+        target.removeLast(target.count - count)
+    }
 
     mutating func row(_ a: V2, _ ta: V2, _ b: V2, _ tb: V2) {
         guard source.count < 2 * Self.limit else { return }

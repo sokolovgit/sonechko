@@ -10,11 +10,11 @@ import SpriteKit
 import UniformTypeIdentifiers
 
 private let help = """
-studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gran, kim, child, baby
+studio figure COMMAND OUT ...      WHO is cat, loaf, person, one of robin, sam, gran, kim, child, baby, or SKIN,HAIR,TONE,OUTFIT,COLOUR
   sheet OUT.png WHO ACT [HEADING]  12 moments of an activity. A baby also finds thumb, hands, clap, toes and stand to do
   turn OUT.png WHO [ACT] [ANGLE…]  24 angles, or only the given ones, bigger
   acts OUT.png WHO [ACT…]          all activities, a row each
-  moves OUT.png WHO MOVE [FROM TO] getting from one thing to another: run, jump, down, sleep, wake, uturn, pet; sit, up, bed;
+  moves OUT.png WHO MOVE [FROM TO] getting from one thing to another: run, jump, down, sleep, wake, uturn, pet; sit, up, bed, rise, uturn;
                                    for the baby: go, come, sit, stand, sleep, wake, spin, cot, out
   coats | faces | onesies | portraits OUT.png
   hair OUT.png [NUMBER…]           every hairdo from six sides, or only some. x4 makes it bigger
@@ -24,7 +24,7 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
   hats OUT.png [GARMENT…]          everything for the head on every hairdo
   rail OUT.png [GARMENT…]          the cards in the wardrobe
   steady ACT [GARMENT…] [OUT.png]  finds what flickers: how much blinks for only one frame. ACT may also be turn. OUT shows the worst frames
-  compare OUT.png WHO [ACT]        today's drawing, the new figure, and where they differ
+  compare OUT.png WHO [ACT]        today's drawing, the new figure, and where they differ. The loaf takes a HEADING instead
   film OUT.mp4 SCENE               a scene in a finished room: first, lap, nursery
   strip OUT.png SCENE FROM TO COUNT COLUMNS [X Y W H] [SCALE]   moments of a scene side by side
   check [loud|long]                measures overlap, stillness, jumps, sliding feet, ink, time and memory
@@ -164,12 +164,13 @@ studio figure COMMAND OUT ...      WHO is cat, person, or one of robin, sam, gra
         }
     case "portraits": portraits(to: out)
     case "compare":
-        let actor = Actor(who, words.count > 3 ? word(3) : nil)
-        if words.count > 3 {
+        let actor = who == "loaf" ? Actor(CatLook(), act: .loaf, heading: numbers.first.map { Float($0) } ?? -55) : Actor(who, words.count > 3 ? word(3) : nil)
+        if who != "loaf", words.count > 3 {
             actor.settle(word(3), heading: 0)
             for _ in 0..<90 { actor.node.live(1 / 60) }
         }
         compare(actor.today, actor.node, feet: actor.feet, to: out)
+        print(String(format: "overlap %.1f%%", overlap(actor) * 100))
     case "film": shoot(who, to: out)
     case "strip":
         let crop = numbers.count > 7 ? CGRect(x: numbers[4], y: numbers[5], width: numbers[6], height: numbers[7]) : CGRect(x: 0, y: 160, width: 400, height: 260)
@@ -205,7 +206,9 @@ private func pieces(_ words: [String]) -> [Clothes] {
 }
 
 func studioLook(_ name: String) -> PersonLook {
-    switch name {
+    let n = name.split(separator: ",").compactMap { Int($0) }
+    if n.count == 5 { return PersonLook(skin: n[0], hair: n[1], hairColor: n[2], outfit: n[3], color: n[4]) }
+    return switch name {
     case "sam": PersonLook(skin: 3, hair: 0, hairColor: 0, outfit: 0, color: 2)
     case "gran": PersonLook(build: .elder, skin: 1, hair: 1, hairColor: 5, outfit: 0, color: 4, glasses: true)
     case "child": PersonLook(build: .child, skin: 2, hair: 5, hairColor: 3, outfit: 5, color: 4)
@@ -227,10 +230,20 @@ func studioLook(_ name: String) -> PersonLook {
     var feet: CGPoint { isCat ? CGPoint(x: 60, y: 100) : CGPoint(x: 75, y: 180) }
     var cell: CGSize { isCat ? CGSize(width: 150, height: 130) : baby != nil ? CGSize(width: 120, height: 106) : CGSize(width: 150, height: 175) }
 
-    init(_ name: String, _ act: String? = nil) { self = name == "cat" ? Actor(CatLook()) : Actor(studioLook(name), act.flatMap(PersonAct.init) ?? .idle) }
+    init(_ name: String, _ act: String? = nil) {
+        self = name == "cat" ? Actor(CatLook()) : name == "loaf" ? Actor(CatLook(), act: .loaf, heading: -55) : Actor(studioLook(name), act.flatMap(PersonAct.init) ?? .idle)
+    }
     init(_ look: CatLook, seed: Int = 1) {
         node = FigureNode(CatLife(look, seed: seed), sharpness: 4)
         today = .cat(look, .sit, 0)
+    }
+    /// In the middle of an activity, to compare with today's drawing of it.
+    init(_ look: CatLook, act: CatAct, heading: Float) {
+        let cat = CatLife(look)
+        cat.settle(at: .zero, heading: heading, act)
+        for _ in 0..<40 { _ = cat.live(1 / 60) }
+        node = FigureNode(cat, sharpness: 4)
+        today = .cat(look, act, 0)
     }
     init(_ look: PersonLook, _ act: PersonAct = .idle, wearing: [Garment]? = nil, cloth: Cloth? = nil) {
         node = FigureNode(look.build == .baby ? BabyLife(look, cloth: cloth) : PersonLife(look, wearing: wearing), sharpness: 4)
@@ -274,7 +287,7 @@ private func paper(_ width: Int, _ height: Int) -> CGContext {
 @MainActor private func grid(_ count: Int, columns: Int, cell: CGSize, scale: CGFloat, roam: Bool = false, to path: String, _ draw: (Int) -> FigureNode) {
     let camera = Camera()!, w = Int(cell.width * scale), h = Int(cell.height * scale), c = paper(w * columns, h * ((count + columns - 1) / columns))
     for k in 0..<count {
-        let scene = SKScene(size: cell), stand = SKNode(), node = draw(k), life = node.puppet!
+        let scene = SKScene(size: cell), stand = SKNode(), node = draw(k), life = node.puppet
         node.removeFromParent()
         stand.position = CGPoint(x: cell.width / 2, y: 18)
         if !roam { node.position = CGPoint(x: 0, y: CGFloat(life.height) * node.unit) }
@@ -299,41 +312,55 @@ private func paper(_ width: Int, _ height: Int) -> CGContext {
     }
 }
 
+/// Something that goes somewhere: the moments worth seeing, and the cues that start it.
+struct Move {
+    var from: Float, to: Float, roam = true, cues: [(at: Float, act: () -> Void)]
+    static let cats = ["run", "jump", "down", "sleep", "wake", "uturn", "pet"], people = ["sit", "up", "bed", "rise", "uturn"]
+    static let babies = ["go", "come", "sit", "stand", "sleep", "wake", "spin", "cot", "out"]
+}
+
+extension Actor {
+    /// Gets them ready for a move. The cues do the rest.
+    func move(_ name: String) -> Move {
+        if let cat {
+            switch name {
+            case "run": cat.settle(at: V2(-220, 0), heading: 90); return Move(from: 0.9, to: 1.35, roam: false, cues: [(0.1, { cat.go(to: V2(600, 0), run: true) })])
+            case "jump": cat.settle(at: V2(-50, 0), heading: 80); return Move(from: 0.1, to: 1.6, cues: [(0.1, { cat.jump(to: V2(50, 0), height: 55) })])
+            case "down": cat.settle(at: V2(-50, 0), height: 55, heading: 80); return Move(from: 0.1, to: 1.6, cues: [(0.1, { cat.jump(to: V2(50, 20), height: 0) })])
+            case "sleep": cat.settle(at: .zero, heading: -60); return Move(from: 0.1, to: 1.9, cues: [(0.1, { cat.begin(.sleep) })])
+            case "wake": cat.settle(at: .zero, heading: -80, .sleep); return Move(from: 0.1, to: 3.6, cues: [(0.1, { cat.begin(.sit) })])
+            case "uturn": cat.settle(at: V2(-20, 0), heading: 90, .walk); return Move(from: 0.8, to: 1.6, cues: [(0.05, { cat.go(to: V2(60, 0), then: .walk) }), (0.9, { cat.go(to: V2(-300, -60)) })])
+            default: cat.settle(at: .zero, heading: -20); return Move(from: 0.1, to: 3, cues: [(0.1, { cat.finger = V3(-12, 92, 14) }), (1.2, { cat.finger = V3(10, 92, 14) }), (2.2, { cat.finger = nil })])
+            }
+        }
+        if let baby {
+            switch name {
+            case "come": baby.settle(at: V2(0, -110)); return Move(from: 0.1, to: 3.5, cues: [(0.1, { baby.go(to: V2(0, 40)) })])
+            case "sit": baby.settle(at: .zero, heading: 40, .walk); return Move(from: 0.1, to: 1.2, cues: [(0.1, { baby.begin(.idle) })])
+            case "stand": baby.settle(at: .zero, heading: 25); return Move(from: 0.1, to: 7, cues: [(0.1, { baby.play(.stand) })])
+            case "sleep": baby.settle(at: .zero, heading: 30); return Move(from: 0.1, to: 3.4, cues: [(0.1, { baby.begin(.sleep) })])
+            case "wake": baby.settle(at: .zero, .sleep); return Move(from: 0.1, to: 2.4, cues: [(0.1, { baby.begin(.idle) })])
+            case "spin": baby.settle(at: .zero); return Move(from: 0.1, to: 1.4, cues: [(0.1, { baby.turn(to: 170) })])
+            case "cot": baby.settle(at: V2(20, 40), heading: -60); return Move(from: 0.1, to: 6.8, cues: [(0.1, { baby.sit(at: V2(0, -90), height: 60, from: V2(0, 20), .sleep) })])
+            case "out": baby.settle(at: V2(0, -90), height: 60, .sleep); return Move(from: 0.1, to: 5.2, cues: [(0.1, { baby.go(to: V2(60, 40)) })])
+            default: baby.settle(at: V2(-70, 0), heading: 30); return Move(from: 0.1, to: 4.2, cues: [(0.1, { baby.go(to: V2(60, 10), heading: 0) })])
+            }
+        }
+        let person = person!
+        switch name {
+        case "up": person.settle(at: .zero, height: 26, .read); return Move(from: 0.1, to: 1.6, cues: [(0.1, { person.go(to: V2(60, 40)) })])
+        case "bed": person.settle(at: V2(0, 20)); return Move(from: 0.1, to: 2.8, cues: [(0.1, { person.sit(at: V2(0, -14), height: 30, from: V2(0, 20), .sleep) })])
+        case "rise": person.settle(at: V2(0, -14), height: 30, .sleep); return Move(from: 0.1, to: 2.4, cues: [(0.1, { person.go(to: V2(60, 40), then: .wave) })])
+        case "uturn": person.settle(at: V2(-40, 0), heading: 90); return Move(from: 0.6, to: 1.6, cues: [(0.05, { person.go(to: V2(300, 0)) }), (0.8, { person.go(to: V2(-100, 20)) })])
+        default: person.settle(at: V2(-60, 20), heading: 60); return Move(from: 0.1, to: 2.6, cues: [(0.1, { person.sit(at: V2(0, -14), height: 26, from: V2(0, 20)) })])
+        }
+    }
+}
+
 @MainActor private func moves(_ who: String, _ name: String, only part: (Float, Float)? = nil, to path: String) {
-    let actor = Actor(who), wide = actor.baby == nil ? CGSize(width: 200, height: 180) : CGSize(width: 190, height: ["cot", "out"].contains(name) ? 170 : 118)
-    func show(_ from: Float, _ to: Float, roam: Bool = true, _ cues: [(Float, () -> Void)]) {
-        let (from, to) = part ?? (from, to)
-        moments(actor, columns: 6, times: (0..<18).map { from + (to - from) * Float($0) / 17 }, cell: wide, scale: 1.8, roam: roam, cues: cues.map { ($0.0, $0.1) }, to: path)
-    }
-    if let cat = actor.cat {
-        switch name {
-        case "run": cat.settle(at: V2(-220, 0), heading: 90); show(0.9, 1.35, roam: false, [(0.1, { cat.go(to: V2(600, 0), run: true) })])
-        case "jump": cat.settle(at: V2(-50, 0), heading: 80); show(0.1, 1.6, [(0.1, { cat.jump(to: V2(50, 0), height: 55) })])
-        case "down": cat.settle(at: V2(-50, 0), height: 55, heading: 80); show(0.1, 1.6, [(0.1, { cat.jump(to: V2(50, 20), height: 0) })])
-        case "sleep": cat.settle(at: .zero, heading: -60); show(0.1, 1.9, [(0.1, { cat.begin(.sleep) })])
-        case "wake": cat.settle(at: .zero, heading: -80, .sleep); show(0.1, 3.6, [(0.1, { cat.begin(.sit) })])
-        case "uturn": cat.settle(at: V2(-20, 0), heading: 90, .walk); show(0.8, 1.6, [(0.05, { cat.go(to: V2(60, 0), then: .walk) }), (0.9, { cat.go(to: V2(-300, -60)) })])
-        default: cat.settle(at: .zero, heading: -20); show(0.1, 3, [(0.1, { cat.finger = V3(-12, 92, 14) }), (1.2, { cat.finger = V3(10, 92, 14) }), (2.2, { cat.finger = nil })])
-        }
-    } else if let baby = actor.baby {
-        switch name {
-        case "come": baby.settle(at: V2(0, -110)); show(0.1, 3.5, [(0.1, { baby.go(to: V2(0, 40)) })])
-        case "sit": baby.settle(at: .zero, heading: 40, .walk); show(0.1, 1.2, [(0.1, { baby.begin(.idle) })])
-        case "stand": baby.settle(at: .zero, heading: 25); show(0.1, 7, [(0.1, { baby.play(.stand) })])
-        case "sleep": baby.settle(at: .zero, heading: 30); show(0.1, 3.4, [(0.1, { baby.begin(.sleep) })])
-        case "wake": baby.settle(at: .zero, .sleep); show(0.1, 2.4, [(0.1, { baby.begin(.idle) })])
-        case "spin": baby.settle(at: .zero); show(0.1, 1.4, [(0.1, { baby.turn(to: 170) })])
-        case "cot": baby.settle(at: V2(20, 40), heading: -60); show(0.1, 6.8, [(0.1, { baby.sit(at: V2(0, -90), height: 60, from: V2(0, 20), .sleep) })])
-        case "out": baby.settle(at: V2(0, -90), height: 60, .sleep); show(0.1, 5.2, [(0.1, { baby.go(to: V2(60, 40)) })])
-        default: baby.settle(at: V2(-70, 0), heading: 30); show(0.1, 4.2, [(0.1, { baby.go(to: V2(60, 10), heading: 0) })])
-        }
-    } else if let person = actor.person {
-        switch name {
-        case "up": person.settle(at: .zero, height: 26, .read); show(0.1, 1.6, [(0.1, { person.go(to: V2(60, 40)) })])
-        case "bed": person.settle(at: V2(0, 20)); show(0.1, 2.8, [(0.1, { person.sit(at: V2(0, -14), height: 30, from: V2(0, 20), .sleep) })])
-        default: person.settle(at: V2(-60, 20), heading: 60); show(0.1, 2.6, [(0.1, { person.sit(at: V2(0, -14), height: 26, from: V2(0, 20)) })])
-        }
-    }
+    let actor = Actor(who), move = actor.move(name), (from, to) = part ?? (move.from, move.to)
+    let cell = actor.baby == nil ? CGSize(width: move.roam ? 290 : 200, height: 180) : CGSize(width: 190, height: ["cot", "out"].contains(name) ? 170 : 118)
+    moments(actor, columns: 6, times: (0..<18).map { from + (to - from) * Float($0) / 17 }, cell: cell, scale: 1.8, roam: move.roam, cues: move.cues, to: path)
 }
 
 /// Stills of everybody in different moods, and of the cat.
@@ -378,7 +405,9 @@ private func paper(_ width: Int, _ height: Int) -> CGContext {
     guard let a = old.image(width: size.width, scale: k), let b = Camera()!.photograph(scene, at: 0, width: w, height: h) else { return nil }
     func pixels(_ i: CGImage) -> [UInt8] {
         var px = [UInt8](repeating: 0, count: w * h * 4)
-        CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(i, in: CGRect(x: 0, y: 0, width: w, height: h))
+        px.withUnsafeMutableBytes {
+            CGContext(data: $0.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(i, in: CGRect(x: 0, y: 0, width: w, height: h))
+        }
         return px
     }
     return (a, b, pixels(a), pixels(b), w, h)
@@ -405,7 +434,9 @@ private func paper(_ width: Int, _ height: Int) -> CGContext {
         let tone: (UInt8, UInt8, UInt8) = x && y ? (200, 200, 200) : x ? (220, 80, 60) : y ? (60, 120, 220) : (255, 255, 255)
         (map[i * 4], map[i * 4 + 1], map[i * 4 + 2]) = tone
     }
-    let both = CGContext(data: &map, width: p.w, height: p.h, bitsPerComponent: 8, bytesPerRow: p.w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!.makeImage()!
+    let both = map.withUnsafeMutableBytes {
+        CGContext(data: $0.baseAddress, width: p.w, height: p.h, bitsPerComponent: 8, bytesPerRow: p.w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!.makeImage()!
+    }
     let c = paper(p.w * 3, p.h)
     for (i, image) in [p.a, p.b, both].enumerated() { c.draw(image, in: CGRect(x: i * p.w, y: 0, width: p.w, height: p.h)) }
     writePNG(c.makeImage(), to: path)

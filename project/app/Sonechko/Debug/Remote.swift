@@ -265,7 +265,7 @@ enum Remote {
         let nodes = [FigureNode(person, unit: 0.76), FigureNode(cat, unit: 0.567)]
         for node in nodes {
             floor.addChild(node)
-            node.wakeUp { $0.zPosition = home.depth(0, -$0.position.y) }
+            node.wakeUp { [weak home] in $0.zPosition = home?.depth(0, -$0.position.y) ?? $0.zPosition }
         }
         func on(_ node: FigureNode, _ x: CGFloat, _ y: CGFloat) -> V2 { node.floor(CGPoint(x: x, y: -y)) }
         person.settle(at: on(nodes[0], 150, 392), heading: 10, .wave)

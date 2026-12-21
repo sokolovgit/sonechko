@@ -224,18 +224,22 @@ extension Garment {
     /// A striped shirt and the dungarees over it are one thing.
     public static let dungarees = Garment("Dungarees", .top, body: Body(widths: [V2(9, 67.5), V2(15.5, 63.5), V2(20.5, 47), V2(22, 35), V2(21.6, 28), V2(17.6, 20)], base: Hue.cream, hem: false) { pen, c in
         for y in stride(from: CGFloat(8), to: 30, by: 7) { pen.paint(pen.box(-c.around / 2, c.at(0, y).1, c.around, 2.7, 0), Hue.terracotta.alpha(0.55)) }
-        // The bib in front, lower at the sides, up again at the back where the straps cross.
-        let half = c.around / 2, hem = c.height + 4
-        let top = [(-half - 14, c.row(44)), (-half + 10, c.row(44)), (-half + 22, c.row(36))] + [c.at(-20, 31), c.at(-13, 17), c.at(13, 17), c.at(20, 31)] + [(half - 22, c.row(36)), (half - 10, c.row(44)), (half + 14, c.row(44))]
+        // The straps run up to the top, over the shoulders.
         for s in [-1, 1] as [CGFloat] {
-            for (a, b) in [(c.at(s * 10.5, 19), c.at(s * 12.5, 3)), (c.at(s * 7, 24, back: true), c.at(-s * 11, 3, back: true))] {
-                pen.line([a, b], 2.3)
-                pen.line([a, b], 1.5, c.tone.light)
+            for line in [[c.at(s * 10.5, 19), c.at(s * 12.5, 3), c.at(s * 7, 0)], [c.at(s * 7, 24, back: true), c.at(-s * 11, 3, back: true), c.at(-s * 7, 0, back: true)]] {
+                pen.line(line, 2.3)
+                pen.line(line, 1.5, c.tone.light)
             }
         }
-        // Only the upper edge gets a line. The others meet on the back or go on into the legs.
-        c.cover(pen.blob(top + [(half + 14, hem), (-half - 14, hem)], tension: 0.35), pen)
-        pen.outline(pen.blob(top, closed: false, tension: 0.35))
+        // The bib in front, lower at the sides, up again at the back where the straps cross. The two lines meet at the sides; the others go on into the legs.
+        let half = c.around / 2, hem = c.height + 4, low = c.row(36), high = c.row(44)
+        let front = [(-half + 22, low), c.at(-20, 31), c.at(-13, 17), c.at(13, 17), c.at(20, 31), (half - 22, low)]
+        let back = [(half - 28, low), (half - 21, low), (half - 10, high), (half + 10, high), (half + 21, low), (half + 28, low)]
+        // Its round corners would bulge past the back seam and show there as a patch without the pattern.
+        pen.clipped(CGPath(rect: CGRect(x: -half, y: -1, width: 2 * half, height: hem + 1), transform: nil)) {
+            c.cover(pen.blob([(-half - 0.4, high), (-half + 10, high)] + front + [(half - 10, high), (half + 0.4, high), (half + 0.4, hem), (-half - 0.4, hem)], tension: 0.35), pen)
+        }
+        pen.outline(pen.blob(front, closed: false, tension: 0.35))
         pen.pocket(c.at(0, 21.5), 12.5, 8.5, c.tone.light)
         for s in [-1, 1] as [CGFloat] {
             pen.button(c.at(s * 10.3, 19.4), 1.7, Hue.brass)
@@ -243,6 +247,7 @@ extension Garment {
         }
         pen.round(c, c.row(34.6), 0.4, c.tone.deep)
         pen.line([c.at(0, 35), c.at(0.4, 41), c.at(0, 47.5)], 0.7)
+        pen.outline(pen.blob(back, closed: false, tension: 0.35))
     }, sleeve: Tube(wide: V2(5.4, 5), tone: Hue.cream), leg: Tube(wide: V2(8.8, 8.2)) { pen, c in
         pen.band(c, c.height * 0.72, c.height, c.tone.light)
         pen.round(c, c.height * 0.72, 0.8)

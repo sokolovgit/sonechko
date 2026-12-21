@@ -17,6 +17,7 @@ public final class PersonLife: Somebody {
     public private(set) var height: Float = 0
     public private(set) var act = PersonAct.idle
     public var hurries = false { didSet { walk.pace = figure.stature.pace * (hurries ? 1.7 : 1) } }
+    /// Hips, chest, head, hands and feet. All but the feet as the body sees them, without its turn; the feet as the floor sees them.
     public private(set) var joints: [V3] = []
     /// How far each foot on the floor moved since the last frame, in figure units.
     public private(set) var slides: [Float] = []
@@ -37,10 +38,10 @@ public final class PersonLife: Somebody {
     private var planTime: Float = 0, actTime: Float = 0, time: Float = 0, cut: Float?
     private var next: (act: PersonAct, seat: (at: V2, height: Float)?)?, hop: Hop?, floor: (at: V2, height: Float)?
 
-    private var blink: Blink, glances: Glances, shift: Now, breath = Breath(3.8), aim = V3.zero
+    private var blink: Blink, glances: Glances, shift: Now, breath = Breath(3.8), aim = V3.zero, swerve: Float = 0
     private var weight = Spring<Float>(0), weightGoal: Float = 0, squash = Spring<Float>(0), bounce = Spring<Float>(0)
     private var hands = [Spring(V3.zero), Spring(V3.zero)], settled = false, hair = Spring(V3.zero), hem = Spring(V3.zero), chains: [Chain]
-    private var face = Face(), faceGoal = Face(), swap: (eyes: Float, mouth: Float) = (1, 1), prop = Prop.none, propSize = Spring<Float>(0)
+    private var face = Face(), faceGoal = Face(), swap: (eyes: Float, mouth: Float) = (1, 1), prop = Prop.none, propShown: Float = 0
 
     public init(_ look: PersonLook, seed: Int = 1, wearing: [Garment]? = nil) {
         figure = PersonFigure(look, wearing: wearing)
@@ -65,10 +66,11 @@ public final class PersonLife: Somebody {
         carry = Carry()
         steps = Steps()
         grips = [Handover(), Handover()]
+        footprints = Footprints()
         settled = false
         chains = chains.map { _ in Chain(rate: (3.2, 1.9), damping: 0.38) }
         prop = Self.prop(act)
-        propSize = Spring(1)
+        propShown = 1
         face = Face(mood ?? Self.mood(act))
         faceGoal = face
         bounce = Spring(base.hips.y)
@@ -145,13 +147,13 @@ public final class PersonLife: Somebody {
             way.append((sit.with { $0.bend = 22; $0.nod = 0; $0.left = Point3(-19, 32, 14); $0.right = Point3(19, 32, 14) }, 0.22, 0.09))
             if let floor { hop = Hop(long: 0.3, from: walk.at, to: floor.at, low: height, high: floor.height, arc: 5); hopIn = 0.2 } else { way.append((stand.with { $0.bend = 8; $0.hips = Point3(0, 1.5, 1) }, 0.16, 0.08)) }
         case (.sit, .lie):
-            way.append((sit.with { $0.lean = -14; $0.tilt = -10; $0.left = Point3(-30, 32, 6) }, 0.22, 0.1))
+            way += Self.lyingDown
         case (.lie, .sit), (.lie, .stand):
             way.append((sit.with { $0.lean = -8; $0.bend = 10 }, 0.5, 0.15))
             if after == .stand { posture = .sit; plan = []; show(way[0].0, 0.15); pending = act; pendingIn = 0.55; return }
         case (.stand, .lie):
             way.append((sit, 0.4, 0.1))
-            way.append((sit.with { $0.lean = -14; $0.tilt = -10; $0.left = Point3(-30, 32, 6) }, 0.22, 0.1))
+            way += Self.lyingDown
         default: break
         }
         plan = way
@@ -159,6 +161,12 @@ public final class PersonLife: Somebody {
         show(plan.first?.0 ?? Self.pose(after), plan.first?.2 ?? 0.108)
     }
     private var hopIn: Float = 0, pending: PersonAct?, pendingIn: Float = 0
+
+    /// The shoulders go first, towards the pillow, and the knees come up, so that the legs swing in close and not like a plank.
+    private static let lyingDown: [(PersonPose, Float, Float)] = [
+        (pose(.sit).with { $0.lean = -16; $0.tilt = -12; $0.left = Point3(-31, 30, 4); $0.footLeft = Point3(-11, 5, 15); $0.footRight = Point3(11, 5, 15) }, 0.18, 0.09),
+        (pose(.lie).with { $0.lie = 0.55; $0.nod = -6; $0.footLeft = Point3(-9, 13, 15); $0.footRight = Point3(9, 13, 15); $0.left = Point3(-26, 38, 10) }, 0.24, 0.1),
+    ]
 
     private func show(_ pose: PersonPose, _ halfLife: Float) {
         base = pose
@@ -190,6 +198,8 @@ public final class PersonLife: Somebody {
 
         var p = base
         let k = min(1, walk.speed / 50)
+        // At a corner of the way the turn starts at once. The body leans into it a moment later, or the turn would begin with a jerk.
+        swerve = glide(swerve, to: min(1, max(-1, walk.turning / 300)), halfLife: 0.06, dt)
         if ready, hop == nil { perform(&p, k) }
         if k > 0 { stride(&p, k) }
         if let halfLife = cut { carry.change(to: p, halfLife: halfLife); cut = nil }
@@ -197,8 +207,9 @@ public final class PersonLife: Somebody {
         rest(&p, dt, busy: k)
         express(dt)
 
-        let root = stage(p), bones = figure.skeleton(p, root), feet = feet(p, root, dt), hands = hands(p, bones, dt)
-        joints = [bones.hips(0, 26, 0), bones.chest(0, 55, 0), bones.head.at] + hands + feet
+        let root = stage(p), bones = figure.skeleton(p, root), feet = feet(p, root, bones, dt), hands = hands(p, bones, dt)
+        let turn = Frame().turned(walk.heading)
+        joints = ([bones.hips(0, 26, 0), bones.chest(0, 55, 0), bones.head.at] + hands).map { turn.local($0) } + feet
         lap = posture == .sit && hop == nil && plan.isEmpty ? bones.hips(0, 24, 20) : nil
         let (hem, hair, ends) = trail(p, bones, dt)
         let moment = PersonMoment(hands: hands, feet: feet, toes: toes.map(\.value), hem: hem, hair: hair, ends: ends, face: face, held: things(bones, hands, dt))
@@ -208,27 +219,32 @@ public final class PersonLife: Somebody {
 
     private var here: V3 { V3(walk.at.x, height, walk.at.y) }
 
-    private func feet(_ p: PersonPose, _ root: Frame, _ dt: Float) -> [V3] {
+    /// A foot that stands further from its hip than a leg likes to reach takes the next step, and one that's out of reach is taken along.
+    private func feet(_ p: PersonPose, _ root: Frame, _ bones: PersonFigure.Skeleton, _ dt: Float) -> [V3] {
         let held = posture != .stand || hop != nil, turn = Frame().turned(walk.heading), spots = [p.footLeft, p.footRight]
         let rest = spots.map { s -> V2 in let v = turn.axes * V3(s.x, 0, s.z); return walk.at + V2(v.x, v.z) }
-        steps.move(rest, way: walk.way, left: walk.left, gait: Gait(stride: figure.stature.stride, stance: 0.58, lift: 5.5, beats: [0, 0.5], shuffle: 0.17), held: [held, held], dt)
+        let hips = [figure.hip(0, bones), figure.hip(1, bones)], most = 2 * PersonFigure.leg * PersonFigure.stretch.leg
+        let strained = steps.feet.indices.map { i in steps.feet[i].swing == nil && simd_distance(PersonFigure.ankle(Ground.spot(steps.feet[i].at - walk.at), root), hips[i]) > most * 0.96 }
+        steps.move(rest, way: walk.way, left: walk.left, gait: Gait(stride: figure.stature.stride, stance: 0.58, lift: 5.5, beats: [0, 0.5], shuffle: 0.17), held: [held, held], strained: strained, dt)
         let feet = steps.feet.enumerated().map { i, foot -> V3 in
             toes[i].follow(foot.swing.map { 34 * (1 - $0) * (1 - $0) - 16 * ramp($0, 0.55, 0.9) } ?? 0, halfLife: 0.02, dt)
             let floor = Ground.spot(foot.at - walk.at, lift: foot.lift) + V3(0, spots[i].y, 0)
-            return grips[i].follow(held ? root(spots[i].v) : floor, on: held, dt)
+            let at = grips[i].follow(held ? root(spots[i].v) : floor, on: held, dt), off = PersonFigure.ankle(at, root) - hips[i], far = simd_length(off)
+            return far > most ? at + off * (most / far - 1) : at
         }
         slides = footprints.slides(zip(feet, steps.feet).map { at, foot in foot.swing == nil && !held ? walk.at + V2(at.x, at.z) : nil })
         return feet
     }
 
-    /// Hands come a little after the body.
+    /// Hands come a little after the body, and never further than the arm reaches, so that what they hold stays in the fist.
     private func hands(_ p: PersonPose, _ bones: PersonFigure.Skeleton, _ dt: Float) -> [V3] {
-        let lag = walk.way * 0.035
+        let lag = walk.way * 0.035, most = (PersonFigure.arm.upper + PersonFigure.arm.lower) * PersonFigure.stretch.arm
         return [p.left, p.right].enumerated().map { i, spot in
             let goal = bones.chest(figure.outside(spot.v)) + here
             if !settled { hands[i] = Spring(goal) }
             hands[i].follow(goal, halfLife: 0.045, dt)
-            return hands[i].value - here + V3(lag.x, 0, lag.y)
+            let shoulder = figure.shoulder(i, p, bones), off = hands[i].value - here + V3(lag.x, 0, lag.y) - shoulder, far = simd_length(off)
+            return shoulder + (far > most ? off * (most / far) : off)
         }
     }
 
@@ -247,16 +263,14 @@ public final class PersonLife: Somebody {
         return (V2(low.x, low.z), top, ends)
     }
 
-    /// What they hold. It grows in their hands and shrinks away again, because nobody has pockets that big.
+    /// What they hold. It fades in their hands and out again, as large as it is, because nobody has pockets that big.
     private func things(_ bones: PersonFigure.Skeleton, _ hands: [V3], _ dt: Float) -> [Solid] {
-        let solids = figure.props.solids(prop, left: hands[0], right: hands[1], chest: bones.chest, body: bones.root, tip: 24 * drink, t: time)
         let wanted = plan.isEmpty && act != .walk ? Self.prop(act) : prop == Self.prop(act) ? prop : .none
-        if wanted == prop { propSize.swing(prop == .none ? 0 : 1, rate: 3.2, damping: 0.6, dt) } else {
-            propSize.follow(0, halfLife: 0.05, dt)
-            if propSize.value < 0.12 { prop = wanted }
-        }
-        guard abs(propSize.value - 1) > 0.01 else { return solids }
-        return solids.scaled(V3(repeating: max(0.01, propSize.value)), about: [.book, .box, .needles, .broom].contains(prop) ? (hands[0] + hands[1]) / 2 : hands[1])
+        if wanted != prop, prop == .none || propShown <= 0 { (prop, propShown) = (wanted, 0) }
+        propShown = min(1, max(0, propShown + (wanted == prop ? dt : -dt) / 0.16))
+        guard prop != .none, propShown > 0 else { return [] }
+        let solids = figure.props.solids(prop, left: hands[0], right: hands[1], body: bones.root, tip: prop == .hammer ? swing : 24 * drink, t: time)
+        return propShown < 1 ? solids.map { var s = $0; s.fade = eased(propShown); return s } : solids
     }
 
     private var grips = [Handover<Bool>(), Handover<Bool>()], toes = [Spring<Float>(0), Spring<Float>(0)]
@@ -281,10 +295,11 @@ public final class PersonLife: Somebody {
         posture = .sit
         act = goal.act
         actTime = 0
-        hop = Hop(long: 0.34, from: walk.at, to: seat.at, low: height, high: seat.height, arc: 7)
-        hopIn = 0.17
-        plan = [(PersonPose().with { $0.hips = Point3(0, -5.5, -4); $0.bend = 17; $0.nod = -2; $0.left = Point3(-28, 36, -4); $0.right = Point3(28, 36, -4) }, 0.17, 0.08),
-                (Self.pose(.sit).with { $0.bend = 6; $0.hips.y += 4; $0.left = Point3(-30, 46, 4); $0.right = Point3(30, 46, 4); $0.footLeft.z += 5; $0.footRight.z += 5 }, 0.34, 0.08)]
+        // Hands back on the seat and a little dip, then up and back with the knees first, and down with a bump.
+        hop = Hop(long: 0.36, from: walk.at, to: seat.at, low: height, high: seat.height, arc: 2.5)
+        hopIn = 0.2
+        plan = [(PersonPose().with { $0.hips = Point3(0, -5, -3); $0.bend = 14; $0.nod = 0; $0.left = Point3(-24, 31, -9); $0.right = Point3(24, 31, -9); $0.tuckLeft = 0.4; $0.tuckRight = 0.4 }, 0.2, 0.08),
+                (Self.pose(.sit).with { $0.bend = -3; $0.hips.y += 2; $0.left = Point3(-23, 29, -3); $0.right = Point3(23, 29, -3); $0.footLeft = Point3(-12, 8, 17); $0.footRight = Point3(12, 8, 17) }, 0.36, 0.07)]
         if goal.act == .sleep { after = .sleep; act = .sit }
         planTime = 0
         show(plan[0].pose, 0.08)
@@ -327,7 +342,7 @@ public final class PersonLife: Somebody {
             p.right = mix(p.right, Point3(24.5, 37.5 + abs(s) * 1.5, 4 + 12 * s), k)
         }
         // Into the turn, the head first.
-        let t = min(1, max(-1, walk.turning / 300)) * k
+        let t = swerve * k
         p.lean += 5 * t
         p.twist += 12 * t
     }
@@ -394,7 +409,7 @@ public final class PersonLife: Somebody {
         face.lids = min(blink.move(dt), open(swap.eyes), act == .read ? 0.62 : 1) * (asleep ? 0 : 1)
         face.lips = 0.25 + 0.75 * open(swap.mouth)
     }
-    private var sip: Float = 0, drink: Float = 0
+    private var sip: Float = 0, drink: Float = 0, swing: Float = 20
 
     // MARK: Doing things
 
@@ -447,10 +462,14 @@ public final class PersonLife: Somebody {
             p.left = Point3(-4 + 7 * x, 57 + 2 * lift, 14); p.right = Point3(11 + 10 * x, 40 + 4 * lift, 16); p.tuckLeft = 0.5; p.tuckRight = 0.3
             p.lean += 4.5 * x; p.twist += 13 * x; p.hipTurn += 5 * x; p.hips.x += 2 * x; p.bend += 8 - 3 * lift; p.nod += 9; p.turn -= 8 * x
         case .hammer:
-            let long: Float = 0.86, u = (t / long).truncatingRemainder(dividingBy: 1), raise = window(u, 0.02, 0.64, rise: 0.4, fall: 0.13)
-            let jolt = u > 0.6 ? exp(-(u - 0.6) * 22) * cos((u - 0.6) * 50) : 0
-            p.right = mix(Point3(29, 42, 17), Point3(31, 80, 0), raise) + Point3(0, 3 * jolt, 0); p.tuckRight = 0.1
-            p.left = Point3(-19, 42, 13); p.lean += 4 - 9 * raise; p.twist += -8 * raise + 5; p.bend += 8 - 8 * raise + 3 * jolt; p.nod += 5 - 7 * raise; p.squash -= 0.02 * max(0, jolt)
+            // Up and cocked back over the shoulder, a breath at the top, down onto the nail at full speed, two frames still, and the jolt.
+            let long: Float = 0.9, u = (t / long).truncatingRemainder(dividingBy: 1), strike = min(1, max(0, (u - 0.48) / 0.1))
+            let up = ramp(u, 0.02, 0.4) * (1 - strike), hit = strike * strike * (1 - ramp(u, 0.7, 0.98))
+            let jolt = u > 0.62 ? exp(-(u - 0.62) * 22) * cos((u - 0.62) * 50) : 0
+            swing = 20 + 90 * up - 100 * hit
+            p.right = Point3(29, 42, 17) + Point3(2, 38, -17) * up + Point3(-6, 2, 6) * hit + Point3(0, 3 * jolt, 0); p.tuckRight = 0.1
+            p.left = Point3(-19, 42, 13); p.lean += 4 - 9 * up; p.twist += 5 - 8 * up + 4 * hit; p.bend += 8 - 8 * up + 3 * hit + 3 * jolt; p.nod += 5 - 7 * up + 4 * hit
+            p.squash -= 0.02 * max(0, jolt)
         case .water:
             p.left = Point3(-20, 41, 8); p.right = Point3(28, 47 + 1.5 * wave(2.2), 12); p.tuckRight = 0.1
             p.lean += 3.5 + 1.2 * wave(2.2, 0.1); p.tilt += 4; p.twist += 8 + 5 * wave(4.4); p.turn += 10

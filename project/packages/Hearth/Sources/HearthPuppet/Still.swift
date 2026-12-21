@@ -26,6 +26,7 @@ public final class Camera {
         buffer.commit()
         buffer.waitUntilCompleted()
         let info = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        // The picture owns its memory, so nothing it's made from can go away while it's copied.
         guard let paper = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: info), let pixels = paper.data else { return nil }
         pixels.copyMemory(from: bytes.contents(), byteCount: width * height * 4)
         return paper.makeImage()

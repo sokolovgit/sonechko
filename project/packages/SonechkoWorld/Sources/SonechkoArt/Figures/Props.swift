@@ -71,9 +71,9 @@ extension PropPapers {
     /// - Parameters:
     ///   - right: the hand on our right, `left` the other one.
     ///   - body: where the person stands and looks.
-    ///   - tip: degrees a mug is tipped towards the mouth.
+    ///   - tip: degrees a mug is tipped towards the mouth, or a hammer swung back about the wrist.
     ///   - t: seconds, for steam and drops.
-    func solids(_ prop: Prop, left: V3, right: V3, chest: Frame, body: Frame, tip: Float = 0, t: Float) -> [Solid] {
+    func solids(_ prop: Prop, left: V3, right: V3, body: Frame, tip: Float = 0, t: Float) -> [Solid] {
         let up = body.axes.columns.1, ahead = body.axes.columns.2, aside = body.axes.columns.0
         switch prop {
         case .none: return []
@@ -120,9 +120,10 @@ extension PropPapers {
             let bristles = Profile([V2(4, 2), V2(6.5, -4), V2(9.5, -12)], rows: 5, depth: 0.6), brush = Frame(foot, axes: simd_float3x3(aside, -way, simd_cross(aside, -way)))
             return [stick(70, head, foot, 1.5, bark, order: 1), round(71, bristles, brush, honey, order: 1.5, wraps: true)]
         case .hammer:
-            let way = simd_normalize(simd_normalize(right - chest(17, 48, 2)) * 0.4 + up * 0.9), tip = right + way * 21
-            let claw = tip - ahead * 2 - aside * 6, face = tip + ahead * 3 + aside * 7
-            return [stick(70, right - way * 5, tip, 1.6, bark, order: 1), stick(71, claw, face, 4, slate, order: 2)]
+            // It swings in a plane between ahead and aside, so that from the front its arc can be seen. The face looks where it goes.
+            let back = simd_normalize(aside * 0.6 - ahead * 0.8), a = tip.radians, way = up * cos(a) + back * sin(a), goes = up * sin(a) - back * cos(a)
+            let end = right + way * 21
+            return [stick(70, right - way * 5, end, 1.6, bark, order: 1), stick(71, end - goes * 6, end + goes * 7, 4, slate, order: 2)]
         case .can:
             let f = Frame(right + aside * 7 - up * 6 + ahead * 2, axes: body.axes).turned(tilt: 14), spout = f(19, 9, 0)
             var out = [round(70, Profile([V2(8.6, 9), V2(9.4, 0), V2(9, -8.6)], rows: 5, depth: 0.95), f, teal, order: 1, shade: 3), stick(71, f(8, -4, 0), spout, 2, sea, order: 0.4)]

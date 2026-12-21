@@ -156,10 +156,10 @@ public final class Mannequin: Puppet {
             guard s.open else { return [s] }
             // Nobody is in the way, so the inside of the back can be seen.
             var back = s
-            (back.id, back.order, back.shade) = (s.id + 1000, s.order - 0.5, nil)
+            (back.id, back.order, back.shade) = (PersonDrawing.back(s.id), s.order - 0.5, nil)
             if let lining = life.figure.lining(s.id) {
                 (back.open, back.wrap, back.fill) = (false, nil, lining)
-            } else if s.id >= 100, s.ink == nil {
+            } else if PersonDrawing.isTrim(s.id), s.ink == nil {
                 // Straps and fringes go all the way round.
                 back.inside = true
             } else { return [s] }

@@ -7,16 +7,28 @@ import Testing
 import simd
 
 /// The furthest a joint goes in one frame while somebody changes from one thing to another, and the furthest a standing foot slides.
-func follow(_ life: Puppet, slides: () -> [Float], seconds: Float = 4, change: () -> Void) -> (jump: Float, slide: Float) {
-    var last: [V3] = [], jump: Float = 0, slide: Float = 0
+func follow(_ life: Puppet, slides: () -> [Float], seconds: Float = 4, change: () -> Void) -> (jump: Float, slide: Float, at: String) {
+    var last: [V3] = [], jump: Float = 0, slide: Float = 0, at = ""
     for i in 0..<Int(seconds * 60) {
         if i == 60 { change() }
         _ = life.live(1 / 60)
-        for (a, b) in zip(last, life.joints) { jump = max(jump, simd_distance(a, b)) }
+        for (k, (a, b)) in zip(last, life.joints).enumerated() where simd_distance(a, b) > jump { (jump, at) = (simd_distance(a, b), "joint \(k), \(i - 60) frames after the change") }
         slide = max(slide, slides().max() ?? 0)
         last = life.joints
     }
-    return (jump, slide)
+    return (jump, slide, at)
+}
+
+/// Lives on for a while. Gives the furthest a joint goes in one frame.
+private func roll(_ life: Puppet, _ seconds: Float, each: () -> Void = {}) -> Float {
+    var last: [V3] = [], jump: Float = 0
+    for _ in 0..<Int(seconds * 60) {
+        _ = life.live(1 / 60)
+        for (a, b) in zip(last, life.joints) { jump = max(jump, simd_distance(a, b)) }
+        last = life.joints
+        each()
+    }
+    return jump
 }
 
 /// How many quads a moment takes, and whether every point of it is a number.
@@ -32,7 +44,7 @@ func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
             let cat = CatLife(CatLook(), seed: 2)
             cat.settle(at: .zero, heading: -40, from)
             let worst = follow(cat, slides: { cat.slides }) { if to == .walk { cat.go(to: V2(220, 60)) } else { cat.begin(to) } }
-            #expect(worst.jump < 8, "\(from) to \(to)")
+            #expect(worst.jump < 8, "\(from) to \(to): \(worst.at)")
             #expect(worst.slide < 1, "\(from) to \(to)")
             #expect(cat.act == (to == .walk ? .sit : to))
         }
@@ -41,17 +53,26 @@ func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
     @Test func jumpsUpAndDown() {
         let cat = CatLife(CatLook())
         cat.settle(at: .zero, heading: 30)
+        _ = cat.live(1 / 60)
         cat.jump(to: V2(90, -20), height: 55, then: .loaf)
         var high: Float = 0
-        for _ in 0..<150 {
-            _ = cat.live(1 / 60)
-            high = max(high, cat.height)
-        }
+        #expect(roll(cat, 2.5) { high = max(high, cat.height) } < 8)
         #expect(high > 58 && cat.height == 55 && cat.act == .loaf)
         #expect(simd_distance(cat.place, V2(90, -20)) < 0.01)
         cat.jump(to: .zero, height: 0)
-        for _ in 0..<150 { _ = cat.live(1 / 60) }
+        #expect(roll(cat, 2.5) < 8)
         #expect(cat.height == 0 && cat.act == .sit)
+    }
+
+    @Test func runsTurnsBackAndStops() {
+        let cat = CatLife(CatLook())
+        cat.settle(at: .zero, heading: 90)
+        _ = cat.live(1 / 60)
+        cat.go(to: V2(900, 0), run: true)
+        #expect(roll(cat, 1.2) < 8)
+        cat.go(to: V2(0, 40), run: true)
+        #expect(roll(cat, 5) < 8)
+        #expect(cat.act == .sit && simd_distance(cat.place, V2(0, 40)) < 1)
     }
 
     @Test func leansIntoTheFingerAndClosesItsEyes() {
@@ -66,13 +87,37 @@ func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
         #expect(head(V3(-14, 90, 14)).x - head(nil).x < -1.5)
     }
 
+    @Test func turnsItsBackWithoutItsHeadInFront() {
+        // Walking away, the body is nearer to us than the head in every frame. Coming towards us, the other way round.
+        for (heading, away) in [(150, true), (165, true), (180, true), (195, true), (210, true), (-25, false), (0, false), (25, false)] as [(Float, Bool)] {
+            let cat = CatLife(CatLook())
+            cat.settle(at: .zero, heading: heading, .walk)
+            cat.go(to: V2(sin(heading.radians), cos(heading.radians)) * 9000)
+            for frame in 0..<180 {
+                _ = cat.live(1 / 60)
+                if frame > 10 { #expect(cat.headBehind == away, "\(heading)° at frame \(frame)") }
+            }
+        }
+    }
+
+    @Test func aSittingTailNeverPointsAtUs() {
+        for i in 0..<24 {
+            let cat = CatLife(CatLook()), heading = Float(i) * 15
+            cat.settle(at: .zero, heading: heading)
+            for _ in 0..<60 { _ = cat.live(1 / 60) }
+            // From its root along the floor. Towards us is +z. The root is given as the body sees it.
+            let way = cat.joints[11] - Frame().turned(cat.heading)(cat.joints[10]), flat = V2(way.x, way.z)
+            #expect(flat.y / simd_length(flat) < 0.82, "at \(i * 15)°")
+        }
+    }
+
     @Test(arguments: CatLook.Coat.allCases) func everyCoatCanBeDrawn(coat: CatLook.Coat) {
         for marks in 0..<4 {
             let cat = CatLife(CatLook(coat: coat, marks: marks))
             for act in CatAct.allCases {
                 cat.settle(at: .zero, heading: 50, act)
                 let moment = cut(cat, cat.live(1 / 60))
-                #expect(moment.whole && moment.quads > 300 && moment.quads < 2000, "\(act)")
+                #expect(moment.whole && moment.quads > 300 && moment.quads < 2400, "\(act)")
             }
         }
     }
@@ -86,7 +131,7 @@ func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
             let one = PersonLife(look, seed: 2)
             one.settle(at: .zero, from == .walk ? .idle : from)
             let worst = follow(one, slides: { one.slides }) { if to == .walk { one.go(to: V2(160, 60)) } else { one.begin(to) } }
-            #expect(worst.jump < 8, "\(from) to \(to)")
+            #expect(worst.jump < 8, "\(from) to \(to): \(worst.at)")
             #expect(worst.slide < 1, "\(from) to \(to)")
             #expect(one.act == to || to == .walk && one.act == .idle)
         }
@@ -96,11 +141,11 @@ func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
         let one = PersonLife(look)
         one.settle(at: V2(-100, 0))
         one.sit(at: V2(0, -50), height: 26, from: V2(0, 20), .read)
-        for _ in 0..<240 { _ = one.live(1 / 60) }
+        #expect(roll(one, 4) < 8)
         #expect(one.act == .read && one.height == 26 && one.isUp && one.lap != nil)
         #expect(simd_distance(one.place, V2(0, -50)) < 0.01)
         one.go(to: V2(80, 20), then: .wave)
-        for _ in 0..<240 { _ = one.live(1 / 60) }
+        #expect(roll(one, 4) < 8)
         #expect(one.act == .wave && one.height == 0 && !one.isUp && one.lap == nil)
         #expect(simd_distance(one.place, V2(80, 20)) < 1)
     }
@@ -109,10 +154,10 @@ func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
         let one = PersonLife(look)
         one.settle(at: .zero)
         one.sit(at: V2(0, -40), height: 40, from: V2(0, 20), .sleep)
-        for _ in 0..<240 { _ = one.live(1 / 60) }
+        #expect(roll(one, 4) < 8)
         #expect(one.act == .sleep && one.lying > 0.97)
         one.go(to: V2(80, 20))
-        for _ in 0..<300 { _ = one.live(1 / 60) }
+        #expect(roll(one, 5) < 8)
         #expect(one.act == .idle && one.lying < 0.01 && one.height == 0)
     }
 
@@ -141,6 +186,56 @@ func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
         #expect(end() == end())
     }
 
+    @Test func everySlotCanBeWornAtOnce() {
+        // A garment in every slot, several of them with trims and two with something on the head, and layers that nothing could wear: no two parts may share an id, whatever is done.
+        let one = PersonLife(PersonLook(glasses: true), wearing: [Garment.trousers, .boots] + [.blouse, .jumper, .pleatedSkirt, .cardigan, .raincoat, .beanie, .scarf, .pyjamas, .coat, .mittens, .longScarf])
+        for act in PersonAct.allCases {
+            one.settle(at: .zero, heading: 20, act)
+            for _ in 0..<20 { _ = one.live(1 / 60) }
+            let solids = one.live(1 / 60), ids = solids.map(\.id)
+            #expect(Set(ids).count == ids.count, "\(act)")
+            #expect(cut(one, solids).whole, "\(act)")
+        }
+    }
+
+    @Test(arguments: [PersonLook.Build.adult, .elder, .child]) func everyPartHasAnIdOfItsOwn(build: PersonLook.Build) {
+        // One garment in every slot, so up to nine layers with trims, hoods, strings, ears, ribbons and flowers. Every hairdo under every hat, and with none,
+        // and between them every garment there is, every body, earrings and the rest of a face, and every activity, with whatever it puts in the hands.
+        let all = (Garment.basic + Garment.sewn + Garment.knitted).map(\.id), slots = Dictionary(grouping: all) { Garment.all[$0]!.slot }
+        let hats = (slots[.hat] ?? []).map(Optional.some) + [nil], acts = PersonAct.allCases
+        for hair in PersonLook.hairNames.indices {
+            for (k, hat) in hats.enumerated() {
+                let n = hair * hats.count + k
+                let picked = Garment.Slot.allCases.compactMap { slot in slot == .hat ? hat : slots[slot].map { $0[n % $0.count] } }
+                let worn = picked.reduce([Clothes]()) { Clothes.putOn(Clothes($1, Cloth.readyMade[n % Cloth.readyMade.count]), over: $0) }
+                var look = PersonLook(build: build, skin: n % PersonLook.skins.count, hair: hair, hairColor: n % PersonLook.hairs.count, glasses: n % 3 == 0)
+                look.body = PersonLook.Body.allCases[n % PersonLook.Body.allCases.count]
+                look.extras = n % 2 == 0 ? Set(PersonLook.Extra.allCases) : []
+                let one = PersonLife(look, wearing: Clothes.outfit(worn))
+                for act in [acts[n % acts.count], acts[(n * 7 + 3) % acts.count]] {
+                    one.settle(at: .zero, heading: Float(n * 37 % 360), act)
+                    for _ in 0..<8 { _ = one.live(1 / 60) }
+                    let solids = one.live(1 / 60), ids = solids.map(\.id)
+                    let twice = Dictionary(grouping: ids) { $0 }.filter { $0.value.count > 1 }.keys.sorted()
+                    #expect(twice.isEmpty, "\(build), \(PersonLook.hairNames[hair]), \(worn.map(\.garment)), \(act): \(twice) twice")
+                    #expect(cut(one, solids).whole, "\(build), \(PersonLook.hairNames[hair]), \(act)")
+                }
+            }
+        }
+    }
+
+    @Test func picksThingsUpWithoutGrowingThem() {
+        // A book fades in at its full size, and is there for good a moment later.
+        let one = PersonLife(look)
+        one.settle(at: .zero, height: 26, .sit)
+        _ = one.live(1 / 60)
+        one.begin(.read)
+        var faded = false
+        for _ in 0..<30 { faded = one.live(1 / 60).contains { $0.fade < 0.999 } || faded }
+        #expect(faded)
+        #expect(!one.live(1 / 60).contains { $0.fade < 0.999 })
+    }
+
     @Test(arguments: 0..<6) func everyOutfitCanBeDrawn(outfit: Int) {
         for build in [PersonLook.Build.adult, .elder, .child] {
             let one = PersonLife(PersonLook(build: build, skin: outfit, hair: outfit % 2, hairColor: outfit, outfit: outfit, color: outfit, glasses: outfit % 2 == 0))
@@ -148,10 +243,79 @@ func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
                 one.settle(at: .zero, heading: 30, act)
                 for _ in 0..<20 { _ = one.live(1 / 60) }
                 let moment = cut(one, one.live(1 / 60))
-                // Boots have legs and trousers a seat. That costs, and is still within the time for six people at once.
-                #expect(moment.whole && moment.quads > 300 && moment.quads < 2400, "\(build) \(act): \(moment.quads)")
+                // Boots have legs, trousers a seat and glasses round lenses. That costs, and is still within the time for six people at once.
+                #expect(moment.whole && moment.quads > 300 && moment.quads < 2600, "\(build) \(act): \(moment.quads)")
             }
         }
+    }
+}
+
+@Suite struct PaintTests {
+    /// The triangles a solid is painted with, without its drawings, shade and ink.
+    private func paint(_ solid: Solid) -> [Triangle] {
+        var s = solid, tracer = Tracer(corner: .zero, size: V2(1, 1), tiles: Array(repeating: Tile(corner: .zero, size: V2(1, 1)), count: 99))
+        (s.wrap, s.shade, s.ink, s.patches, s.strokes) = (nil, nil, nil, [], [])
+        tracer.trace([s])
+        let p = tracer.strips.target
+        var out: [Triangle] = []
+        for k in stride(from: 0, to: p.count - 3, by: 2) {
+            out.append(Triangle(a: p[k], b: p[k + 1], c: p[k + 2]))
+            out.append(Triangle(a: p[k + 1], b: p[k + 3], c: p[k + 2]))
+        }
+        // Strips are joined by triangles without any area.
+        return out.filter { abs($0.area) > 0.001 }
+    }
+    private struct Triangle {
+        var a: V2, b: V2, c: V2
+        var area: Float { Self.area(a, b, c) }
+        static func area(_ a: V2, _ b: V2, _ c: V2) -> Float { simd_cross(b - a, c - a).z / 2 }
+        func covers(_ q: V2) -> Bool {
+            let x = Self.area(a, b, q), y = Self.area(b, c, q), z = Self.area(c, a, q)
+            return min(x, y, z) > -0.01 || max(x, y, z) < 0.01
+        }
+    }
+
+    /// How much paint lands beyond the outline, in square units. A fill that stays inside covers just as much as its outline holds.
+    private func spilled(_ solid: Solid) -> Float {
+        let all = paint(solid).map(\.area)
+        return (all.reduce(0) { $0 + abs($1) } - abs(all.reduce(0, +))) / 2
+    }
+
+    /// Points well inside a limb that have no paint on them. Very thin ones are left out.
+    private func holes(_ solid: Solid) -> Int {
+        let all = paint(solid), view = Frame.rotation(0, nod: 12)
+        return solid.rings.filter { min(simd_length($0.side), simd_length($0.front)) > 2 }.flatMap { r in
+            (0..<8).map { k -> V2 in (view * mix(r.at, r.point(Float(k) * .pi / 4), 0.8)).xy }
+        }.filter { q in !all.contains { $0.covers(q) } }.count
+    }
+
+    @Test(arguments: PersonLook.hairNames.indices) func hairStaysOffTheFace(hair: Int) {
+        for hat in [[], [Garment.beanie], [.raincoat]] {
+            let one = PersonLife(PersonLook(hair: hair), wearing: [Garment.trousers, .boots] + [.jumper] + hat)
+            for turn in 0..<24 {
+                one.settle(at: .zero, heading: Float(turn) * 15)
+                for s in one.live(1 / 60) where s.cut != nil { #expect(spilled(s) < 2.5, "\(PersonLook.hairNames[hair]) \(hat.map(\.name)) at \(turn * 15)°, solid \(s.id)") }
+            }
+        }
+    }
+
+    @Test func everythingStaysInsideItsLines() {
+        func watch(_ name: String, _ life: Puppet, _ settle: (Float) -> Void) {
+            for turn in 0..<12 {
+                settle(Float(turn) * 30)
+                for frame in 0..<120 {
+                    let all = life.live(1 / 60)
+                    guard frame % 13 == 12 else { continue }
+                    for s in all where s.form == .egg || s.form == .tube {
+                        #expect(spilled(s) < 2.5, "\(name) at \(turn * 30)°, solid \(s.id)")
+                        // Arms, legs and tails. The paws under a loafing cat may lack a little, because nobody sees them. What's open has no paint of its own.
+                        if s.form == .tube, s.ends != .zero, !s.open { #expect(holes(s) <= 3, "\(name) at \(turn * 30)°, solid \(s.id)") }
+                    }
+                }
+            }
+        }
+        for act in CatAct.allCases { let cat = CatLife(CatLook()); watch("cat, \(act)", cat) { cat.settle(at: .zero, heading: $0, act) } }
+        for act in PersonAct.allCases { let one = PersonLife(PersonLook(hair: 7, outfit: 1)); watch("person, \(act)", one) { one.settle(at: .zero, heading: $0, act) } }
     }
 }
 
@@ -242,7 +406,8 @@ func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
                     for _ in 0..<20 { _ = one.live(1 / 60) }
                     let solids = one.live(1 / 60), moment = cut(one, solids)
                     #expect(moment.whole && Set(solids.map(\.id)).count == solids.count)
-                    if act != .sleep { #expect(top(solids, 55...69) < top(solids, 200...231) + 0.5, "\(head), \(build), \(act)") }
+                    // Hair is 925 and up, hats and hoods 600 to 699, as `PersonDrawing` numbers them.
+                    if act != .sleep { #expect(top(solids, 925...999) < top(solids, 600...699) + 0.5, "\(head), \(build), \(act)") }
                 }
             }
         }
@@ -252,7 +417,7 @@ func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
         let shapes = PersonLook.hairNames.indices.map { i -> [Float] in
             let one = PersonLife(PersonLook(hair: i))
             one.settle(at: .zero, heading: 30)
-            let hair = one.live(1 / 60).filter { (55...69).contains($0.id) || $0.id >= 300 }.flatMap(\.rings)
+            let hair = one.live(1 / 60).filter { (925...999).contains($0.id) || (800...899).contains($0.id) }.flatMap(\.rings)
             return [Float(hair.count), hair.map(\.at.y).max()!, hair.map(\.at.y).min()!, hair.map(\.at.x).max()!].map { ($0 * 10).rounded() }
         }
         #expect(Set(shapes).count == shapes.count)
@@ -262,7 +427,9 @@ func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
         for id in Self.everything {
             let doll = Mannequin([Clothes(id, Cloth(.dots, 12, 0))]), box = doll.box
             var tracer = Tracer(corner: .zero, size: V2(1, 1), tiles: doll.cutouts.map { _ in Tile(corner: .zero, size: V2(1, 1)) })
-            tracer.trace(doll.live(1 / 60))
+            let solids = doll.live(1 / 60)
+            #expect(Set(solids.map(\.id)).count == solids.count, "\(id): two parts share an id")
+            tracer.trace(solids)
             let all = tracer.strips.target, low = all.reduce(all[0], simd_min), high = all.reduce(all[0], simd_max)
             #expect(Float(box.minX) < low.x && Float(box.maxX) > high.x && Float(box.minY) < low.y && Float(box.maxY) > high.y, "\(id) is cut off")
             #expect(max(high.x - low.x, high.y - low.y) > Float(box.width) * 0.45, "\(id) is lost on its card")
@@ -289,6 +456,12 @@ func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
         node.fade(to: 1, duration: 0.1)
         try roll(from: 0.5, frames: 15)
         #expect(node.sprite.parent === node && veil.parent == nil)
+    }
+
+    @Test func isTappedWhereItIsAndNowhereElse() {
+        let box = node.frame
+        #expect(box.width > 30 && box.width < 100 && box.height > 50 && box.height < 120, "\(box)")
+        #expect(node.contains(CGPoint(x: box.midX, y: box.midY)) && !node.contains(CGPoint(x: box.maxX + 4, y: box.midY)))
     }
 
     @Test(arguments: [60.0, 120]) func movesSixtyTimesASecondOnEveryScreen(rate: Double) throws {

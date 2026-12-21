@@ -47,6 +47,8 @@ public struct Carry<Pose: Numbers>: Sendable {
     private var gap = Spring(Pose.zero)
     private var last: (Pose, Pose)?
     private var step: Float = 1 / 60
+    /// The first pose of a new activity, until the next frame shows how fast that one moves by itself.
+    private var fresh: (pose: Pose, frames: Int)?
     public var halfLife: Float = 0.108
 
     public init() {}
@@ -57,9 +59,15 @@ public struct Carry<Pose: Numbers>: Sendable {
         self.halfLife = halfLife
         gap.value = now - pose
         gap.speed = (now - before) * (1 / step)
+        fresh = (pose, 0)
     }
 
     public mutating func smooth(_ pose: Pose, _ dt: Float) -> Pose {
+        if let f = fresh {
+            // What the new movement brings itself needn't be carried as well, or the two speeds would add up.
+            if f.frames == 1 { gap.speed = gap.speed - (pose - f.pose) * (1 / max(dt, 0.001)) }
+            fresh = f.frames == 1 ? nil : (f.pose, 1)
+        }
         if last != nil { gap.follow(.zero, halfLife: halfLife, dt) }
         let out = pose + gap.value
         last = (out, last?.0 ?? out)
@@ -72,7 +80,6 @@ public struct Carry<Pose: Numbers>: Sendable {
 public struct Keys<Pose: Springy>: Sendable {
     public let list: [(at: Float, pose: Pose)]
     public init(_ list: [(Float, Pose)]) { self.list = list.map { (at: $0.0, pose: $0.1) } }
-    public var length: Float { list.last?.at ?? 0 }
 
     public func pose(at t: Float) -> Pose {
         guard let first = list.first, let last = list.last else { return .zero }

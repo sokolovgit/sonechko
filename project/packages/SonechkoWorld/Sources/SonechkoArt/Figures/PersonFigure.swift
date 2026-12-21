@@ -279,6 +279,15 @@ public struct PersonFigure: Sendable {
         return Skeleton(root: root, hips: hips, chest: chest, neck: neck, head: neck.moved(V3(0, 20.5 * stature.head, 0)))
     }
 
+    /// Bones of arms and legs, and how far a limb may stretch before the hand or the foot has to come along. Any further and it would look like rubber.
+    static let arm: (upper: Float, lower: Float) = (12.5, 10.5), leg: Float = 10.5, stretch: (arm: Float, leg: Float) = (1.2, 1.25)
+
+    /// Where an arm starts. 0 is on our left, 1 on our right.
+    func shoulder(_ i: Int, _ p: PersonPose, _ bones: Skeleton) -> V3 { bones.chest(V3(i == 0 ? -16.5 : 16.5, 55 + p.shrug, 0)) }
+    /// Where a leg starts, and where the ankle is above a foot.
+    func hip(_ i: Int, _ bones: Skeleton) -> V3 { bones.hips(V3(i == 0 ? -9 : 9, 26, 0)) }
+    static func ankle(_ foot: V3, _ root: Frame) -> V3 { foot + root.axes * V3(0, 6, -1) }
+
     /// Where everything soft would hang if nobody moved: straight down from where it's tied on.
     func hang(_ bones: Skeleton, lie: Float) -> [[V3]] {
         soft.map { s in
