@@ -13,6 +13,8 @@ A cozy merge-2 game for iPhone (native Swift), made as a personal gift for one p
 | `project/packages/Hearth/Sources/HearthCore` | The rules. Deterministic: `perform(Action, at:)` returns `[Happening]`. No clocks, no UI |
 | `…/HearthOuting` | The rules of an outing: a small board with earth on it, finds, and people who ask for things. `perform(Action)` returns `[Happening]`, as on the board at home |
 | `…/HearthInk` | The pen that draws everything |
+| `…/HearthFigure` | Living figures without drawing: skeletons dressed in simple solids, springs, steps, the tracer that turns them into flat strips |
+| `…/HearthPuppet` | iPhone only: shows a figure in SpriteKit, as one picture that fades and turns, and takes still portraits of it |
 | `…/HearthSound` | Offline synth and mixer |
 | `…/HearthDiary` | The play diary: records every move, plays it back |
 | `…/HearthLab` | Bot player, content checks and the report on play diaries |
@@ -20,6 +22,7 @@ A cozy merge-2 game for iPhone (native Swift), made as a personal gift for one p
 | `project/packages/SonechkoWorld/Sources/SonechkoContent` | Items, chapters, balance, story |
 | `…/SonechkoArt` | All drawings. `Sprite` lists them |
 | `…/SonechkoScore` | Sound effects and music |
+| `…/SonechkoLab` | Checks on the music: what makes it tiresome or wrong, and hours of listening counted |
 | `…/SonechkoSave` | The house, the family, the save file and `Upgrade`, which brings old saves up to date |
 | `…/studio` | Command-line tool behind most `just` recipes |
 | `project/app/Sonechko` | The app. `GameStore` owns the game; screens send it actions |
