@@ -274,7 +274,8 @@ public enum Happening: Sendable, Equatable {
     case supperReady
     case undone
     case stowed(Spot, slot: Int)
-    case unstowed(slot: Int, to: Spot)
+    /// As it was put away. Pieces that wait for it go in after this.
+    case unstowed(Piece, slot: Int, to: Spot)
     case slotBought
     case doorstepGrew(Int)
     case tookFromDoorstep(Piece, to: Spot)

@@ -134,11 +134,11 @@ extension PieceTable {
         ]))
     }
 
-    /// Goes into another thing, once it has landed if it's still flying in. Says how long until it gets there.
+    /// Goes into another thing, once both have landed if they're still flying in. Says how long until it gets there.
     @discardableResult
     func swallow(_ from: Spot, into spot: Spot) -> TimeInterval {
         guard let node = shown.removeValue(forKey: from) else { return 0 }
-        let wait = node.lands > clock ? node.lands - clock + 0.02 : 0
+        let lands = max(node.lands, shown[spot]?.lands ?? 0), wait = lands > clock ? lands - clock + 0.02 : 0
         node.run(.sequence([
             .wait(forDuration: wait), .run { [weak node] in node?.zPosition = 50 },
             .group([.move(to: point(spot), duration: 0.12).eased(.easeIn), .scale(to: 0.3, duration: 0.12)]), .removeFromParent(),

@@ -81,8 +81,7 @@ extension BoardScene {
             case .undone: goBack()
             case let .stowed(spot, _): fly(spot, to: .storage, cue: .store)
             case let .wentHome(spot, _): fly(spot, to: .home, cue: .store)
-            case let .unstowed(_, spot):
-                if let piece = host.engine.state.cells[spot].piece { arrive(piece, spot, from: host.anchor(.storage)) }
+            case let .unstowed(piece, _, spot): arrive(piece, spot, from: host.anchor(.storage))
             case let .tookFromDoorstep(piece, spot): arrive(piece, spot, from: host.anchor(.doorstep))
             case let .wishGranted(wish, spots):
                 giver = .wish(wish.id)

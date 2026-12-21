@@ -168,6 +168,19 @@ import Testing
         #expect(g.piece(at: back)?.fed == 0b010 && g.count("bag.2") == 0)
     }
 
+    @Test func aProducerComesOutOfTheCupboardAsItWentInAndGrowsOnTheBoard() throws {
+        var g = game([.item("bag.4")])
+        g.state.cells[0].piece!.fed = 0b001
+        g.perform(.stow(0, slot: nil), at: t0)
+        g.state.cells[5].piece = g.make("bag.2")
+        g.state.cells[6].piece = g.make("bag.3")
+        let log = g.perform(.unstow(slot: 0, to: nil), at: t0)
+        let out = try #require(log.compactMap { if case let .unstowed(piece, 0, to) = $0 { (piece, to) } else { nil } }.first)
+        #expect(out.0.item == "bag.4" && out.0.fed == 0b001, "the board shows it flying out as it was, and the pieces go in once it's there")
+        #expect(log.contains { if case .grew(out.1, _, _) = $0 { true } else { false } })
+        #expect(g.piece(at: out.1)?.item == "bag.5")
+    }
+
     @Test func undoTakesTheTapAndTheFeedBackTogether() {
         var g = game([.item("bag.4"), .item("gift.1")])
         g.state.cells[1].piece!.isOpen = true

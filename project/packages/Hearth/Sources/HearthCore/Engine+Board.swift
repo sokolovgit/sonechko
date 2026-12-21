@@ -367,7 +367,7 @@ extension Engine {
         guard let spot = to.flatMap({ isFree($0) ? $0 : nil }) ?? nearestFree(to: to ?? middle) else { return refuse(.noRoom) }
         state.storage[slot] = nil
         state.cells[spot].piece = piece
-        log.append(.unstowed(slot: slot, to: spot))
+        log.append(.unstowed(piece, slot: slot, to: spot))
     }
 
     mutating func deliver(_ pieces: [Piece]) {
