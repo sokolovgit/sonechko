@@ -62,8 +62,8 @@ public protocol BoardHost: AnyObject {
     var wayOut: String? { get }
     /// Where things fly to and from, in scene points.
     func anchor(_ place: BoardAnchor) -> CGPoint
-    /// An animation wants rewards to fly from here.
-    func collected(_ kind: Currency, _ amount: Int, from point: CGPoint)
+    /// An animation wants rewards to fly from here, now or a little later. The counters know about them at once.
+    func collected(_ kind: Currency, _ amount: Int, from point: CGPoint, after delay: TimeInterval)
     func gained(_ booster: Booster, from point: CGPoint)
 }
 

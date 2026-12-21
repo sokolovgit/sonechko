@@ -435,8 +435,8 @@ final class GameStore: BoardHost {
         }
     }
 
-    func collected(_ kind: Currency, _ amount: Int, from point: CGPoint) {
-        flyReward(kind, amount, from: CGPoint(x: point.x, y: board.size.height - point.y))
+    func collected(_ kind: Currency, _ amount: Int, from point: CGPoint, after delay: TimeInterval) {
+        flyReward(kind, amount, from: CGPoint(x: point.x, y: board.size.height - point.y), after: delay)
     }
 
     func gained(_ booster: Booster, from point: CGPoint) {

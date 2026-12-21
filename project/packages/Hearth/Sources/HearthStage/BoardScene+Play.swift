@@ -72,7 +72,7 @@ extension BoardScene {
             case .pawsStarted: pawsStart()
             case .pawsStopped: pawsStop()
             case let .vanished(spot, _): vanish(spot)
-            case let .earned(kind, amount, from): if let from { host.collected(kind, amount, from: point(from)) }
+            case let .earned(kind, amount, from): if let from { host.collected(kind, amount, from: point(from), after: 0) }
             case let .gotBooster(booster, from): if let from { host.gained(booster, from: point(from)) }
             case let .sold(spot, _, coins): sell(spot, coins)
             case .undone: goBack()
@@ -230,13 +230,12 @@ extension BoardScene {
 
     /// Turns into coins where it lies, once it has landed. A piece that no producer can use does that by itself.
     private func sell(_ spot: Spot, _ coins: Int) {
+        guard let host else { return }
         let node = shown.removeValue(forKey: spot), lands = node?.lands ?? 0, wait = lands > clock ? lands - clock + 0.02 : 0
         node?.run(.sequence([.wait(forDuration: wait), .group([.scale(to: 0.1, duration: 0.16), .fadeOut(withDuration: 0.16)]), .removeFromParent()]))
-        run(.sequence([.wait(forDuration: wait), .run { [weak self] in
-            guard let self, let host else { return }
-            host.fire(.sell)
-            host.collected(.coins, coins, from: point(spot))
-        }]))
+        host.collected(.coins, coins, from: point(spot), after: wait)
+        guard wait > 0 else { return host.fire(.sell) }
+        run(.sequence([.wait(forDuration: wait), .run { [weak self] in self?.host?.fire(.sell) }]))
     }
 
     private func vanish(_ spot: Spot) {
