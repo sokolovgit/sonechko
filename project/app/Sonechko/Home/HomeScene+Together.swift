@@ -253,12 +253,12 @@ extension HomeScene {
         return LittleScene.allCases.filter { cast(for: $0, in: who.room, with: asked) != nil }.shuffled().sorted { store.progress.scenes[$0.rawValue, default: 0] < store.progress.scenes[$1.rawValue, default: 0] }
     }
 
-    /// Whether somebody she tapped can be asked to do something with somebody: nothing else is being played or shown, and there's something possible.
-    func canAsk(_ who: Resident) -> Bool { canPlay && playing == 0 && !scenes(with: who).isEmpty }
+    /// Whether somebody she tapped can be asked to do something with somebody: nothing else is being played or shown, nobody is on the way to say thank you for the house, and there's something possible.
+    func canAsk(_ who: Resident) -> Bool { canPlay && playing == 0 && thanks == nil && !scenes(with: who).isEmpty }
 
     /// She asked. Whatever is possible that she has seen least is played right where they are, without waiting for the next one.
     func playTogether(_ who: Resident) {
-        guard canPlay, playing == 0, let asked = who as? FigureResident, let scene = scenes(with: who).first, let cast = cast(for: scene, in: who.room, with: asked) else { return }
+        guard canPlay, playing == 0, thanks == nil, let asked = who as? FigureResident, let scene = scenes(with: who).first, let cast = cast(for: scene, in: who.room, with: asked) else { return }
         let room = who.room
         play?.cancel()
         play = Task { await play(scene, cast: cast, in: room) }

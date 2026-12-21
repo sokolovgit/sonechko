@@ -28,7 +28,7 @@ Ten little scenes for two, in the room they're in: a dance, a hug, tea, reading 
 
 - Now and then one starts by itself when she comes home, at most every two and a half minutes.
 - Tapping somebody also brings two small hearts beside the hanger, whenever that one can do something with somebody right now. A tap on them starts the possible scene she has seen least, with that one in a part that suits: the cat is held, chased or swept around, and the baby listens or crawls after the cat. Nothing else is chosen, and there's no menu.
-- The hearts don't come while something is being played, during the story, a sheet or the brush.
+- The hearts don't come while something is being played, while somebody is on the way to say thank you for a wish for the house, during the story, a sheet or the brush.
 - Scenes never hold her up: a sheet, the board or the story comes first, and afterwards everybody goes back to what they were doing. No moods, no meters, no rewards.
 - Every scene goes into the play diary, the asked ones marked as asked.
 
