@@ -95,6 +95,23 @@ private struct MomentLayer: View {
             }
         }
         .transition(.opacity)
+        .overlay { if let moment = store.moment { Settling().id("\(moment)") } }
+    }
+}
+
+/// A moment that has only just come up doesn't take a quick second tap meant for the one before it.
+private struct Settling: View {
+    @State private var isNew = true
+    var body: some View {
+        if isNew {
+            Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+                .onTapGesture {}
+                .accessibilityHidden(true)
+                .task {
+                    try? await Task.sleep(for: .seconds(0.4))
+                    isNew = false
+                }
+        }
     }
 }
 

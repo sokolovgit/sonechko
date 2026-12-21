@@ -59,6 +59,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - People at home remember what she did: what she gave them, painted, moved and cooked. Tap somebody to hear about it.
 - **Wishes for the house.** Now and then, after a piece is built, somebody at home would like a new wall, a new floor or one of your drawings. It waits on the board and in a little bubble over their head, for as long as you like. Whatever you choose is right, and they say thank you with 25 coins.
 - The game starts with a merge: two buttons on a moving box. Then the family moves in.
+- Until the first merge, somebody at home points at Make things.
 - Supper: now and then a shopping bag arrives with crockery and food. Something to drink or eat from and something to put into it make one of 25 dishes, for sunshine.
 - The van brings new boxes with every part of the story.
 - Cards from town. Somebody there has something to say about every new piece of furniture, and sends a little present along.
@@ -115,6 +116,17 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - The daily present. The postbox fills when something gets done, not when a day passes.
 - Dewdrops, the hourglass and everything they were for.
 - Producer parts on the board.
+
+### Fixed
+
+- A thing dragged onto a card is the one that's given. Its twin used to go instead, and the dragged one was left hanging over the cards.
+- "A moving evening" waits until the new room has risen and everybody has said hello.
+- Coins and sunshine no longer jump up, drop and climb again at a new level. The reward counts when it lands.
+- A few sounds and buzzes no longer play twice at once: a "no" that isn't about one thing on the board, a new shape, the postbox and the first thing on the supper tray.
+- A new line in a conversation no longer shows whole for a moment before it's written out.
+- A quick second tap no longer lands on whatever comes next, like the next person to make.
+- The button for the whole house says "Closer" only when the whole house is in view, also after decorating or building.
+- Nobody stays stuck in a chair, at the tea table, in bed or in a doorway when a little scene at home is cut short.
 
 ## [0.0.1] - 2026-12-20
 

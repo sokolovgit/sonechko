@@ -67,6 +67,13 @@ private func inEmptyFolder(_ body: (URL) async throws -> Void) async rethrows {
     }
 }
 
+@Test func aHandOverFromBeforeItSaidWhichPieceStillReads() throws {
+    let old = Data(#"{"giveWish":{"_0":5}}"#.utf8)
+    #expect(try JSONDecoder().decode(Action.self, from: old) == .giveWish(5))
+    #expect(try JSONEncoder().encode(Action.giveWish(5)) == old, "without a piece it's written as before")
+    #expect(try JSONDecoder().decode(Action.self, from: JSONEncoder().encode(Action.giveProject("rug", from: 3))) == .giveProject("rug", from: 3))
+}
+
 @Test func aCrashKeepsEverythingBeforeTheLastLine() throws {
     let (session, _) = game(moves: 20)
     var data = Data()

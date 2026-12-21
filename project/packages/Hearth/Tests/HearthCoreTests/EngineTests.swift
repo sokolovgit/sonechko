@@ -369,6 +369,19 @@ import Testing
         #expect(g.isPlaced("bed") && g.state.handed.isEmpty)
     }
 
+    @Test func theThingDraggedOntoACardIsTheOneThatGoes() {
+        var g = game([.item("rose.3"), .item("bag.4"), .item("rose.3")])
+        g.state.wishes = [Wish(id: 90, person: "x", line: 0, size: 0, needs: ["rose.3"], reward: Reward(coins: 1))]
+        #expect(g.perform(.giveWish(90, from: 2), at: t0).contains { if case .wishGranted(_, from: [2]) = $0 { true } else { false } })
+        #expect(g.piece(at: 0)?.item == "rose.3", "its twin stays where it was")
+        var h = game([.item("rose.2"), .item("rose.3"), .item("rose.2")])
+        (h.state.placed, h.state.chapter, h.state.chaptersFinished) = (["rug", "vase"], 1, 1)
+        let bed = h.openProjects[0]
+        #expect(h.ready(for: bed) == [0] && h.ready(for: bed, first: 2) == [2])
+        #expect(h.perform(.giveProject("bed", from: 2), at: t0).contains(.handedIn(bed, ["rose.2"], from: [2])))
+        #expect(h.piece(at: 0)?.item == "rose.2")
+    }
+
     @Test func somebodyWhoGetsAThingGivesBackWhatAProjectIsShortOf() {
         // The rug wants a scarf, the wish is about roses.
         var g = game([.item("rose.3"), .item("bag.4")]) { $0.thanksBelow = 1 }

@@ -255,8 +255,8 @@ extension Engine {
         return book.chains[book[need].chain]!.item(min(level, book[need].tier - 1))
     }
 
-    mutating func giveWish(_ id: Int) {
-        guard let i = state.wishes.firstIndex(where: { $0.id == id }), let spots = spots(for: state.wishes[i].needs) else { return refuse(.notPossible) }
+    mutating func giveWish(_ id: Int, first: Spot? = nil) {
+        guard let i = state.wishes.firstIndex(where: { $0.id == id }), let spots = spots(for: state.wishes[i].needs, first: first) else { return refuse(.notPossible) }
         let wish = state.wishes.remove(at: i), thanks = thanks(for: wish)
         for s in spots { state.cells[s].piece = nil }
         state.given.formUnion(wish.needs)
@@ -300,9 +300,9 @@ extension Engine {
     // MARK: Projects, parts and chapters
 
     /// Takes whatever is there for it. With the last part it's finished.
-    mutating func giveProject(_ id: ProjectID) {
+    mutating func giveProject(_ id: ProjectID, first: Spot? = nil) {
         guard let project = openProjects.first(where: { $0.id == id }) else { return refuse(.notPossible) }
-        let spots = ready(for: project), isLast = canFinish(project)
+        let spots = ready(for: project, first: first), isLast = canFinish(project)
         guard !spots.isEmpty else { return refuse(.notPossible) }
         let parts = spots.compactMap { piece(at: $0)?.item }
         for s in spots { state.cells[s].piece = nil }

@@ -76,7 +76,10 @@ extension HomeScene {
         let door = Resident.doors(to: perch.room), entry = perch.room == 4 ? door.entry : CGPoint(x: at.x < 200 ? 384 : 16, y: 376)
         who.hurry(to: spot(perch.room, entry.x, entry.y, .idle, entry.x < 200 ? 70 : -70, "door"))
         try? await Task.sleep(for: .seconds(0.4))
-        guard canPlay else { return popUp(thing.item, after: 0) }
+        guard canPlay else {
+            if who.goal?.key == "play.door" { who.relax() }
+            return popUp(thing.item, after: 0)
+        }
         await who.come(to: spot(perch.room, at.x + side, perch.room == 4 ? max(110, floor) : min(402, max(344, floor)), .idle, side > 0 ? -44 : 44, "carry"), carrying: true)
         popUp(thing.item, after: 0.05)
         let here = things[thing.item].map(\.position)
@@ -280,13 +283,20 @@ extension HomeScene {
             one.watch(seconds) { [weak two] in two?.head }
             two.watch(seconds) { [weak one] in one?.head }
         }
+        /// Every place the scene sends somebody to, seats included, so they can be let go of if it's called off.
+        var given: Set<String> = []
+        func send(_ r: FigureResident, to goal: Resident.Goal, running: Bool = false) async {
+            given.insert(goal.key)
+            await r.come(to: goal, running: running)
+        }
         func together(_ a: Resident.Goal, _ b: Resident.Goal, running: Bool = false) async {
+            given.formUnion([a.key, b.key])
             async let x = one.come(to: a), y = two.come(to: b, running: running)
             _ = await (x, y)
         }
         func love() { store.fx.hearts(store.art.texture(.icon(.heart), 22), at: onScreen(one.head)) }
         // Called off, they go back to their own lives, unless somebody else has asked for them by now.
-        defer { for r in cast where !Task.isCancelled || r.goal?.key.hasPrefix("play.") ?? true { r.relax(after: .random(in: 5...14)) } }
+        defer { for r in cast where !Task.isCancelled || r.goal.map({ given.contains($0.key) }) ?? true { r.relax(after: .random(in: 5...14)) } }
 
         switch scene {
         case .lap:
@@ -334,16 +344,16 @@ extension HomeScene {
         case .hideAndSeek:
             guard let f = hidingPlace(in: room) else { return }
             let at = store.house.spot(f), away: CGFloat = at.x > wide / 2 ? -1 : 1
-            await two.come(to: spot(room, at.x, at.y - 9, .idle, 0, "hide"), running: true)
-            await one.come(to: spot(room, at.x + away * 128, front, .idle, 0, "seek"))
+            await send(two, to: spot(room, at.x, at.y - 9, .idle, 0, "hide"), running: true)
+            await send(one, to: spot(room, at.x + away * 128, front, .idle, 0, "seek"))
             for turn in [48, -48, 40] as [Float] {
                 one.person?.turn(to: turn)
                 await rest(0.8)
             }
             guard canPlay else { return }
-            await one.come(to: spot(room, at.x + away * (f.size.width / 2 + 20), min(402, at.y + 16), .idle, Float(-away) * 60, "found"))
+            await send(one, to: spot(room, at.x + away * (f.size.width / 2 + 20), min(402, at.y + 16), .idle, Float(-away) * 60, "found"))
             eachOther(5)
-            await two.come(to: spot(room, at.x - away * (f.size.width / 2 + 14), min(402, at.y + 14), .idle, Float(away) * 40, "boo"))
+            await send(two, to: spot(room, at.x - away * (f.size.width / 2 + 14), min(402, at.y + 14), .idle, Float(away) * 40, "boo"))
             one.do(.cheer); two.do(.cheer)
             one.feel(.love); two.feel(.love)
             store.fire(.heart)
@@ -352,9 +362,11 @@ extension HomeScene {
             two.watch(3) { [weak one] in one?.head }
             for (i, x) in [wide * 0.24, wide * 0.7, mid].enumerated() {
                 guard canPlay else { return }
-                async let cat = two.come(to: spot(room, x, front - 8, cat: i == 2 ? .loaf : .sit, 0, "run\(i)"), running: true)
+                let run = spot(room, x, front - 8, cat: i == 2 ? .loaf : .sit, 0, "run\(i)"), after = spot(room, x + (i == 1 ? -44 : 44), front, .idle, i == 1 ? 50 : -50, "after\(i)")
+                given.formUnion([run.key, after.key])
+                async let cat = two.come(to: run, running: true)
                 await rest(0.35)
-                async let child = one.come(to: spot(room, x + (i == 1 ? -44 : 44), front, .idle, i == 1 ? 50 : -50, "after\(i)"))
+                async let child = one.come(to: after)
                 _ = await (cat, child)
                 await rest(0.4)
             }
@@ -368,7 +380,7 @@ extension HomeScene {
             one.watch(8) { [weak two] in two?.head }
             await rest(5)
             one.feel(.love, 3)
-            await two.come(to: spot(room, mid - 70, front, cat: .stretch, -30, "away"))
+            await send(two, to: spot(room, mid - 70, front, cat: .stretch, -30, "away"))
             await rest(2)
         case .tea:
             let seats = free([.tea], in: room)
@@ -380,9 +392,9 @@ extension HomeScene {
             await rest(10)
         case .goodNight:
             guard let bed = free([.sleep], in: room).first else { return }
-            await one.come(to: bed)
+            await send(one, to: bed)
             await rest(2.5)
-            await two.come(to: spot(room, bed.x + 64, min(402, (bed.floor ?? bed.y) + 22), .idle, -70, "good night"))
+            await send(two, to: spot(room, bed.x + 64, min(402, (bed.floor ?? bed.y) + 22), .idle, -70, "good night"))
             two.watch(4) { [weak one] in one?.head }
             two.feel(.love, 4)
             await rest(2)

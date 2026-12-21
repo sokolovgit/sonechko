@@ -29,6 +29,7 @@ enum Remote {
             while true {
                 if let text = try? String(contentsOf: input, encoding: .utf8) {
                     try? FileManager.default.removeItem(at: input)
+                    cues = []
                     for line in text.split(separator: "\n") { await run(line.split(separator: " ").map(String.init), store) }
                     report(store)
                 }
@@ -38,6 +39,9 @@ enum Remote {
     }
 
     private static var hits: [String] = []
+    /// Every cue since the last report, to check that nothing sounds twice.
+    private static var cues: [String] = []
+    static func heard(_ cue: Cue) { cues.append("\(cue)") }
 
     private static func spot(_ s: String) -> Spot { Int(s) ?? 0 }
 
@@ -46,6 +50,12 @@ enum Remote {
         switch word(0) {
         case "wait": try? await Task.sleep(for: .seconds(Double(word(1)) ?? 1))
         case "go": store.go(Screen(rawValue: word(1)) ?? .home)
+        case "goon": store.goOn() // the doorbell's "Open the door"
+        case "touch": // touch X Y: a finger on the house, in screen points
+            let at = CGPoint(x: Double(word(1)) ?? 0, y: Double(word(2)) ?? 0)
+            store.home.tap(at: at)
+        case "buyshape": // buyshape bed 3: a shape for coins, the way the brush buys it
+            if let piece = Furnishing.byProject[word(1)] { store.buyShape(Int(word(2)) ?? 3, of: piece) }
         case "next": store.finishMoment()
         case "skip": // ends every queued moment
             for _ in 0..<12 where store.moment != nil { store.finishMoment(); try? await Task.sleep(for: .seconds(0.05)) }
@@ -53,8 +63,11 @@ enum Remote {
         case "tap": store.selected = spot(word(1)); store.send(.tap(spot(word(1))))
         case "merge": store.send(.merge(from: spot(word(1)), to: spot(word(2))))
         case "move": store.send(.move(from: spot(word(1)), to: spot(word(2))))
-        case "drag": // drag FROM TO, or drag FROM storage: a real finger path through the touch code
-            let a = store.board.point(spot(word(1))), b = word(2) == "storage" ? store.anchor(.storage) : store.board.point(spot(word(2)))
+        case "drag": // drag FROM TO, drag FROM storage, drag FROM table, or drag FROM card (the first card that wants it): a real finger path through the touch code
+            let item = store.engine.item(at: spot(word(1)))?.id
+            let card: BoardAnchor? = item.flatMap { item in store.engine.openProjects.first { store.engine.needs(of: $0).contains(item) }.map { .project($0.id) } ?? store.state.wishes.first { $0.needs.contains(item) }.map { .wish($0.id) } }
+            let anchors: [String: BoardAnchor] = ["storage": .storage, "table": .table, "card": card ?? .home]
+            let a = store.board.point(spot(word(1))), b = anchors[word(2)].map(store.anchor) ?? store.board.point(spot(word(2)))
             store.board.press(at: a)
             for i in 1...14 {
                 let t = CGFloat(i) / 14
@@ -123,7 +136,7 @@ enum Remote {
             store.catchUp()
         case "load": // load PATH: a save file from `studio play`
             if let data = try? Data(contentsOf: URL(filePath: word(1))), let save = try? SaveFile(data: data) { store.load(save) }
-        case "style", "build", "open", "wear", "type", "later", "done": store.remoteControl?(words)
+        case "style", "build", "open", "wear", "type", "later", "done", "line": store.remoteControl?(words)
         case "hour": // hour 21: what the house looks like then
             let hour = Calendar.current.component(.hour, from: store.now)
             store.clockOffset += Double(((Int(word(1)) ?? 12) - hour + 24) % 24) * 3600
@@ -338,7 +351,7 @@ enum Remote {
             return c.cover == .shut ? "##" : c.cover == .covered ? "[\(c.warmth)]" : c.cover == .wrapped ? "(\(id))" : id + ((c.piece?.warmth ?? 0) > 0 ? "~\(c.piece!.warmth)" : "")
         }
         let out: [String: Any] = [
-            "hits": hits, "storage": e.state.storage.map { $0?.item.rawValue ?? "-" }, "selected": store.selected ?? -1, "screen": store.screen.rawValue, "music": store.sound.nowPlaying, "moment": store.moment.map { "\($0)".prefix(60).description } ?? "", "sheet": store.sheet.map { "\($0)" } ?? "", "yard": store.yard.map { "\($0)" } ?? "",
+            "hits": hits, "cues": cues, "storage": e.state.storage.map { $0?.item.rawValue ?? "-" }, "selected": store.selected ?? -1, "screen": store.screen.rawValue, "music": store.sound.nowPlaying, "moment": store.moment.map { "\($0)".prefix(60).description } ?? "", "sheet": store.sheet.map { "\($0)" } ?? "", "yard": store.yard.map { "\($0)" } ?? "",
             "energy": e.state.energy, "coins": e.state.coins, "xp": e.state.xp, "level": e.state.level, "chapter": e.state.chapter,
             "placed": e.state.placed.map(\.rawValue), "merges": e.state.stats.merges, "part": e.state.part + 1, "free": e.freeSpots.count, "belt": e.state.belt.map { "\($0.key) \($0.value)" }, "cast": e.cast.map(\.rawValue).sorted(), "shelf": e.state.shelf.map(\.item.rawValue), "tricks": e.tricks.count, "doorstep": e.state.doorstep.map(\.item.rawValue),
             "board": stride(from: 0, to: 63, by: 7).map { board[$0..<$0 + 7].joined(separator: " ") },

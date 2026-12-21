@@ -72,9 +72,9 @@ public struct Engine: Sendable {
         case let .popBubble(spot): popBubble(spot)
         case let .choose(spot, family): choose(spot, family)
         case let .setDouble(on): setDouble(on)
-        case let .giveWish(id): giveWish(id)
+        case let .giveWish(id, spot): giveWish(id, first: spot)
         case let .swapWish(id): swapWish(id)
-        case let .giveProject(id): giveProject(id)
+        case let .giveProject(id, spot): giveProject(id, first: spot)
         case .startNextChapter: startNextChapter()
         case let .setFavourites(families): setFavourites(families)
         case .openPost: openPost()
@@ -200,11 +200,12 @@ public struct Engine: Sendable {
         state.cells.indices.filter { piece(at: $0).map { $0.item == id && !$0.isBubble } ?? false }
     }
 
-    /// Board cells that would fulfil these needs, or nil if something is missing.
-    public func spots(for needs: [ItemID]) -> [Spot]? {
+    /// Board cells that would fulfil these needs, or nil if something is missing. The piece at `first` is taken before its twins.
+    public func spots(for needs: [ItemID], first: Spot? = nil) -> [Spot]? {
         var used: Set<Spot> = []
         for need in needs {
-            guard let spot = spots(holding: need).first(where: { !used.contains($0) }) else { return nil }
+            let free = spots(holding: need).filter { !used.contains($0) }
+            guard let spot = free.first(where: { $0 == first }) ?? free.first else { return nil }
             used.insert(spot)
         }
         return needs.isEmpty ? nil : used.sorted()
@@ -254,10 +255,10 @@ public struct Engine: Sendable {
         return split(project).map { $0 ? .given : waiting.removeFirst() ? .here : .missing }
     }
 
-    /// Where the things lie that it could take right now.
-    public func ready(for project: Project) -> [Spot] {
+    /// Where the things lie that it could take right now. The piece at `first` is taken before its twins.
+    public func ready(for project: Project, first: Spot? = nil) -> [Spot] {
         let missing = needs(of: project)
-        return spots(for: zip(missing, readiness(missing)).filter(\.1).map(\.0)) ?? []
+        return spots(for: zip(missing, readiness(missing)).filter(\.1).map(\.0), first: first) ?? []
     }
 
     public func canFinish(_ project: Project) -> Bool { !progress(of: project).contains(.missing) }

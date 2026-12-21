@@ -94,6 +94,10 @@ final class GameStore: BoardHost {
     private(set) var toasts: [Toast] = []
     /// Rewards still flying through the air, so counters tick up when they land.
     private(set) var inFlight: [Currency: Int] = [:]
+    /// Level rewards the counters keep back until they're handed over.
+    @ObservationIgnored private var kept: [Currency: Int] = [:]
+    /// The level that's being celebrated has given its reward.
+    @ObservationIgnored private var isHandedOver = false
     /// Out while she's decorating.
     var brush: BrushTarget?
     var wetWall: WetWall? { didSet { if wetWall != oldValue { home.wetChanged() } } }
@@ -104,6 +108,8 @@ final class GameStore: BoardHost {
     var storageOpen = false { didSet { if storageOpen != oldValue { diary.event(storageOpen ? "open" : "close", "cupboard") } } }
     /// The house is putting on a show, so controls stay out of the way.
     private(set) var isShowtime = false
+    /// The camera shows every room at once. The house says so whenever it moves the camera.
+    var seesWholeHouse = false
     var isActive = true
 
     @ObservationIgnored var anchors: [AnchorID: CGRect] = [:]
@@ -131,9 +137,12 @@ final class GameStore: BoardHost {
     var now: Date { Date().addingTimeInterval(clockOffset) }
     var book: Rulebook { engine.book }
     var state: GameState { engine.state }
-    var moment: Moment? { held > 0 ? nil : moments.first }
+    /// The story waits while the house puts on a show.
+    var moment: Moment? { held > 0 || isShowtime ? nil : moments.first }
     /// Finished projects whose things are still flying away. The story waits for them.
     private var held = 0
+    /// What the rules said while a new room was opening. It comes after everybody has said hello.
+    @ObservationIgnored private var afterWelcome: [Moment] = []
     @ObservationIgnored private let saves = SaveFolder(URL.applicationSupportDirectory.appending(path: "Sonechko"))
     /// Something went wrong with the save while starting, and she should hear about it once.
     @ObservationIgnored private var trouble: String?
@@ -267,6 +276,9 @@ final class GameStore: BoardHost {
     func fire(_ cue: Cue) {
         sound.play(cue)
         haptics.play(cue)
+        #if targetEnvironment(simulator)
+        Remote.heard(cue)
+        #endif
     }
 
     private func react(_ happened: [Happening], from point: CGPoint? = nil) {
@@ -275,6 +287,7 @@ final class GameStore: BoardHost {
         home.play(happened)
         var earned: [Currency: Int] = [:]
         var origin = point
+        let opensRoom = happened.contains { if case .chapterStarted = $0 { true } else { false } }
         for h in happened {
             switch h {
             case let .earned(kind, amount, nil): earned[kind, default: 0] += amount
@@ -303,9 +316,12 @@ final class GameStore: BoardHost {
                     if let spot { self.fx.hearts(self.art.texture(.icon(.heart), 22), at: spot, count: 4) }
                 }
             case let .discovered(item): if let pattern = House.pattern(from: item) { celebrate(pattern) }
-            case let .leveledUp(level, reward): enqueue(.levelUp(level, reward))
+            case let .leveledUp(level, reward):
+                keepBack(reward)
+                enqueue(.levelUp(level, reward))
             case let .learned(trick): enqueue(.lesson(trick))
-            case let .recast(resting, back): if !state.placed.isEmpty { enqueue(.recast(resting, back)) }
+            case let .recast(resting, back) where !state.placed.isEmpty:
+                if opensRoom { afterWelcome.append(.recast(resting, back)) } else { enqueue(.recast(resting, back)) }
             case let .served(dish, isNew, _): supper(dish, isNew)
             case let .merged(piece, _, _, _, _) where piece.item == Sewing.garment:
                 after(1) { if self.sheet == nil, self.moment == nil, self.engine.spots(holding: Sewing.garment).contains(where: self.engine.isLoose) { self.sheet = .sewing } }
@@ -413,20 +429,24 @@ final class GameStore: BoardHost {
         return max(0, real - inFlight[kind, default: 0])
     }
 
-    /// `point` in screen points, y down.
-    func flyReward(_ kind: Currency, _ amount: Int, from point: CGPoint, after delay: TimeInterval = 0) {
+    /// `point` in screen points, y down. `keptBack` is how much of it the counters have left out already.
+    func flyReward(_ kind: Currency, _ amount: Int, from point: CGPoint, after delay: TimeInterval = 0, keptBack: Int = 0) {
         let id: AnchorID = switch kind {
         case .coins: .coins
         case .energy: .energy
         case .xp: .xp
         }
-        guard amount > 0, let target = anchors[id] else { return }
+        guard amount > 0 else { return }
+        guard let target = anchors[id] else {
+            inFlight[kind, default: 0] -= keptBack
+            return
+        }
         let icon: Icon = switch kind {
         case .coins: .coins
         case .energy: .energy
         case .xp: .star
         }
-        inFlight[kind, default: 0] += amount
+        inFlight[kind, default: 0] += amount - keptBack
         let pieces = min(amount, kind == .coins ? 9 : 6)
         var left = amount
         for i in 0..<pieces {
@@ -439,6 +459,25 @@ final class GameStore: BoardHost {
                     fire(kind == .coins ? .coin : kind == .energy ? .energy : .xp)
                 }
             }
+        }
+    }
+
+    /// A new level's reward is in the rules at once, but the counters keep it back until it's handed over in its own moment.
+    private func keepBack(_ reward: Reward) {
+        for (kind, amount) in [(Currency.coins, reward.coins), (.energy, reward.energy)] {
+            kept[kind, default: 0] += amount
+            inFlight[kind, default: 0] += amount
+        }
+    }
+
+    /// The reward of the level that's being celebrated flies to the counters. Without a point it simply shows, for a moment that was skipped.
+    func handOver(_ reward: Reward, from point: CGPoint?) {
+        guard !isHandedOver else { return }
+        isHandedOver = true
+        for (kind, amount, delay) in [(Currency.coins, reward.coins, 0.0), (.energy, reward.energy, 0.2)] {
+            let share = min(amount, kept[kind, default: 0])
+            kept[kind, default: 0] -= share
+            if let point { flyReward(kind, amount, from: point, after: delay, keptBack: share) } else { inFlight[kind, default: 0] -= share }
         }
     }
 
@@ -535,6 +574,10 @@ final class GameStore: BoardHost {
         case let .lesson(trick):
             progress.lessons = (progress.lessons ?? []).union([trick])
             if moments.isEmpty { catchUp() }
+        case let .levelUp(_, reward):
+            handOver(reward, from: nil)
+            isHandedOver = false
+            if moments.isEmpty { catchUp() }
         case .plate:
             home.comeInside()
             progress.plate = true
@@ -575,6 +618,8 @@ final class GameStore: BoardHost {
         if state.chapter == 4 { family.child.look.build = .child }
         for who in chapter.arrives { enqueue(.create(who)) }
         enqueue(.talk(chapter.welcome))
+        moments += afterWelcome
+        afterWelcome = []
         home.refreshMarkers()
     }
 
@@ -586,6 +631,8 @@ final class GameStore: BoardHost {
         if !chapter.opening.isEmpty, chapter.arrives.allSatisfy(waiting.contains) { enqueue(.talk(chapter.opening)) }
         for who in waiting { enqueue(.create(who)) }
         enqueue(.talk(chapter.welcome))
+        moments += afterWelcome
+        afterWelcome = []
         home.refreshMarkers()
     }
 
@@ -596,8 +643,8 @@ final class GameStore: BoardHost {
 
     func goOn() {
         guard canGoOn else { return }
-        send(.startNextChapter)
         isShowtime = true
+        send(.startNextChapter)
         home.chapterChanged()
         after(3.7) {
             self.catchUp()
@@ -680,8 +727,8 @@ final class GameStore: BoardHost {
         if let table = anchors[.table], table.insetBy(dx: -14, dy: -14).contains(p) { return setTable(spot) }
         func isOver(_ id: AnchorID) -> Bool { anchors[id]?.insetBy(dx: -10, dy: -10).contains(p) ?? false }
         if let item = engine.item(at: spot)?.id {
-            if let project = engine.openProjects.first(where: { isOver(.project($0.id)) && engine.needs(of: $0).contains(item) }) { send(.giveProject(project.id)); return true }
-            if let wish = state.wishes.first(where: { isOver(.wish($0.id)) && $0.needs.contains(item) && engine.spots(for: $0.needs) != nil }) { send(.giveWish(wish.id)); return true }
+            if let project = engine.openProjects.first(where: { isOver(.project($0.id)) && engine.needs(of: $0).contains(item) }) { send(.giveProject(project.id, from: spot)); return true }
+            if let wish = state.wishes.first(where: { isOver(.wish($0.id)) && $0.needs.contains(item) && engine.spots(for: $0.needs) != nil }) { send(.giveWish(wish.id, from: spot)); return true }
         }
         guard let cupboard = anchors[.storage], cupboard.insetBy(dx: -30, dy: -34).contains(p) else { return false }
         guard state.storage.contains(where: { $0 == nil }) else { return false }
@@ -702,8 +749,8 @@ final class GameStore: BoardHost {
         }
         let kitchen = book.kitchen!, fits = (kitchen.vessels + kitchen.tastes).contains { $0.contains(item.id) }
         guard fits else { refuse(.notPossible); return false }
+        // It stays on the board until supper is served, and the board says when it's back in its cell.
         plate = spot
-        fire(.drop)
         return false
     }
 
@@ -759,6 +806,9 @@ final class GameStore: BoardHost {
         progress = StoryProgress()
         progress.lessons = []
         inFlight = [:]
+        kept = [:]
+        isHandedOver = false
+        afterWelcome = []
         selected = nil
         sheet = nil
         yard = nil
@@ -812,6 +862,9 @@ final class GameStore: BoardHost {
         progress = save.progress
         if progress.lessons == nil { progress.lessons = Set(engine.tricks) }
         inFlight = [:]
+        kept = [:]
+        isHandedOver = false
+        afterWelcome = []
         selected = nil
         sheet = nil
         yard = nil
