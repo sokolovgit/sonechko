@@ -80,7 +80,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - The house stands between old trees now, with a path to the door and the sun or the moon beside the roof. Smoke comes out of the chimney once there's a stove.
 - The outlines of people and the cat no longer flicker.
 - The game opens on warm paper, or on a night sky in dark mode, instead of a white screen.
-- With Reduce Motion on, the camera fades from room to room instead of gliding, and only a little confetti falls.
+- With Reduce Motion on, the camera fades from room to room instead of gliding, only a little confetti falls, and twins that show a pair glow instead of hopping.
 - **Every family of things has a colour of its own,** on a calm sage green board: pink cloth, brown wood, yellow light, teal wool, red toys. All 133 things are drawn anew, with more to discover in them.
 - Producers have a mat that shows what they make, and three buttons on it for the pieces that are already in. Their eight looks go from a sewing basket to a little atelier.
 - Things that wait for their match lie in thin white paper tied with red thread. Parcels look like airmail, coins are copper and stars are white.
