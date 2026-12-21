@@ -67,8 +67,8 @@ public struct HouseRequest: Codable, Equatable, Sendable {
         guard HouseWishes.rooms.contains(room), state.chaptersFinished <= state.chapter, !progress.notes.contains(state.chapter) else { return nil }
         let built = World.book.chapters[room].projects.count { state.placed.contains($0.id) }
         guard built >= firstAfter, state.placed.count - progress.houseAskedAt >= apart, progress.houseOffers[room, default: 0] < most else { return nil }
-        // The nursery's wall is a piece of its own first.
-        let kinds = HouseWishes.Kind.allCases.filter { $0 != .wall || room != 2 || state.placed.contains("wallpaper") }
+        // The nursery's wall is a piece of its own, and its paper is chosen when that piece is built.
+        let kinds = HouseWishes.Kind.allCases.filter { $0 != .wall || room != 2 }
         let done = progress.houseDone
         func everDone(_ kind: HouseWishes.Kind) -> Bool { HouseWishes.rooms.contains { done.contains(HouseWishes.id(kind, $0)) } }
         guard let kind = kinds.first(where: { !everDone($0) }) ?? kinds.first(where: { !done.contains(HouseWishes.id($0, room)) }) else { return nil }

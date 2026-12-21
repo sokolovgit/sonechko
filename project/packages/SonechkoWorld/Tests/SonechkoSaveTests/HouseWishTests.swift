@@ -80,12 +80,13 @@ private func doing(_ wish: HouseRequest, to house: House) -> House {
         #expect(finished.next() == nil)
     }
 
-    @Test func theNurseryWallWaitsForItsPaper() {
+    /// Its paper is chosen when the wallpaper piece is built, so nobody asks for the nursery wall right after.
+    @Test func theNurseryWallIsChosenWithItsPiece() {
         var nursery = Game(2, built: 0)
         nursery.state.placed += ["rocker", "changing"]
-        #expect(nursery.next()?.id == "floor.2", "no wall before the wallpaper is up")
+        #expect(nursery.next()?.id == "floor.2")
         nursery.state.placed.append("wallpaper")
-        #expect(nursery.next()?.id == "wall.2")
+        #expect(nursery.next()?.id == "floor.2")
     }
 
     @Test func neverTwoOpenAndNotNowLastsUntilTheNextPiece() throws {
@@ -185,6 +186,6 @@ private func doing(_ wish: HouseRequest, to house: House) -> House {
         let save = try SaveFile(data: data)
         #expect(save.progress.houseWish == nil && save.progress.houseDone.isEmpty && save.progress.houseOffers.isEmpty && save.progress.houseAskedAt == 0)
         #expect(save.state.placed.count == 21 && save.house.walls[2] != nil)
-        #expect(HouseRequest.next(state: save.state, progress: save.progress, house: save.house)?.id == "wall.2", "and somebody there can ask")
+        #expect(HouseRequest.next(state: save.state, progress: save.progress, house: save.house)?.id == "floor.2", "and somebody there can ask")
     }
 }
