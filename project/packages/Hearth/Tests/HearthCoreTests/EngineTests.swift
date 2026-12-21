@@ -122,7 +122,7 @@ import Testing
     }
 
     @Test func piecesTakeTurnsAndNeverComeTwice() {
-        var g = game([.item("bag.4"), .item("can.4"), .item("bag.2")])
+        var g = game([.item("bag.4"), .item("can.4"), .item("bag.2")]) { $0.ribbons = [] }
         let four = (0..<4).map { i in
             let piece = g.make("?part")
             g.state.cells[6 + i].piece = piece
@@ -138,7 +138,7 @@ import Testing
 
 @Suite struct PiecesGoIn {
     @Test func aPieceFromAParcelGoesStraightIntoItsProducer() {
-        var g = game([.item("bag.4"), .item("gift.1")])
+        var g = game([.item("bag.4"), .item("gift.1")]) { $0.ribbons = [] }
         g.state.cells[1].piece!.isOpen = true
         let log = g.perform(.tap(1), at: t0)
         #expect(log.contains(.fed(0, from: 1)), "it lands where the gift was, then goes in")
@@ -182,13 +182,23 @@ import Testing
     }
 
     @Test func undoTakesTheTapAndTheFeedBackTogether() {
-        var g = game([.item("bag.4"), .item("gift.1")])
+        var g = game([.item("bag.4"), .item("gift.1")]) { $0.ribbons = [] }
         g.state.cells[1].piece!.isOpen = true
         let before = g.state
         g.perform(.tap(1), at: t0)
         #expect(g.piece(at: 0)?.fed == 0b001)
         #expect(g.perform(.undo, at: t0) == [.undone])
         #expect(g.state == before)
+    }
+
+    @Test func aPieceThatNoProducerCanUseAnyMoreTurnsIntoAFewCoins() throws {
+        var g = game([.item("bag.6"), .item("bag.2"), .item("can.4"), .item("can.2")])
+        g.state.cells[2].piece!.fed = 0b010
+        let piece = try #require(g.piece(at: 1)), coins = g.state.coins, worth = g.book.balance.pieceCoins
+        let log = g.perform(.tick, at: t0)
+        #expect(worth > 0 && log.contains(.sold(1, piece, coins: worth)), "the best bag can't get any better")
+        #expect(g.isFree(1) && g.state.coins == coins + worth)
+        #expect(g.count("can.2") == 1, "the can has this one already, and its next look will need it again")
     }
 
     @Test func piecesLeftLyingInAnOlderGameGoInWithTheFirstTick() {
@@ -470,6 +480,12 @@ import Testing
         g.perform(.giveWish(g.state.wishes[1].id), at: t0)
         #expect(g.state.doorstep.contains { $0.item == "bag.1" })
         #expect(g.state.wishes[1].ribbon == .booster(.joker))
+    }
+
+    @Test func aPieceOnTheRibbonIsNotGivenAgainWhileTheWishWaits() {
+        var g = game([.item("bag.4")])
+        #expect(g.state.wishes[1].ribbon == .thing("bag.1"))
+        #expect(g.make("?part").item == "bag.2", "the ribbon brings the first piece, so a parcel brings the next one")
     }
 
     @Test func aFinishedProjectBringsPost() {

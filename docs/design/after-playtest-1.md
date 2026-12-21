@@ -103,9 +103,9 @@ When the piece stands at home, the board learns its trick. One sentence, shown o
 
 ### Producers that grow
 
-- There is one of each, with **eight looks**. Every look needs the same **three different pieces** again, and there is never a copy of one that's already there.
+- There is one of each, with **eight looks**. Every look needs the same **three different pieces** again, and there is never a copy of one that's already there, or of one that a ribbon promises.
 - Pieces come in big parcels, with ribbons, and with the first level 10 of a family. They go round: every producer that's out gets one before any gets a second.
-- **A piece goes into its producer by itself** as soon as both are on the board, so pieces never lie around. While its producer is in the cupboard or on the shelf, it waits.
+- **A piece goes into its producer by itself** as soon as both are on the board, so pieces never lie around. While its producer is in the cupboard or on the shelf, it waits. One that its producer can't use any more, at its last look, turns into 10 coins.
 - They give what somebody is missing. From the third look she can choose the family herself.
 - A tap is worth 1.1 things of level 1 at first and 9.6 at the end. From look 4 on nothing of level 1 falls any more.
 

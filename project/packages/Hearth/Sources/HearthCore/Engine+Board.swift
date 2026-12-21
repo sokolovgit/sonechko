@@ -203,9 +203,15 @@ extension Engine {
         log.append(.grew(on, from: from, producer))
     }
 
-    /// Pieces go into their producer by themselves, as soon as both are on the board.
+    /// Pieces go into their producer by themselves, as soon as both are on the board. One that its producer can never use turns into a few coins.
     mutating func feedPieces() {
         while let next = nextFeed { use(next.from, next.on) }
+        for spot in state.cells.indices where isLoose(spot) {
+            guard let piece = piece(at: spot), book[piece.item].isPart, look(of: book[piece.item].chain)?.grown == nil, standing(book[piece.item].chain) != nil else { continue }
+            state.cells[spot].piece = nil
+            state.coins += rules.pieceCoins
+            log.append(.sold(spot, piece, coins: rules.pieceCoins))
+        }
     }
 
     /// A piece on the board and the producer it can go into.

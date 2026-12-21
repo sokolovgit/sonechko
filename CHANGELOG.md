@@ -12,7 +12,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - A counter that says how many pairs can be merged. Tapping it shows one, and when there's nothing left it says so.
 - **Warmth.** Every merge warms whatever lies beside it. Parcels open, producers give free taps and later boxes unpack when they're warm enough, so it matters where things are merged.
 - Four tricks the board learns from new furniture, about one in a chapter: a cat that moves into empty parcels and leaves a twin, a toy train that merges its whole row, lamps that hand warmth on, and a clock that warms everything when it strikes.
-- Producers grow through eight looks. Each new look needs three different pieces, which come in parcels, on the lane home and as prizes. A piece hops into its producer by itself, so pieces never lie around on the board. Grown producers have a switch for what they make.
+- Producers grow through eight looks. Each new look needs three different pieces, which come in parcels, on the lane home and as prizes. A piece hops into its producer by itself, so pieces never lie around on the board, and one that a producer at its last look can't use turns into coins. Grown producers have a switch for what they make.
 - A switch for double sunshine: two for a tap, everything one level better.
 - Helping paws: the cat walks over the board and merges up to 40 pairs.
 - A belt for boosters under the board. Tap one or drag it to where it's needed.

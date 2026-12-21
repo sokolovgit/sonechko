@@ -350,9 +350,10 @@ public struct Engine: Sendable {
         return book.chains[family]!.item(tier)
     }
 
-    /// Pieces go round: every producer that's out gets one before any gets a second. And there's never a copy.
+    /// Pieces go round: every producer that's out gets one before any gets a second. And there's never a copy, not even of one that a ribbon promises.
     private mutating func nextPiece() -> ItemID? {
-        let loose = Set((state.cells.compactMap { $0.cover == .shut ? nil : $0.piece } + state.storage.compactMap { $0 } + state.doorstep).map(\.item))
+        let promised = state.wishes.compactMap { if case let .thing(id)? = $0.ribbon { id } else { nil } }
+        let loose = Set((state.cells.compactMap { $0.cover == .shut ? nil : $0.piece } + state.storage.compactMap { $0 } + state.doorstep).map(\.item) + promised)
         func missing(_ producer: ChainID) -> ItemID? {
             guard let mine = standing(producer), book[mine.item].grown != nil else { return nil }
             return book.chains[producer]!.items.first { if case let .part(slot) = book[$0].role { !has(slot, mine) && !loose.contains($0) } else { false } }
