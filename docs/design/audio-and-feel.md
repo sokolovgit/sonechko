@@ -8,7 +8,7 @@ The patterns from the first prototype are kept, because they were the best part 
 
 - **Merges grow:** one tap at first. From the third in a run an echo, from the fourth a hum, from the sixth a little roll. Big items add a low hum of their own.
 - **Rarity:** touch < drop < merge < wish < growing a producer < level < finished project < finished chapter.
-- **A full board doesn't scold:** one light tap and a soft note that doesn't fall, at most every 1.5 seconds, because late taps come a few a second. Other refusals keep their two dull taps.
+- **A full board doesn't scold,** and neither does a parcel that isn't warm yet: one light tap and a soft note that doesn't fall, at most every 1.5 seconds, because late taps come a few a second. Other refusals keep their two dull taps.
 - The cat's purr is 75 tiny taps that swell like breathing.
 
 ## Sounds

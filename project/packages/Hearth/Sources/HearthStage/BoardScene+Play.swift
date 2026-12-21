@@ -300,7 +300,9 @@ extension BoardScene {
 
     /// A parcel that isn't warm yet shows where merges would warm it.
     private func closed(_ at: Spot) {
+        shown[at]?.squash()
         guard mayAnswer(.stillClosed), let engine = host?.engine else { return }
+        host?.fire(.cold)
         ring(at: point(at), scale: 1.35, tone: amber)
         for (i, n) in engine.neighbours(at).filter({ engine.state.cells[$0].shows }).enumerated() { ring(at: point(n), scale: 1.15, tone: amber, after: 0.08 + 0.05 * Double(i)) }
         puff("Merge beside it", at: at, .plain, cue: nil)
