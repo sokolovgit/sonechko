@@ -47,6 +47,14 @@ public struct StoryProgress: Codable, Equatable, Sendable {
     public var memories: [Memory] = []
     /// The board's tricks whose lesson she has seen. Nothing means a save from before they were kept, where everything it knows counts as seen.
     public var lessons: Set<Trick>?
+    /// What somebody at home would like changed about the house itself, if anything.
+    public var houseWish: HouseRequest?
+    /// Every wall, floor and drawing she has changed, as "wall.0". Nobody asks for those first.
+    public var houseDone: Set<String> = []
+    /// How often somebody has asked for something for the house, by chapter.
+    public var houseOffers: [Int: Int] = [:]
+    /// How many pieces stood in the house when somebody last asked.
+    public var houseAskedAt = 0
     public init() {}
 }
 

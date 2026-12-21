@@ -7,7 +7,7 @@ import Testing
 
 private let projects = World.book.chapters.flatMap(\.projects)
 private let atTheFront: [Line] = Story.naming + [Story.named, Story.namedLater]
-private let allLines: [Line] = Story.chapters.flatMap { $0.opening + $0.welcome + $0.finale } + Story.projects.values.flatMap(\.done) + atTheFront
+private let allLines: [Line] = Story.chapters.flatMap { $0.opening + $0.welcome + $0.finale } + Story.projects.values.flatMap(\.done) + atTheFront + HouseWishes.allLines
 
 @Test func everyProjectHasAStoryAndAPlace() {
     for p in projects {
@@ -51,6 +51,31 @@ private let allLines: [Line] = Story.chapters.flatMap { $0.opening + $0.welcome 
 @Test func noPronounsForTheFamily() {
     let words = allLines.map(\.text).joined(separator: " ").lowercased().split { !$0.isLetter && $0 != "'" }
     for pronoun in ["he", "she", "him", "her", "his", "hers", "he's", "she's"] { #expect(!words.contains(Substring(pronoun)), "\(pronoun)") }
+}
+
+/// Whoever wishes for something for the house lives there by then, isn't the baby, and has something to say about it.
+@Test func houseWishesComeFromSomebodyWhoLivesThere() {
+    var here: Set<PersonID> = []
+    for room in HouseWishes.rooms {
+        here.formUnion(Story.chapters[room].arrives)
+        for kind in HouseWishes.Kind.allCases {
+            let who = HouseWishes.asker(kind, in: room), asks = HouseWishes.asks(kind, by: who), thanks = HouseWishes.thanks(kind, by: who)
+            #expect(here.contains(who) && who != .child, "\(kind) in room \(room)")
+            #expect(!asks.isEmpty && !thanks.isEmpty, "\(kind) by \(who)")
+            #expect((asks + thanks).allSatisfy { $0.who == who }, "\(kind) by \(who)")
+        }
+    }
+}
+
+/// Whatever she picks is right, so nobody names a colour, a pattern, a floor or a piece.
+@Test func houseWishesNeverNameAColourAStyleOrAPiece() {
+    let colours: [String] = Paint.all.map { $0.name } + Timber.all.map { $0.name }
+    let styles: [String] = Cloth.Pattern.allCases.map(\.name) + Floor.Kind.allCases.map(\.name) + Wall.Mural.allCases.map(\.name)
+    let names = colours + styles + Array(Story.pieceNames.values)
+    for line in HouseWishes.allLines {
+        let words = " " + line.text.lowercased().split { !$0.isLetter }.joined(separator: " ") + " "
+        for name in names { #expect(!words.contains(" \(name.lowercased()) "), "\(name): \(line.text)") }
+    }
 }
 
 /// Somebody is always glad she's back, whoever it is and whatever the hour.

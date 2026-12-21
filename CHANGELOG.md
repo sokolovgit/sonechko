@@ -55,6 +55,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - Every new pattern says hello when it comes.
 - The album is one book now: things, patterns, suppers, evenings and notes.
 - People at home remember what she did: what she gave them, painted, moved and cooked. Tap somebody to hear about it.
+- **Wishes for the house.** Now and then, after a piece is built, somebody at home would like a new wall, a new floor or one of your drawings. It waits on the board and in a little bubble over their head, for as long as you like. Whatever you choose is right, and they say thank you with 25 coins.
 - The game starts with a merge: two buttons on a moving box. Then the family moves in.
 - Supper: now and then a shopping bag arrives with crockery and food. Something to drink or eat from and something to put into it make one of 25 dishes, for sunshine.
 - The van brings new boxes with every part of the story.

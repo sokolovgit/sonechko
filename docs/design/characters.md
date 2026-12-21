@@ -22,8 +22,21 @@ Behaviour belongs to the furniture: every finished piece adds places to sit, sle
 
 Tapping someone gives hearts and a line. Tapping the cat gives a purr, in sound and vibration.
 
+## Wishes for the house
+
+Now and then somebody would like something new for the house itself, in the room of the chapter. Their lines live in `HouseWishes.swift`, beside `Story.swift`.
+
+| Wish | Who asks |
+|---|---|
+| A new wall | The second founder. In the attic, the grandparent |
+| A new floor | The first founder. In the kitchen, the cat, without a word |
+| One of her drawings on the wall | The second founder. In the attic, the grandparent |
+
+Nobody names a colour, a pattern, a floor or a piece: whatever she picks is right. When it's done, whoever asked comes over, says thank you and gives 25 coins.
+
 ## Writing rules
 
 - Lines never use pronouns for the family, so any name and anyone works. A test checks this.
 - Nobody speaks or wishes before they've arrived. A test checks this too.
+- Wishes for the house never name a colour, a pattern, a floor or a piece. A test checks this as well.
 - One or two short sentences. Always skippable.
