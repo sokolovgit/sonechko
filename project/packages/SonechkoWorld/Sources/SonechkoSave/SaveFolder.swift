@@ -18,14 +18,16 @@ public struct SaveFolder: Sendable {
     public init(_ folder: URL) { self.folder = folder }
 
     public func load(now: Date = Date()) -> Found {
-        var isOld = false
+        var isOld = false, unread: URL?
         for url in [file, backup] {
             guard let data = try? Data(contentsOf: url) else { continue }
             do {
                 let save = try SaveFile(data: data)
                 keepOriginal(data, now)
+                // The backup opened, but whatever the main file was stays here too.
+                if let unread { try? FileManager.default.copyItem(at: unread, to: folder.appending(path: "\(isOld ? "first-house" : "unreadable")-\(Self.stamp(now)).json")) }
                 return .save(save)
-            } catch Upgrade.Failure.fromBefore { isOld = true } catch {}
+            } catch Upgrade.Failure.fromBefore { isOld = true; unread = unread ?? url } catch { unread = unread ?? url }
         }
         guard FileManager.default.fileExists(atPath: file.path) || FileManager.default.fileExists(atPath: backup.path) else { return .nothing }
         let safe = folder.appending(path: "\(isOld ? "first-house" : "unreadable")-\(Self.stamp(now)).json")
