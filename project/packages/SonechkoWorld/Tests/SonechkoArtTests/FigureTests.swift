@@ -1,5 +1,6 @@
 import Foundation
 import HearthFigure
+import HearthInk
 import HearthPuppet
 import SonechkoArt
 import SpriteKit
@@ -302,6 +303,39 @@ func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
         }.filter { q in !all.contains { $0.covers(q) } }.count
     }
 
+    /// The triangles a solid is cut into, by the drawing they come from.
+    private func drawn(_ solid: Solid, drawings: Int) -> [Int: [Triangle]] {
+        var tracer = Tracer(corner: .zero, size: V2(1, 1), tiles: (0..<drawings).map { Tile(corner: V2(Float($0), 0), size: V2(0.99, 1)) })
+        tracer.trace([solid])
+        let from = tracer.strips.source, p = tracer.strips.target
+        var out: [Int: [Triangle]] = [:]
+        for k in stride(from: 0, to: p.count - 3, by: 2) where (k...(k + 3)).allSatisfy({ Int(from[$0].x) == Int(from[k].x) }) {
+            for t in [Triangle(a: p[k], b: p[k + 1], c: p[k + 2]), Triangle(a: p[k + 1], b: p[k + 3], c: p[k + 2])] where abs(t.area) > 0.001 { out[Int(from[k].x), default: []].append(t) }
+        }
+        return out
+    }
+
+    /// Lines combed into hair end where the hair does, from every side and with the head turned either way from behind:
+    /// at its outline, which hugging the head squeezes more than the lines just inside it, and at the border, which some of them reach past.
+    @Test(arguments: PersonLook.hairNames.indices) func hairLinesStayOnTheHair(hair: Int) {
+        let poses = stride(from: 0, to: 360, by: 10).map { (Float($0), Float?.none) } + stride(from: -30, through: 30, by: 3).map { (Float(180), Float?.some(Float($0))) }
+        for hat in [[], [Garment.beret]] {
+            let one = PersonLife(PersonLook(hair: hair), wearing: [Garment.trousers, .boots, .jumper] + hat), drawings = one.cutouts.count
+            for (heading, head) in poses {
+                one.settle(at: .zero, heading: heading)
+                one.interest = head.map { let a = (heading + $0).radians; return .point(V3(sin(a) * 2000, 95, cos(a) * 2000)) } ?? .nothing
+                var solids: [Solid] = []
+                for _ in 0..<20 { solids = one.live(1 / 60) }
+                for s in solids where s.cut != nil && !s.strokes.isEmpty {
+                    // Whatever the fill or the ink line covers is inside.
+                    let parts = drawn(s, drawings: drawings), paint = (parts[s.fill] ?? []) + (s.ink.flatMap { parts[$0.cutout] } ?? [])
+                    let out = Set(s.strokes.map(\.ink)).flatMap { parts[$0] ?? [] }.flatMap { [$0.a, $0.b, $0.c] }.filter { q in !paint.contains { $0.covers(q) } }
+                    #expect(out.isEmpty, "\(PersonLook.hairNames[hair]) \(hat.map(\.name)) at \(heading)°, head turned by \(head ?? 0)°: \(out.count) corners of its lines lie outside")
+                }
+            }
+        }
+    }
+
     @Test(arguments: PersonLook.hairNames.indices) func hairStaysOffTheFace(hair: Int) {
         for hat in [[], [Garment.beanie], [.raincoat]] {
             let one = PersonLife(PersonLook(hair: hair), wearing: [Garment.trousers, .boots] + [.jumper] + hat)
@@ -447,6 +481,30 @@ func cut(_ life: Puppet, _ solids: [Solid]) -> (quads: Int, whole: Bool) {
             #expect(Float(box.minX) < low.x && Float(box.maxX) > high.x && Float(box.minY) < low.y && Float(box.maxY) > high.y, "\(id) is cut off")
             #expect(max(high.x - low.x, high.y - low.y) > Float(box.width) * 0.45, "\(id) is lost on its card")
         }
+    }
+}
+
+@Suite struct SheetTests {
+    /// Cloth once round is drawn three times side by side, so that it goes on past its ends. At the back seam two of them each cover a part of
+    /// the same pixel, and the two parts must still cover all of it.
+    @Test func nothingShowsThroughTheBackSeam() {
+        // 112.5 pixels once round, so that the seams lie inside pixels.
+        let around: CGFloat = 37.5, sheet = Sheet([.wrapped(around: around, 10) { pen in
+            pen.c.setFillColor(CGColor(gray: 0.4, alpha: 1))
+            pen.c.fill(CGRect(x: -around / 2, y: -1, width: around, height: 12))
+        }], density: 3)
+        let image = sheet.image, w = image.width, h = image.height, tile = sheet.tiles[0]
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        px.withUnsafeMutableBytes { CGContext(data: $0.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h)) }
+        // The pixels of the cloth, without the outermost ones.
+        let left = Int(tile.corner.x * Float(w) + 0.5), top = Int((1 - tile.corner.y) * Float(h) + 0.5)
+        let wide = Int(tile.size.x * Float(w) + 0.5), high = Int(-tile.size.y * Float(h) + 0.5)
+        var thinnest: [Int: UInt8] = [:]
+        for x in (left + 1)..<(left + wide - 1) {
+            for y in (top + 1)..<(top + high - 1) { thinnest[x] = min(thinnest[x] ?? 255, px[(y * w + x) * 4 + 3]) }
+        }
+        let open = thinnest.filter { $0.value < 255 }.sorted { $0.key < $1.key }
+        #expect(open.isEmpty, "columns one can see through: \(open)")
     }
 }
 

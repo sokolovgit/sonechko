@@ -74,19 +74,37 @@ public struct Sheet: @unchecked Sendable {
                     cutout.draw(Pen(c, seed: 2))
                 case .wrapped:
                     c.clip(to: box.insetBy(dx: -1, dy: -1))
-                    if let base = cutout.base {
-                        c.setFillColor(base.cg)
-                        c.fill(box.insetBy(dx: -1, dy: -1))
-                    }
-                    c.translateBy(x: box.midX, y: box.minY)
-                    c.scaleBy(x: density * cutout.fine, y: density * cutout.fine)
-                    let w = cutout.size.width, beside = [-1.5, 0.5].map { CGRect(x: $0 * w, y: -w, width: w, height: 3 * w) }
-                    // Once for the cloth, and once more for what crosses its end, which lies over what's on the other side.
-                    for (turn, crosses) in [(-1, false), (1, false), (0, false), (-1, true), (1, true), (0, true)] as [(CGFloat, Bool)] {
+                    let w = cutout.size.width, scale = density * cutout.fine, beside = [-1.5, 0.5].map { CGRect(x: $0 * w, y: -w, width: w, height: 3 * w) }
+                    func paint(_ copies: [CGFloat], moved x: CGFloat, within column: CGRect? = nil) {
                         c.saveGState()
-                        c.translateBy(x: turn * w, y: 0)
-                        if crosses { c.clip(to: beside) }
-                        cutout.draw(Pen(c, seed: 2))
+                        if let base = cutout.base {
+                            c.setFillColor(base.cg)
+                            c.fill(box.insetBy(dx: -1, dy: -1))
+                        }
+                        c.translateBy(x: box.midX + x, y: box.minY)
+                        c.scaleBy(x: scale, y: scale)
+                        // Once for the cloth, and once more for what crosses its end, which lies over what's on the other side.
+                        for (turn, crosses) in [(-1, false), (1, false), (0, false), (-1, true), (1, true), (0, true)] as [(CGFloat, Bool)] where copies.contains(turn) {
+                            // What crosses a copy's ends lies beyond them, so it can't reach a column on the copy's own side of the seam.
+                            let at = box.midX + x + turn * w * scale
+                            if crosses, let column, !beside.contains(where: { at + $0.minX * scale < column.maxX - 0.01 && at + $0.maxX * scale > column.minX + 0.01 }) { continue }
+                            c.saveGState()
+                            c.translateBy(x: turn * w, y: 0)
+                            if crosses { c.clip(to: beside) }
+                            cutout.draw(Pen(c, seed: 2))
+                            c.restoreGState()
+                        }
+                        c.restoreGState()
+                    }
+                    paint([-1, 0, 1], moved: 0)
+                    // At the back seam two copies each cover a part of the same pixel, and two parts don't cover it all: one could see through there.
+                    // So the pixels the seam runs through are painted once more, with the cloth moved by less than half a pixel, so that the copies meet beside them.
+                    for (seam, side) in [(box.midX - w * scale / 2, CGFloat(-1)), (box.midX + w * scale / 2, 1)] {
+                        let column = CGRect(x: seam.rounded(.down), y: box.minY - 1, width: 1, height: box.height + 2)
+                        c.saveGState()
+                        c.clip(to: column)
+                        c.clear(column)
+                        paint([side, 0], moved: seam.rounded() - seam, within: column)
                         c.restoreGState()
                     }
                 }
