@@ -22,7 +22,7 @@ public enum World {
         b.roomKept = 12
         b.energyCap = 300
         b.wishSunshine = [2, 4, 4, 8]
-        b.wishGap = 4
+        b.wishGap = 3
         b.wishesAtFirst = [2, 3]
         b.thanksBelow = 1
         b.slotPrices = [40, 60, 90, 130, 190, 270, 380, 530, 700, 900]

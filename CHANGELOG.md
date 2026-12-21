@@ -98,7 +98,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 - The very last page stays closed until version 1.0.0.
 - Pictures in the album stay as the evening was, even after redecorating.
 - Wishes ask first for things nobody has been given yet, and leave alone what a project is waiting for.
-- A new wish never asks again for what was just given, swapped away or given back. Before, a thank-you could be exactly what the next wish wanted, and the same tiny wish came back dozens of times in a row. Wishes also keep to their size when one family has only tiny things left to offer.
+- A new wish never asks again for what was just given, swapped away or given back. Before, a thank-you could be exactly what the next wish wanted, and the same tiny wish came back dozens of times in a row. Wishes keep to their size, and while a piece of furniture waits for the big wood or the big lamp, wishes may still ask for smaller ones of those families, so the small wish doesn't keep coming back to buttons and candles.
 - The garden, the attic, the nursery and the kitchen need more kinds of things.
 - Things can be dropped right onto a card.
 - Far less wobbling. One pair hops after four quiet seconds, and nothing else moves while there's a pair to notice.
