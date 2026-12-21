@@ -117,6 +117,7 @@ What changed in each version of the game. The format follows [Keep a Changelog](
 ### Fixed
 
 - A thing dragged onto a card is the one that's given. Its twin used to go instead, and the dragged one was left hanging over the cards.
+- "A moving evening" waits until the new room has risen and everybody has said hello.
 
 ## [0.0.1] - 2026-12-20
 

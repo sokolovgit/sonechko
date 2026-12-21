@@ -131,9 +131,12 @@ final class GameStore: BoardHost {
     var now: Date { Date().addingTimeInterval(clockOffset) }
     var book: Rulebook { engine.book }
     var state: GameState { engine.state }
-    var moment: Moment? { held > 0 ? nil : moments.first }
+    /// The story waits while the house puts on a show.
+    var moment: Moment? { held > 0 || isShowtime ? nil : moments.first }
     /// Finished projects whose things are still flying away. The story waits for them.
     private var held = 0
+    /// What the rules said while a new room was opening. It comes after everybody has said hello.
+    @ObservationIgnored private var afterWelcome: [Moment] = []
     @ObservationIgnored private let saves = SaveFolder(URL.applicationSupportDirectory.appending(path: "Sonechko"))
     /// Something went wrong with the save while starting, and she should hear about it once.
     @ObservationIgnored private var trouble: String?
@@ -278,6 +281,7 @@ final class GameStore: BoardHost {
         home.play(happened)
         var earned: [Currency: Int] = [:]
         var origin = point
+        let opensRoom = happened.contains { if case .chapterStarted = $0 { true } else { false } }
         for h in happened {
             switch h {
             case let .earned(kind, amount, nil): earned[kind, default: 0] += amount
@@ -308,7 +312,8 @@ final class GameStore: BoardHost {
             case let .discovered(item): if let pattern = House.pattern(from: item) { celebrate(pattern) }
             case let .leveledUp(level, reward): enqueue(.levelUp(level, reward))
             case let .learned(trick): enqueue(.lesson(trick))
-            case let .recast(resting, back): if !state.placed.isEmpty { enqueue(.recast(resting, back)) }
+            case let .recast(resting, back) where !state.placed.isEmpty:
+                if opensRoom { afterWelcome.append(.recast(resting, back)) } else { enqueue(.recast(resting, back)) }
             case let .served(dish, isNew, _): supper(dish, isNew)
             case let .merged(piece, _, _, _, _) where piece.item == Sewing.garment:
                 after(1) { if self.sheet == nil, self.moment == nil, self.engine.spots(holding: Sewing.garment).contains(where: self.engine.isLoose) { self.sheet = .sewing } }
@@ -578,6 +583,8 @@ final class GameStore: BoardHost {
         if state.chapter == 4 { family.child.look.build = .child }
         for who in chapter.arrives { enqueue(.create(who)) }
         enqueue(.talk(chapter.welcome))
+        moments += afterWelcome
+        afterWelcome = []
         home.refreshMarkers()
     }
 
@@ -589,6 +596,8 @@ final class GameStore: BoardHost {
         if !chapter.opening.isEmpty, chapter.arrives.allSatisfy(waiting.contains) { enqueue(.talk(chapter.opening)) }
         for who in waiting { enqueue(.create(who)) }
         enqueue(.talk(chapter.welcome))
+        moments += afterWelcome
+        afterWelcome = []
         home.refreshMarkers()
     }
 
@@ -599,8 +608,8 @@ final class GameStore: BoardHost {
 
     func goOn() {
         guard canGoOn else { return }
-        send(.startNextChapter)
         isShowtime = true
+        send(.startNextChapter)
         home.chapterChanged()
         after(3.7) {
             self.catchUp()
@@ -762,6 +771,7 @@ final class GameStore: BoardHost {
         progress = StoryProgress()
         progress.lessons = []
         inFlight = [:]
+        afterWelcome = []
         selected = nil
         sheet = nil
         yard = nil
@@ -815,6 +825,7 @@ final class GameStore: BoardHost {
         progress = save.progress
         if progress.lessons == nil { progress.lessons = Set(engine.tricks) }
         inFlight = [:]
+        afterWelcome = []
         selected = nil
         sheet = nil
         yard = nil
