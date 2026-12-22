@@ -3,35 +3,43 @@ import HearthInk
 import HearthStage
 import SonechkoArt
 import SonechkoContent
+import SonechkoSave
 import SwiftUI
 
 struct HomeScreen: View {
     @Environment(GameStore.self) private var store
-    @State private var zoomedOut = false
 
     private var isQuiet: Bool { store.moment == nil && !store.isShowtime }
+    /// Nothing has been merged yet, and somebody shows where things are made.
+    private var isCoached: Bool { !store.progress.coachDone && store.progress.opened > 0 && store.state.stats.merges == 0 && store.sheet == nil }
 
     var body: some View {
         ZStack {
             Stage(store.home, fps: 60).ignoresSafeArea()
-            if isQuiet {
+            if isQuiet, store.yard != nil {
+                FrontView()
+            } else if isQuiet, store.brush != nil {
+                BrushPanel().transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if isQuiet {
                 VStack(spacing: 10) {
                     Hud()
                     HStack(alignment: .top) {
                         ChapterTag()
                         Spacer()
                         VStack(spacing: 12) {
-                            if !store.state.dailyClaimedToday { IconButton(icon: .gift, label: "Today's present", size: 52, fill: Color(0xFFE3A8 as Tone)) { store.sheet = .daily }.modifier(Bob(on: true)) }
-                            IconButton(icon: zoomedOut ? .house : .people, label: zoomedOut ? "Closer" : "See the whole house", size: 46) {
-                                zoomedOut.toggle()
-                                if zoomedOut { store.home.overview() } else { store.home.focus(on: store.home.focus) }
+                            if store.hasPost { IconButton(icon: .letter, label: "The postbox", size: 52, badge: store.postCount, fill: Color(0xFFE3A8 as Tone)) { store.sheet = .post } }
+                            IconButton(icon: store.seesWholeHouse ? .plus : .people, label: store.seesWholeHouse ? "Closer" : "See the whole house", size: 46) {
+                                if store.seesWholeHouse { store.home.focus(on: store.home.focus) } else { store.home.overview() }
                             }
+                            FrontButton { store.goOutside() }
                         }
                     }
                     .padding(.horizontal, 12)
                     Spacer()
-                    if store.state.chapter > 0 { RoomTabs(zoomedOut: $zoomedOut) }
-                    HomeBar()
+                    if store.canGoOn { Doorbell() }
+                    if store.state.chapter > 0 { RoomTabs() }
+                    if isCoached { HomeCoach().transition(.scale(scale: 0.8).combined(with: .opacity)) }
+                    HomeBar(isCoached: isCoached)
                 }
                 .padding(.top, 2)
                 .transition(.opacity)
@@ -45,7 +53,7 @@ struct HomeScreen: View {
 private struct ChapterTag: View {
     @Environment(GameStore.self) private var store
     var body: some View {
-        let chapter = store.book.chapters[store.state.chapter], done = chapter.projects.filter { store.state.placed[$0.id] != nil }.count
+        let chapter = store.book.chapters[store.state.chapter], done = chapter.projects.filter { store.engine.isPlaced($0.id) }.count
         VStack(alignment: .leading, spacing: 4) {
             Text(chapter.title).font(.ui(17, 800)).foregroundStyle(Color.ink)
             HStack(spacing: 3) {
@@ -61,16 +69,29 @@ private struct ChapterTag: View {
     }
 }
 
+/// The next chapter waits outside for as long as she likes.
+private struct Doorbell: View {
+    @Environment(GameStore.self) private var store
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(Story.chapters[min(store.state.chapter + 1, Story.chapters.count - 1)].doorbell).font(.ui(15.5, 600)).foregroundStyle(Color.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            InkButton(title: "Open the door", icon: .house, kind: .warm, size: 17) { store.goOn() }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 11)
+        .paper(.paper, radius: 20)
+        .padding(.horizontal, 30)
+        .transition(.scale(scale: 0.8).combined(with: .opacity))
+    }
+}
+
 private struct RoomTabs: View {
     @Environment(GameStore.self) private var store
-    @Binding var zoomedOut: Bool
     var body: some View {
         HStack(spacing: 7) {
             ForEach(0...store.state.chapter, id: \.self) { i in
-                let waiting = i == store.state.chapter && store.engine.openProjects.contains { store.engine.spots(for: $0.needs) != nil }
+                let waiting = i == store.state.chapter && store.engine.openProjects.contains { !store.engine.ready(for: $0).isEmpty }
                 Button {
                     store.fire(.tap)
-                    zoomedOut = false
                     store.home.focus(on: i)
                 } label: {
                     Art([.item("wood.6"), .item("clay.6"), .item("toy.5"), .item("curio.8"), .item("bloom.6")][i], 32)
@@ -86,10 +107,10 @@ private struct RoomTabs: View {
 
 private struct HomeBar: View {
     @Environment(GameStore.self) private var store
+    let isCoached: Bool
     var body: some View {
-        let unclaimed = store.unopened.count
         HStack(alignment: .bottom, spacing: 12) {
-            side(.album, "Album", badge: unclaimed) { store.sheet = .album }
+            SideButton(icon: .album, title: "Album") { store.sheet = .album }
             Button { store.go(.board) } label: {
                 HStack(spacing: 8) {
                     Art(.board, 42)
@@ -100,17 +121,41 @@ private struct HomeBar: View {
             }
             .buttonStyle(Squish())
             .modifier(Bob(on: store.state.stats.merges == 0))
+            .overlay {
+                if isCoached {
+                    GeometryReader { box in
+                        let middle = CGPoint(x: box.size.width * 0.62, y: box.size.height * 0.45)
+                        CoachHand(from: middle, to: middle)
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
             .anchor(.board, store)
-            side(.shop, "Shop", badge: 0) { store.sheet = .shop }
+            SideButton(icon: .paint, title: "Decorate", badge: store.house.things.count { $0.place == nil }) { store.openBrush(store.house.things.contains { $0.place == nil } ? .basket : .wall(store.home.focus)) }
         }
         .padding(.horizontal, 12).padding(.bottom, 4)
     }
+}
 
-    private func side(_ icon: Icon, _ title: String, badge: Int, _ action: @escaping () -> Void) -> some View {
+/// The first line at home, over the big green button.
+private struct HomeCoach: View {
+    @Environment(GameStore.self) private var store
+    var body: some View {
+        if let line = Story.coaching[.house] { CoachLine(line: line) }
+    }
+}
+
+/// Beside the big green button.
+struct SideButton: View {
+    @Environment(GameStore.self) private var store
+    let icon: Icon, title: String
+    var badge = 0
+    let action: () -> Void
+    var body: some View {
         Button { store.fire(.open); action() } label: {
             VStack(spacing: 0) {
                 Art(icon, 40)
-                Text(title).font(.ui(13, 700)).foregroundStyle(Color.ink)
+                Text(title).font(.ui(13, 700)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 5)
             }
             .frame(width: 68, height: 72)
             .paper(.paper, radius: 20)
@@ -131,22 +176,19 @@ struct ProjectSheet: View {
     var body: some View {
         if let project = store.book.projects[id], let story = Story.projects[id] {
             Sheet(title: project.title, tall: false, onClose: onClose) {
-                if let style = store.state.placed[id] {
-                    StylePicker(id: id, selected: style) { store.send(.setStyle(id, $0)) }
-                        .padding(.horizontal, 16).padding(.bottom, 22)
-                } else {
-                    wish(project, story)
-                }
+                wish(project, story)
             }
         }
     }
 
     private func wish(_ project: Project, _ story: ProjectStory) -> some View {
-        let ready = store.engine.spots(for: project.needs) != nil
+        let isOpen = store.engine.openProjects.contains(project), have = store.engine.progress(of: project)
         return VStack(spacing: 14) {
-            Asking(who: project.person, line: store.family.fill(story.ask), needs: project.needs, reward: project.reward)
-            if ready {
+            Asking(who: project.person, line: store.family.fill(story.ask), needs: project.needs, have: have, reward: project.reward)
+            if isOpen, store.engine.canFinish(project) {
                 InkButton(title: "Build it!", icon: .paint, size: 20) { store.send(.giveProject(id)) }.modifier(Bob(on: true))
+            } else if isOpen, have.contains(.here) {
+                InkButton(title: "Bring what's ready", icon: .paint, size: 18) { store.send(.giveProject(id)) }.modifier(Bob(on: true))
             } else if store.screen == .home {
                 InkButton(title: "Make the pieces", icon: .board, kind: .warm, size: 18) {
                     onClose()
@@ -162,12 +204,12 @@ struct ProjectSheet: View {
 /// Somebody, what they say, what they need and what they give for it.
 private struct Asking: View {
     @Environment(GameStore.self) private var store
-    let who: PersonID, line: String, needs: [ItemID], reward: Reward
+    let who: PersonID, line: String, needs: [ItemID], have: [Engine.Need], reward: Reward
+    var thanks: ItemID?
     var body: some View {
-        let have = store.engine.readiness(needs)
         VStack(spacing: 14) {
             HStack(alignment: .bottom, spacing: 4) {
-                Face(who, have.allSatisfy(\.self) ? .love : .happy, 84)
+                Face(who, have.contains(.missing) ? .happy : .love, 84)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(store.family.name(who)).font(.ui(14, 700)).foregroundStyle(Color.soft)
                     Text(line).font(.ui(17, 600)).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true)
@@ -191,6 +233,13 @@ private struct Asking: View {
                 Text("You'll get").font(.ui(14, 600)).foregroundStyle(Color.soft)
                 RewardStrip(reward: reward, size: 21)
             }
+            if let thanks {
+                HStack(spacing: 8) {
+                    Art(thanks, 40)
+                    Text("\(store.family.name(who)) gives you this back. A project needs some.").font(.ui(14, 600)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 14).fill(Color.linen))
+            }
         }
     }
 }
@@ -204,7 +253,7 @@ struct WishSheet: View {
         if let wish = store.state.wishes.first(where: { $0.id == id }) {
             Sheet(title: "A small wish", tall: false, onClose: onClose) {
                 VStack(spacing: 14) {
-                    Asking(who: wish.person, line: store.book.tastes.first { $0.person == wish.person }.map { $0.lines[wish.line % $0.lines.count] } ?? "", needs: wish.needs, reward: wish.reward)
+                    Asking(who: wish.person, line: store.book.tastes.first { $0.person == wish.person }.map { $0.lines[wish.line % $0.lines.count] } ?? "", needs: wish.needs, have: store.engine.readiness(wish.needs).map { $0 ? .here : .missing }, reward: wish.reward, thanks: store.engine.thanks(for: wish))
                     InkButton(title: "Wish for something else  ·  \(store.engine.swapPrice(wish))", icon: .coins, kind: .quiet, size: 15) {
                         store.send(.swapWish(id))
                         onClose()
@@ -216,10 +265,10 @@ struct WishSheet: View {
     }
 }
 
-/// Three looks with pictures of the real thing.
-struct StylePicker: View {
+/// The three looks a new piece comes in, with pictures of the real thing.
+struct OfferPicker: View {
     @Environment(GameStore.self) private var store
-    let id: ProjectID, selected: Int
+    let piece: Furnishing, selected: Int
     let onPick: (Int) -> Void
     var body: some View {
         HStack(spacing: 10) {
@@ -228,27 +277,31 @@ struct StylePicker: View {
                     store.fire(.restyle)
                     onPick(i)
                 } label: {
-                    VStack(spacing: 6) {
-                        thumbnail(i).frame(height: 96)
-                        Text(Kit.all[i].name).font(.ui(13, 700)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                    .padding(8).frame(maxWidth: .infinity)
-                    .paper(i == selected ? Color(0xFFE5A6 as Tone) : .paper, radius: 18, weight: i == selected ? 2.4 : 1.5, lift: i == selected ? 0 : 3)
-                    .overlay(alignment: .topTrailing) { if i == selected { Art(.ornament(.tick), 24).offset(x: 5, y: -7).transition(.scale) } }
+                    PieceThumb(piece: piece, finish: piece.offers[i], height: 100)
+                        .padding(8).frame(maxWidth: .infinity)
+                        .paper(i == selected ? Color(0xFFE5A6 as Tone) : .paper, radius: 18, weight: i == selected ? 2.4 : 1.5, lift: i == selected ? 0 : 3)
+                        .overlay(alignment: .topTrailing) { if i == selected { Art(.ornament(.tick), 24).offset(x: 5, y: -7).transition(.scale) } }
                 }
                 .buttonStyle(Squish())
-                .accessibilityLabel(Kit.all[i].name)
+                .accessibilityLabel("Look \(i + 1)")
             }
         }
         .animation(.spring(duration: 0.25, bounce: 0.4), value: selected)
     }
+}
 
-    @ViewBuilder private func thumbnail(_ i: Int) -> some View {
-        if id == "wallpaper" {
-            Art(.furniture("wallpaper", style: i, 0), 100).clipShape(RoundedRectangle(cornerRadius: 10))
-        } else {
-            let size = Furnishing.byProject[id.rawValue]?.canvas ?? CGSize(width: 100, height: 100), k = min(96 / size.width, 94 / size.height)
-            Art(.furniture(id.rawValue, style: i, 0), size.width * k)
+/// A piece of furniture as small as it needs to be.
+struct PieceThumb: View {
+    let piece: Furnishing, finish: Finish, height: CGFloat
+    var body: some View {
+        Group {
+            if piece.project == "wallpaper" {
+                Art(.furniture("wallpaper", finish, 0), height * 1.2).clipShape(RoundedRectangle(cornerRadius: 10))
+            } else {
+                let size = piece.canvas, k = min(height / size.width, height / size.height)
+                Art(.furniture(piece.project, finish, 0), size.width * k)
+            }
         }
+        .frame(height: height)
     }
 }

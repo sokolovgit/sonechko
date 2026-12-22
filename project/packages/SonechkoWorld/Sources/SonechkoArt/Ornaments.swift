@@ -4,19 +4,26 @@ import HearthInk
 
 /// Interface pictures. Canvas 100 × 100.
 public enum Icon: String, Sendable, CaseIterable {
-    case coins, gems, energy, star, heart
-    case house, board, cupboard, album, shop, market, gear, gift, paint, letter, calendar, people
-    case lock, check, cross, plus, info, undo, next, back, swap, speaker, buzz, note, question, pencil, hug
+    case coins, energy, star, heart
+    case house, board, cupboard, album, shop, market, gear, gift, paint, paintPot, letter, calendar, people
+    case lock, check, cross, plus, info, undo, next, back, swap, speaker, buzz, note, question, pencil, hanger, hug, twins
+    /// Two small hearts leaning together: somebody does something with somebody.
+    case together
 }
 
 public enum Ornament: Hashable, Sendable {
     case tray(columns: Int, rows: Int)
     case shadow, spark, petal, ring, selection, tick, sleep, dial(Int), sunBadge, growBadge
+    /// A warm light behind a piece that has a twin.
+    case halo
     /// The plain white shapes are tinted by whoever shows them.
     case cloud
+    /// Three buttons on the rim of a mat, one for each piece of the next look. They're pale until that piece is in. As big as the mat, and lying in the same place.
+    case buttons(Int)
     /// A paper pin pointing down at a spot in the home.
     case pin(ready: Bool)
     case dust, leafFall, snow
+    case postbox(mail: Bool)
     /// A pointing hand; the fingertip is at 34, 10.
     case hand
     case appIcon
@@ -25,6 +32,8 @@ public enum Ornament: Hashable, Sendable {
         switch self {
         case let .tray(c, r): CGSize(width: CGFloat(c) * 50 + 16, height: CGFloat(r) * 50 + 16)
         case .shadow: CGSize(width: 100, height: 38)
+        case .buttons: CGSize(width: 100, height: 40)
+        case .postbox: CGSize(width: 100, height: 150)
         default: CGSize(width: 100, height: 100)
         }
     }
@@ -38,15 +47,17 @@ extension Pen {
             weight = 1.5
             paint(box(1, 2.5, w - 2, h - 3, 15), Hue.walnut.alpha(0.35))
             shape(box(1.5, 1, w - 3, h - 4.5, 14), 0xE9C79A, shade: 0)
-            paint(box(5.5, 5, w - 11, h - 12, 10), 0xFBF0DA)
+            paint(box(5.5, 5, w - 11, h - 12, 10), Hue.sageGap)
             for i in 0..<(columns * rows) {
                 let x = 8 + CGFloat(i % columns) * 50, y = 7 + CGFloat(i / columns) * 49.8
                 let even = (i % columns + i / columns).isMultiple(of: 2)
-                paint(box(x + 1.6, y + 1.6, 46.8, 46.6, 9), even ? 0xF3E2C4 : 0xF8EBD2)
-                if i % 5 == 2 { line([(x + 12, y + 36), (x + 22, y + 35), (x + 31, y + 36)], 0.35, Hue.sand.alpha(0.55)) }
+                paint(box(x + 1.6, y + 1.6, 46.8, 46.6, 9), even ? Hue.sageDark : Hue.sagePale)
             }
         case .shadow:
             paint(oval(50, 19, 46, 15), Hue.walnut.alpha(0.2))
+        case .halo:
+            glow(50, 50, 50, 0xFFC83D, 0.95)
+            glow(50, 50, 40, 0xFFF3C4, 1)
         case .spark: paint(blob((0..<8).map { i in let a = CGFloat(i) * .pi / 4, r: CGFloat = i.isMultiple(of: 2) ? 46 : 14; return (50 + cos(a) * r, 50 + sin(a) * r) }, tension: 0.15), 0xFFFFFF)
         case .petal: paint(oval(50, 50, 38, 24), 0xFFFFFF)
         case .ring: outline(oval(50, 50, 43, 43), 4, 0xFFFFFF)
@@ -65,13 +76,23 @@ extension Pen {
             paint(path { p in p.move(to: CGPoint(x: 50, y: 50)); p.addArc(center: CGPoint(x: 50, y: 50), radius: 34, startAngle: -.pi / 2, endAngle: end, clockwise: false); p.closeSubpath() }, Hue.honey)
             dot(50, 50, 5)
         case .sunBadge:
-            weight = 4
-            for k in 0..<8 { let a = CGFloat(k) * .pi / 4; line([(50 + cos(a) * 33, 50 + sin(a) * 33), (50 + cos(a) * 45, 50 + sin(a) * 45)], 1.7) }
-            shape(oval(50, 50, 29, 29), Hue.sunshine, shade: 0.14)
+            weight = 3.4
+            shape(oval(50, 50, 45.5, 45.5), Hue.white, shade: 0.06)
+            for k in 0..<8 { rotated(CGFloat(k) * 45, 50, 50) { shape(blob([(42, 31), (50, 12), (58, 31)], tension: 0.3), Hue.honey, shade: 0, line: 0.55) } }
+            shape(oval(50, 50, 20.5, 20.5), Hue.sunshine, shade: 0.12, line: 0.8)
         case .growBadge: shape(poly([(50, 10), (88, 52), (64, 52), (64, 88), (36, 88), (36, 52), (12, 52)]), Hue.leaf, line: 2)
+        case let .buttons(bits):
+            for (i, (x, y)) in ([(21, 28), (36, 32.4), (52, 33.6)] as [(CGFloat, CGFloat)]).enumerated() {
+                let sewn = bits & (1 << i) != 0
+                shape(oval(x, y + 1, 6, 3.9), sewn ? Hue.brass.deep : Hue.silver.deep, shade: 0, line: 0.9)
+                paint(oval(x, y, 5.6, 3.5), sewn ? Hue.sunshine : Hue.white)
+                for d in [-1.9, 1.9] as [CGFloat] { paint(oval(x + d, y, 1, 0.8), sewn ? PaintBox.toy.deep : Hue.silver.deep) }
+                if sewn { line([(x - 1.9, y), (x + 1.9, y)], 0.7, PaintBox.toy.main) }
+            }
         case let .pin(ready):
             weight = 3
             shape(blob([(50, 4), (82, 16), (94, 44), (82, 70), (60, 82), (50, 97), (40, 82), (18, 70), (6, 44), (18, 16)], tension: 0.62), ready ? 0xFFE08A : Hue.white, shade: 0.06)
+        case let .postbox(mail): postbox(mail: mail)
         case .dust: paint(blob([(14, 60), (20, 34), (44, 20), (70, 26), (88, 48), (80, 74), (52, 84), (26, 80)], tension: 0.95), 0xFFFFFF)
         case .leafFall: rotated(30, 50, 50) { paint(blob([(10, 50), (46, 24), (90, 50), (46, 76)], tension: 0.9), 0xFFFFFF) }
         case .appIcon:
@@ -99,9 +120,8 @@ extension Pen {
         weight = 2.9
         switch i {
         case .coins: coin(50, 50, 38)
-        case .gems: dew(50, 56, 34)
         case .energy: sun(50, 50, 28, face: false)
-        case .star: star(50, 54, 44, Hue.sunshine, line: 1)
+        case .star: medal(50, 54, 44)
         case .heart: shape(blob([(50, 86), (16, 54), (18, 26), (36, 18), (50, 32), (64, 18), (82, 26), (84, 54)], tension: 0.7), Hue.terracotta) { paint(oval(32, 36, 7, 10), Hue.terracotta.light) }
         case .house:
             shape(box(60, 14, 13, 26, 2), Hue.brick)
@@ -125,6 +145,14 @@ extension Pen {
             shape(blob((0..<32).map { i in let a = CGFloat(i) / 32 * 2 * .pi, r: CGFloat = (i / 2).isMultiple(of: 2) ? 42 : 32; return (50 + cos(a) * r, 50 + sin(a) * r) }, tension: 0.3), Hue.slate.light); shape(oval(50, 50, 13, 13), Hue.cream, shade: 0)
         case .gift: present(50, 88, 66, 50, Hue.rose, Hue.sunshine)
         case .paint: tube([(30, 78), (62, 40)], 11, Hue.wood); shape(blob([(56, 44), (66, 52), (88, 24), (82, 12), (70, 18)], tension: 0.5), Hue.teal); shape(blob([(12, 92), (14, 78), (28, 70), (38, 82), (28, 92)], tension: 0.9), Hue.terracotta)
+        case .paintPot:
+            // A tin of paint with its wire handle up, a label round its middle and a drip over the rim.
+            outline(blob([(25, 44), (29, 20), (50, 11), (71, 20), (75, 44)], closed: false), 1.3, Hue.iron)
+            shape(blob([(22, 44), (78, 44), (78, 84), (64, 90), (36, 90), (22, 84)], tension: 0.18), Hue.silver) { paint(box(18, 58, 64, 17, 0), Hue.sky) }
+            line([(23, 58), (77, 58)], 0.6); line([(23, 75), (77, 75)], 0.6)
+            shape(oval(50, 44, 28, 9), Hue.silver, shade: 0.04)
+            shape(oval(50, 45, 23, 6), Hue.rose, shade: 0, line: 0.7)
+            shape(blob([(31, 46), (30, 61), (34, 67), (38, 61), (40, 48)], tension: 0.7), Hue.rose, shade: 0, line: 0.8)
         case .letter: shape(box(10, 24, 80, 54, 5), Hue.white, shade: 0.1); line([(13, 28), (50, 56), (87, 28)], 1, smooth: false); shape(blob([(50, 66), (41, 56), (45, 49), (50, 53), (55, 49), (59, 56)], tension: 0.7), Hue.terracotta, shade: 0, line: 0.7)
         case .calendar: shape(box(14, 18, 72, 70, 7), Hue.white, shade: 0.08); shape(box(14, 18, 72, 20, 7), Hue.terracotta, shade: 0); for x in [32, 68] as [CGFloat] { line([(x, 10), (x, 26)], 1.8) }; star(50, 63, 17, Hue.sunshine)
         case .people: moved(-4, 6, scale: 0.52) { head(PersonLook(hair: 1, hairColor: 2), 60, 90, 1.5, .happy, blink: false, turn: 0) }; moved(34, 22, scale: 0.46) { head(PersonLook(skin: 2, hair: 0, hairColor: 0), 80, 90, 1.5, .happy, blink: false, turn: 0) }
@@ -141,8 +169,21 @@ extension Pen {
         case .buzz: rotated(-10, 50, 50) { shape(box(33, 16, 34, 68, 7), Hue.sea); paint(box(38, 24, 24, 46, 2), Hue.sky.light) }; line([(16, 34), (11, 50), (17, 66)], 1.6); line([(84, 34), (89, 50), (83, 66)], 1.6)
         case .note: line([(40, 72), (40, 22), (76, 14), (76, 62)], 1.9, smooth: false); shape(oval(30, 73, 13, 10), Hue.plum); shape(oval(66, 64, 13, 10), Hue.plum)
         case .question: line([(34, 34), (40, 20), (56, 18), (66, 30), (60, 44), (50, 52), (50, 64)], 4, Hue.sand.deep); dot(50, 80, 6.5, Hue.sand.deep)
+        case .hanger:
+            outline(blob([(50, 40), (50, 32), (60, 26), (56, 15), (44, 17)], closed: false), 2.6, Hue.slate)
+            shape(blob([(50, 40), (90, 68), (86, 78), (50, 78), (14, 78), (10, 68)], tension: 0.3), Hue.wood)
+            paint(blob([(50, 52), (70, 68), (30, 68)], tension: 0.2), 0xFFF8E8)
         case .pencil: rotated(40, 50, 50) { shape(box(41, 12, 18, 58, 2), Hue.honey); shape(box(41, 8, 18, 12, 3), Hue.rose, shade: 0); shape(poly([(41, 70), (59, 70), (50, 92)]), Hue.cream, shade: 0); dot(50, 88, 2.6) }
+        case .twins:
+            glow(50, 50, 48, 0xFFD45E, 0.9)
+            for (x, y, t) in [(34, 56, Hue.rose), (66, 44, Hue.rose)] as [(CGFloat, CGFloat, Tone)] { shape(oval(x, y, 23, 23), t); for d in [-6, 6] as [CGFloat] { dot(x + d, y, 3.6) } }
         case .hug: shape(blob([(50, 84), (20, 56), (22, 30), (38, 22), (50, 36), (62, 22), (78, 30), (80, 56)], tension: 0.7), Hue.rose); tube([(14, 66), (30, 72), (50, 62)], 10, 0xF7D2B2); tube([(86, 66), (70, 72), (50, 62)], 10, 0xE9B88F)
+        case .together:
+            for (x, y, k, tilt, tone) in [(35, 43, 0.6, -16, Hue.rose), (65, 59, 0.54, 14, Hue.terracotta)] as [(CGFloat, CGFloat, CGFloat, CGFloat, Tone)] {
+                rotated(tilt, x, y) {
+                    moved(x - 50 * k, y - 52 * k, scale: k) { shape(blob([(50, 86), (16, 54), (18, 26), (36, 18), (50, 32), (64, 18), (82, 26), (84, 54)], tension: 0.7), tone) { paint(oval(32, 36, 7, 10), tone.light) } }
+                }
+            }
         }
     }
 }

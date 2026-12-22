@@ -4,8 +4,8 @@ import SpriteKit
 
 /// The merge board. It sends actions to the host and animates whatever the engine says happened.
 /// It fills the screen, so pieces can fly to and from the controls around the board.
-public final class BoardScene: SKScene {
-    private struct Drag {
+public final class BoardScene: SKScene, PieceTable {
+    struct Drag {
         let spot: Spot
         let node: PieceNode
         let start: CGPoint
@@ -17,29 +17,43 @@ public final class BoardScene: SKScene {
     public weak var host: BoardHost?
     let art: BoardArt
     let board = SKNode()
-    private let tray = SKNode()
-    private var shown: [Spot: PieceNode] = [:]
-    private var covers: [Spot: SKSpriteNode] = [:]
-    private var bug: SKSpriteNode?
-    private var glow: SKSpriteNode?
+    let tray = SKNode()
+    var shown: [Spot: PieceNode] = [:]
+    var covers: [Spot: BoxNode] = [:]
+    var bug: SKSpriteNode?
+    var glow: SKSpriteNode?
+    var lamps: [Spot: SKSpriteNode] = [:]
+    var cat: BoardCatNode?
     private let selection = SKSpriteNode()
-    private var drag: Drag?
+    var drag: Drag?
     private(set) var cell: CGFloat = 50
-    private var area = CGRect.zero
-    private var origin = CGPoint.zero
+    private(set) var area = CGRect.zero
+    private(set) var origin = CGPoint.zero
     private var lastFrame: TimeInterval = 0
     private var lastSecond = 0
-    private var idleSince: TimeInterval = 0
-    private var clock: TimeInterval = 0
+    var idleSince: TimeInterval = 0
+    private(set) var clock: TimeInterval = 0
     private var nextHop: TimeInterval = 0
+    /// Which pair was shown last, so the next hint shows another one.
+    var hinted = -1
+    private var hasPairs = false
     var liveSparks = 0
+    /// Warmth that's still on its way to these cells.
+    var warming: Set<Spot> = []
+    /// Producers whose piece is still flying in, and how long until it gets there.
+    var feeding: [Spot: TimeInterval] = [:]
+    /// When a full board or a closed parcel last answered, so quick taps don't repeat it.
+    var answered: [Refusal: TimeInterval] = [:]
 
-    /// How far above the finger a held piece floats.
-    private let lift: CGFloat = 26
-    private let magnet: CGFloat = 0.78
+    private var aimedAt: Spot?
 
-    private var columns: Int { host?.engine.book.balance.columns ?? 7 }
-    private var rows: Int { host?.engine.book.balance.rows ?? 9 }
+    var held: PieceNode? { drag?.node }
+    func fire(_ cue: Cue) { host?.fire(cue) }
+
+    var columns: Int { host?.engine.book.balance.columns ?? 7 }
+    var rows: Int { host?.engine.book.balance.rows ?? 9 }
+    /// Whether it knows where the board is, so it can play what happens.
+    public var isLaidOut: Bool { area != .zero }
 
     public init(art: BoardArt) {
         self.art = art
@@ -70,7 +84,7 @@ public final class BoardScene: SKScene {
         CGPoint(x: origin.x + (CGFloat(spot % columns) + 0.5) * cell, y: origin.y - (CGFloat(spot / columns) + 0.5) * cell)
     }
 
-    private func spot(at p: CGPoint) -> Spot? {
+    func spot(at p: CGPoint) -> Spot? {
         let c = Int(floor((p.x - origin.x) / cell)), r = Int(floor((origin.y - p.y) / cell))
         return (0..<columns).contains(c) && (0..<rows).contains(r) ? r * columns + c : nil
     }
@@ -81,6 +95,11 @@ public final class BoardScene: SKScene {
         drag = nil
         bug = nil
         glow = nil
+        cat = nil
+        lamps = [:]
+        aimedAt = nil
+        warming = []
+        feeding = [:]
         board.removeAllActions()
         board.removeAllChildren()
         tray.removeAllChildren()
@@ -107,20 +126,23 @@ public final class BoardScene: SKScene {
         board.addChild(selection)
 
         for (spot, state) in host.engine.state.cells.enumerated() {
-            switch state.cover {
-            case .covered: addCover(spot)
-            case .wrapped:
-                if let piece = state.piece { add(piece, at: spot).wrap() }
-            case .open:
-                if let piece = state.piece { add(piece, at: spot) }
-            }
+            guard state.shows else { addCover(spot); continue }
+            guard let piece = state.piece else { continue }
+            let node = add(piece, at: spot)
+            if state.cover == .wrapped { node.wrap() } else { node.liven() }
         }
+        refreshAll()
         if host.engine.state.ladybugWaiting { ladybugArrives() }
+        resumeCat()
         markWanted()
     }
 
-    private func addCover(_ spot: Spot) {
-        let cover = SKSpriteNode(texture: art.texture(.cover((spot * 13 + spot / columns * 7) % 20), cell), size: CGSize(width: cell, height: cell))
+    func addCover(_ spot: Spot) {
+        guard let host else { return }
+        let variant = (spot * 13 + spot / columns * 7) % 20
+        let picture: BoardPicture = host.engine.state.cells[spot].cover == .shut ? .shut(variant, chapter: host.engine.chapterOpening(spot)) : .cover(variant)
+        covers[spot]?.removeFromParent()
+        let cover = BoxNode(picture, cell: cell, art: art)
         cover.position = point(spot)
         cover.zPosition = 3 + CGFloat(spot) * 0.01
         covers[spot] = cover
@@ -128,9 +150,10 @@ public final class BoardScene: SKScene {
     }
 
     @discardableResult
-    private func add(_ piece: Piece, at spot: Spot) -> PieceNode {
+    func add(_ piece: Piece, at spot: Spot) -> PieceNode {
         shown[spot]?.removeFromParent()
-        let node = PieceNode(piece, host!.engine.book[piece.item], cell: cell, art: art, now: host!.now)
+        let node = PieceNode(piece, host!.engine.book[piece.item], cell: cell, art: art)
+        node.refresh(piece, look(at: spot, piece))
         node.position = point(spot)
         node.zPosition = 5
         shown[spot] = node
@@ -138,12 +161,28 @@ public final class BoardScene: SKScene {
         return node
     }
 
+    private func look(at spot: Spot, _ piece: Piece) -> PieceNode.Look {
+        guard let host else { return .init() }
+        let engine = host.engine, isFree = engine.state.freeTaps > 0 || piece.free > 0
+        return PieceNode.Look(ring: engine.ring(at: spot), price: isFree ? 0 : engine.state.isDouble ? 2 : 1)
+    }
+
+    private func refreshAll() {
+        guard let host else { return }
+        for (spot, cell) in host.engine.state.cells.enumerated() {
+            if let piece = cell.piece, let node = shown[spot], cell.cover == .open { node.refresh(piece, look(at: spot, piece), delay: max(warming.contains(spot) ? 0.2 : 0, feeding[spot] ?? 0)) }
+            if cell.cover == .covered { covers[spot]?.show(cell.warmth, of: host.engine.ring(at: spot), after: warming.contains(spot) ? 0.2 : 0) }
+        }
+        updateLight()
+    }
+
     /// Fixes anything on screen that doesn't match the engine. Cheap, so it runs after every action.
-    private func reconcile() {
+    func reconcile() {
         guard let host else { return }
         for (spot, state) in host.engine.state.cells.enumerated() {
-            if state.cover == .covered {
-                if covers[spot] == nil { addCover(spot) }
+            guard state.shows else {
+                shown.removeValue(forKey: spot)?.removeFromParent()
+                if covers[spot] == nil || covers[spot]!.isShut != (state.cover == .shut) { addCover(spot) }
                 continue
             }
             if let cover = covers.removeValue(forKey: spot) { cover.removeFromParent() }
@@ -151,17 +190,17 @@ public final class BoardScene: SKScene {
                 if let node = shown.removeValue(forKey: spot), node !== drag?.node { node.removeFromParent() }
                 continue
             }
-            if let node = shown[spot], node.piece.id == piece.id, node.piece.item == piece.item {
-                node.refresh(piece, now: host.now)
-            } else {
-                add(piece, at: spot)
-            }
+            if let node = shown[spot], node.piece.id == piece.id, node.piece.item == piece.item {} else { add(piece, at: spot).liven() }
             if state.cover == .wrapped { shown[spot]?.wrap() }
         }
+        refreshAll()
+        warming = []
+        feeding = [:]
         markWanted()
+        hinted = -1
     }
 
-    private func markWanted() {
+    func markWanted() {
         guard let host else { return }
         let wanted = host.engine.wanted
         for (spot, node) in shown { node.mark(wanted.contains(node.piece.item) && host.engine.state.cells[spot].cover == .open && node !== drag?.node) }
@@ -178,6 +217,10 @@ public final class BoardScene: SKScene {
         calmHints()
         if let bug, hypot(bug.position.x - p.x, bug.position.y - p.y) < cell * 0.85 { return host.send(.catchLadybug) }
         guard let spot = spot(at: p) else { return }
+        if let booster = host.aiming {
+            host.aiming = nil
+            if host.engine.canUse(booster, on: spot) { return host.send(.useBooster(booster, on: spot)) }
+        }
         if let cover = covers[spot] {
             cover.run(.wiggle)
             host.selected = spot
@@ -187,33 +230,35 @@ public final class BoardScene: SKScene {
             host.selected = nil
             return
         }
-        if host.engine.state.cells[spot].cover == .wrapped {
-            node.run(.wiggle)
+        guard host.engine.state.cells[spot].cover == .open, node.piece.id != host.engine.state.nap?.on else {
+            if node.isWrapped { node.run(.wiggle) } else { cat?.stir() }
             host.selected = spot
-            return host.fire(.hover)
+            return host.fire(node.isWrapped ? .hover : .nap)
         }
-        node.removeAllActions()
-        node.zRotation = 0
-        node.setScale(1)
-        node.alpha = 1
-        node.zPosition = 50
-        node.position = point(spot)
-        node.calm()
-        node.body.run(.scale(to: 1.16, duration: 0.08).eased(.easeOut))
+        Hand.pickUp(node, at: point(spot))
         drag = Drag(spot: spot, node: node, start: p, finger: p)
         host.fire(.pickUp)
+        showTwins(of: spot)
+    }
+
+    /// Twins light up the moment something is touched. With nothing to show, nothing changes.
+    private func showTwins(of spot: Spot) {
+        guard let host else { return }
+        let engine = host.engine, twins = Set(shown.keys.filter { engine.canMerge(spot, $0) || engine.canUse(spot, on: $0) })
+        guard !twins.isEmpty else { return }
+        for (s, node) in shown where s != spot { node.stand(out: twins.contains(s)) }
     }
 
     public func drag(to p: CGPoint) {
         guard var d = drag, let host else { return }
         d.finger = p
-        if !d.moved, hypot(d.finger.x - d.start.x, d.finger.y - d.start.y) > 8 {
+        if !d.moved, hypot(d.finger.x - d.start.x, d.finger.y - d.start.y) > Hand.start {
             d.moved = true
             host.selected = nil
             d.node.mark(false)
         }
         if d.moved {
-            let match = bestMatch(for: d.spot, at: CGPoint(x: d.finger.x, y: d.finger.y + lift))
+            let match = bestMatch(for: d.spot, at: CGPoint(x: d.finger.x, y: d.finger.y + Hand.lift))
             if match != d.match {
                 if let old = d.match { highlight(old, false) }
                 if let match {
@@ -227,23 +272,28 @@ public final class BoardScene: SKScene {
     }
 
     private func bestMatch(for from: Spot, at p: CGPoint) -> Spot? {
-        guard let engine = host?.engine else { return nil }
+        guard let host else { return nil }
+        let engine = host.engine, now = host.now
         var best: (Spot, CGFloat)?
         for spot in engine.state.cells.indices {
-            let merges = engine.canMerge(from, spot)
-            guard merges || engine.canUse(from, on: spot) else { continue }
             let c = point(spot), d = hypot(c.x - p.x, c.y - p.y)
+            guard d < cell * Hand.magnet, d < best?.1 ?? .infinity else { continue }
+            let merges = engine.canMerge(from, spot)
             // Merging wins over feeding when both are close.
-            guard d < cell * (merges ? magnet : magnet * 0.8), d < best?.1 ?? .infinity else { continue }
+            guard merges || (d < cell * Hand.magnet * 0.8 && engine.canUse(from, on: spot)) else { continue }
             best = (spot, d)
         }
         return best?.0
     }
 
     private func highlight(_ spot: Spot, _ on: Bool) {
-        guard let node = shown[spot] else { return }
-        node.body.run(.scale(to: on ? 1.15 : node.isWrapped ? 0.8 : 1, duration: 0.08).eased(.easeOut), withKey: "highlight")
+        if let node = shown[spot] { node.body.run(.scale(to: on ? 1.15 : node.isWrapped ? 0.8 : 1, duration: 0.08).eased(.easeOut), withKey: "highlight") }
         if on { ring(at: point(spot), scale: 1.15, tone: UIColor(red: 0.91, green: 0.65, blue: 0.23, alpha: 1)) }
+        guard let host, let d = drag, host.engine.canMerge(d.spot, spot) else { return }
+        for n in host.engine.neighbours(spot) {
+            shown[n]?.expectWarmth(on)
+            covers[n]?.expectWarmth(on)
+        }
     }
 
     override public func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { release() }
@@ -251,7 +301,9 @@ public final class BoardScene: SKScene {
 
     public func release() {
         guard let d = drag, let host else { return }
+        if let match = d.match { highlight(match, false) }
         drag = nil
+        for node in shown.values { node.stand(out: nil) }
         d.node.zRotation = 0
         d.node.zPosition = 5
         guard d.moved else {
@@ -259,17 +311,23 @@ public final class BoardScene: SKScene {
             d.node.body.run(.sequence([.scale(to: 1, duration: 0.1), .run { [weak n = d.node] in n?.liven() }]))
             let again = host.selected == d.spot
             host.selected = d.spot
-            // Coins and boosters wait for a second tap, so nothing precious is spent by accident.
-            let item = d.node.item
-            let careful: Bool = switch item.role { case .booster: true; default: false }
-            if !item.isPlain, !careful || again { host.send(.tap(d.spot)) }
+            if d.node.piece.isBubble {
+                if again { host.send(.popBubble(d.spot)) }
+            } else if host.engine.reactsToTap(d.spot), again || !host.engine.isTrain(d.node.item) {
+                // A train is used up, so it waits for a second tap.
+                host.send(.tap(d.spot))
+            }
             return
         }
         if let match = d.match { return host.send(host.engine.canMerge(d.spot, match) ? .merge(from: d.spot, to: match) : .use(from: d.spot, on: match)) }
         d.node.body.run(.sequence([.scale(to: 1, duration: 0.1), .run { [weak n = d.node] in n?.liven() }]))
         let target = spot(at: d.node.position)
-        if target == nil, host.dropped(d.spot, at: d.finger) { return }
-        if let target, target != d.spot, host.engine.state.cells[target].cover == .open {
+        if target == nil, host.dropped(d.spot, at: d.finger) {
+            // Whatever was taken has flown off. If it wasn't this one, this one goes back to where it was.
+            if shown[d.spot] === d.node { settle(d.node, to: point(d.spot), 0.2) }
+            return
+        }
+        if let target, target != d.spot, host.engine.state.cells[target].cover == .open, shown[target].map({ $0.piece.id != host.engine.state.nap?.on }) ?? true {
             host.send(.move(from: d.spot, to: target))
         } else {
             settle(d.node, to: point(d.spot), 0.2)
@@ -278,413 +336,28 @@ public final class BoardScene: SKScene {
         }
     }
 
-    private func settle(_ node: PieceNode, to p: CGPoint, _ duration: TimeInterval) {
-        node.zPosition = 20
-        node.run(.sequence([.move(to: p, duration: duration).eased(.easeOut), .run { [weak node] in node?.zPosition = 5 }]), withKey: "move")
-    }
+    // MARK: Boosters from the belt
 
-    // MARK: Playing what happened
-
-    public func play(_ happenings: [Happening]) {
-        guard let host, area != .zero else { return }
-        idleSince = clock
-        var uncovered = 0
-        var landing = 0.0 // things caused by a merge wait for it to land
-        for h in happenings {
-            switch h {
-            case let .refused(why, at): refuse(why, at)
-            case let .spawned(piece, from, to): spawn(piece, from, to)
-            case let .merged(piece, from, to, run, twin):
-                merge(piece, from, to, run: run, twin: twin)
-                landing = 0.06
-            case let .uncovered(spot):
-                let delay = landing + 0.09 + 0.07 * Double(uncovered)
-                uncovered += 1
-                uncover(spot, after: delay)
-            case let .moved(from, to):
-                if let node = shown.removeValue(forKey: from) {
-                    shown[to] = node
-                    settle(node, to: point(to), 0.1)
-                }
-                host.fire(.drop)
-            case let .swapped(a, b):
-                let first = shown[a], second = shown[b]
-                shown[a] = second
-                shown[b] = first
-                if let first { settle(first, to: point(b), 0.1) }
-                if let second { settle(second, to: point(a), 0.2) }
-                host.fire(.swap)
-            case let .split(spot, into): split(spot, into)
-            case let .fed(spot, from, progress, needed): feed(spot, from, progress, needed)
-            case let .grew(spot, from, piece): grow(spot, from, piece)
-            case let .appeared(piece, spot): appear(piece, spot, after: landing + 0.12)
-            case let .bubbled(piece, spot): appear(piece, spot, after: landing + 0.2, cue: .bubble)
-            case let .bubblePopped(spot):
-                shown[spot]?.popBubble()
-                host.fire(.pop)
-                burst(at: point(spot), count: 12, reach: 1, tones: [UIColor(red: 0.65, green: 0.83, blue: 0.9, alpha: 1), .white])
-            case let .bubbleBurst(spot, piece):
-                shown.removeValue(forKey: spot)?.removeFromParent()
-                appear(piece, spot, after: 0, cue: .pop)
-            case .unwrapping(let spot, _):
-                shown[spot]?.squash()
-                host.fire(.unwrap)
-            case let .parcelReady(spot):
-                shown[spot]?.squash()
-                host.fire(.ready)
-            case let .producerDrained(spot): puff("Resting", at: spot, .plain, cue: .drain)
-            case let .producerReady(spot):
-                shown[spot]?.squash()
-                ring(at: point(spot), scale: 1.5, tone: UIColor(red: 0.98, green: 0.82, blue: 0.4, alpha: 1))
-                host.fire(.ready)
-            case let .vanished(spot, _): vanish(spot)
-            case let .collected(kind, amount, from):
-                if let from {
-                    let p = point(from)
-                    shown.removeValue(forKey: from).map(pickUpAnimation)
-                    host.collected(kind, amount, from: p)
-                }
-            case let .sold(spot, _, coins):
-                if let node = shown.removeValue(forKey: spot) { node.run(.sequence([.group([.scale(to: 0.1, duration: 0.16), .fadeOut(withDuration: 0.16)]), .removeFromParent()])) }
-                host.fire(.sell)
-                host.collected(.coins, coins, from: point(spot))
-            case let .unsold(spot):
-                if let piece = host.engine.state.cells[spot].piece { add(piece, at: spot).body.run(.pop(1.2)) }
-                host.fire(.drop)
-            case let .stowed(spot, _): fly(spot, to: .storage, cue: .store)
-            case let .unstowed(_, spot):
-                if let piece = host.engine.state.cells[spot].piece { arrive(piece, spot, from: host.anchor(.storage)) }
-            case let .tookFromDoorstep(piece, spot): arrive(piece, spot, from: host.anchor(.doorstep))
-            case let .wishGranted(wish, spots): for (i, s) in spots.enumerated() { fly(s, to: .wish(wish.id), after: Double(i) * 0.07) }
-            case let .projectDone(project, spots): for (i, s) in spots.enumerated() { fly(s, to: .project(project.id), after: Double(i) * 0.09) }
-            case let .discovered(id):
-                guard let spot = host.engine.state.cells.firstIndex(where: { $0.cover == .open && $0.piece?.item == id }) else { break }
-                run(.sequence([.wait(forDuration: landing + 0.28), .run { [weak self] in self?.announce(at: spot) }]))
-            case .ladybugArrived: run(.sequence([.wait(forDuration: 0.5), .run { [weak self] in self?.ladybugArrives() }]))
-            case .luckyStarted: luckyStarts()
-            case .luckyEnded: host.fire(.luckyEnd)
-            default: break
-            }
-        }
-        reconcile()
-    }
-
-    private func spawn(_ piece: Piece, _ from: Spot, _ to: Spot) {
-        shown[from]?.squash()
-        let node = add(piece, at: to)
-        host?.fire(.spawn)
-        guard from != to else { return node.body.run(.pop(1.2)) }
-        let a = point(from), b = point(to)
-        node.position = a
-        node.zPosition = 45
-        node.setScale(0.3)
-        node.run(.sequence([
-            .group([.arc(from: a, to: b, lift: cell * 0.9, duration: 0.2), .scale(to: 1, duration: 0.16).eased(.easeOut)]),
-            .run { [weak self, weak node] in
-                guard let self, let node, drag?.node !== node else { return }
-                node.zPosition = 5
-                node.squash()
-            },
-        ]), withKey: "spawn")
-    }
-
-    private func merge(_ piece: Piece, _ from: Spot, _ to: Spot, run: Int, twin: Spot?) {
-        let held = shown.removeValue(forKey: from), target = shown.removeValue(forKey: to)
-        let p = point(to), close = 0.05
-        held?.zPosition = 50
-        held?.run(.sequence([.move(to: p, duration: close).eased(.easeIn), .removeFromParent()]))
-        held?.body.run(.scale(to: 0.75, duration: close))
-        if let target {
-            let wrapped = target.isWrapped
-            target.calm()
-            target.body.run(.scaleX(to: 1.2, y: 0.8, duration: close))
-            target.run(.sequence([.wait(forDuration: close), .removeFromParent()]))
-            if wrapped {
-                board.run(.sequence([.wait(forDuration: close), .run { [weak self] in self?.throwTissue(at: p) }]))
-                host?.fire(.unwrap)
-            }
-        }
-        let node = add(piece, at: to)
-        node.isHidden = true
-        let tier = node.item.tier, tones = art.sparkTones(for: piece.item)
-        let step = CGFloat(min(run, 7)), grand = CGFloat(max(0, tier - 4))
-        board.run(.sequence([.wait(forDuration: close), .run { [weak self, weak node] in
-            guard let self, let node else { return }
-            host?.fire(.merge(run: run, tier: tier))
-            node.isHidden = false
-            node.calm()
-            node.body.setScale(0.35)
-            node.body.run(.sequence([.pop(1.22 + 0.05 * step), .run { [weak node] in node?.liven() }]))
-            if drag?.node !== node {
-                node.zPosition = 30
-                node.run(.sequence([.wait(forDuration: 0.35), .run { [weak node] in node?.zPosition = 5 }]), withKey: "drop")
-            }
-            ring(at: p, scale: 1.5 + 0.22 * step + 0.25 * grand, tone: tones[0])
-            burst(at: p, count: 6 + run * 4 + Int(grand) * 4, reach: 0.95 + 0.14 * step + 0.18 * grand, tones: tones)
-            if run >= 2 { say("×\(run)", at: CGPoint(x: p.x, y: p.y + cell * 0.55), size: 15 + CGFloat(min(run, 8)) * 2.5, run >= 5 ? .hot : .plain) }
-            if run >= 4 { shake(CGFloat(min(run, 8)) * 0.8) } else if tier >= 6 { shake(CGFloat(tier - 4)) }
-        }]))
-        if let twin { nudge(shown[twin], after: 0.5) }
-    }
-
-    /// Something never made before: a little fanfare on the piece itself.
-    private func announce(at spot: Spot) {
-        let p = point(spot)
-        host?.fire(.discover)
-        ring(at: p, scale: 2.1, tone: UIColor(red: 1, green: 0.84, blue: 0.43, alpha: 1))
-        burst(at: p, count: 9, reach: 1.25, tones: [UIColor(red: 1, green: 0.86, blue: 0.45, alpha: 1), .white])
-        say("New!", at: CGPoint(x: min(max(p.x, cell), size.width - cell), y: p.y + cell * 0.72), size: 19, .hot)
-    }
-
-    private func throwTissue(at p: CGPoint) {
-        let t = SKSpriteNode(texture: art.texture(.tissue, cell), size: CGSize(width: cell, height: cell))
-        t.position = p
-        t.zPosition = 44
-        board.addChild(t)
-        t.run(.sequence([
-            .group([
-                .moveBy(x: .random(in: -20...20), y: cell * 0.9, duration: 0.34).eased(.easeOut), .rotate(byAngle: .random(in: -0.8...0.8), duration: 0.34),
-                .scaleX(to: 1.3, y: 0.6, duration: 0.34), .sequence([.wait(forDuration: 0.12), .fadeOut(withDuration: 0.22)]),
-            ]),
-            .removeFromParent(),
-        ]))
-    }
-
-    private func uncover(_ spot: Spot, after delay: TimeInterval) {
-        guard let cover = covers.removeValue(forKey: spot), let host else { return }
-        let state = host.engine.state.cells[spot]
-        if let piece = state.piece {
-            let node = add(piece, at: spot)
-            if state.cover == .wrapped { node.wrap() }
-            node.setScale(0.6)
-            node.run(.sequence([.wait(forDuration: delay), .pop(1.1)]))
-        }
-        cover.zPosition = 40
-        cover.run(.sequence([
-            .wait(forDuration: delay), .run { [weak self] in self?.host?.fire(.uncover) },
-            .group([
-                .moveBy(x: .random(in: -16...16), y: cell * 0.85, duration: 0.34).eased(.easeOut), .rotate(byAngle: .random(in: -0.6...0.6), duration: 0.34),
-                .scaleX(to: 1.15, y: 0.65, duration: 0.34).eased(), .sequence([.wait(forDuration: 0.14), .fadeOut(withDuration: 0.2)]),
-            ]),
-            .removeFromParent(),
-        ]))
-    }
-
-    private func appear(_ piece: Piece, _ spot: Spot, after delay: TimeInterval, cue: Cue = .star) {
-        let node = add(piece, at: spot)
-        node.setScale(0.01)
-        node.run(.sequence([.wait(forDuration: delay), .run { [weak self] in
-            guard let self else { return }
-            host?.fire(cue)
-            burst(at: point(spot), count: 7, reach: 0.8, tones: art.sparkTones(for: piece.item))
-        }, .pop(1.25)]), withKey: "spawn")
-    }
-
-    private func split(_ spot: Spot, _ into: Spot) {
+    public func showTargets() {
         guard let host else { return }
-        shown.removeValue(forKey: spot)?.removeFromParent()
-        shown.removeValue(forKey: into)?.removeFromParent()
-        host.fire(.snip)
-        for (s, side) in [(spot, CGFloat(-1)), (into, 1)] {
-            guard let piece = host.engine.state.cells[s].piece else { continue }
-            let node = add(piece, at: s)
-            node.position = CGPoint(x: point(spot).x + side * 4, y: point(spot).y)
-            settle(node, to: point(s), 0.18)
-            node.body.run(.pop(1.2))
-        }
-        burst(at: point(spot), count: 14, reach: 1.1, tones: [.white, UIColor(red: 0.86, green: 0.52, blue: 0.4, alpha: 1)])
+        if let old = aimedAt { highlight(old, false) }
+        aimedAt = nil
+        for (spot, node) in shown { node.stand(out: host.aiming.map { host.engine.canUse($0, on: spot) }) }
     }
 
-    private func feed(_ spot: Spot, _ from: Spot, _ progress: Int, _ needed: Int) {
-        swallow(from, into: spot)
-        host?.fire(.feed)
-        shown[spot]?.squash()
-        say("\(progress)/\(needed)", at: CGPoint(x: point(spot).x, y: point(spot).y + cell * 0.55), size: 16, .good)
-    }
-
-    private func grow(_ spot: Spot, _ from: Spot, _ piece: Piece) {
-        swallow(from, into: spot)
-        shown.removeValue(forKey: spot)?.removeFromParent()
-        let node = add(piece, at: spot), p = point(spot)
-        node.zPosition = 30
-        node.calm()
-        node.body.setScale(0.4)
-        node.body.run(.sequence([.pop(1.45), .run { [weak node] in
-            node?.zPosition = 5
-            node?.liven()
-        }]))
-        host?.fire(.grow)
-        ring(at: p, scale: 3, tone: UIColor(red: 1, green: 0.84, blue: 0.43, alpha: 1))
-        burst(at: p, count: 30, reach: 2, tones: art.sparkTones(for: piece.item))
-        shake(4)
-    }
-
-    private func swallow(_ from: Spot, into spot: Spot) {
-        guard let node = shown.removeValue(forKey: from) else { return }
-        node.zPosition = 50
-        node.run(.sequence([.group([.move(to: point(spot), duration: 0.12).eased(.easeIn), .scale(to: 0.3, duration: 0.12)]), .removeFromParent()]))
-    }
-
-    private func vanish(_ spot: Spot) {
-        guard let node = shown.removeValue(forKey: spot) else { return }
-        node.run(.sequence([.group([.scale(to: 1.4, duration: 0.14), .fadeOut(withDuration: 0.14)]), .removeFromParent()]))
-    }
-
-    private func pickUpAnimation(_ node: PieceNode) {
-        node.zPosition = 60
-        node.run(.sequence([.group([.scale(to: 1.5, duration: 0.12).eased(.easeOut), .moveBy(x: 0, y: cell * 0.3, duration: 0.12)]), .group([.scale(to: 0.2, duration: 0.1), .fadeOut(withDuration: 0.1)]), .removeFromParent()]))
-    }
-
-    private func fly(_ spot: Spot, to place: BoardAnchor, after delay: TimeInterval = 0, cue: Cue? = nil) {
-        guard let host, let node = shown.removeValue(forKey: spot) else { return }
-        if let cue { host.fire(cue) }
-        node.removeAllActions()
-        node.mark(false)
-        node.calm()
-        node.zPosition = 80
-        node.run(.sequence([
-            .wait(forDuration: delay),
-            .group([.arc(from: node.position, to: host.anchor(place), lift: cell * 1.1, duration: 0.36), .sequence([.scale(to: 1.3, duration: 0.14).eased(.easeOut), .scale(to: 0.7, duration: 0.22)])]),
-            .removeFromParent(),
-        ]))
-    }
-
-    private func arrive(_ piece: Piece, _ spot: Spot, from start: CGPoint) {
-        let node = add(piece, at: spot)
-        node.position = start
-        node.zPosition = 60
-        node.setScale(0.5)
-        host?.fire(.spawn)
-        node.run(.sequence([
-            .group([.arc(from: start, to: point(spot), lift: cell * 0.7, duration: 0.28), .scale(to: 1, duration: 0.24)]),
-            .run { [weak self, weak node] in
-                guard let self, let node, drag?.node !== node else { return }
-                node.zPosition = 5
-                node.squash()
-                host?.fire(.drop)
-            },
-        ]), withKey: "spawn")
-    }
-
-    private func refuse(_ why: Refusal, _ at: Spot?) {
-        host?.fire(.refuse)
-        guard let at, let node = shown[at] else { return }
-        node.position = point(at)
-        node.run(.wiggle)
-        let text: String? = switch why {
-        case .noRoom: "No room"
-        case .noEnergy: "Out of sunshine"
-        case .resting: "Still resting"
-        case .cantAfford: "Not enough yet"
-        case .storageFull: "The cupboard is full"
-        default: nil
-        }
-        if let text { puff(text, at: at, .warning, cue: nil) }
-    }
-
-    private func puff(_ text: String, at spot: Spot, _ tone: BoardTone, cue: Cue?) {
-        if let cue { host?.fire(cue) }
-        let p = point(spot), margin = cell * 1.3
-        say(text, at: CGPoint(x: min(max(p.x, margin), size.width - margin), y: p.y + cell * 0.55), size: 16, tone)
-    }
-
-    // MARK: Hints
-
-    private func nudge(_ node: PieceNode?, after delay: TimeInterval) {
-        guard let node else { return }
-        node.run(.sequence([
-            .wait(forDuration: delay),
-            .repeat(.sequence([.rotate(toAngle: 0.11, duration: 0.06), .rotate(toAngle: -0.11, duration: 0.12), .rotate(toAngle: 0, duration: 0.06), .wait(forDuration: 0.75)]), count: 4),
-        ]), withKey: "hint")
-    }
-
-    private func calmHints() {
-        idleSince = clock
-        for node in shown.values where node.action(forKey: "hint") != nil {
-            node.removeAction(forKey: "hint")
-            node.zRotation = 0
-        }
-    }
-
-    /// After a quiet moment, shows a pair that can be merged.
-    private func hintAtPair() {
-        guard let engine = host?.engine else { return }
-        for a in engine.state.cells.indices.shuffled() {
-            guard let b = engine.state.cells.indices.first(where: { engine.canMerge(a, $0) }), let first = shown[a], let second = shown[b] else { continue }
-            for (node, other) in [(first, second), (second, first)] {
-                let dx = other.position.x - node.position.x, dy = other.position.y - node.position.y, d = max(1, hypot(dx, dy))
-                let lean = CGVector(dx: dx / d * cell * 0.16, dy: dy / d * cell * 0.16)
-                node.run(.repeat(.sequence([.move(by: lean, duration: 0.22).eased(), .move(by: CGVector(dx: -lean.dx, dy: -lean.dy), duration: 0.22).eased()]), count: 3), withKey: "hint")
+    /// Follows a booster that's dragged over the board, in view points with the origin at the top left. Says what it would land on.
+    public func aim(at p: CGPoint) -> Spot? {
+        guard let host, let aiming = host.aiming else { return nil }
+        let q = CGPoint(x: p.x, y: size.height - p.y + Hand.lift), found = spot(at: q).flatMap { host.engine.canUse(aiming, on: $0) ? $0 : nil }
+        if found != aimedAt {
+            if let aimedAt { highlight(aimedAt, false) }
+            if let found {
+                highlight(found, true)
+                host.fire(.hover)
             }
-            return
+            aimedAt = found
         }
-    }
-
-    // MARK: The lucky minute
-
-    private func ladybugArrives() {
-        guard bug == nil, let host else { return }
-        let target = point(host.engine.state.cells.indices.filter { host.engine.state.cells[$0].cover == .open }.randomElement() ?? 31)
-        let end = CGPoint(x: target.x + cell * 0.25, y: target.y + cell * 0.25), s = cell * 0.78
-        let node = SKSpriteNode(texture: art.texture(.ladybug(open: 10, frame: 0), s), size: CGSize(width: s, height: s))
-        node.position = CGPoint(x: -cell, y: size.height * 0.8)
-        node.zPosition = 90
-        bug = node
-        board.addChild(node)
-        let path = CGMutablePath()
-        path.move(to: node.position)
-        path.addCurve(to: end, control1: CGPoint(x: size.width * 0.95, y: size.height * 0.95), control2: CGPoint(x: size.width, y: end.y - cell * 2))
-        node.run(.repeatForever(.animate(with: (0..<8).map { art.texture(.ladybug(open: 10, frame: $0), s) }, timePerFrame: 0.05)), withKey: "wings")
-        node.run(.sequence([
-            .follow(path, asOffset: false, orientToPath: false, duration: 1.7).eased(.easeOut),
-            .run { [weak self, weak node] in
-                guard let self, let node else { return }
-                host.fire(.ladybug)
-                node.removeAction(forKey: "wings")
-                node.run(.repeatForever(.animate(with: (0..<8).map { self.art.texture(.ladybug(open: 0, frame: $0), s) }, timePerFrame: 0.1)), withKey: "wings")
-                say("Catch me!", at: CGPoint(x: min(max(node.position.x, cell * 1.4), size.width - cell * 1.4), y: node.position.y + cell * 0.6), size: 17, .hot)
-            },
-            .repeatForever(.sequence([.scale(to: 1.16, duration: 0.28).eased(), .scale(to: 1, duration: 0.28).eased(), .rotate(byAngle: 0.3, duration: 0.14), .rotate(byAngle: -0.3, duration: 0.14), .wait(forDuration: 0.5)])),
-        ]))
-    }
-
-    private func luckyStarts() {
-        let p = bug?.position ?? CGPoint(x: area.midX, y: size.height - area.midY)
-        bug?.removeFromParent()
-        bug = nil
-        host?.fire(.luckyStart)
-        burst(at: p, count: 40, reach: 3, tones: [UIColor(red: 0.96, green: 0.42, blue: 0.31, alpha: 1), UIColor(red: 1, green: 0.89, blue: 0.48, alpha: 1), .white])
-        ring(at: p, scale: 7, tone: UIColor(red: 0.97, green: 0.78, blue: 0.4, alpha: 1))
-        shake(4)
-        for node in shown.values where node.item.isProducer { node.run(.wiggle) }
-    }
-
-    private func updateGlow() {
-        guard let host else { return }
-        let lucky = host.engine.isLucky(at: host.now)
-        if lucky, glow == nil {
-            let inset = Self.trayInset(cell) * 2
-            let s = CGSize(width: cell * CGFloat(columns) + inset, height: cell * CGFloat(rows) + inset)
-            let image = UIGraphicsImageRenderer(size: s).image { r in
-                for k in 0..<9 {
-                    let path = UIBezierPath(roundedRect: CGRect(origin: .zero, size: s).insetBy(dx: CGFloat(k) * 3 + 2, dy: CGFloat(k) * 3 + 2), cornerRadius: 15)
-                    path.lineWidth = 3.4
-                    UIColor(red: 1, green: 0.76, blue: 0.26, alpha: 1 - CGFloat(k) * 0.11).setStroke()
-                    path.stroke()
-                }
-                _ = r
-            }
-            let node = SKSpriteNode(texture: SKTexture(image: image), size: s)
-            node.position = CGPoint(x: area.midX, y: size.height - area.midY)
-            node.zPosition = 48
-            node.run(.repeatForever(.sequence([.fadeAlpha(to: 0.5, duration: 0.5).eased(), .fadeAlpha(to: 1, duration: 0.5).eased()])))
-            board.addChild(node)
-            glow = node
-        } else if !lucky, let node = glow {
-            glow = nil
-            node.removeAllActions()
-            node.run(.sequence([.fadeOut(withDuration: 0.4), .removeFromParent()]))
-        }
+        return found
     }
 
     // MARK: Frame
@@ -696,27 +369,21 @@ public final class BoardScene: SKScene {
         if idleSince == 0 { idleSince = now }
         guard let host else { return }
 
-        if let d = drag, d.moved {
-            let held = CGPoint(x: d.finger.x, y: d.finger.y + lift)
-            let goal = d.match.map { m in CGPoint(x: held.x * 0.55 + point(m).x * 0.45, y: held.y * 0.55 + point(m).y * 0.45) } ?? held
-            let k = 1 - exp(-dt * 42), dx = (goal.x - d.node.position.x) * k
-            d.node.position = CGPoint(x: d.node.position.x + dx, y: d.node.position.y + (goal.y - d.node.position.y) * k)
-            let tilt = max(-0.22, min(0.22, -dx * 0.03))
-            d.node.zRotation += (tilt - d.node.zRotation) * (1 - exp(-dt * 16))
-        }
-        if Int(now * 4) != lastSecond {
-            lastSecond = Int(now * 4)
-            let time = host.now
-            for node in shown.values { node.updateDial(now: time) }
+        if let d = drag, d.moved { Hand.follow(d.node, finger: d.finger, match: d.match.map(point), dt) }
+        if Int(now) != lastSecond {
+            lastSecond = Int(now)
+            updateLight()
             updateGlow()
         }
+        // One small sign of life at a time, and none while there's a pair to notice.
         if now > nextHop {
-            nextHop = now + .random(in: 0.7...1.9)
-            if let node = shown.values.filter({ $0.item.isPlain && !$0.isWrapped && !$0.hasActions() && !$0.body.hasActions() }).randomElement(), node !== drag?.node { node.body.run(.fidget) }
+            nextHop = now + .random(in: 4...6)
+            hasPairs = !host.engine.pairs.isEmpty
+            if !hasPairs, drag == nil, let node = shown.values.filter({ !$0.item.isProducer && !$0.isWrapped && !$0.hasActions() && !$0.body.hasActions() }).randomElement() { node.body.run(.fidget) }
         }
-        if drag == nil, now - idleSince > 6 {
-            idleSince = now
-            hintAtPair()
+        if drag == nil, now - idleSince > 4 {
+            idleSince = now + 1
+            if !UIAccessibility.isReduceMotionEnabled, host.engine.state.pawsLeft == 0, !host.engine.pairs.isEmpty { hintAtPair() }
         }
         if let spot = host.selected, host.engine.state.cells.indices.contains(spot), host.engine.state.cells[spot].piece != nil || covers[spot] != nil, drag?.moved != true {
             selection.isHidden = false
@@ -727,66 +394,40 @@ public final class BoardScene: SKScene {
     }
 }
 
-// MARK: Effects
+/// A moving box. It opens when something is merged beside it, or when it's warm enough.
+final class BoxNode: SKNode {
+    private let box: SKSpriteNode
+    private var ring: WarmRing?
+    private let cell: CGFloat, art: BoardArt
+    let isShut: Bool
 
-extension BoardScene {
-    func burst(at p: CGPoint, count: Int, reach: CGFloat, tones: [UIColor]) {
-        let n = min(count, 110 - liveSparks)
-        guard n > 0 else { return }
-        for k in 0..<n {
-            let s = cell * .random(in: 0.12...0.3)
-            let spark = SKSpriteNode(texture: art.texture(k.isMultiple(of: 3) ? .petal : .spark, 24), size: CGSize(width: s, height: s))
-            spark.color = tones[k % tones.count]
-            spark.colorBlendFactor = 1
-            spark.position = p
-            spark.zPosition = 65
-            let a = CGFloat.random(in: 0...(2 * .pi)), d = cell * reach * .random(in: 0.55...1.1), life = Double.random(in: 0.4...0.75)
-            liveSparks += 1
-            board.addChild(spark)
-            spark.run(.sequence([
-                .group([
-                    .moveBy(x: cos(a) * d, y: sin(a) * d - cell * 0.12, duration: life).eased(.easeOut), .rotate(byAngle: .random(in: -2...2), duration: life),
-                    .sequence([.wait(forDuration: life * 0.45), .group([.fadeOut(withDuration: life * 0.55), .scale(to: 0.2, duration: life * 0.55)])]),
-                ]),
-                .removeFromParent(),
-            ])) { [weak self] in self?.liveSparks -= 1 }
+    init(_ picture: BoardPicture, cell: CGFloat, art: BoardArt) {
+        self.cell = cell
+        self.art = art
+        isShut = if case .shut = picture { true } else { false }
+        box = SKSpriteNode(texture: art.texture(picture, cell), size: CGSize(width: cell, height: cell))
+        super.init()
+        addChild(box)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ warmth: Int, of needed: Int?, after delay: TimeInterval) {
+        guard let needed, warmth > 0 else { return }
+        if ring == nil {
+            let r = WarmRing(cell: cell, art: art)
+            r.zPosition = 0.1
+            addChild(r)
+            ring = r
         }
+        ring?.show(warmth, of: needed, after: delay)
     }
 
-    func ring(at p: CGPoint, scale: CGFloat, tone: UIColor) {
-        let ring = SKSpriteNode(texture: art.texture(.ring, cell), size: CGSize(width: cell, height: cell))
-        ring.color = tone
-        ring.colorBlendFactor = 1
-        ring.position = p
-        ring.zPosition = 4
-        ring.setScale(0.5)
-        board.addChild(ring)
-        ring.run(.sequence([.group([.scale(to: scale, duration: 0.34).eased(.easeOut), .fadeOut(withDuration: 0.34)]), .removeFromParent()]))
-    }
-
-    func shake(_ amount: CGFloat) {
-        guard !UIAccessibility.isReduceMotionEnabled else { return }
-        board.removeAction(forKey: "shake")
-        board.position = .zero
-        let steps = (0..<5).map { i -> SKAction in
-            let k = amount * CGFloat(5 - i) / 5
-            return .move(to: CGPoint(x: .random(in: -k...k), y: .random(in: -k...k)), duration: 0.028)
-        }
-        board.run(.sequence(steps + [.move(to: .zero, duration: 0.03)]), withKey: "shake")
-    }
-
-    func say(_ text: String, at p: CGPoint, size: CGFloat, _ tone: BoardTone) {
-        let label = SKLabelNode(attributedText: art.label(text, size: size, tone: tone))
-        label.verticalAlignmentMode = .center
-        label.position = p
-        label.zPosition = 70
-        label.setScale(0.4)
-        board.addChild(label)
-        label.run(.sequence([
-            .scale(to: 1.15, duration: 0.1).eased(.easeOut), .scale(to: 1, duration: 0.08),
-            .group([.moveBy(x: 0, y: cell * 0.5, duration: 0.6), .sequence([.wait(forDuration: 0.34), .fadeOut(withDuration: 0.26)])]),
-            .removeFromParent(),
-        ]))
+    func expectWarmth(_ on: Bool) {
+        guard !isShut else { return }
+        box.run(.scale(to: on ? 1.05 : 1, duration: 0.1), withKey: "expect")
+        ring?.expect(on)
     }
 }
 #endif

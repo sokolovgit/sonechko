@@ -41,4 +41,4 @@ Build cost: **S** = about a day, **M** = 2 to 5 days, **L** = a week or more (us
 ## Decided
 
 - **Merge-2** (two identical items make one of the next tier), not merge-3.
-- **No real monetization:** no StoreKit, ads, analytics or network.
+- **No real monetization:** no StoreKit, ads or network. No analytics beyond the local play diary.

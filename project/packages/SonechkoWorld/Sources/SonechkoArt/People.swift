@@ -5,6 +5,10 @@ import HearthInk
 /// How a family member looks. Every field is chosen by the player.
 public struct PersonLook: Hashable, Codable, Sendable {
     public enum Build: String, Codable, Sendable { case adult, elder, child, baby }
+    /// How broad somebody is.
+    public enum Body: Int, Codable, Sendable, CaseIterable { case usual, slim, round, strong }
+    /// Little things that make a face.
+    public enum Extra: String, Codable, Sendable, CaseIterable { case freckles, spot, rosy, lashes, beard, moustache, earrings }
     public var build: Build
     public var skin: Int
     public var hair: Int
@@ -12,6 +16,8 @@ public struct PersonLook: Hashable, Codable, Sendable {
     public var outfit: Int
     public var color: Int
     public var glasses: Bool
+    public var body = Body.usual
+    public var extras: Set<Extra> = []
 
     public init(build: Build = .adult, skin: Int = 1, hair: Int = 0, hairColor: Int = 1, outfit: Int = 0, color: Int = 0, glasses: Bool = false) {
         self.build = build
@@ -23,15 +29,36 @@ public struct PersonLook: Hashable, Codable, Sendable {
         self.glasses = glasses
     }
 
-    public static let skins: [Tone] = [0xFCE3CF, 0xF7D2B2, 0xE9B88F, 0xD09A70, 0xAE7957, 0x8B6049]
-    public static let hairs: [Tone] = [0x4B3B3B, 0x7A523F, 0xA96C45, 0xD58A4E, 0xEBC77F, 0xBDB7B5, 0xF3EEE6, 0xE3A0A8, 0x7FA9AE]
+    public static let skins: [Tone] = [0xFCE3CF, 0xF7D2B2, 0xE9B88F, 0xD09A70, 0xAE7957, 0x8B6049, 0xBF8963, 0x9D6D50]
+    public static let hairs: [Tone] = [0x4B3B3B, 0x7A523F, 0xA96C45, 0xD58A4E, 0xEBC77F, 0xBDB7B5, 0xF3EEE6, 0xE3A0A8, 0x7FA9AE, 0x8E4638, 0xB5946F, 0xC2B7CB]
     public static let cloths: [Tone] = [0xDC8466, 0x7DB0AB, 0xEDBE66, 0xB0C397, 0xC0AACB, 0xE8A49C, 0x7F95AE, 0xFAF0DC]
-    public static let hairNames = ["Tousled", "Bob", "Long", "Bun", "Curls", "Ponytail", "Side part", "Braids", "Cropped", "Waves"]
+    static let trousers: [Tone] = [0x7F95AE, 0xA67A55, 0xB9A18A, 0x8A7F88]
+    public static let hairNames = ["Tousled", "Bob", "Long", "Bun", "Curls", "Ponytail", "Side part", "Braids", "Cropped", "Waves", "Fringe", "Two buns", "Long braid", "Puff", "Pixie", "Locs", "Quiff", "Crown braid"]
     public static let outfitNames = ["Jumper", "Dungarees", "Dress", "Cardigan", "Stripes", "Hoodie"]
 
+    /// Looks made before something new could be chosen open with the usual.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        build = try c.decode(Build.self, forKey: .build)
+        skin = try c.decode(Int.self, forKey: .skin)
+        hair = try c.decode(Int.self, forKey: .hair)
+        hairColor = try c.decode(Int.self, forKey: .hairColor)
+        outfit = try c.decode(Int.self, forKey: .outfit)
+        color = try c.decode(Int.self, forKey: .color)
+        glasses = try c.decode(Bool.self, forKey: .glasses)
+        body = try c.decodeIfPresent(Body.self, forKey: .body) ?? .usual
+        extras = try c.decodeIfPresent(Set<Extra>.self, forKey: .extras) ?? []
+    }
+
     var skinTone: Tone { Self.skins[skin % Self.skins.count] }
+    /// Eyes and lines have to be darker on it.
+    var isDark: Bool { skinTone.r * 0.3 + skinTone.g * 0.59 + skinTone.b * 0.11 < 0.6 }
     var hairTone: Tone { Self.hairs[hairColor % Self.hairs.count] }
-    var cloth: Tone { Self.cloths[color % Self.cloths.count] }
+    public var cloth: Tone { Self.cloths[color % Self.cloths.count] }
+    var legs: Tone { Self.trousers[color % Self.trousers.count] }
+    /// Their own colours as paints, for clothes that can be changed.
+    public var topPaint: Int { Paint.top(self) }
+    public var legsPaint: Int { Paint.legs(self) }
 }
 
 public enum Mood: String, Hashable, Codable, Sendable, CaseIterable { case calm, happy, love, surprised, sleepy, thinking, proud, oops }
@@ -235,8 +262,8 @@ extension Pen {
         let c = look.hairTone.shade
         func at(_ x: CGFloat, _ y: CGFloat) -> (CGFloat, CGFloat) { (h.x + x * k, h.y + y * k) }
         switch look.hair {
-        case 1: shape(blob([at(0, -33), at(29, -18), at(34, 8), at(29, 26), at(10, 27), at(-10, 27), at(-29, 26), at(-34, 8), at(-29, -18)]), c, shade: 0)
-        case 2: shape(blob([at(0, -33), at(29, -18), at(34, 16), at(34, 50), at(20, 58), at(0, 54), at(-20, 58), at(-34, 50), at(-34, 16), at(-29, -18)]), c, shade: 0)
+        case 1, 10: shape(blob([at(0, -33), at(29, -18), at(34, 8), at(29, 26), at(10, 27), at(-10, 27), at(-29, 26), at(-34, 8), at(-29, -18)]), c, shade: 0)
+        case 2, 15: shape(blob([at(0, -33), at(29, -18), at(34, 16), at(34, 50), at(20, 58), at(0, 54), at(-20, 58), at(-34, 50), at(-34, 16), at(-29, -18)]), c, shade: 0)
         case 4: shape(blob((0..<14).map { i in let a = CGFloat(i) / 14 * 2 * .pi - .pi / 2; let r: CGFloat = i.isMultiple(of: 2) ? 40 : 35; return at(cos(a) * r, -3 + sin(a) * r * 0.95) }, tension: 0.9), c, shade: 0)
         case 5:
             shape(blob([at(20, -24), at(42, -18), at(48, 8), at(40, 34), at(34, 20), at(30, 0)]), c, shade: 0.12)
@@ -249,8 +276,8 @@ extension Pen {
 
     /// Head centred on (x, y), about 60 wide.
     func head(_ look: PersonLook, _ x: CGFloat, _ y: CGFloat, _ k: CGFloat, _ mood: Mood, blink: Bool, turn: CGFloat) {
-        let skin = look.skinTone, hair = look.hairTone, dark: Tone = look.skin % 6 > 3 ? 0x33201D : Hue.ink.deep
-        let pen: Tone? = look.skin % 6 > 3 ? 0x4A2E27 : nil
+        let skin = look.skinTone, hair = look.hairTone, dark: Tone = look.isDark ? 0x33201D : Hue.ink.deep
+        let pen: Tone? = look.isDark ? 0x4A2E27 : nil
         func at(_ dx: CGFloat, _ dy: CGFloat) -> (CGFloat, CGFloat) { (x + dx * k, y + dy * k) }
         func o(_ dx: CGFloat, _ dy: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> CGPath { oval(x + dx * k, y + dy * k, rx * k, ry * k) }
         for s in [-1, 1] as [CGFloat] { shape(o(s * 29, 6, 5, 6), skin, shade: 0, line: 0.85) }
@@ -269,7 +296,7 @@ extension Pen {
             default: paint(o(ex, ey, 2.6, 3.3), dark); dot(at(ex + 0.8, ey - 1.2).0, at(0, ey - 1.2).1, 0.9 * k, Hue.white)
             }
             let brow: CGFloat = mood == .surprised ? -10 : mood == .thinking && s > 0 ? -9.5 : -7
-            line([at(ex - 3.6, ey + brow + 0.8), at(ex, ey + brow), at(ex + 3.6, ey + brow + 0.8)], 0.7, look.skin % 6 > 3 ? dark : hair.deep)
+            line([at(ex - 3.6, ey + brow + 0.8), at(ex, ey + brow), at(ex + 3.6, ey + brow + 0.8)], 0.7, look.isDark ? dark : hair.deep)
         }
         switch mood {
         case .happy, .love, .proud: shape(blob([at(-5.5 + f, 13), at(5.5 + f, 13), at(3 + f, 18.5), at(-3 + f, 18.5)], tension: 0.6), Hue.brick, shade: 0, line: 0.7)
@@ -289,23 +316,23 @@ extension Pen {
         func at(_ dx: CGFloat, _ dy: CGFloat) -> (CGFloat, CGFloat) { (x + dx * k, y + dy * k) }
         func strands(_ list: [[(CGFloat, CGFloat)]]) { for s in list { line(s.map { at($0.0, $0.1) }, 0.5, c.deep.alpha(0.6)) } }
         switch look.hair {
-        case 1, 2, 9: // parted fringe
+        case 1, 2, 9, 10, 15: // parted fringe
             shape(blob([at(-30, 6), at(-32, -12), at(-18, -31), at(2, -34), at(22, -29), at(32, -10), at(30, 6), at(25, -6), at(12, -14), at(-4, -19), at(-16, -10), at(-25, -3)]), c, shade: 0.08)
             strands([[(-6, -30), (-14, -20), (-22, -8)], [(6, -30), (18, -20), (27, -6)]])
-        case 3: // bun
+        case 3, 11, 13, 17: // bun
             shape(oval(at(0, -40).0, at(0, -40).1, 12 * k, 11 * k), c, shade: 0.14)
             shape(blob([at(-30, 2), at(-30, -14), at(-16, -30), at(0, -33), at(16, -30), at(30, -14), at(30, 2), at(22, -14), at(0, -20), at(-22, -14)]), c, shade: 0.08)
             strands([[(0, -32), (-12, -24), (-24, -12)], [(0, -32), (12, -24), (24, -12)]])
         case 4: // curls
             shape(blob([at(-32, 0), at(-34, -12), at(-27, -24), at(-16, -32), at(-4, -36), at(9, -35), at(21, -29), at(31, -19), at(34, -7), at(30, 2), at(24, -8), at(15, -13), at(6, -11), at(-3, -15), at(-12, -11), at(-21, -13), at(-26, -5)], tension: 0.85), c, shade: 0.1)
             for (a, b) in [(-18, -22), (-3, -26), (12, -24), (24, -14)] as [(CGFloat, CGFloat)] { line([at(a - 4, b + 2), at(a, b - 3), at(a + 4, b + 1), at(a, b + 4)], 0.5, c.deep.alpha(0.6)) }
-        case 5, 7: // swept back with a fringe
+        case 5, 7, 12: // swept back with a fringe
             shape(blob([at(-30, 4), at(-31, -12), at(-18, -30), at(0, -34), at(18, -30), at(31, -12), at(30, 4), at(24, -10), at(10, -18), at(-8, -16), at(-20, -8)]), c, shade: 0.08)
             strands([[(0, -32), (0, -22), (-6, -17)], [(10, -31), (20, -20), (27, -8)]])
-        case 6: // side part
+        case 6, 16: // side part
             shape(blob([at(-31, 4), at(-32, -14), at(-18, -32), at(4, -36), at(24, -30), at(33, -10), at(30, 4), at(26, -8), at(20, -15), at(4, -12), at(-12, -17), at(-24, -10)]), c, shade: 0.08)
             strands([[(-14, -30), (2, -24), (20, -16)], [(-18, -28), (-4, -20), (6, -13)]])
-        case 8: // cropped
+        case 8, 14: // cropped
             shape(blob([at(-29, -2), at(-28, -15), at(-15, -28), at(0, -31), at(15, -28), at(28, -15), at(29, -2), at(24, -13), at(10, -19), at(-10, -19), at(-24, -13)]), c, shade: 0.06)
         default: // tousled
             shape(blob([at(-31, 4), at(-34, -10), at(-26, -22), at(-24, -32), at(-12, -30), at(-2, -39), at(8, -31), at(20, -34), at(24, -23), at(34, -14), at(31, 4), at(25, -7), at(17, -10), at(11, -5), at(3, -13), at(-6, -6), at(-13, -13), at(-22, -5)], tension: 0.6), c, shade: 0.08)
@@ -364,5 +391,19 @@ extension Pen {
                 babyHead(look, 0, -62 + wave * 0.8, up > 8 ? .love : t > 0.88 ? .sleepy : .happy, blink: t > 0.9)
             }
         }
+    }
+}
+
+extension PersonLook.Body {
+    /// Clothes follow the body. Shoulders change less than the waist, and hems least of all.
+    func widened(_ v: SIMD2<Float>) -> SIMD2<Float> {
+        let waist = max(0, 1 - abs(v.y - 36) / 30), chest = max(0, 1 - abs(v.y - 58) / 16)
+        let k: Float = switch self {
+        case .usual: 0
+        case .slim: -0.12 * waist - 0.05 * chest
+        case .round: 0.2 * waist + 0.05 * chest
+        case .strong: 0.05 * waist + 0.15 * chest
+        }
+        return SIMD2(v.x * (1 + k), v.y)
     }
 }

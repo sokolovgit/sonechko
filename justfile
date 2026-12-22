@@ -2,7 +2,7 @@
 
 sim := env("SONECHKO_SIM", "iPhone 17")
 # Outside ~/Documents, because macOS stops the simulator from reading apps in there.
-build := home_directory() / "Library/Developer/Xcode/DerivedData/Sonechko-just"
+build := env("SONECHKO_BUILD", home_directory() / "Library/Developer/Xcode/DerivedData/Sonechko-just")
 bundle := "dev.sonechko.game"
 app := "project/app"
 packages := "project/packages"
@@ -26,6 +26,10 @@ check: studio
 sim games="12": studio
     {{studio}} sim {{games}}
 
+# Let a bot spend afternoons at the old wall and print who finishes and how long it takes
+wall games="400": studio
+    {{studio}} wall {{games}}
+
 # Draw a contact sheet: just art /tmp/a.png cloth sew cat people icons
 art out *what: studio
     {{studio}} art {{out}} {{what}}
@@ -34,14 +38,26 @@ art out *what: studio
 room out which="all" done="9" style="0": studio
     {{studio}} home {{out}} {{which}} {{done}} {{style}}
 
+# Draw the closed house from outside, at a stage of the story (0 to 4): just front /tmp/f.png 3 night roof=2.10 name=The_Nest
+front out stage="4" *look: studio
+    {{studio}} front {{out}} {{stage}} {{look}}
+
+# Draw a full random board, to judge the art where it's used: just board /tmp/b.png 3
+board out number="1": studio
+    {{studio}} board {{out}} {{number}}
+
 [private]
 studio:
     @cd {{packages}}/SonechkoWorld && swift build -c release --product studio 2>&1 | grep -E "error|warning: unused" || true
 
-# Render the music into the app
+# Render the music into the app and listen to it. Fails if something is loud, harsh, worn out or wrong
 music: studio
-    mkdir -p {{resources}}/Music
     {{studio}} music {{resources}}/Music
+    {{studio}} music-check {{resources}}/Music
+
+# Draw the tunes of a theme, or a whole recording: just roll /tmp/r.png kitchen, just roll /tmp/r.png kitchen-1
+roll out what="": studio
+    {{studio}} roll {{out}} {{what}}
 
 # Copy the private notes into the app
 notes:
@@ -51,7 +67,7 @@ notes:
 
 [private]
 assets: notes
-    @[ -f {{resources}}/Music/home.m4a ] || just music
+    @[ -f {{resources}}/Music/small-hours-4.m4a ] || just music
 
 # Build for the simulator
 build: assets
@@ -69,6 +85,19 @@ run how="": build
 [positional-arguments]
 do *commands:
     @project/scripts/remote.sh "{{sim}}" "$@"
+
+# Let the bot play up to a part of a chapter and open that game in the running app: just play 3 2
+play chapter part seed="5": studio
+    {{studio}} play {{chapter}} {{part}} {{build}}/played.json {{seed}}
+    @project/scripts/remote.sh "{{sim}}" skip "load {{build}}/played.json"
+
+# Copy the play diary from the connected iPhone into private/diaries and print what it says. `just diary sim` takes it from the simulator
+diary from="phone": studio
+    project/scripts/diary.sh {{from}} "{{sim}}"
+
+# Draw the board at a moment of a recorded session: just replay private/diaries/session-….jsonl 12:30 /tmp/board.png
+replay file moment out: studio
+    {{studio}} replay {{file}} {{moment}} {{out}}
 
 # Photograph every screen into a folder
 shots folder="/tmp/sonechko-shots":

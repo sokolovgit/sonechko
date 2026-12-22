@@ -33,6 +33,14 @@ public struct ChapterStory: Sendable {
     public let finale: [Line]
     /// Written under the picture in the album.
     public let caption: String
+    /// What can be noticed at home before this chapter begins. She decides when to open the door.
+    public let doorbell: String
+}
+
+/// A new trick of the board, told by somebody at home.
+public struct Lesson: Sendable {
+    public let title: String
+    public let line: Line
 }
 
 public enum Story {
@@ -42,6 +50,9 @@ public enum Story {
     private static func child(_ mood: String, _ t: String) -> Line { Line(.child, mood, t) }
     private static func gran(_ mood: String, _ t: String) -> Line { Line(.gran, mood, t) }
     private static func tell(_ t: String) -> Line { Line(nil, "calm", t) }
+
+    /// The last note belongs to the finished game. Versions before 1.0.0 end with the party.
+    public static func isOpen(note: Int, version: String) -> Bool { note < chapters.count - 1 || (version.split(separator: ".").first.flatMap { Int($0) } ?? 0) >= 1 }
 
     public static func filled(_ text: String, _ names: [PersonID: String]) -> String {
         names.reduce(text) { $0.replacingOccurrences(of: "{\($1.key)}", with: $1.value) }
@@ -70,7 +81,8 @@ public enum Story {
                 a("calm", "We live here."),
                 b("calm", "We live here."),
             ],
-            caption: "The first night that felt like home"
+            caption: "The first night that felt like home",
+            doorbell: ""
         ),
         ChapterStory(
             season: "Summer",
@@ -95,7 +107,8 @@ public enum Story {
                 cat("happy", "Mrow."),
                 tell("Under the table somebody small steals a crust. Nobody saw a thing."),
             ],
-            caption: "Dinner for three"
+            caption: "Dinner for three",
+            doorbell: "A van is waiting outside, very politely."
         ),
         ChapterStory(
             season: "Autumn",
@@ -119,7 +132,8 @@ public enum Story {
                 a("sleepy", "Are you asleep?"),
                 tell("No answer. At last, everybody is."),
             ],
-            caption: "Everyone, finally asleep"
+            caption: "Everyone, finally asleep",
+            doorbell: "The hammer is back on the table. That always means something."
         ),
         ChapterStory(
             season: "Winter",
@@ -143,7 +157,8 @@ public enum Story {
                 gran("happy", "Somebody pass the biscuits. {cat}, not you."),
                 tell("Outside it's very quiet. Inside it isn't."),
             ],
-            caption: "Everyone in one room"
+            caption: "Everyone in one room",
+            doorbell: "There are footsteps on the roof. It's only the ladder. Probably."
         ),
         ChapterStory(
             season: "Spring, a few years on",
@@ -167,7 +182,8 @@ public enum Story {
                 child("thinking", "Is it over?"),
                 gran("love", "No, dear. It's just full."),
             ],
-            caption: "Everyone's here"
+            caption: "Everyone's here",
+            doorbell: "The snow is gone. You can see the whole garden from here."
         ),
     ]
 
@@ -226,6 +242,30 @@ public enum Story {
         "feast": .init(ask: "Cake. Music. Everyone we know. No pressure.", done: [child("love", "Everyone's here!"), gran("calm", "I know. I wrote to them."), b("surprised", "All of them?"), gran("proud", "Eleven letters, darling.")]),
     ]
 
+    // MARK: The front of the house
+
+    /// Once, at the end of a chapter: what is this house called? It can wait, and nobody minds.
+    public static let naming: [Line] = [
+        a("proud", "There. A name plate, right over the door. Perfectly level."),
+        b("thinking", "There's nothing on it."),
+        a("calm", "I only do the screws."),
+        b("happy", "Well then. What's this house called?"),
+    ]
+    public static let named = b("love", "That's us. It's official now.")
+    public static let namedLater = a("calm", "No hurry. It isn't going anywhere.")
+
+    /// Under the title, when she comes home. `hour` is 0 by day, 1 in the evening, 2 at night.
+    public static func homecoming(_ who: PersonID, hour: Int) -> String {
+        let lines = switch who {
+        case .a: ["{a} has put the kettle on.", "{a} has lit the lamps.", "{a} is still up."]
+        case .b: ["{b} is waving. Both hands.", "{b} has saved you a cushion.", "{b} can't sleep either."]
+        case .cat: ["{cat} heard you coming.", "{cat} is expecting supper.", "{cat} has the night shift."]
+        case .child: ["{child} saw you first.", "{child} isn't tired. Not at all.", "{child} should be in bed."]
+        default: ["{gran} knew you'd be early.", "{gran} has made too much soup.", "{gran} is only resting one eye."]
+        }
+        return lines[min(max(hour, 0), 2)]
+    }
+
     // MARK: Small talk, when somebody at home is tapped
 
     public static func chatter(_ who: PersonID, chapter: Int) -> [String] {
@@ -241,14 +281,27 @@ public enum Story {
 
     // MARK: The first minutes
 
-    public enum Coach: String, Sendable, CaseIterable { case merge, wrapped, tap, deliver, house }
+    public enum Coach: String, Sendable, CaseIterable { case merge, wrapped, tap, deliver, warmth, house }
     public static let coaching: [Coach: Line] = [
         .merge: a("happy", "Drag one onto the other. Two of the same make something better."),
         .wrapped: b("happy", "Some things are still wrapped. Match them to open them up."),
         .tap: a("happy", "Tap the workbench or the sewing basket. Each tap takes a little sunshine."),
         .deliver: b("love", "That's exactly what we needed! Tap the green button to hand it over."),
-        .house: b("happy", "Shall we see how it looks?"),
+        .warmth: b("thinking", "That parcel likes company. Merge right beside it, and it warms up and opens."),
+        .house: b("happy", "Let's make those curtains. Tap Make things."),
     ]
+
+    /// What the moving boxes say that wait for a later room. No room gives itself away.
+    public static let boxLabels = ["first things", "kitchen", "something small, careful", "attic", "garden"]
+
+    public static func lesson(_ trick: Trick) -> Lesson {
+        switch trick {
+        case .catBox: Lesson(title: "Never mind the new bed", line: a("happy", "An empty parcel leaves its box behind. Merge beside it, keep a cell free next to it, and see who moves in."))
+        case .train: Lesson(title: "All aboard", line: a("proud", "Warm up the toy train, then tap it. It drives along its row and puts every pair together, a level better than we would."))
+        case .passesOn: Lesson(title: "Light travels", line: b("happy", "Put a light between two things. Whatever warmth it gets, it hands on to the others."))
+        case .strikes: Lesson(title: "It strikes!", line: gran("surprised", "Keep the tall clock warm, darling. When it strikes, everything on the board hears it and warms up."))
+        }
+    }
 
     /// Shown when there's no private note text on this machine.
     public static let missingNote = "There's a note here, but the handwriting is too small to read."

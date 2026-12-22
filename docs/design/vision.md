@@ -15,7 +15,7 @@ One player, `{{NICKNAME}}`, who loves building and decorating homes in life-sim 
 ## Pillars
 
 1. **What you merge is what you place.** Merging makes the furniture that ends up in the room. Nothing important is a tool that gets used up and disappears.
-2. **Her home, her family.** She creates every family member and chooses how every piece of furniture looks. Choices can always be changed later, for free.
+2. **Her home, her family.** She creates every family member and chooses how every room, piece and outfit looks. Colour is always free, and choices can always be changed later.
 3. **Someone is always glad you did it.** Every finished wish changes the room, and somebody in the family uses the new thing and reacts. Progress is seen in the home, not only in a progress bar.
 
 ## What we learn from the genre
@@ -30,12 +30,12 @@ From published teardowns and an 88-minute Merge Mansion gameplay recording, samp
 | Effects must be earned | Same study: simply amplifying feedback lowered motivation | Small feedback for small merges, big moments only for finished pieces, rooms and chapters |
 | Board space is the puzzle | [Love & Pies teardown](https://naavik.co/deep-dives/deep-dive-love-and-pies-merge2/): 31 tier-1 items take five cells, 32 take one | Keep the tidying-up tension, but with a roomier board |
 | Long waits kill the mood | Recording: the first area sat at 91% for the last 26 minutes, and energy ran out or nearly out four times | No wish blocks a room for long, and energy rarely ends a session |
-| No say in how it looks is a gap | [Merge Mansion teardown](https://naavik.co/deep-dives/merge-mansion-future-of-merge/): players can't choose decorations | Three styles for every piece |
+| No say in how it looks is a gap | [Merge Mansion teardown](https://naavik.co/deep-dives/merge-mansion-future-of-merge/): players can't choose decorations | Shape, wood, paint and cloth of every piece are chosen separately |
 
 ## What success looks like
 
 - A 5 to 10 minute session finishes at least one wish and visibly changes the home.
-- She changes a piece's style just because she feels like it.
+- She repaints something just because she feels like it.
 - She talks about the family members by the names she gave them.
 - She wants to know who writes the notes, and the answer lands.
 
@@ -48,11 +48,12 @@ From published teardowns and an 88-minute Merge Mansion gameplay recording, samp
 
 ## Out of scope
 
-- Free placement of furniture. Pieces go in set spots.
+- Moving furniture between rooms. A piece starts in a good spot and can slide inside its room.
 - Needs, hunger or mood meters.
 - Several homes or families.
 - Real money, network, ads, accounts, multiplayer.
-- Timed events, streaks and mini-games.
+- Timed events and streaks.
+- Mini-games, with one exception: an outing, a small merge board with a rule of its own. No clock, no cost, and the story never needs it.
 
 ## Constraints
 
@@ -66,7 +67,7 @@ From published teardowns and an 88-minute Merge Mansion gameplay recording, samp
 | Decision | Options | Chosen |
 |---|---|---|
 | What the game follows | One family over time, or a series of homes for different families | **One family over time**, because the player follows her families' lives |
-| Decorating freedom | Free placement, set spots with style choices, or no choice | **Set spots with three styles**. Free placement costs much more and is fiddly on a phone |
+| Decorating freedom | Free placement, set spots with style choices, or no choice | First **set spots with three styles**. After the playtest: **free colours and shapes, and pieces that slide inside their room** |
 | Release | Chapter by chapter, or the whole story at once | **The whole story before it's given.** There is no deadline, so the last note can land in a complete game |
 
 ## Biggest risk: the amount of art

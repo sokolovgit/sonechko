@@ -11,13 +11,19 @@ A cozy merge-2 game for iPhone (native Swift), made as a personal gift for one p
 | Where | What |
 |---|---|
 | `project/packages/Hearth/Sources/HearthCore` | The rules. Deterministic: `perform(Action, at:)` returns `[Happening]`. No clocks, no UI |
+| `…/HearthOuting` | The rules of an outing: a small board with earth on it, finds, and people who ask for things. `perform(Action)` returns `[Happening]`, as on the board at home |
 | `…/HearthInk` | The pen that draws everything |
+| `…/HearthFigure` | Living figures without drawing: skeletons dressed in simple solids, springs, steps, the tracer that turns them into flat strips |
+| `…/HearthPuppet` | iPhone only: shows a figure in SpriteKit, as one picture that fades and turns, and takes still portraits of it |
 | `…/HearthSound` | Offline synth and mixer |
-| `…/HearthLab` | Bot player and content checks |
-| `…/HearthStage` | iPhone only: board scene, effects, vibration, sound playback. `Cue` names every moment worth feeling |
+| `…/HearthDiary` | The play diary: records every move, plays it back |
+| `…/HearthLab` | Bot player, content checks and the report on play diaries |
+| `…/HearthStage` | iPhone only: board scene, the pit (`DigScene`), effects, vibration, sound playback. `Cue` names every moment worth feeling |
 | `project/packages/SonechkoWorld/Sources/SonechkoContent` | Items, chapters, balance, story |
 | `…/SonechkoArt` | All drawings. `Sprite` lists them |
 | `…/SonechkoScore` | Sound effects and music |
+| `…/SonechkoLab` | Checks on the music: what makes it tiresome or wrong, and hours of listening counted |
+| `…/SonechkoSave` | The house, the family, the save file and `Upgrade`, which brings old saves up to date |
 | `…/studio` | Command-line tool behind most `just` recipes |
 | `project/app/Sonechko` | The app. `GameStore` owns the game; screens send it actions |
 
@@ -27,7 +33,9 @@ Rules of the architecture: content never touches the engine; animation, sound an
 
 - `just test` after changing rules, content or story. `just sim 16` after changing numbers.
 - **Look at what you draw:** `just art /tmp/a.png cloth cat`, `just room /tmp/r.png 2`, then read the image.
-- **Drive the real app:** `just run`, then `just do "scene 2 6" "go board" "auto 20"`. It prints the game state. Commands are in `project/app/Sonechko/Debug/Remote.swift`. `just shots` photographs every screen.
+- **Drive the real app:** `just run`, then `just do "scene 2 6" "go board" "auto 20"`. It prints the game state. Commands are in `project/app/Sonechko/Debug/Remote.swift`, those for the old wall in `Remote+Wall.swift` beside it. `just shots` photographs every screen.
+- **See how it was really played:** `just diary` copies the play diary from the phone and prints a report, `just replay` draws the board at any moment of it.
+- **Saves.** Version 4 began from a clean page: older houses are put aside on the phone and a new one starts (`Upgrade.first`). Before 1.0.0 a big change may do that again. From 1.0.0 on it's her house, and every save must open: new fields get the value of a new game by themselves, anything else needs a step in `Upgrade.steps`, a higher `SaveFile.version`, and a real save of the old version in the tests.
 - Take screenshots with `xcrun simctl io "iPhone 17" screenshot /tmp/s.png`.
 - Always build in Release. Drawing in Debug is about 30 times slower.
 - The notes' text comes from `private/notes.json`, copied into the app by `just notes`. Never print or quote it in public files.
@@ -36,7 +44,8 @@ Rules of the architecture: content never touches the engine; animation, sound an
 
 - **This is a public repo.** Never commit personal data: the player's real name, photos, voice, private jokes, addresses or dates. Put that content in `private/` (gitignored) and refer to it with placeholders like `{{NICKNAME}}`.
 - **Original work only.** Merge-genre mechanics are fine. Never reproduce another game's characters, story, setting, item lists, names, UI look, art, music or sounds, Merge Mansion included.
-- **No real money, no network.** No StoreKit, ads, analytics, accounts or backend. The shop is fake and playful (rules in the `merge-game-design` skill). Saves stay on the device.
+- **No real money, no network.** No StoreKit, ads, accounts or backend. The shop is fake and playful (rules in the `merge-game-design` skill). Saves stay on the device.
+- **The play diary stays on the device too.** It leaves the phone only when someone takes it, by cable or with the share button. It never records names or other typed text, except notes written with the note button. Details in `docs/design/play-diary.md`.
 - **Git:** never commit or push unless asked. This overrides any skill, including superpowers, that says to commit specs or plans. Messages follow [Conventional Commits](https://www.conventionalcommits.org), enforced by `.githooks/commit-msg`.
 
 ## Where things go
